@@ -1,0 +1,57 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document } from 'mongoose';
+
+export type PatientDocument = Patient & Document;
+
+@Schema({ timestamps: true })
+export class Patient {
+  @Prop({ required: true })
+  labId: string;
+
+  @Prop({ required: true, unique: true })
+  patientId: string; // e.g., AL-1234
+
+  @Prop({ required: true })
+  fullName: string;
+
+  // Normalized version of fullName (lowercase, trimmed, no extra spaces)
+  @Prop()
+  normalizedFullName: string;
+
+  // For adult patients only
+  @Prop({ type: String, unique: true, sparse: true })
+  cnic?: string;
+
+  // For child patients only
+  @Prop()
+  parentCnic?: string;
+
+  @Prop({ required: true })
+  dateOfBirth: Date;
+
+  @Prop({ required: true })
+  gender: string;
+
+  @Prop({ required: true })
+  contactNumber: string;
+
+  @Prop()
+  email?: string;
+
+  @Prop()
+  referredBy?: string;
+
+  @Prop({ default: false })
+  isChild?: boolean;
+}
+
+export const PatientSchema = SchemaFactory.createForClass(Patient);
+
+// ✅ Unique CNIC per lab (only applies if CNIC exists)
+PatientSchema.index({ labId: 1, cnic: 1 }, { unique: true, sparse: true });
+
+// ✅ Prevent same-name child under same parent
+PatientSchema.index(
+  { labId: 1, parentCnic: 1, normalizedFullName: 1 },
+  { unique: true, sparse: true }
+);

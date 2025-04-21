@@ -1,0 +1,111 @@
+import { Injectable, BadRequestException,NotFoundException, Get, Param } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Patient, PatientDocument } from './schemas/patient.schema';
+import { Model } from 'mongoose';
+import { CreatePatientDto } from './dto/create-patient.dto';
+
+
+@Injectable()
+export class PatientService {
+  constructor(
+    @InjectModel(Patient.name)
+    private patientModel: Model<PatientDocument>
+  ) {}
+
+  // ✅ normalization function inside class
+  private normalizeName(name: string): string {
+    return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  async create(data: CreatePatientDto) {
+    // ✅ Apply normalized name before any check
+    data.normalizedFullName = this.normalizeName(data.fullName);
+
+    // ✅ Clean CNIC for children
+    if (data.isChild) {
+      data.cnic = undefined;
+
+      // 🔍 Check for duplicate child
+      const childExists = await this.patientModel.findOne({
+        labId: data.labId,
+        parentCnic: data.parentCnic,
+        normalizedFullName: data.normalizedFullName,
+      });
+
+      if (childExists) {
+        throw new BadRequestException(
+          'A child with the same name already exists under this parent.'
+        );
+      }
+    }
+
+    // ✅ Check duplicates for adult patients
+    if (!data.isChild) {
+      const queryConditions: any[] = [];
+
+      if (data.cnic) queryConditions.push({ cnic: data.cnic });
+      //if (data.contactNumber) queryConditions.push({ contactNumber: data.contactNumber });
+
+      if (queryConditions.length > 0) {
+        const existing = await this.patientModel.findOne({
+          labId: data.labId,
+          $or: queryConditions,
+        });
+
+        if (existing) {
+          throw new BadRequestException(
+            'Patient with this CNIC or contact number already exists.'
+          );
+        }
+      }
+    }
+
+    return this.patientModel.create(data);
+  }
+
+  async getByLabId(labId: string) {
+    return this.patientModel.find({ labId });
+  }
+
+  async findByCnicAndLab(cnic: string, labId: string) {
+    return this.patientModel.findOne({ cnic, labId });
+  }
+
+  async searchPatientByAny(query: string, labId: string) {
+    const regex = new RegExp(query, 'i');
+
+    return this.patientModel
+      .find({
+        labId,
+        $or: [
+          { fullName: regex },
+          { contactNumber: regex },
+          { cnic: regex },
+          { patientId: regex },
+        ],
+      })
+      .sort({ createdAt: -1 });
+  }
+
+  async suggestPatients(query: string, labId: string) {
+    const regex = new RegExp(query, 'i'); // case-insensitive partial match
+    return this.patientModel
+      .find({
+        labId,
+        $or: [
+          { fullName: regex },
+          { cnic: regex },
+          { contactNumber: regex },
+          { patientId: regex },
+        ],
+      })
+      .limit(10)
+      .exec();
+  }
+
+async findByPatientId(patientId: string) {
+  return this.patientModel.findOne({ patientId }); // make sure field is patientId in DB
+}
+
+
+}

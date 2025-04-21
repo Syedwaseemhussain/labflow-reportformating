@@ -1,0 +1,6 @@
+[33mbb21251[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Signup & login working
+[33m9c2ce52[m Fix: TestManagement type errors
+[33m53edd01[m Add test management features
+[33mc8c516a[m feat: Implement basic dashboard and login
+[33m6fe4472[m Add initial dashboard design
+[33md1aaa55[m Use tech stack vite_react_shadcn_ts

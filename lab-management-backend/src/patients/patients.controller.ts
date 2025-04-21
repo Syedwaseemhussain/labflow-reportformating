@@ -1,0 +1,74 @@
+import { Body, Controller, Post, Get, UseGuards, Req, BadRequestException, Query, Param, NotFoundException } from '@nestjs/common';
+import { PatientService } from './patients.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreatePatientDto } from './dto/create-patient.dto';
+import { generateSmartShortCode } from '../common/utils/generateShortCode';
+import { CurrentUser } from '../auth/current-user.decorator';
+@Controller('patients')
+export class PatientController {
+  constructor(private readonly patientService: PatientService) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Post()
+async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
+{
+  const { labId, labShortCode } = user;
+        console.log('🔥 JWT Payload:', user);
+        console.log('📦 Incoming Body:', body);
+
+
+    if (!labId) {
+      throw new Error('Missing labId from JWT!');
+    }
+
+    // Check for duplicate CNIC within same lab
+    if (body.cnic) {
+      const existing = await this.patientService.findByCnicAndLab(body.cnic, labId);
+      if (existing) {
+          throw new BadRequestException(`Patient with CNIC ${body.cnic} already exists in this lab.`);
+      }
+    }
+
+
+
+    const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const finalPayload = {
+      ...body,
+      labId,               // ✅ labId injected
+      patientId, // ✅ generated ID
+    };
+
+    console.log('✅ Final Payload Sent to DB:', finalPayload);
+
+    return this.patientService.create(finalPayload);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('by-lab/:labId')
+  async getPatients(@Req() req) {
+    return this.patientService.getByLabId(req.user.labId);
+  }
+  @UseGuards(JwtAuthGuard)
+  @Get('search')
+  async searchPatient(@Query('query') query: string, @Req() req) {
+    return this.patientService.searchPatientByAny(query, req.user.labId);
+  }
+  @Get('suggestions')
+  @UseGuards(JwtAuthGuard)
+  suggestPatients(@Query('q') query: string, @Req() req) {
+    return this.patientService.suggestPatients(query, req.user.labId);
+  }
+
+   @Get('by-patient-id/:id')
+     async findByPatientId(@Param('id') id: string) {
+       const patient = await this.patientService.findByPatientId(id);
+
+       if (!patient) {
+         throw new NotFoundException("Patient not found");
+       }
+
+       return patient;
+     }
+
+}

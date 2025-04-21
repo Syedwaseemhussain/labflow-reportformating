@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { Activity } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useUser } from "@/contexts/UserContext";
+import { useAuth } from "@/contexts/AuthContext"; // ✅ Get lab info and token
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { useToast } from "@/components/ui/use-toast";
+import axios from "axios"; // ✅ moved to top
+
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const { setUser, setToken } = useAuth();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const response = await axios.post("http://localhost:3000/auth/login", {
+        email,
+        password,
+      });
+
+      const { access_token, user } = response.data || {};
+
+      if (access_token && user) {
+        localStorage.setItem("labflow_token", access_token);
+        localStorage.setItem("labflow_user", JSON.stringify(user));
+        setUser(user); // ✅ updates context immediately
+        setToken(access_token);
+        toast({
+          title: "Login successful",
+          description: `Welcome ${user.name}!`,
+        });
+
+        navigate("/dashboard"); // ✅ only runs if both token & user exist
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Login failed",
+          description: "Unexpected response from server.",
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Login failed",
+        description: err?.response?.data?.message || "Invalid credentials.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-full items-center justify-center bg-lab-lightBlue bg-opacity-40">
+      <div className="w-full max-w-md px-4">
+        <Card className="border-2 shadow-lg">
+          <CardHeader className="space-y-2 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lab-blue">
+              <Activity className="h-6 w-6 text-white" />
+            </div>
+            <CardTitle className="text-2xl font-bold">LabFlow</CardTitle>
+            <CardDescription className="px-6">
+              Sign in to access your lab management dashboard. <br />
+              <span className="text-xs text-muted-foreground mt-1 block">
+                For demo: use emails like receptionist@lab.com, technician@lab.com, manager@lab.com,
+                or owner@lab.com
+              </span>
+            </CardDescription>
+          </CardHeader>
+
+          <form onSubmit={handleLogin}>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="your.email@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <a href="#" className="text-xs text-lab-blue hover:underline">
+                    Forgot password?
+                  </a>
+                </div>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </CardContent>
+
+            <CardFooter className="flex flex-col space-y-4">
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? "Signing in..." : "Sign In"}
+              </Button>
+
+              <p className="text-sm text-muted-foreground text-center">
+                Don't have an account?{" "}
+                <Link to="/signup" className="text-lab-blue hover:underline">
+                  Create an account
+                </Link>
+              </p>
+            </CardFooter>
+          </form>
+        </Card>
+      </div>
+    </div>
+  );
+}

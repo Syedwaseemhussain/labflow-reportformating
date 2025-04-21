@@ -1,0 +1,68 @@
+import {
+  Body,
+  Controller,
+  Post,
+  UseGuards,
+  Get,
+  Patch,
+  Req,
+  Delete,
+  BadRequestException,
+  Param,
+} from '@nestjs/common';
+import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { CreateStaffDto } from './dto/create-staff.dto';
+import { UpdateUserDto } from './dto/update-user.dto'; // ✅ ADD this
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { UserDocument } from './schemas/user.schema';
+import { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
+
+
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Post('signup')
+  async signup(@Body() createUserDto: CreateUserDto) {
+    const user = await this.usersService.create(createUserDto) as UserDocument;
+    const { password, ...rest } = user.toObject(); // ✅ Now valid
+    return { message: 'Signup successful', user: rest };
+  }
+
+  @Post('/create-staff')
+  @UseGuards(JwtAuthGuard)
+  async createStaff(@Body() dto: CreateStaffDto, @CurrentUser() user: any) {
+    return this.usersService.createStaff(dto, user as AuthenticatedUser);
+  }
+
+  @Get('current-lab-users')
+  @UseGuards(JwtAuthGuard)
+  async getLabUsers(@Req() req) {
+       console.log("[DEBUG] Authenticated user:", req.user);
+    const user = req.user;
+    const labId = req.user?.labId; // or user?.labId depending on how you saved it
+
+    if (!labId) {
+      throw new BadRequestException('Lab ID is missing from token');
+    }
+
+    const users = await this.usersService.getUsersByLab(labId);
+      console.log('[DEBUG] Returning users:', users.map(u => u.email));
+      return { users }; // ✅ required for frontend to work
+  }
+
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
+    return this.usersService.updateUser(id, dto);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  async deleteUser(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    return this.usersService.deleteUser(id, user);
+  }
+}
