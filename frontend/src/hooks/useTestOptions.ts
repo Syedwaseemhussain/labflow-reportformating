@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
-import {apiClient} from "@/lib/api";
+import { apiClient } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface TestDetails {
   _id: string;
@@ -14,16 +14,23 @@ export function useTestOptions() {
   const [testDetailsMap, setTestDetailsMap] = useState<{ [name: string]: TestDetails }>({});
   const [loading, setLoading] = useState(true);
 
+  const { token } = useAuth(); // ✅ Use token from context
+
   useEffect(() => {
     const fetchTests = async () => {
-      try {
-          const token = localStorage.getItem("token");
-              if (!token) throw new Error("No token found");
+      if (!token) {
+        console.warn("🔐 No token found, skipping test fetch.");
+        setLoading(false);
+        return;
+      }
 
-        const res = await apiClient.get("tests", {
-                    headers: {
-                    Authorization: `Bearer ${token}`,
-                    },});
+      try {
+        const res = await apiClient.get("/tests", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
         const data = res.data;
 
         if (Array.isArray(data)) {
@@ -44,8 +51,8 @@ export function useTestOptions() {
             };
           });
 
-          setTestNames(grouped);
           setTestTypes(Object.keys(grouped));
+          setTestNames(grouped);
           setTestDetailsMap(details);
         } else {
           console.error("Unexpected test data format", data);
@@ -58,7 +65,7 @@ export function useTestOptions() {
     };
 
     fetchTests();
-  }, []);
+  }, [token]);
 
   return { testTypes, testNames, testDetailsMap, loading };
 }

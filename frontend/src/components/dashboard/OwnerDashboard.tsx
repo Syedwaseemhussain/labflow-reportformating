@@ -11,9 +11,33 @@ import {
 import { StatCard } from "@/components/dashboard/StatCard";
 import { TestsOverviewChart } from "@/components/dashboard/TestsOverviewChart";
 import { PendingReports } from "@/components/dashboard/PendingReports";
+import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import { getTotalRevenue } from "@/lib/api/invoices"; // ✅ Make sure this exists
+import { format } from "date-fns";
+import {apiClient} from "@/lib/api";
 
 export function OwnerDashboard() {
   const [userName, setUserName] = useState("Owner");
+
+    const today = new Date();
+    const formatInput = (d: Date) => d.toISOString().split("T")[0];
+
+    const [rangeOption, setRangeOption] = useState("7days");
+    const [startDate, setStartDate] = useState(formatInput(new Date(today.setDate(today.getDate() - 6))));
+    const [endDate, setEndDate] = useState(formatInput(new Date()));
+    const [totalRevenue, setTotalRevenue] = useState(0);
+
+
+
+
+  // Fetch total revenue
+     useEffect(() => {
+       const fetchRevenue = async () => {
+         const revenue = await getTotalRevenue(startDate, endDate);
+         setTotalRevenue(revenue);
+       };
+       fetchRevenue();
+     }, [startDate, endDate]);
 
   useEffect(() => {
     const storedUser = localStorage.getItem("labflow_user");
@@ -32,17 +56,15 @@ export function OwnerDashboard() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
         <h1 className="font-bold text-3xl">Hi, {userName}</h1>
         <div className="flex gap-2 mt-2 sm:mt-0">
-          <Select defaultValue="today">
-            <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Select period" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">Today</SelectItem>
-              <SelectItem value="week">This Week</SelectItem>
-              <SelectItem value="month">This Month</SelectItem>
-              <SelectItem value="quarter">This Quarter</SelectItem>
-            </SelectContent>
-          </Select>
+          <DateRangeFilterBar
+            rangeOption={rangeOption}
+            setRangeOption={setRangeOption}
+            startDate={startDate}
+            setStartDate={setStartDate}
+            endDate={endDate}
+            setEndDate={setEndDate}
+          />
+
         </div>
       </div>
 
@@ -56,12 +78,13 @@ export function OwnerDashboard() {
         />
         <StatCard
           title="Total Revenue"
-          value="$28,450"
-          description="$1,450 today"
+          value={`$${totalRevenue.toLocaleString()}`}
+          description={`Filtered by ${rangeOption}`}
           trend={{ value: 12, isPositive: true }}
           icon={DollarSign}
           iconColor="text-green-500"
         />
+
         <StatCard
           title="Active Patients"
           value={245}

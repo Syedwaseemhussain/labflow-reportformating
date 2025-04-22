@@ -12,7 +12,8 @@ import {
 import { QRCodeCanvas } from "qrcode.react";
 import Barcode from "react-barcode";
 import { Download, Printer, Share2 } from "lucide-react";
-import { PDFDownloadLink, pdf, Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { pdf, Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { useEffect } from "react";
 
 interface InvoiceDialogProps {
   open: boolean;
@@ -21,6 +22,7 @@ interface InvoiceDialogProps {
   tests: any[];
   discount: number;
   totalAmount: number;
+  invoice?: any;
 }
 
 const styles = StyleSheet.create({
@@ -101,8 +103,33 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   tests,
   discount,
   totalAmount,
+  invoice = null,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (invoice) {
+      const triggerAutoExport = async () => {
+        const blob = await pdf(
+          <InvoicePDF
+            patient={patient}
+            tests={tests}
+            discount={discount}
+            totalAmount={totalAmount}
+            open={false}
+            onClose={() => {}}
+          />
+        ).toBlob();
+
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `Invoice_${invoice.invoiceNumber}.pdf`;
+        link.click();
+      };
+
+      triggerAutoExport();
+    }
+  }, [invoice]);
 
   const handlePrint = async () => {
     const blob = await pdf(
@@ -172,21 +199,13 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogHeader>
 
         <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-          <p>
-            <strong>Client ID:</strong> {patient.patientId}
-          </p>
-          <p>
-            <strong>Name:</strong> {patient.fullName}
-          </p>
-          <p>
-            <strong>Age:</strong> {patient.age}
-          </p>
-          <p>
-            <strong>Gender:</strong> {patient.gender}
-          </p>
-          <p>
-            <strong>Contact:</strong> {patient.contactNumber}
-          </p>
+          <p><strong>Invoice #:</strong> {invoice?.invoiceNumber}</p>
+          <p><strong>Date:</strong> {new Date(invoice?.createdAt).toLocaleDateString()}</p>
+          <p><strong>Patient ID:</strong> {patient.patientId}</p>
+          <p><strong>Name:</strong> {patient.fullName}</p>
+          <p><strong>Age:</strong> {patient.age}</p>
+          <p><strong>Gender:</strong> {patient.gender}</p>
+          <p><strong>Contact:</strong> {patient.contactNumber}</p>
         </div>
 
         <Table>

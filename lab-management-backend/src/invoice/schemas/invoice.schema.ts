@@ -1,0 +1,44 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document, Types } from 'mongoose';
+
+export type InvoiceDocument = Invoice & Document;
+
+@Schema({ timestamps: true })
+export class Invoice {
+  @Prop({ required: true, unique: true })
+  invoiceNumber: string;
+
+  @Prop({ type: Types.ObjectId, ref: 'Patient', required: true })
+  patientId: Types.ObjectId;
+
+  @Prop({ type: [Types.ObjectId], ref: 'PatientTest', default: [] })
+  testIds: Types.ObjectId[];
+
+  @Prop({ required: true })
+  visitDate: string;
+
+  @Prop({ required: true })
+  totalAmount: number;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  createdBy: Types.ObjectId;
+
+
+
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+  labId: Types.ObjectId;
+
+  @Prop({ type: String, enum: ['Unpaid', 'Partially Paid', 'Paid'], default: 'Unpaid' })
+  paymentStatus: string;
+
+  @Prop({ type: String })
+  paymentMethod?: string;
+
+  @Prop({ type: String })
+  bankName?: string;
+
+
+
+}
+
+export const InvoiceSchema = SchemaFactory.createForClass(Invoice);

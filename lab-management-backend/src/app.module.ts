@@ -5,6 +5,8 @@ import { AuthModule } from './auth/auth.module'; // ✅ Import this
 import { TestsModule } from './tests/tests.module';
 import { PatientsModule } from './patients/patients.module';
 import { PatientTestModule } from './patient-test/patient-test.module';
+import { InvoiceModule } from './invoice/invoice.module';
+import { ExpenseModule } from './expense/expense.module';
 
 
 @Module({
@@ -14,7 +16,9 @@ import { PatientTestModule } from './patient-test/patient-test.module';
     AuthModule,
     TestsModule,
     PatientsModule,
-    PatientTestModule, // ✅ Register it here, not inside itself
+    PatientTestModule,
+    InvoiceModule,
+    ExpenseModule, // ✅ Register it here, not inside itself
   ],
 })
 export class AppModule {}

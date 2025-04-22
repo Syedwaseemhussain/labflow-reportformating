@@ -17,6 +17,7 @@ import {
   UserCog,
   Package,
   Stethoscope,
+  Banknote as Banks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -66,6 +67,41 @@ const navItems: NavItem[] = [
   },
 
   {
+      title: "Finance",
+      href: "/finance",
+      icon: DollarSign,
+      roles: ["manager", "owner"],
+  },
+
+  {
+      title: "Doctor Referrals",
+      href: "/doctor-referrals",
+      icon: Stethoscope,
+      roles: ["manager", "owner", "receptionist"],
+  },
+
+  {
+        title: "Banks Management",
+        href: "/banks-card-discount",
+        icon: Banks,
+        roles: ["manager", "owner", "receptionist"],
+    },
+
+  {
+      title: "User Management",
+      href: "/user-management",
+      icon: UserCog,
+      roles: ["owner"],
+    },
+
+    {
+      title: "Settings",
+      href: "/settings",
+      icon: Settings,
+      roles: ["manager", "owner"],
+    },
+
+  {
     title: "Appointments",
     href: "/appointments",
     icon: CalendarClock,
@@ -83,31 +119,14 @@ const navItems: NavItem[] = [
     icon: BadgeAlert,
     roles: ["technician", "manager", "owner"],
   },
-  {
-    title: "Finance",
-    href: "/finance",
-    icon: DollarSign,
-    roles: ["manager", "owner"],
-  },
+
   {
     title: "Notifications",
     href: "/notifications",
     icon: Bell,
     roles: ["receptionist", "technician", "manager", "owner"],
   },
-  {
-    title: "User Management",
-    href: "/user-management",
-    icon: UserCog,
-    roles: ["owner"],
-  },
 
-  {
-    title: "Settings",
-    href: "/settings",
-    icon: Settings,
-    roles: ["manager", "owner"],
-  },
 
   {
     title: "Inventory",
@@ -115,12 +134,7 @@ const navItems: NavItem[] = [
     icon: Package,
     roles: ["manager", "owner", "technician"],
   },
-  {
-    title: "Doctor Referrals",
-    href: "/doctor-referrals",
-    icon: Stethoscope,
-    roles: ["manager", "owner", "receptionist"],
-  },
+
 ];
 
 export function SideNav() {
