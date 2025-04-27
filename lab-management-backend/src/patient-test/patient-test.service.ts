@@ -20,13 +20,12 @@ export class PatientTestService {
 
 
   async create(testDto: CreatePatientTestDto): Promise<PatientTest> {
-    const visitDate = testDto.visitDate || new Date().toDateString();
-
+      const visitDate = testDto.visitDate ? new Date(testDto.visitDate) : new Date();
     const alreadyExists = await this.testModel.findOne({
       lab: testDto.lab,
       patient: testDto.patient,
       testId: testDto.testId,
-      visitDate,
+      visitDate: visitDate,
     });
 
     if (alreadyExists) {
@@ -35,7 +34,7 @@ export class PatientTestService {
 
     const newTest = await this.testModel.create({
       ...testDto,
-      visitDate,
+      visitDate : visitDate,
         referredDoctorId: testDto.referredDoctorId || null,
         //referredByDoctor: testDto.referredByDoctor || null,
     });

@@ -4,7 +4,8 @@ import { Model } from 'mongoose';
 import { Doctor, DoctorDocument } from './schemas/doctor.schema';
 import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { PatientTest, PatientTestDocument } from '@/patient-test/schemas/patient-test.schema';
-
+import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
+import * as mongoose from 'mongoose';
 
 @Injectable()
 export class DoctorsService {
@@ -153,6 +154,59 @@ export class DoctorsService {
 
     return updated;
   }
+
+
+
+  //Dr Commission Payment
+
+  async addPayment(paymentDto: AddDoctorPaymentDto) {
+    const { doctorId, amount, paymentMethod, notes } = paymentDto;
+
+    const doctor = await this.doctorModel.findOne({ doctorId });
+    if (!doctor) {
+      throw new NotFoundException('Doctor not found');
+    }
+
+    const payment = {
+      paymentId: new mongoose.Types.ObjectId().toString(), // Unique Payment ID
+      testName : "Commission Payment",
+      date: new Date().toISOString(), // Store current timestamp
+      amount,
+      paymentMethod,
+      notes,
+    };
+
+    // Push to payments array
+    doctor.payments.push(payment);
+
+    // Update totalCommissionPaid
+    doctor.totalCommissionPaid = (doctor.totalCommissionPaid || 0) + amount;
+
+    await doctor.save();
+
+    return { message: 'Payment added successfully' };
+  }
+
+
+  async getDoctorReferrals(labId: string) {
+    const doctors = await this.doctorModel.find({ labId }).exec();
+
+    return doctors.map((doc) => {
+      const totalReferrals = doc.patients?.length || 0; // ✅ Correct: total patients array length
+      const totalCommissionEarned = doc.patients?.reduce((sum, entry) => sum + (entry.commissionEarned || 0), 0);
+
+      return {
+        doctorId: doc.doctorId,
+        doctorName: doc.doctorName,
+        totalReferrals,
+        totalCommissionEarned,
+        totalCommissionPaid: doc.totalCommissionPaid ?? 0,
+        pendingAmount: (totalCommissionEarned ?? 0) - (doc.totalCommissionPaid ?? 0),
+      };
+    });
+  }
+
+
 
 
 }

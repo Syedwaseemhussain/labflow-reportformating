@@ -4,10 +4,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DollarSign, Calendar, Users, Clock } from "lucide-react";
+import { DollarSign, Calendar, Users, Clock, Plus } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+
+
 
 interface DoctorProfileProps {
   doctor: {
@@ -29,26 +36,34 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
   const [fullDoctor, setFullDoctor] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [timeFrame, setTimeFrame] = useState<'daily' | 'weekly' | 'monthly' | 'custom'>('monthly');
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [newPayment, setNewPayment] = useState({
+      amount: '',
+      paymentMethod: 'Cash' as const,
+      notes: ''
+    });
+
+
+  const fetchDoctorDetails = async () => {
+    try {
+      const res = await apiClient.get(`doctors/by-id/${doctorId}`);
+      console.log("✅ API response:", res.data);
+      setFullDoctor(res.data);
+    } catch (error) {
+      console.error('🚨 Failed to fetch doctor details:', error);
+      toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchDoctorDetails = async () => {
-      try {
-        const res = await apiClient.get(`doctors/by-id/${doctorId}`);
-        console.log("✅ API response:", res.data);
-        setFullDoctor(res.data);
-      } catch (error) {
-        console.error('🚨 Failed to fetch doctor details:', error);
-        toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
-      } finally {
-        setLoading(false);
-      }
-    };
-
     if (doctorId) {
       console.log("✅ doctorId received:", doctorId);
       fetchDoctorDetails();
     }
   }, [doctorId]);
+
 
   if (loading || !fullDoctor) {
     return <div className="p-6">Loading Doctor Details...</div>;
@@ -60,6 +75,45 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
   const totalCommissionEarned = fullDoctor.totalCommissionEarned ?? 0;
   const totalCommissionPaid = fullDoctor.totalCommissionPaid ?? 0;
   const pendingAmount = totalCommissionEarned - totalCommissionPaid;
+
+  // Dr Commission Payment
+
+   const handleAddPayment = async () => {
+     try {
+       await apiClient.post("/doctors/payments", {
+         doctorId: fullDoctor.doctorId,
+         amount: Number(newPayment.amount),
+         paymentMethod: newPayment.paymentMethod,
+         notes: newPayment.notes,
+       });
+
+       toast({
+         title: "Payment Added",
+         description: "Commission payment successfully recorded.",
+       });
+
+
+       // Reset and close dialog
+       setNewPayment({ amount: '', paymentMethod: 'Cash', notes: '' });
+       setIsPaymentDialogOpen(false);
+
+       // Refetch doctor details
+             // const res = await apiClient.get(`doctors/by-id/${doctorId}`);
+            //  setFullDoctor(res.data);
+
+              await fetchDoctorDetails();
+
+
+     } catch (error) {
+       console.error('🚨 Failed to add payment:', error);
+       toast({
+         title: "Failed to Add Payment",
+         description: "Something went wrong. Please try again.",
+         variant: "destructive",
+       });
+     }
+   };
+
 
   return (
     <div className="space-y-6">
@@ -181,19 +235,101 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
         </TabsContent>
 
         {/* Commission Payments Tab */}
-        <TabsContent value="payments">
-          <Card>
-            <CardHeader>
-              <CardTitle>Commission Payments</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center text-muted-foreground py-6">
-                Commission Payments feature will be coming soon.
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
+                <TabsContent value="payments" className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold">Commission Payments</h3>
+                    <Button onClick={() => setIsPaymentDialogOpen(true)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add Payment
+                    </Button>
+                  </div>
+
+                  <Card>
+                    <CardContent className="p-0">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Payment ID</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Amount</TableHead>
+                            <TableHead>Payment Method</TableHead>
+                            <TableHead>Notes</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {fullDoctor.payments?.map((payment, index) => (
+                            <TableRow key={index}>
+                              <TableCell>{"PAY-" + payment.paymentId.slice(-6).toUpperCase()}</TableCell>
+                              <TableCell>{payment.date ? new Date(payment.date).toLocaleDateString() : '-'}</TableCell>
+                              <TableCell>PKR {payment.amount}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{payment.paymentMethod}</Badge>
+                              </TableCell>
+                              <TableCell>{payment.notes || '-'}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+
+              <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add Commission Payment</DialogTitle>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="amount" className="text-right">Amount</Label>
+                      <Input
+                        id="amount"
+                        type="number"
+                        value={newPayment.amount}
+                        onChange={(e) => setNewPayment({ ...newPayment, amount: e.target.value })}
+                        placeholder="Enter amount"
+                        className="col-span-3"
+                      />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="paymentMethod" className="text-right">Payment Method</Label>
+                      <Select
+                        value={newPayment.paymentMethod}
+                        onValueChange={(value: 'Cash' | 'Bank' | 'EasyPaisa' | 'Jazz Cash') =>
+                          setNewPayment({ ...newPayment, paymentMethod: value })
+                        }
+                      >
+                        <SelectTrigger className="col-span-3">
+                          <SelectValue placeholder="Select payment method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Cash">Cash</SelectItem>
+                          <SelectItem value="Bank">Bank Transfer</SelectItem>
+                          <SelectItem value="EasyPaisa">Easy Paisa</SelectItem>
+                          <SelectItem value="Jazz Cash">Jazz Cash</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="notes" className="text-right">Notes</Label>
+                      <Textarea
+                        id="notes"
+                        value={newPayment.notes}
+                        onChange={(e) => setNewPayment({ ...newPayment, notes: e.target.value })}
+                        placeholder="Add payment notes (optional)"
+                        className="col-span-3"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleAddPayment}>Add Payment</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          );
+        }

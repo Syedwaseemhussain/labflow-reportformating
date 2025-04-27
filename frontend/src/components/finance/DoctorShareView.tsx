@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { useDoctorShares } from "@/hooks/Doctors/useDoctorShares";
 
 const sampleDoctorShares = [
   {
@@ -20,7 +21,13 @@ const sampleDoctorShares = [
 ];
 
 export function DoctorShareView() {
-  const totalShares = sampleDoctorShares.reduce((sum, doc) => sum + doc.shareAmount, 0);
+  const { doctorShares, loading } = useDoctorShares();
+
+  const totalShares = doctorShares.reduce((sum, doc) => sum + (doc.totalCommissionEarned ?? 0), 0);
+
+  if (loading) {
+    return <div className="p-6">Loading Doctor Commission Data...</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -42,20 +49,22 @@ export function DoctorShareView() {
             <TableHeader>
               <TableRow>
                 <TableHead>Doctor Name</TableHead>
-                <TableHead>Tests</TableHead>
-                <TableHead>Total Amount</TableHead>
-                <TableHead>Share %</TableHead>
-                <TableHead className="text-right">Share Amount</TableHead>
+                <TableHead>Total Referrals</TableHead>
+                <TableHead>Total Earned</TableHead>
+                <TableHead>Total Paid</TableHead>
+                <TableHead className="text-right">Pending</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sampleDoctorShares.map((doc) => (
-                <TableRow key={doc.doctorName}>
-                  <TableCell className="font-medium">{doc.doctorName}</TableCell>
-                  <TableCell>{doc.testCount}</TableCell>
-                  <TableCell>{formatCurrency(doc.totalAmount)}</TableCell>
-                  <TableCell>{doc.sharePercentage}%</TableCell>
-                  <TableCell className="text-right">{formatCurrency(doc.shareAmount)}</TableCell>
+              {doctorShares.map((doc: any) => (
+                <TableRow key={doc.doctorId}>
+                  <TableCell>{doc.doctorName}</TableCell>
+                  <TableCell>{doc.totalReferrals}</TableCell>
+                  <TableCell>{formatCurrency(doc.totalCommissionEarned)}</TableCell>
+                  <TableCell>{formatCurrency(doc.totalCommissionPaid)}</TableCell>
+                  <TableCell className="text-red-500 text-right">
+                    {formatCurrency(doc.pendingAmount)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

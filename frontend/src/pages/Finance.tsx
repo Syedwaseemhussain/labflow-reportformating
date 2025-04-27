@@ -29,7 +29,9 @@ import {MarkAsPaidDialog} from "@/components/finance/MarkAsPaidDialog"; // ✅ n
 import PaymentMethodsView  from "@/components/finance/PaymentMethodsView";
 import { BankCardManagement } from "@/components/finance/BankCardManagement";
 import {usePaymentMethods} from "@/hooks/usePaymentMethods";
-import {useBankCards} from "@/hooks/useBankCards"
+import {useBankCards} from "@/hooks/useBankCards";
+import {DoctorShareView} from "@/components/finance/DoctorShareView"
+import {AddPaymentMethodDialog} from "@/components/finance/AddPaymentMethodDialog"
 
 const formatDateForAPI = (date: string | Date) => {
   const parsed = new Date(date);
@@ -59,6 +61,8 @@ export default function Finance() {
   });
   const [status, setStatus] = useState("all");
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [openAddPaymentDialog, setOpenAddPaymentDialog] = useState(false);
+
 
   useEffect(() => {
     if (user?.labId) fetchAndSetExpenses();
@@ -169,9 +173,11 @@ export default function Finance() {
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="income">Income</TabsTrigger>
           <TabsTrigger value="expense">Expenses</TabsTrigger>
+          <TabsTrigger value="commission">Dr Commission</TabsTrigger>
           <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
           <TabsTrigger value="payment-methods">Payment Methods</TabsTrigger>
           <TabsTrigger value="bank-card-management">Bank Card Management</TabsTrigger>
+
         </TabsList>
 
         <TabsContent value="all">
@@ -201,8 +207,8 @@ export default function Finance() {
           </div>
           <ExpenseTable title="Expense Transactions" data={expenses} />
         </TabsContent>
-        <TabsContent value="doctor-share">
-                 {/* <DoctorShareView />*/}
+        <TabsContent value="commission">
+                 {<DoctorShareView />}
         </TabsContent>
 
         <TabsContent value="payment-methods">

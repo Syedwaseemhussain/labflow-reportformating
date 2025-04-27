@@ -55,5 +55,6 @@ export const usePaymentMethods = () => {
     loading,
     addMethod,
     toggleMethod,
+    fetchMethods,
   };
 };

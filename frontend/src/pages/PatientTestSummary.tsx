@@ -25,6 +25,11 @@ import { Plus, X } from "lucide-react";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { useBankCards } from "@/hooks/useBankCards";
 import { useDoctorReferrals } from "@/hooks/Doctors/useDoctorReferrals";
+import { PaymentMethodDropdown } from "@/components/finance/PaymentMethodDropdown";
+import { useNavigate } from "react-router-dom";
+import PaymentMethodsView from "@/components/finance/PaymentMethodsView"; // ✅
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
 
 
 const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
@@ -32,13 +37,13 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { toast } = useToast();
   const { showError } = useErrorToast();
   const { testTypes, testNames, testDetailsMap } = useTestOptions();
-  const { methods } = usePaymentMethods();
-  const { cards } = useBankCards();
+   const { cards } = useBankCards();
 
   const [selectedTests, setSelectedTests] = useState([
     { type: "", name: "", price: 0, timeRequired: "" },
   ]);
   const [discount, setDiscount] = useState(0);
+  const { methods, loading, fetchMethods, } = usePaymentMethods(); // ✅ Central source se fetch hoga
   const [paymentMethod, setPaymentMethod] = useState("");
   const [bankName, setBankName] = useState("");
   const [status, setStatus] = useState("");
@@ -48,6 +53,14 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
   const { referrals: doctors } = useDoctorReferrals();
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | undefined>();
+  const navigate = useNavigate();
+  const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
+  const [searchDoctor, setSearchDoctor] = useState("");
+
+
+  const filteredDoctors = doctors.filter((doctor) =>
+    doctor.doctorName.toLowerCase().includes(searchDoctor.toLowerCase())
+  );
 
 
   const handleTestChange = (index, field, value) => {
@@ -162,6 +175,12 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     }
 
     await handleSubmitToBackend();
+  };
+
+  const handleAddPaymentMethod = async (newMethodData) => {
+    await addMethod(newMethodData);
+    await fetchMethods(); // ✅ Refresh payment methods list
+    setIsPaymentMethodDialogOpen(false); // ✅ Close dialog after adding
   };
 
   const normalizedPatient = {
@@ -298,8 +317,22 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
               {showPaymentMethod && (
                 <>
-                  <div>
+                 <div>
                     <Label className="block mb-1 font-medium">Payment Method</Label>
+                  {methods.filter((m) => m.isActive).length === 0 ? (
+                   // ⚡ If NO active methods
+                    <div className="space-y-2">
+                      <p className="text-sm text-muted-foreground">No Payment Methods found.</p>
+                      <button
+                       className="text-blue-600 underline text-sm"
+                       onClick={() => setIsPaymentMethodDialogOpen(true)}
+                      >
+                       ➕ Add Payment Method
+                     </button>
+                    </div>
+                    ) : (
+                   // ✅ If methods available
+
                     <select
                       className="w-full border px-3 py-2 rounded-md"
                       value={paymentMethod}
@@ -315,6 +348,8 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                         </option>
                       ))}
                     </select>
+                   )}
+
                   </div>
               )}
 
@@ -351,6 +386,23 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
               )}
             </div>
 
+            <Dialog open={isPaymentMethodDialogOpen} onOpenChange={setIsPaymentMethodDialogOpen}>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Add Payment Method</DialogTitle>
+                </DialogHeader>
+                <PaymentMethodsView
+                  mode="dialog-only"
+                  onSuccess={async() => {
+                    await fetchMethods(); // ✅ Refetch global methods
+                    setIsPaymentMethodDialogOpen(false);
+
+                  }}
+                />
+              </DialogContent>
+            </Dialog>
+
+
             <div className="space-y-4 pt-1 flex flex-col justify-end h-full">
               <div>
                 <Label className="block mb-1 font-medium">Discount %</Label>
@@ -364,20 +416,35 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Referral Doctor (Optional)</label>
-                <Select value={selectedDoctorId} onValueChange={setSelectedDoctorId}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select Doctor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {doctors.map((doctor) => (
-                      <SelectItem key={doctor._id} value={doctor._id}>
+                <label className="text-sm font-medium">Referral Doctor</label>
+                <Input
+                  placeholder="Search or type doctor name"
+                  value={searchDoctor}
+                  onChange={(e) => {
+                    setSearchDoctor(e.target.value);
+                    setSelectedDoctorId("");  // Clear selection if typing
+                  }}
+                />
+
+                {/* Suggestion Dropdown */}
+                {searchDoctor && filteredDoctors.length > 0 && (
+                  <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto">
+                    {filteredDoctors.map((doctor) => (
+                      <div
+                        key={doctor._id}
+                        className="p-2 hover:bg-gray-100 cursor-pointer"
+                        onClick={() => {
+                          setSelectedDoctorId(doctor._id);
+                          setSearchDoctor(doctor.doctorName);
+                        }}
+                      >
                         {doctor.doctorName} ({doctor.specialization})
-                      </SelectItem>
+                      </div>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </div>
+                )}
               </div>
+
 
 
               <div className="pt-10 space-y-3">

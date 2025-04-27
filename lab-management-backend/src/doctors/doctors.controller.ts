@@ -3,7 +3,7 @@ import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { Doctor } from './schemas/doctor.schema';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-
+import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
 
 
 
@@ -54,5 +54,19 @@ export class DoctorsController {
     ): Promise<Doctor> {
       return this.doctorsService.update(id, updateDoctorDto);
     }
+
+  @Post('payments')
+  @UseGuards(JwtAuthGuard)
+  async addPayment(@Body() paymentDto: AddDoctorPaymentDto) {
+    return this.doctorsService.addPayment(paymentDto);
+  }
+
+  @Get('referrals')
+  @UseGuards(JwtAuthGuard)
+  async getDoctorReferrals(@Req() req) {
+    const labId = req.user.labId; // 🏥 Lab ka filter
+    return this.doctorsService.getDoctorReferrals(labId);
+  }
+
 
 }
