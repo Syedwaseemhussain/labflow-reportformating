@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
@@ -6,10 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DollarSign, Calendar, Users, Clock } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { apiClient } from "@/lib/api";
+import { toast } from "@/components/ui/use-toast";
 
 interface DoctorProfileProps {
   doctor: {
     id: string;
+    doctorId: string;
     doctorName: string;
     specialization: string;
     hospital: string;
@@ -18,47 +21,68 @@ interface DoctorProfileProps {
     totalReferrals: number;
     totalCommissionEarned: number;
     totalCommissionPaid: number;
-    patients: Array<{
-      name: string;
-      invoiceId: string;
-      testType: string;
-      date: string;
-      commissionEarned: number;
-    }>;
-    payments: Array<{
-      paymentId: string;
-      date: string;
-      amount: number;
-      paymentMethod: 'Cash' | 'Bank' | 'EasyPaisa' | 'Jazz Cash';
-      notes?: string;
-    }>;
   };
 }
 
 export function DoctorProfileView({ doctor }: DoctorProfileProps) {
+  const doctorId = doctor.id || doctor.doctorId;
+  const [fullDoctor, setFullDoctor] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [timeFrame, setTimeFrame] = useState<'daily' | 'weekly' | 'monthly' | 'custom'>('monthly');
-  const pendingAmount = doctor.totalCommissionEarned - doctor.totalCommissionPaid;
+
+  useEffect(() => {
+    const fetchDoctorDetails = async () => {
+      try {
+        const res = await apiClient.get(`doctors/by-id/${doctorId}`);
+        console.log("✅ API response:", res.data);
+        setFullDoctor(res.data);
+      } catch (error) {
+        console.error('🚨 Failed to fetch doctor details:', error);
+        toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (doctorId) {
+      console.log("✅ doctorId received:", doctorId);
+      fetchDoctorDetails();
+    }
+  }, [doctorId]);
+
+  if (loading || !fullDoctor) {
+    return <div className="p-6">Loading Doctor Details...</div>;
+  }
+
+  // Safe fallback values
+  const totalReferrals = fullDoctor.totalReferrals ?? 0;
+  const commissionRate = fullDoctor.commission ?? 0;
+  const totalCommissionEarned = fullDoctor.totalCommissionEarned ?? 0;
+  const totalCommissionPaid = fullDoctor.totalCommissionPaid ?? 0;
+  const pendingAmount = totalCommissionEarned - totalCommissionPaid;
 
   return (
     <div className="space-y-6">
+      {/* Doctor Basic Card */}
       <Card>
         <CardHeader>
           <div className="flex items-start space-x-6">
             <Avatar className="h-20 w-20">
-              <span className="text-2xl">{doctor.doctorName[0]}</span>
+              <span className="text-2xl">{fullDoctor?.doctorName?.[0] || "?"}</span>
             </Avatar>
             <div className="space-y-2">
-              <CardTitle className="text-2xl">{doctor.doctorName}</CardTitle>
+              <CardTitle className="text-2xl">{fullDoctor?.doctorName || "Unnamed Doctor"}</CardTitle>
               <div className="space-x-2">
-                <Badge variant="secondary">{doctor.specialization}</Badge>
-                <Badge variant="outline">{doctor.hospital}</Badge>
+                <Badge variant="secondary">{fullDoctor?.specialization || "Specialization N/A"}</Badge>
+                <Badge variant="outline">{fullDoctor?.hospital || "Hospital N/A"}</Badge>
               </div>
-              <p className="text-sm text-muted-foreground">{doctor.contact}</p>
+              <p className="text-sm text-muted-foreground">{fullDoctor?.contact || "No Contact Info"}</p>
             </div>
           </div>
         </CardHeader>
       </Card>
 
+      {/* Tabs Section */}
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -66,6 +90,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
           <TabsTrigger value="payments">Commission Payments</TabsTrigger>
         </TabsList>
 
+        {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-4">
           <div className="flex justify-end mb-4">
             <Select value={timeFrame} onValueChange={(value: any) => setTimeFrame(value)}>
@@ -82,58 +107,29 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Referrals</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{doctor.totalReferrals}</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Commission Rate</CardTitle>
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{doctor.commission}%</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Commission</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">PKR {doctor.totalCommissionEarned}</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Paid</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">PKR {doctor.totalCommissionPaid}</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Pending Amount</CardTitle>
-                <Clock className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-red-500">PKR {pendingAmount}</div>
-              </CardContent>
-            </Card>
+            {[
+              { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Commission Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Commission", value: `PKR ${totalCommissionEarned}`, icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Paid", value: `PKR ${totalCommissionPaid}`, icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Pending Amount", value: `PKR ${pendingAmount}`, icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
+            ].map((metric, idx) => (
+              <Card key={idx}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">{metric.title}</CardTitle>
+                  {metric.icon}
+                </CardHeader>
+                <CardContent>
+                  <div className={`text-2xl font-bold ${metric.textColor || ""}`}>
+                    {metric.value}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </TabsContent>
 
+        {/* Referral History Tab */}
         <TabsContent value="history">
           <Card>
             <CardHeader>
@@ -144,54 +140,56 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Patient Name</TableHead>
-                    <TableHead>Invoice ID</TableHead>
+                    <TableHead>Test Name</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Commission Earned</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {doctor.patients.map((patient, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{patient.name}</TableCell>
-                      <TableCell>{patient.invoiceId}</TableCell>
-                      <TableCell>{patient.date}</TableCell>
-                      <TableCell>PKR {patient.commissionEarned}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
+                          {fullDoctor?.patients?.length > 0 ? (
+                            fullDoctor.patients.map((entry, idx) => (
+                              <TableRow key={idx}>
+                                <TableCell>
+                                  {typeof entry.patient === 'object'
+                                    ? entry.patient?.fullName
+                                    : entry.patient || 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                  {typeof entry.test === 'object'
+                                    ? entry.test?.testName || entry.test?.name
+                                    : entry.test || 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                  {entry.visitDate ? new Date(entry.visitDate).toLocaleDateString() : 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                  PKR {entry.commissionEarned ?? 0}
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                No referral history found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
               </Table>
             </CardContent>
           </Card>
         </TabsContent>
 
+        {/* Commission Payments Tab */}
         <TabsContent value="payments">
           <Card>
             <CardHeader>
               <CardTitle>Commission Payments</CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Payment ID</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Amount Paid</TableHead>
-                    <TableHead>Payment Method</TableHead>
-                    <TableHead>Notes</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {doctor.payments?.map((payment, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{payment.paymentId}</TableCell>
-                      <TableCell>{payment.date}</TableCell>
-                      <TableCell>PKR {payment.amount}</TableCell>
-                      <TableCell>{payment.paymentMethod}</TableCell>
-                      <TableCell>{payment.notes || '-'}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="text-center text-muted-foreground py-6">
+                Commission Payments feature will be coming soon.
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

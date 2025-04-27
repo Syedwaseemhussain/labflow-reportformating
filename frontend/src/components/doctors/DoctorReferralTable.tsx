@@ -3,14 +3,24 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Edit, Eye, Percent, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DoctorProfileView } from "./DoctorProfileView";
+import { DoctorReferral } from "@/types/doctor"; // make sure this is correctly imported
 
-export function DoctorReferralTable({ referrals, onUpdateReferrals }) {
-  const [selectedDoctor, setSelectedDoctor] = useState(null);
 
-  const calculateTotalCommission = (commission, totalReferrals) => {
-    return (commission * totalReferrals * 100).toFixed(2);
+
+interface DoctorReferralTableProps {
+  referrals: DoctorReferral[];
+  onDelete?: (id: string) => void;
+  onEdit?: (referral: DoctorReferral) => void;
+}
+
+export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTableProps) {
+  const [selectedDoctor, setSelectedDoctor] = useState<DoctorReferral | null>(null);
+
+  const calculateTotalCommission = (commission: number, totalReferrals: number) => {
+    //return (commission * totalReferrals * 100).toFixed(2); // You can replace this with actual logic later
+    return (commission * totalReferrals).toFixed(2);
   };
 
   return (
@@ -30,8 +40,8 @@ export function DoctorReferralTable({ referrals, onUpdateReferrals }) {
         </TableHeader>
         <TableBody>
           {referrals.map((doctor) => (
-            <TableRow key={doctor.id}>
-              <TableCell>{doctor.id}</TableCell>
+            <TableRow key={doctor._id || doctor.id}>
+              <TableCell>{doctor.doctorId}</TableCell>
               <TableCell>{doctor.doctorName}</TableCell>
               <TableCell>{doctor.specialization}</TableCell>
               <TableCell>{doctor.hospital}</TableCell>
@@ -53,7 +63,7 @@ export function DoctorReferralTable({ referrals, onUpdateReferrals }) {
                   <Button size="sm" variant="outline" onClick={() => setSelectedDoctor(doctor)}>
                     <Eye className="h-4 w-4 mr-1" /> View
                   </Button>
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" onClick={() => onEdit?.(doctor)}>
                     <Edit className="h-4 w-4 mr-1" /> Edit
                   </Button>
                 </div>
@@ -64,7 +74,12 @@ export function DoctorReferralTable({ referrals, onUpdateReferrals }) {
       </Table>
 
       <Dialog open={!!selectedDoctor} onOpenChange={() => setSelectedDoctor(null)}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogTitle>Doctor Profile</DialogTitle>
+          <DialogDescription>
+            View detailed referral history and commission details of the selected doctor.
+          </DialogDescription>
+
           {selectedDoctor && <DoctorProfileView doctor={selectedDoctor} />}
         </DialogContent>
       </Dialog>

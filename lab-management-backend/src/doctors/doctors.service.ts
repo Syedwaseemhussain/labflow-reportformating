@@ -1,0 +1,158 @@
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Doctor, DoctorDocument } from './schemas/doctor.schema';
+import { CreateDoctorDto } from './dto/create-doctor.dto';
+import { PatientTest, PatientTestDocument } from '@/patient-test/schemas/patient-test.schema';
+
+
+@Injectable()
+export class DoctorsService {
+  constructor(
+    @InjectModel(Doctor.name)
+    private readonly doctorModel: Model<DoctorDocument>,
+
+     @InjectModel(PatientTest.name)  // 👈 ADD THIS
+      private readonly patientTestModel: Model<PatientTestDocument>,
+
+  ) {}
+
+  private normalizeName(name: string): string {
+    return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  async create(createDoctorDto: CreateDoctorDto, user: any): Promise<Doctor> {
+    createDoctorDto.normalizedFullName = this.normalizeName(createDoctorDto.doctorName);
+
+    const { mobile_number } = createDoctorDto;
+    const { labId, labShortCode } = user;
+
+    // Check duplicate doctor
+    const doctorExists = await this.doctorModel.findOne({
+      labId,
+      mobile_number,
+      normalizedFullName: createDoctorDto.normalizedFullName,
+    });
+
+    if (doctorExists) {
+      throw new BadRequestException(
+        'A doctor with the same name and contact already exists.'
+      );
+    }
+
+    // Generate doctorId like GDC-DR-003
+    const count = await this.doctorModel.countDocuments({ labId });
+    const padded = (count + 1).toString().padStart(3, '0');
+    const doctorId = `${labShortCode}-DR-${padded}`;
+
+    return this.doctorModel.create({
+      ...createDoctorDto,
+      doctorId,
+      labId,
+      commission: createDoctorDto.commission || 0,
+      totalReferrals: 0,
+      totalCommissionEarned: 0,
+      totalCommissionPaid: 0,
+    });
+  }
+
+
+  async findAll(labId: string) {
+    const doctors = await this.doctorModel.find({ labId }).lean();
+
+    const doctorIds = doctors.map(doc => doc._id.toString());
+
+    const referralCounts = await this.patientTestModel.aggregate([
+      {
+        $match: {
+          referredDoctorId: { $in: doctorIds },
+        },
+      },
+      {
+        $group: {
+          _id: "$referredDoctorId",
+          totalReferrals: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const referralMap = referralCounts.reduce((acc, curr) => {
+      acc[curr._id] = curr.totalReferrals;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return doctors.map(doc => ({
+      ...doc,
+      totalReferrals: referralMap[doc._id.toString()] || 0,
+    }));
+  }
+
+
+
+  async findOne(id: string) {
+    //const doctor = await this.doctorModel.findOne({ doctorId: id }).exec() ;
+      const doctor = await this.doctorModel.findOne({ doctorId: id }).lean();
+
+
+    if (!doctor) return null;
+
+    const referredTests = await this.patientTestModel.find({ referredDoctorId: doctor._id.toString() })
+      .populate('patient', 'fullName')
+      .populate('test', 'name price')
+      .exec();
+
+    const patients = referredTests.map((ref) => ({
+      patient: {
+        _id: ref.patient?._id,
+        fullName: (ref.patient as any)?.fullName || "N/A",
+      },
+      test: {
+        _id: ref.test?._id,
+        testName: (ref.test as any)?.testName || (ref.test as any)?.name || "N/A",
+      },
+      visitDate: ref.visitDate,
+      price: ref.price,
+      commissionEarned: (ref.price * (doctor.commission || 0)) / 100,
+    }));
+
+    const totalReferrals = patients.length;
+    const totalCommissionEarned = patients.reduce((sum, p) => sum + p.commissionEarned, 0);
+
+    return {
+      ...doctor,
+      totalReferrals,
+      totalCommissionEarned,
+      totalCommissionPaid: doctor.totalCommissionPaid ?? 0,
+      patients,
+    };
+  }
+
+
+
+
+
+
+
+
+  async deleteById(id: string): Promise<{ message: string }> {
+    const result = await this.doctorModel.findByIdAndDelete(id);
+    if (!result) throw new NotFoundException('Doctor not found');
+    return { message: 'Doctor deleted successfully' };
+  }
+
+  async update(id: string, updateDoctorDto: Partial<CreateDoctorDto>): Promise<Doctor> {
+    if (updateDoctorDto.doctorName) {
+      updateDoctorDto.normalizedFullName = this.normalizeName(updateDoctorDto.doctorName);
+    }
+
+    const updated = await this.doctorModel.findByIdAndUpdate(id, updateDoctorDto, {
+      new: true,
+    });
+
+    if (!updated) throw new NotFoundException('Doctor not found');
+
+    return updated;
+  }
+
+
+}

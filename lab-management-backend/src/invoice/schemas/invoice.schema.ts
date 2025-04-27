@@ -20,6 +20,10 @@ export class Invoice {
   @Prop({ required: true })
   totalAmount: number;
 
+  @Prop({ type: Number, default: 0 })
+
+  paidAmount: number;
+
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   createdBy: Types.ObjectId;
 

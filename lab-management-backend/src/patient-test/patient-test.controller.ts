@@ -22,4 +22,8 @@ export class PatientTestController {
   async getByLab(@Query('labId') labId: string) {
     return this.testService.getTestsByLab(labId);
   }
+
+
+
+
 }

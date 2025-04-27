@@ -2,7 +2,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { MarkAsPaidDialog } from "@/components/finance/MarkAsPaidDialog";
+import MarkAsPaidDialog from "@/components/finance/MarkAsPaidDialog";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 const formatCurrency = (amount: number | undefined | null) =>
   `$${(amount ?? 0).toFixed(2)}`;
@@ -20,6 +22,8 @@ export const TransactionTable = ({
   tab?: string;
   onSuccess?: () => void;
 }) => {
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+
   return (
     <Card>
       <CardHeader>
@@ -75,12 +79,29 @@ export const TransactionTable = ({
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       <span className={isPaid ? "text-green-600" : "text-red-600"}>
-                        {isPaid ? "+" : "-"} {formatCurrency(inv.totalAmount || inv.amount)}
+                        {isPaid
+                          ? `+ ${formatCurrency(inv.totalAmount)}`
+                          : `- ${formatCurrency(
+                              Math.max((inv.totalAmount || 0) - (inv.paidAmount || 0), 0)
+                            )}`}
+
                       </span>
                     </TableCell>
                     {tab === "unpaid-income" && (
                       <TableCell>
-                        <MarkAsPaidDialog invoiceId={inv._id} onSuccess={onSuccess} />
+                        <MarkAsPaidDialog
+                          invoiceId={inv._id}
+                          open={selectedInvoiceId === inv._id} // ✅ Dialog opens for the selected invoice
+                          onClose={() => setSelectedInvoiceId(null)} // ✅ Closes when manually dismissed
+                          onSuccess={() => {
+                             onSuccess?.();                      // ✅ Refetch latest invoice data
+                            setSelectedInvoiceId(null);     // ✅ Close the dialog on payment success
+                          }}
+                        />
+
+                        <Button variant="outline" size="sm" onClick={() => setSelectedInvoiceId(inv._id)}>
+                          Mark as Paid
+                        </Button>
                       </TableCell>
                     )}
                   </TableRow>

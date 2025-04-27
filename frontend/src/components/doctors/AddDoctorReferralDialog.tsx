@@ -1,118 +1,154 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { DoctorReferral } from "@/types/doctor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import { toast } from "@/components/ui/use-toast"; // ✅ Import toast if not imported
 
-export function AddDoctorReferralDialog({ isOpen, onClose, onAddReferral }) {
-  const [doctorName, setDoctorName] = useState("");
-  const [specialization, setSpecialization] = useState("");
-  const [contact, setContact] = useState("");
-  const [hospital, setHospital] = useState("");
-  const [commission, setCommission] = useState("");
+interface AddDoctorReferralDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onAddReferral: (data: DoctorReferral) => void;
+  initialData?: DoctorReferral | null;
+}
 
-  const handleSubmit = () => {
-    const newReferral = {
-      doctorName,
+// ✅ Specialization Options
+const specializationOptions = ["Cardiologist", "Neurologist", "Endocrinologist"];
+
+export function AddDoctorReferralDialog({
+  isOpen,
+  onClose,
+  onAddReferral,
+  initialData,
+}: AddDoctorReferralDialogProps) {
+  const { register, handleSubmit, reset, setValue } = useForm<DoctorReferral>();
+  const [contact, setContact] = useState<string>("");
+
+  // ✅ specialization ka controlled state
+  const [specialization, setSpecialization] = useState<string>("");
+
+  useEffect(() => {
+    if (initialData) {
+      reset(initialData);
+      setSpecialization(initialData.specialization || "");
+    } else {
+      reset();
+      setSpecialization("");
+    }
+  }, [initialData, reset]);
+
+  const onSubmit = (data: DoctorReferral) => {
+    // ✅ Commission Validation
+    if (isNaN(Number(data.commission))) {
+      toast({
+        variant: "destructive",
+        title: "Invalid Commission",
+        description: "Commission must be a valid number.",
+      });
+      return;
+    }
+
+    // ✅ Contact Number Validation
+    const contactPattern = /^03\d{2}-\d{7}$/;
+    if (!contactPattern.test(data.contact)) {
+      toast({
+        variant: "destructive",
+        title: "Invalid Contact Number",
+        description: "Contact must follow format: 03XX-XXXXXXX.",
+      });
+      return;
+    }
+
+    // ✅ Manually specialization inject into form data
+    const finalData = {
+      ...data,
       specialization,
-      contact,
-      hospital,
-      commission: parseFloat(commission),
-      totalReferrals: 0,
     };
-    onAddReferral(newReferral);
-    // Reset form
-    setDoctorName("");
+
+    // ✅ Pass to parent
+    onAddReferral(finalData);
+    reset();
     setSpecialization("");
-    setContact("");
-    setHospital("");
-    setCommission("");
+    onClose();
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add New Doctor Referral</DialogTitle>
+          <DialogTitle>{initialData ? "Edit Doctor Referral" : "Add New Doctor Referral"}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="doctorName" className="text-right">
-              Doctor Name
-            </Label>
-            <Input
-              id="doctorName"
-              value={doctorName}
-              onChange={(e) => setDoctorName(e.target.value)}
-              className="col-span-3"
-            />
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <Label>Doctor Name</Label>
+            <Input {...register("doctorName", { required: true })} />
           </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="specialization" className="text-right">
-              Specialization
-            </Label>
-            <Select value={specialization} onValueChange={setSpecialization}>
-              <SelectTrigger className="col-span-3">
+
+          <div>
+            <Label>Specialization</Label>
+
+            {/* Dropdown */}
+            <Select onValueChange={(value) => setSpecialization(value)}>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select specialization" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Cardiologist">Cardiologist</SelectItem>
-                <SelectItem value="Endocrinologist">Endocrinologist</SelectItem>
-                <SelectItem value="Neurologist">Neurologist</SelectItem>
-                <SelectItem value="Oncologist">Oncologist</SelectItem>
+                {specializationOptions.map((option, idx) => (
+                  <SelectItem key={idx} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="contact" className="text-right">
-              Contact Number
-            </Label>
+
+            {/* OR Manual typing */}
             <Input
-              id="contact"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              className="col-span-3"
+              placeholder="Or enter specialization manually"
+              className="w-full mt-2"
+              value={specialization}
+              onChange={(e) => setSpecialization(e.target.value)}
             />
           </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="hospital" className="text-right">
-              Hospital/Clinic
-            </Label>
+
+          <div>
+            <Label>Contact Number</Label>
             <Input
-              id="hospital"
-              value={hospital}
-              onChange={(e) => setHospital(e.target.value)}
-              className="col-span-3"
-            />
+                placeholder="03XX-XXXXXXX"
+                value={contact}
+                onChange={(e) => {
+                  let value = e.target.value.replace(/\D/g, ""); // Remove non-numeric characters
+                  if (value.length > 4) {
+                    value = value.slice(0, 4) + '-' + value.slice(4);
+                  }
+                  setContact(value);
+                  setValue("contact", value); // Update form value
+                }}
+              />
           </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="commission" className="text-right">
-              Commission %
-            </Label>
-            <Input
-              id="commission"
-              type="number"
-              value={commission}
-              onChange={(e) => setCommission(e.target.value)}
-              className="col-span-3"
-            />
+
+          <div>
+            <Label>Hospital/Clinic</Label>
+            <Input {...register("hospital")} />
           </div>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={!doctorName || !specialization || !commission}>
-            Add Doctor
-          </Button>
-        </div>
+
+          <div>
+            <Label>Commission %</Label>
+            <Input type="number" {...register("commission", { required: true })} />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button variant="outline" type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">
+              {initialData ? "Update Doctor" : "Add Doctor"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

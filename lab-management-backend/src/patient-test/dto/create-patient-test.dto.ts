@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, IsEnum, IsNumber, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsEnum, IsNumber, IsBoolean, IsMongoId } from 'class-validator';
 
 export class CreatePatientTestDto {
   @IsNotEmpty()
@@ -11,7 +11,10 @@ export class CreatePatientTestDto {
 
   @IsNotEmpty()
   @IsString()
-  test: string;
+  testId: string;
+
+  @IsNotEmpty()
+  testName: string; // ✅ Save incoming testName here
 
   @IsOptional()
   @IsNumber()
@@ -25,6 +28,9 @@ export class CreatePatientTestDto {
   @IsOptional()
   visitDate?: string; // ✅ optional so it defaults to today
 
+  @IsOptional()
+  @IsMongoId()
+  referredDoctorId?: string; // ✅ NEW FIELD
 
   @IsOptional()
   @IsEnum(['pending', 'completed', 'cancelled'])

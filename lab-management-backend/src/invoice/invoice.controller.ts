@@ -6,6 +6,7 @@ import {
   UseGuards,
   BadRequestException,
   Patch,
+  Param,
 } from '@nestjs/common';
 import { InvoiceService } from './invoice.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -31,6 +32,7 @@ export class InvoiceController {
       paymentStatus: body.paymentStatus || 'Unpaid', // default if not provided
       paymentMethod: body.paymentMethod || null,
       bankName: body.bankName || null,
+      paidAmount: body.paidAmount || null,
       user: {
         _id: user._id,
         labId: user.labId,
@@ -54,15 +56,35 @@ export class InvoiceController {
 
   @Patch('mark-paid')
   @UseGuards(JwtAuthGuard)
-  async markAsPaid(@Req() req, @Body() body: { invoiceId: string; paymentMethod: string; bankName?: string }) {
+  async markAsPaid(
+    @Req() req,
+    @Body() body: { invoiceId: string; paidAmount: number; paymentMethod: string; bankName?: string }
+  ) {
+    if (!body.invoiceId || !body.paidAmount || !body.paymentMethod) {
+      throw new BadRequestException("Invoice ID, paid amount, and payment method are required.");
+    }
+
     return this.invoiceService.markAsPaid(body.invoiceId, {
+      paidAmount: body.paidAmount,
       paymentMethod: body.paymentMethod,
       bankName: body.bankName,
     });
   }
 
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  async getInvoiceById(
+    @Param('id') id: string,
+    @Req() req
+  ) {
+    const user = req.user; // JWT user context
+    return this.invoiceService.getInvoiceById(id, user.labId);
+  }
+
+ }
 
 
 
 
-}
+
+

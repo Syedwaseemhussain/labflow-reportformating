@@ -1,5 +1,10 @@
 import React, { useRef } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -13,7 +18,6 @@ import { QRCodeCanvas } from "qrcode.react";
 import Barcode from "react-barcode";
 import { Download, Printer, Share2 } from "lucide-react";
 import { pdf, Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
-import { useEffect } from "react";
 
 interface InvoiceDialogProps {
   open: boolean;
@@ -29,17 +33,58 @@ const styles = StyleSheet.create({
   page: { padding: 24, fontSize: 12, fontFamily: "Helvetica" },
   section: { marginBottom: 10 },
   header: { fontSize: 16, marginBottom: 8, fontWeight: 700 },
-  row: { display: "flex", flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
-  tableHeader: { flexDirection: "row", borderBottom: 1, paddingBottom: 4, marginBottom: 4 },
-  tableRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 2 },
+  row: {
+    display: "flex",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  tableHeader: {
+    flexDirection: "row",
+    borderBottom: 1,
+    paddingBottom: 4,
+    marginBottom: 4,
+  },
+  tableRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
   bold: { fontWeight: 700 },
+  watermark: {
+    position: "absolute",
+    top: "45%",
+    left: "15%",
+    fontSize: 48,
+    color: "red",
+    opacity: 0.15,
+    transform: "rotate(-20deg)",
+  },
 });
 
-const InvoicePDF = ({ patient, tests, discount, totalAmount }: InvoiceDialogProps) => {
+const InvoicePDF = ({
+  patient,
+  tests,
+  discount,
+  totalAmount,
+  invoice,
+}: InvoiceDialogProps) => {
   const total = tests.reduce((sum, t) => sum + (t.price || 0), 0);
+  const paid = invoice?.paidAmount || 0;
+  const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
+
   return (
     <Document>
       <Page size="A4" style={styles.page}>
+        {/* ✅ Watermark */}
+        {invoice?.paymentStatus !== "Paid" && (
+          <Text style={styles.watermark}>
+            {invoice?.paymentStatus === "Partially Paid"
+              ? "PARTIALLY PAID"
+              : "UNPAID"}
+          </Text>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.header}>Client Details</Text>
           <View style={{ display: "flex", flexDirection: "row", flexWrap: "wrap" }}>
@@ -90,6 +135,18 @@ const InvoicePDF = ({ patient, tests, discount, totalAmount }: InvoiceDialogProp
             <Text style={styles.bold}>Amount Payable:</Text>
             <Text style={styles.bold}>Rs. {totalAmount}</Text>
           </View>
+          {invoice?.paymentStatus === "Partially Paid" && (
+            <>
+              <View style={styles.row}>
+                <Text>Paid Amount:</Text>
+                <Text>Rs. {paid}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text>Due Amount:</Text>
+                <Text>Rs. {due}</Text>
+              </View>
+            </>
+          )}
         </View>
       </Page>
     </Document>
@@ -105,91 +162,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   totalAmount,
   invoice = null,
 }) => {
-  const printRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (invoice) {
-      const triggerAutoExport = async () => {
-        const blob = await pdf(
-          <InvoicePDF
-            patient={patient}
-            tests={tests}
-            discount={discount}
-            totalAmount={totalAmount}
-            open={false}
-            onClose={() => {}}
-          />
-        ).toBlob();
-
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `Invoice_${invoice.invoiceNumber}.pdf`;
-        link.click();
-      };
-
-      triggerAutoExport();
-    }
-  }, [invoice]);
-
-  const handlePrint = async () => {
-    const blob = await pdf(
-      <InvoicePDF
-        patient={patient}
-        tests={tests}
-        discount={discount}
-        totalAmount={totalAmount}
-        open={false}
-        onClose={() => {}}
-      />
-    ).toBlob();
-    const url = URL.createObjectURL(blob);
-    const iframe = document.createElement("iframe");
-    iframe.style.display = "none";
-    iframe.src = url;
-    document.body.appendChild(iframe);
-    iframe.contentWindow?.print();
-  };
-
-  const handleDownload = async () => {
-    const blob = await pdf(
-      <InvoicePDF
-        patient={patient}
-        tests={tests}
-        discount={discount}
-        totalAmount={totalAmount}
-        open={false}
-        onClose={() => {}}
-      />
-    ).toBlob();
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `Invoice_${patient.patientId}.pdf`;
-    link.click();
-  };
-
-  const handleShare = async () => {
-    const blob = await pdf(
-      <InvoicePDF
-        patient={patient}
-        tests={tests}
-        discount={discount}
-        totalAmount={totalAmount}
-        open={false}
-        onClose={() => {}}
-      />
-    ).toBlob();
-    const file = new File([blob], `Invoice_${patient.patientId}.pdf`, { type: "application/pdf" });
-
-    if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) {
-      await (navigator as any).share({
-        files: [file],
-        title: "Lab Invoice",
-        text: `Invoice for ${patient.fullName}`,
-      });
-    } else {
-      alert("Sharing not supported on this device/browser.");
-    }
-  };
+  const paid = invoice?.paidAmount || 0;
+  const due = Math.max(totalAmount - paid, 0);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -217,11 +191,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tests.map((test, index) => (
-              <TableRow key={index}>
-                <TableCell>{index + 1}</TableCell>
+            {tests.map((test, i) => (
+              <TableRow key={i}>
+                <TableCell>{i + 1}</TableCell>
                 <TableCell>{test.name}</TableCell>
-                <TableCell className="text-right">{test.price || 0}</TableCell>
+                <TableCell className="text-right">{test.price}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -240,27 +214,127 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <span>Amount Payable:</span>
             <span>Rs. {totalAmount}</span>
           </div>
+          {invoice?.paymentStatus === "Partially Paid" && (
+            <>
+              <div className="flex justify-between">
+                <span>Paid Amount:</span>
+                <span>Rs. {paid}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Due Amount:</span>
+                <span>Rs. {due}</span>
+              </div>
+            </>
+          )}
         </div>
+
+        {/* ✅ Watermark in dialog */}
+        {invoice?.paymentStatus !== "Paid" && (
+          <div className="w-full text-center py-4 relative">
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-[-15deg] opacity-20 text-[36px] font-extrabold tracking-widest text-red-600 select-none pointer-events-none">
+              {invoice?.paymentStatus === "Partially Paid"
+                ? "PARTIALLY PAID"
+                : "UNPAID"}
+            </div>
+          </div>
+        )}
 
         <div className="flex justify-between pt-4">
           <div>
             <p className="font-medium">QR Code</p>
-            <QRCodeCanvas value={`ID:${patient.patientId}, Total:${totalAmount}`} size={80} />
+            <QRCodeCanvas
+              value={`ID:${patient.patientId}, Total:${totalAmount}`}
+              size={80}
+            />
           </div>
           <div>
             <p className="font-medium">Barcode</p>
-            <Barcode value={patient.patientId} height={50} width={1.5} displayValue={false} />
+            <Barcode
+              value={patient.patientId}
+              height={50}
+              width={1.5}
+              displayValue={false}
+            />
           </div>
         </div>
 
         <div className="flex justify-end gap-3 pt-6">
-          <Button variant="ghost" onClick={handlePrint}>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const blob = await pdf(
+                <InvoicePDF
+                  patient={patient}
+                  tests={tests}
+                  discount={discount}
+                  totalAmount={totalAmount}
+                  invoice={invoice}
+                  open={false}
+                  onClose={() => {}}
+                />
+              ).toBlob();
+              const url = URL.createObjectURL(blob);
+              const iframe = document.createElement("iframe");
+              iframe.style.display = "none";
+              iframe.src = url;
+              document.body.appendChild(iframe);
+              iframe.contentWindow?.print();
+            }}
+          >
             <Printer className="w-4 h-4 mr-2" /> Print
           </Button>
-          <Button variant="ghost" onClick={handleDownload}>
+
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const blob = await pdf(
+                <InvoicePDF
+                  patient={patient}
+                  tests={tests}
+                  discount={discount}
+                  totalAmount={totalAmount}
+                  invoice={invoice}
+                  open={false}
+                  onClose={() => {}}
+                />
+              ).toBlob();
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(blob);
+              link.download = `Invoice_${patient.patientId}.pdf`;
+              link.click();
+            }}
+          >
             <Download className="w-4 h-4 mr-2" /> Download
           </Button>
-          <Button variant="ghost" onClick={handleShare}>
+
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              const blob = await pdf(
+                <InvoicePDF
+                  patient={patient}
+                  tests={tests}
+                  discount={discount}
+                  totalAmount={totalAmount}
+                  invoice={invoice}
+                  open={false}
+                  onClose={() => {}}
+                />
+              ).toBlob();
+              const file = new File([blob], `Invoice_${patient.patientId}.pdf`, {
+                type: "application/pdf",
+              });
+              if ((navigator as any).canShare?.({ files: [file] })) {
+                await (navigator as any).share({
+                  files: [file],
+                  title: "Lab Invoice",
+                  text: `Invoice for ${patient.fullName}`,
+                });
+              } else {
+                alert("Sharing not supported.");
+              }
+            }}
+          >
             <Share2 className="w-4 h-4 mr-2" /> Share
           </Button>
         </div>

@@ -1,0 +1,58 @@
+import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards, } from '@nestjs/common';import { DoctorsService } from './doctors.service';
+import { CreateDoctorDto } from './dto/create-doctor.dto';
+import { Doctor } from './schemas/doctor.schema';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
+
+
+
+@Controller('doctors')
+export class DoctorsController {
+  constructor(private readonly doctorsService: DoctorsService) {}
+
+  @Post()
+  @UseGuards(JwtAuthGuard)
+  async createDoctor(@Body() dto: CreateDoctorDto, @Req() req) {
+    return this.doctorsService.create(dto, req.user);
+  }
+
+
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  findAll(@Req() req) {
+    const labId = req.user.labId; // ✅ Properly extract labId
+    return this.doctorsService.findAll(labId); // ✅ Now pass it cleanly
+  }
+
+
+
+  @UseGuards(JwtAuthGuard)
+  @Get('by-id/:doctorId')  // ✅ Correct route
+    async findOne(@Param('doctorId') doctorId: string) {
+      const doctor = await this.doctorsService.findOne(doctorId);
+      if (!doctor) {
+        throw new NotFoundException('Doctor not found');
+      }
+      return doctor;
+    }
+
+
+
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+    delete(@Param('id') id: string) {
+      return this.doctorsService.deleteById(id);
+    }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+    update(
+      @Param('id') id: string,
+      @Body() updateDoctorDto: Partial<CreateDoctorDto>
+    ): Promise<Doctor> {
+      return this.doctorsService.update(id, updateDoctorDto);
+    }
+
+}

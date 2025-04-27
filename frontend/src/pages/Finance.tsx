@@ -25,6 +25,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { TransactionTable } from "@/components/finance/TransactionTable";
 import { ExpenseTable } from "@/components/finance/ExpenseTable";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import {MarkAsPaidDialog} from "@/components/finance/MarkAsPaidDialog"; // ✅ no curly braces
+import PaymentMethodsView  from "@/components/finance/PaymentMethodsView";
+import { BankCardManagement } from "@/components/finance/BankCardManagement";
+import {usePaymentMethods} from "@/hooks/usePaymentMethods";
+import {useBankCards} from "@/hooks/useBankCards"
 
 const formatDateForAPI = (date: string | Date) => {
   const parsed = new Date(date);
@@ -33,6 +38,10 @@ const formatDateForAPI = (date: string | Date) => {
 const formatCurrency = (amount: number | undefined | null) => `$${(amount ?? 0).toFixed(2)}`;
 
 export default function Finance() {
+
+  const { methods, loading: methodsLoading, toggleMethod, addMethod } = usePaymentMethods();
+  const { cards, loading: cardsLoading, toggleCard, addCard } = useBankCards();
+
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -161,6 +170,8 @@ export default function Finance() {
           <TabsTrigger value="income">Income</TabsTrigger>
           <TabsTrigger value="expense">Expenses</TabsTrigger>
           <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
+          <TabsTrigger value="payment-methods">Payment Methods</TabsTrigger>
+          <TabsTrigger value="bank-card-management">Bank Card Management</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all">
@@ -190,6 +201,18 @@ export default function Finance() {
           </div>
           <ExpenseTable title="Expense Transactions" data={expenses} />
         </TabsContent>
+        <TabsContent value="doctor-share">
+                 {/* <DoctorShareView />*/}
+        </TabsContent>
+
+        <TabsContent value="payment-methods">
+                  <PaymentMethodsView />
+        </TabsContent>
+
+        <TabsContent value="bank-card-management">
+                  <BankCardManagement />
+        </TabsContent>
+
       </Tabs>
     </div>
   );

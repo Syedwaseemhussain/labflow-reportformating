@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types,  } from 'mongoose';
 import mongoose from 'mongoose';
+import { Doctor } from '@/doctors/schemas/doctor.schema';
 
 @Schema({ timestamps: true })
 export class PatientTest {
@@ -12,6 +13,9 @@ export class PatientTest {
 
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Test', required: true })
   test: Types.ObjectId; // Reference to the Test (from Test collection)
+
+ @Prop({ required: true })
+   testName: string;
 
   @Prop()
   price: number; // Optional override (can be fetched from Test schema if not provided)
@@ -25,6 +29,9 @@ export class PatientTest {
 
   @Prop({ default: 'pending' }) // pending | completed | cancelled
   status: string;
+
+  @Prop({ type: Types.ObjectId, ref: Doctor.name, required: false })
+    referredDoctorId?: Types.ObjectId; // ✅ NEW FIELD
 }
 
 

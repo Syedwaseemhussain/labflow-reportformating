@@ -80,12 +80,12 @@ const navItems: NavItem[] = [
       roles: ["manager", "owner", "receptionist"],
   },
 
-  {
+ /* {
         title: "Banks Management",
         href: "/banks-card-discount",
         icon: Banks,
         roles: ["manager", "owner", "receptionist"],
-    },
+    },*/
 
   {
       title: "User Management",
@@ -100,7 +100,7 @@ const navItems: NavItem[] = [
       icon: Settings,
       roles: ["manager", "owner"],
     },
-
+    /*
   {
     title: "Appointments",
     href: "/appointments",
@@ -133,7 +133,7 @@ const navItems: NavItem[] = [
     href: "/inventory",
     icon: Package,
     roles: ["manager", "owner", "technician"],
-  },
+  }, */
 
 ];
 
