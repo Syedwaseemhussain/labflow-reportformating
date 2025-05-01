@@ -11,7 +11,7 @@ export class PatientTest {
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true })
   patient: Types.ObjectId; // Reference to Patient
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Test', required: true })
+  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'LabTest', required: true })
   test: Types.ObjectId; // Reference to the Test (from Test collection)
 
  @Prop({ required: true })

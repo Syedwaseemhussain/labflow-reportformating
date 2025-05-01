@@ -1,0 +1,652 @@
+
+  [
+    {
+      "testName": "Hemoglobin A1c (HbA1c)",
+      "domain": "Pathology",
+      "testCategory": "Diabetology",
+      "parameters": [
+        {
+          "name": "HbA1c",
+          "unit": "%",
+          "normalRange": "4.0-5.6 (Normal), 5.7-6.4 (Prediabetes), ≥6.5 (Diabetes)"
+        }
+      ]
+    },
+    {
+      "testName": "Vitamin D (25-Hydroxy)",
+      "domain": "Pathology",
+      "testCategory": "Nutrition",
+      "parameters": [
+        {
+          "name": "Vitamin D",
+          "unit": "ng/mL",
+          "normalRange": "<20 (Deficient), 21-29 (Insufficient), 30-100 (Sufficient)"
+        }
+      ]
+    },
+    {
+      "testName": "Iron Studies Panel",
+      "domain": "Pathology",
+      "testCategory": "Hematology",
+      "parameters": [
+        {
+          "name": "Serum Iron",
+          "unit": "μg/dL",
+          "normalRange": "Male: 65-175, Female: 50-170"
+        },
+        {
+          "name": "Total Iron Binding Capacity (TIBC)",
+          "unit": "μg/dL",
+          "normalRange": "240-450"
+        },
+        {
+          "name": "Ferritin",
+          "unit": "ng/mL",
+          "normalRange": "Male: 20-500, Female: 20-200"
+        }
+      ]
+    },
+    {
+      "testName": "Coagulation Profile",
+      "domain": "Pathology",
+      "testCategory": "Hematology",
+      "parameters": [
+        {
+          "name": "Prothrombin Time (PT)",
+          "unit": "seconds",
+          "normalRange": "11-13.5"
+        },
+        {
+          "name": "Partial Thromboplastin Time (PTT)",
+          "unit": "seconds",
+          "normalRange": "25-35"
+        },
+        {
+          "name": "International Normalized Ratio (INR)",
+          "unit": "ratio",
+          "normalRange": "0.8-1.2 (Normal), 2.0-3.0 (Therapeutic)"
+        }
+      ]
+    },
+    {
+      "testName": "Cardiac Markers",
+      "domain": "Pathology",
+      "testCategory": "Cardiology",
+      "parameters": [
+        {
+          "name": "Troponin I",
+          "unit": "ng/mL",
+          "normalRange": "<0.04 (Normal), >0.5 (Critical)"
+        },
+        {
+          "name": "BNP",
+          "unit": "pg/mL",
+          "normalRange": "<100 (Normal), >400 (HF Indicator)"
+        }
+      ]
+    },
+    {
+      "testName": "Inflammatory Markers",
+      "domain": "Pathology",
+      "testCategory": "Immunology",
+      "parameters": [
+        {
+          "name": "CRP",
+          "unit": "mg/L",
+          "normalRange": "<5.0"
+        },
+        {
+          "name": "Erythrocyte Sedimentation Rate (ESR)",
+          "unit": "mm/hr",
+          "normalRange": "Male: 0-15, Female: 0-20"
+        }
+      ]
+    },
+    {
+      "testName": "Toxicology Screen",
+      "domain": "Pathology",
+      "testCategory": "Toxicology",
+      "parameters": [
+        {
+          "name": "Methamphetamine",
+          "unit": "ng/mL",
+          "normalRange": "<500 (Negative)"
+        },
+        {
+          "name": "Benzodiazepines",
+          "unit": "ng/mL",
+          "normalRange": "100-1000 (Therapeutic)"
+        }
+      ]
+    },
+    {
+      "testName": "Endocrine Panel",
+      "domain": "Pathology",
+      "testCategory": "Endocrinology",
+      "parameters": [
+        {
+          "name": "DHEA-S",
+          "unit": "μg/dL",
+          "normalRange": "Male: 80-560, Female: 35-430"
+        },
+        {
+          "name": "Androstenedione",
+          "unit": "ng/dL",
+          "normalRange": "Male: 40-150, Female: 30-200"
+        }
+      ]
+    },
+    {
+      "testName": "Infectious Disease Panel",
+      "domain": "Pathology",
+      "testCategory": "Microbiology",
+      "parameters": [
+        {
+          "name": "SARS-CoV-2 Antibody",
+          "unit": "AU/mL",
+          "normalRange": "<0.8 (Negative), >1.0 (Positive)"
+        },
+        {
+          "name": "Malaria Parasitemia",
+          "unit": "%",
+          "normalRange": "0% (Negative)"
+        }
+      ]
+    },
+    {
+      "testName": "Body Fluid Analysis",
+      "domain": "Pathology",
+      "testCategory": "Cytology",
+      "parameters": [
+        {
+          "name": "CSF IgG Index",
+          "unit": "ratio",
+          "normalRange": "0.0-0.7"
+        },
+        {
+          "name": "Synovial WBC Count",
+          "unit": "cells/μL",
+          "normalRange": "0-200"
+        }
+      ]
+    },
+    {
+      "testName": "Complete Blood Count (CBC)",
+      "domain": "Pathology",
+      "testCategory": "Hematology",
+      "parameters": [
+        {
+          "name": "Hemoglobin",
+          "unit": "g/dL",
+          "normalRange": "Male: 13.5-17.5, Female: 12.0-15.5"
+        },
+        {
+          "name": "WBC Count",
+          "unit": "×10^9/L",
+          "normalRange": "4.0-11.0"
+        },
+        {
+          "name": "Platelet Count",
+          "unit": "×10^9/L",
+          "normalRange": "150-450"
+        },
+        {
+          "name": "RBC Count",
+          "unit": "×10^12/L",
+          "normalRange": "Male: 4.5-5.9, Female: 4.1-5.1"
+        }
+      ]
+    },
+    {
+      "testName": "Liver Function Test (LFT)",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "ALT (SGPT)",
+          "unit": "U/L",
+          "normalRange": "7-55"
+        },
+        {
+          "name": "AST (SGOT)",
+          "unit": "U/L",
+          "normalRange": "8-48"
+        },
+        {
+          "name": "Total Bilirubin",
+          "unit": "mg/dL",
+          "normalRange": "0.3-1.2"
+        },
+        {
+          "name": "Alkaline Phosphatase (ALP)",
+          "unit": "U/L",
+          "normalRange": "40-130"
+        }
+      ]
+    },
+    {
+      "testName": "Kidney Function Test (KFT)",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Blood Urea",
+          "unit": "mg/dL",
+          "normalRange": "7-20"
+        },
+        {
+          "name": "Serum Creatinine",
+          "unit": "mg/dL",
+          "normalRange": "Male: 0.7-1.3, Female: 0.6-1.1"
+        },
+        {
+          "name": "Uric Acid",
+          "unit": "mg/dL",
+          "normalRange": "Male: 4.0-8.5, Female: 2.5-7.0"
+        }
+      ]
+    },
+    {
+      "testName": "Lipid Profile",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Total Cholesterol",
+          "unit": "mg/dL",
+          "normalRange": "<200 (Desirable)"
+        },
+        {
+          "name": "HDL Cholesterol",
+          "unit": "mg/dL",
+          "normalRange": "Male: >40, Female: >50"
+        },
+        {
+          "name": "LDL Cholesterol",
+          "unit": "mg/dL",
+          "normalRange": "<100 (Optimal)"
+        },
+        {
+          "name": "Triglycerides",
+          "unit": "mg/dL",
+          "normalRange": "<150 (Normal)"
+        }
+      ]
+    },
+    {
+      "testName": "Blood Sugar (Fasting/Random/PP)",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Fasting Glucose",
+          "unit": "mg/dL",
+          "normalRange": "70-100"
+        },
+        {
+          "name": "Random Glucose",
+          "unit": "mg/dL",
+          "normalRange": "<140"
+        },
+        {
+          "name": "Postprandial (PP)",
+          "unit": "mg/dL",
+          "normalRange": "<140 (2-hour)"
+        }
+      ]
+    },
+    {
+      "testName": "Thyroid Profile",
+      "domain": "Pathology",
+      "testCategory": "Endocrinology",
+      "parameters": [
+        {
+          "name": "TSH",
+          "unit": "μIU/mL",
+          "normalRange": "0.4-4.0"
+        },
+        {
+          "name": "Free T3",
+          "unit": "pg/mL",
+          "normalRange": "2.3-4.2"
+        },
+        {
+          "name": "Free T4",
+          "unit": "ng/dL",
+          "normalRange": "0.8-1.8"
+        }
+      ]
+    },
+    {
+      "testName": "CRP (C-Reactive Protein)",
+      "domain": "Pathology",
+      "testCategory": "Immunology",
+      "parameters": [
+        {
+          "name": "CRP",
+          "unit": "mg/L",
+          "normalRange": "<5.0 (Normal)"
+        }
+      ]
+    },
+    {
+      "testName": "Electrolytes Panel",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Sodium (Na⁺)",
+          "unit": "mEq/L",
+          "normalRange": "135-145"
+        },
+        {
+          "name": "Potassium (K⁺)",
+          "unit": "mEq/L",
+          "normalRange": "3.5-5.0"
+        },
+        {
+          "name": "Chloride (Cl⁻)",
+          "unit": "mEq/L",
+          "normalRange": "96-106"
+        },
+        {
+          "name": "Bicarbonate (HCO₃⁻)",
+          "unit": "mEq/L",
+          "normalRange": "22-28"
+        }
+      ]
+    },
+    {
+      "testName": "Minerals Profile",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Calcium",
+          "unit": "mg/dL",
+          "normalRange": "8.5-10.5"
+        },
+        {
+          "name": "Phosphorus",
+          "unit": "mg/dL",
+          "normalRange": "2.5-4.5"
+        },
+        {
+          "name": "Magnesium",
+          "unit": "mg/dL",
+          "normalRange": "1.7-2.2"
+        }
+      ]
+    },
+    {
+      "testName": "Hepatitis Serology",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "HBsAg",
+          "unit": "Qualitative",
+          "normalRange": "Negative"
+        },
+        {
+          "name": "Anti-HCV",
+          "unit": "Qualitative",
+          "normalRange": "Negative"
+        }
+      ]
+    },
+    {
+      "testName": "Urine Complete Examination (R/E)",
+      "domain": "Pathology",
+      "testCategory": "Urinalysis",
+      "parameters": [
+        {
+          "name": "Color",
+          "unit": "-",
+          "normalRange": "Pale Yellow"
+        },
+        {
+          "name": "Appearance",
+          "unit": "-",
+          "normalRange": "Clear"
+        },
+        {
+          "name": "Specific Gravity",
+          "unit": "-",
+          "normalRange": "1.005-1.030"
+        },
+        {
+          "name": "pH",
+          "unit": "-",
+          "normalRange": "4.5-8.0"
+        }
+      ]
+    },
+    {
+      "testName": "Stool Routine Examination (R/E)",
+      "domain": "Pathology",
+      "testCategory": "Microbiology",
+      "parameters": [
+        {
+          "name": "Consistency",
+          "unit": "-",
+          "normalRange": "Formed"
+        },
+        {
+          "name": "Occult Blood",
+          "unit": "-",
+          "normalRange": "Negative"
+        },
+        {
+          "name": "Parasites",
+          "unit": "-",
+          "normalRange": "None seen"
+        }
+      ]
+    },
+
+    {
+      "testName": "HBsAg Quantitative",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "HBsAg",
+          "unit": "IU/mL",
+          "normalRange": "<1.0 IU/mL (Non-reactive)"
+        }
+      ]
+    },
+    {
+      "testName": "Anti-HCV Quantitative",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "Anti-HCV",
+          "unit": "S/CO",
+          "normalRange": "<1.0 (Non-reactive)"
+        }
+      ]
+    },
+    {
+      "testName": "Blood Grouping & RH Typing",
+      "domain": "Pathology",
+      "testCategory": "Blood Banking",
+      "parameters": [
+        {
+          "name": "Blood Group",
+          "unit": "-",
+          "normalRange": "A, B, AB, O"
+        },
+        {
+          "name": "Rh Factor",
+          "unit": "-",
+          "normalRange": "Positive/Negative"
+        }
+      ]
+    },
+    {
+      "testName": "ESR (Detailed)",
+      "domain": "Pathology",
+      "testCategory": "Hematology",
+      "parameters": [
+        {
+          "name": "ESR (Westergren)",
+          "unit": "mm/hr",
+          "normalRange": "Male: 0-15, Female: 0-20, Elderly: 0-30"
+        }
+      ]
+    },
+    {
+      "testName": "Dengue Panel",
+      "domain": "Pathology",
+      "testCategory": "Virology",
+      "parameters": [
+        {
+          "name": "NS1 Antigen",
+          "unit": "Qualitative",
+          "normalRange": "Negative"
+        },
+        {
+          "name": "IgM Antibodies",
+          "unit": "Index Value",
+          "normalRange": "<0.9 (Negative)"
+        },
+        {
+          "name": "IgG Antibodies",
+          "unit": "Index Value",
+          "normalRange": "<1.1 (Negative)"
+        }
+      ]
+    },
+    {
+      "testName": "Typhoid Panel",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "Typhidot IgM",
+          "unit": "Qualitative",
+          "normalRange": "Negative"
+        },
+        {
+          "name": "Widal Test",
+          "unit": "Titer",
+          "normalRange": "<1:80 (Non-significant)"
+        }
+      ]
+    },
+    {
+      "testName": "Tuberculosis (TB) Workup",
+      "domain": "Pathology",
+      "testCategory": "Microbiology",
+      "parameters": [
+        {
+          "name": "Sputum AFB",
+          "unit": "Grading",
+          "normalRange": "No AFB seen"
+        },
+        {
+          "name": "TB-PCR",
+          "unit": "Qualitative",
+          "normalRange": "Negative"
+        }
+      ]
+    },
+    {
+      "testName": "Bone Metabolism Panel",
+      "domain": "Pathology",
+      "testCategory": "Biochemistry",
+      "parameters": [
+        {
+          "name": "Serum Calcium",
+          "unit": "mg/dL",
+          "normalRange": "8.5-10.5"
+        },
+        {
+          "name": "Serum Phosphate",
+          "unit": "mg/dL",
+          "normalRange": "2.5-4.5"
+        }
+      ]
+    },
+    {
+      "testName": "Thyroid Autoimmunity",
+      "domain": "Pathology",
+      "testCategory": "Endocrinology",
+      "parameters": [
+        {
+          "name": "Anti-TPO Antibodies",
+          "unit": "IU/mL",
+          "normalRange": "<34 (Normal)"
+        }
+      ]
+    },
+    {
+      "testName": "HOMA-IR",
+      "domain": "Pathology",
+      "testCategory": "Diabetology",
+      "parameters": [
+        {
+          "name": "Insulin Resistance Index",
+          "unit": "Ratio",
+          "normalRange": "<2.0 (Normal)"
+        }
+      ]
+    },
+    {
+      "testName": "Pregnancy Test (Beta-HCG)",
+      "domain": "Pathology",
+      "testCategory": "Gynecology",
+      "parameters": [
+        {
+          "name": "Beta-HCG",
+          "unit": "mIU/mL",
+          "normalRange": "<5 (Negative)"
+        }
+      ]
+    },
+    {
+      "testName": "Culture & Sensitivity",
+      "domain": "Pathology",
+      "testCategory": "Microbiology",
+      "parameters": [
+        {
+          "name": "Urine C/S",
+          "unit": "-",
+          "normalRange": "No growth"
+        },
+        {
+          "name": "Blood Culture",
+          "unit": "-",
+          "normalRange": "Sterile"
+        }
+      ]
+    },
+    {
+      "testName": "HIV Screening",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "HIV I/II Antibodies",
+          "unit": "Qualitative",
+          "normalRange": "Non-reactive"
+        }
+      ]
+    },
+    {
+      "testName": "Syphilis Screening",
+      "domain": "Pathology",
+      "testCategory": "Serology",
+      "parameters": [
+        {
+          "name": "VDRL/RPR",
+          "unit": "Titer",
+          "normalRange": "Non-reactive"
+        }
+      ]
+    }
+
+  ]

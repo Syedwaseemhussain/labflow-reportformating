@@ -74,7 +74,7 @@ export default function TestManagement() {
           <TableBody>
             {assignedTests.map((test: any) => (
               <TableRow key={test._id}>
-                <TableCell>{test.test?.name || "—"}</TableCell>
+                <TableCell>{test.test?.testName || "—"}</TableCell>
                 <TableCell>
                   <div>
                     <div>{test.patient?.fullName || "—"}</div>

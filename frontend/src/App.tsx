@@ -28,6 +28,10 @@ import AddUserScreen from "./pages/AddUserScreen";
 import TestCreation from "./pages/TestCreation";
 import Inventory from "./pages/Inventory";
 import DoctorReferrals from "./pages/DoctorReferrals";
+import GenerateReport from "@/pages/TestResults/GenerateReport";
+import ViewPatientResult from "@/pages/TestResults/ViewPatientResult";
+import StartProcessing from "@/pages/TestResults/StartProcessing";
+
 
 const queryClient = new QueryClient();
 
@@ -142,6 +146,43 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+
+            {/* Generate Report Page - Technician, Manager, Owner */}
+            <Route
+              path="/generate-report/:id"
+              element={
+                <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
+                  <DashboardLayout>
+                    <GenerateReport />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* View Patient Test Result Page - Technician, Manager, Owner */}
+            <Route
+              path="/patient-test-result/:id"
+              element={
+                <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
+                  <DashboardLayout>
+                    <ViewPatientResult />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Start Processing Page - Technician Only */}
+            <Route
+              path="/technician/start-processing/:id"
+              element={
+                <ProtectedRoute allowedRoles={["technician"]}>
+                  <DashboardLayout>
+                    <StartProcessing />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
 
             {/* Finance Routes - Manager, Owner */}
             <Route

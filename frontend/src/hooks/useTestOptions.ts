@@ -2,70 +2,66 @@ import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
-interface TestDetails {
+interface Test {
   _id: string;
+  testName: string;
+  testCategory: string;
+  testType?: string;     // some might have this
+  domain?: string;       // fallback for older tests
   price: number;
-  timeRequired: string;
+  timeRequired?: string;
+  parameters?: {
+    name: string;
+    unit: string;
+    normalRange: string;
+  }[];
 }
 
 export function useTestOptions() {
+  const { token, user } = useAuth();
   const [testTypes, setTestTypes] = useState<string[]>([]);
-  const [testNames, setTestNames] = useState<{ [type: string]: string[] }>({});
-  const [testDetailsMap, setTestDetailsMap] = useState<{ [name: string]: TestDetails }>({});
-  const [loading, setLoading] = useState(true);
-
-  const { token } = useAuth(); // ✅ Use token from context
+  const [testNames, setTestNames] = useState<Record<string, string[]>>({});
+  const [testDetailsMap, setTestDetailsMap] = useState<Record<string, Test>>({});
 
   useEffect(() => {
-    const fetchTests = async () => {
-      if (!token) {
-        console.warn("🔐 No token found, skipping test fetch.");
-        setLoading(false);
-        return;
-      }
+    if (!token || !user?.labId) return;
 
+    const fetchLabTests = async () => {
       try {
-        const res = await apiClient.get("/tests", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+        const res = await apiClient.get("/lab-tests", {
+          headers: { Authorization: `Bearer ${token}` },
         });
 
-        const data = res.data;
+        const labTests: Test[] = res.data ?? [];
 
-        if (Array.isArray(data)) {
-          const grouped: { [type: string]: string[] } = {};
-          const details: { [name: string]: TestDetails } = {};
+        const testNamesMap: Record<string, string[]> = {};
+        const detailsMap: Record<string, Test> = {};
 
-          data.forEach((test: any) => {
-            const type = test.department || "Unknown";
-            const name = test.name || "Unnamed Test";
+        labTests.forEach((test) => {
+          const type = test.testType || test.domain;
+          if (!type) return;
 
-            if (!grouped[type]) grouped[type] = [];
-            grouped[type].push(name);
+          if (!testNamesMap[type]) {
+            testNamesMap[type] = [];
+          }
 
-            details[name] = {
-              _id: test._id,
-              price: test.price || 0,
-              timeRequired: test.timeRequired || "N/A",
-            };
-          });
+          if (!testNamesMap[type].includes(test.testName)) {
+            testNamesMap[type].push(test.testName);
+          }
 
-          setTestTypes(Object.keys(grouped));
-          setTestNames(grouped);
-          setTestDetailsMap(details);
-        } else {
-          console.error("Unexpected test data format", data);
-        }
+          detailsMap[test.testName] = test;
+        });
+
+        setTestTypes(Object.keys(testNamesMap));
+        setTestNames(testNamesMap);
+        setTestDetailsMap(detailsMap);
       } catch (error) {
-        console.error("Error fetching test options", error);
-      } finally {
-        setLoading(false);
+        console.error("❌ Failed to load lab tests:", error);
       }
     };
 
-    fetchTests();
-  }, [token]);
+    fetchLabTests();
+  }, [token, user?.labId]);
 
-  return { testTypes, testNames, testDetailsMap, loading };
+  return { testTypes, testNames, testDetailsMap };
 }

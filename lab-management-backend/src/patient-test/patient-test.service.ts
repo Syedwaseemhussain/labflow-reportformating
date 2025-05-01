@@ -70,7 +70,7 @@ export class PatientTestService {
   async getTestsByPatient(patientId: string): Promise<PatientTest[]> {
     return this.testModel
       .find({ patient: patientId })
-      .populate('test')
+      .populate({ path: 'test', model: 'LabTest' })     // ✅ explicitly say it's LabTest model
       .populate('patient')
       .exec();
   }

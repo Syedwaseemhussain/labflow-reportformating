@@ -78,10 +78,7 @@ export default function Login() {
             <CardTitle className="text-2xl font-bold">LabFlow</CardTitle>
             <CardDescription className="px-6">
               Sign in to access your lab management dashboard. <br />
-              <span className="text-xs text-muted-foreground mt-1 block">
-                For demo: use emails like receptionist@lab.com, technician@lab.com, manager@lab.com,
-                or owner@lab.com
-              </span>
+
             </CardDescription>
           </CardHeader>
 

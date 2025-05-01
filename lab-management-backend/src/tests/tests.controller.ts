@@ -31,17 +31,19 @@ export class TestsController
     }
 
 
+  @Get(':id')
+      @UseGuards(JwtAuthGuard)
+      async findOne(@Param('id') id: string) {
+        return this.testsService.findOne(id);
+      }
+
   @Get()
     @UseGuards(JwtAuthGuard)
     async findAll(@Req() req) {
       return this.testsService.findAllByLab(req.user.labId); // ✅ Scoped by labId
     }
 
-  @Get(':id')
-    @UseGuards(JwtAuthGuard)
-    async findOne(@Param('id') id: string) {
-      return this.testsService.findOne(id);
-    }
+
 
     @Patch(':id')
     @UseGuards(JwtAuthGuard)

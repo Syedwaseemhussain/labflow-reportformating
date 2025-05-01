@@ -1,171 +1,130 @@
-// ✅ Final Patch — use correct backend route: /patient-test/by-lab
 import { useEffect, useState } from "react";
-import axios from "axios";
-import { useAuth } from "@/contexts/AuthContext";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Filter, Plus, Search, ArrowUpDown, CalendarClock, MoreHorizontal, FileText } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/use-toast";
-import {apiClient} from "@/lib/api";
-
-
-
+import { ResultEntryForm } from "@/components/lab/ResultEntryForm"; // Pathology Form
+import { RadiologyResultEntryForm } from "@/components/lab/RadiologyResultEntryForm"; // Radiology Form
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export default function Tests() {
-  const [tests, setTests] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const { toast } = useToast();
-  const { token, user } = useAuth();
+  const [tests, setTests] = useState<any[]>([]);
+  const [selectedTest, setSelectedTest] = useState<any>(null);
+  const [isDialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (!user?.labId) return;
-    apiClient
-      .get("/patient-test/by-lab", {
-        headers: { Authorization: `Bearer ${token}` },
-        params: { labId: user.labId },
-      })
-      .then((res) => {
-        if (Array.isArray(res.data)) setTests(res.data);
-        else {
-          console.warn("Unexpected response for patient tests", res.data);
-          setTests([]);
-        }
-      })
-      .catch((err) => {
-        toast({ title: "Failed to load test data" });
-        console.error("Error fetching patient tests:", err);
-      });
-  }, [user?.labId]);
+    setTests([
+      { _id: "6604e4cf8ba96e12345678a1", testType: "pathology", name: "CBC", patientName: "Ali Musa", visitDate: "2025-04-27", status: "pending", price: 1800 },
+      { _id: "6604e4cf8ba96e22345678b2", testType: "radiology", name: "Pelvic USG", patientName: "Syed Asharab Ali", visitDate: "2025-04-27", status: "pending", price: 2200 },
+    ]);
+  }, []);
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString();
+  const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
+
+  const handleStartProcessing = (testId: string) => {
+    setTests(prev => prev.map(t => t._id === testId ? { ...t, status: "in-progress" } : t));
+    toast({ title: "Processing Started" });
   };
 
-  const filteredTests = tests.filter((test: any) => {
-    const testName = test.test?.name || "";
-    const patientName = test.patient?.fullName || "";
-    const matchesSearch =
-      testName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      patientName.toLowerCase().includes(searchQuery.toLowerCase());
+  const handleCompleteProcessing = (test: any) => {
+    setTests(prev => prev.map(t => t._id === test._id ? { ...t, status: "completed" } : t));
+    setSelectedTest(test);
+    setDialogOpen(true);
+    toast({ title: "Test marked as completed. Enter result." });
+  };
 
-    const matchesStatus = statusFilter === "all" || test.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed": return "bg-green-100 text-green-800 border-green-200";
-      case "pending": return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "in-progress": return "bg-blue-100 text-blue-800 border-blue-200";
-      default: return "bg-gray-100 text-gray-800 border-gray-200";
-    }
+  const handleSaveResult = (data: any) => {
+    console.log("Saving result for Test ID:", selectedTest._id, "Data:", data);
+    toast({ title: "Result Saved", description: "Test result saved successfully." });
+    setDialogOpen(false);
   };
 
   return (
-    <div className="animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="font-bold text-3xl">Test Management</h1>
-      </div>
-
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="flex w-full md:w-1/3 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search tests or patients..."
-            className="pl-9"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <select
-            className="border rounded px-2 py-1"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in-progress">In Progress</option>
-            <option value="completed">Completed</option>
-          </select>
-        </div>
-      </div>
+    <div className="p-6">
+      <h1 className="text-3xl font-bold mb-6">Test Management</h1>
 
       <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[100px]">Test</TableHead>
+              <TableHead>Test ID</TableHead>
+              <TableHead>Test</TableHead>
               <TableHead>Patient</TableHead>
-              <TableHead>Status</TableHead>
               <TableHead>Visit Date</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead className="w-[50px]">Actions</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
+
           <TableBody>
-            {filteredTests.map((test: any) => (
+            {tests.map((test) => (
               <TableRow key={test._id}>
-                <TableCell className="font-medium">{test.test?.name || "—"}</TableCell>
-                <TableCell>
-                  <div>
-                    <div>{test.patient?.fullName || "—"}</div>
-                    <div className="text-xs text-muted-foreground">{test.patient?.regNumber || "—"}</div>
-                  </div>
+                <TableCell className="font-mono text-xs">
+                  {test._id ? `Test-${test._id.slice(0, 6)}` : "—"}
                 </TableCell>
+                <TableCell>{test.name}</TableCell>
+                <TableCell>{test.patientName}</TableCell>
+                <TableCell>{formatDate(test.visitDate)}</TableCell>
                 <TableCell>
-                  <Badge variant="outline" className={getStatusColor(test.status)}>
+                  <Badge variant="outline" className={
+                    test.status === "completed" ? "bg-green-100 text-green-800 border-green-200" :
+                    test.status === "in-progress" ? "bg-blue-100 text-blue-800 border-blue-200" :
+                    "bg-yellow-100 text-yellow-800 border-yellow-200"
+                  }>
                     {test.status}
                   </Badge>
                 </TableCell>
-                <TableCell>
-                  {test.visitDate ? formatDate(test.visitDate) : "—"}
-                </TableCell>
-                <TableCell className="text-right">${test.price?.toFixed(2)}</TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
-                        <MoreHorizontal className="h-4 w-4" />
+                <TableCell className="space-x-2">
+                  {test.status === "pending" && (
+                    <Button key={`${test._id}-start`} size="sm" onClick={() => handleStartProcessing(test._id)}>
+                      Start Processing
+                    </Button>
+                  )}
+                  {test.status === "in-progress" && (
+                    <Button key={`${test._id}-complete`} size="sm" onClick={() => handleCompleteProcessing(test)}>
+                      Complete
+                    </Button>
+                  )}
+                  {test.status === "completed" && (
+                    <>
+                      <Button key={`${test._id}-view`} size="sm" variant="secondary" onClick={() => {
+                        setSelectedTest(test);
+                        setDialogOpen(true);
+                      }}>
+                        View Entry
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem>
-                        <FileText className="mr-2 h-4 w-4" /> Generate Report
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>View Details</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-red-600">Delete</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      <Button key={`${test._id}-generate`} size="sm" variant="outline">
+                        Generate Report
+                      </Button>
+                    </>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+
+      {/* ✅ Scrollable Dialog for Result Entry */}
+      <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Enter Test Results</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6">
+            {selectedTest && selectedTest.testType === "pathology" && (
+              <ResultEntryForm testId={selectedTest._id} onSave={handleSaveResult} />
+            )}
+            {selectedTest && selectedTest.testType === "radiology" && (
+              <RadiologyResultEntryForm testId={selectedTest._id} onSave={handleSaveResult} />
+            )}
+          </div>
+
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
