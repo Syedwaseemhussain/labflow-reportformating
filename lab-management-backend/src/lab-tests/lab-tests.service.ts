@@ -110,5 +110,10 @@ export class LabTestService {
 
    }
 
+   async getLabTestById(id: string) {
+     return this.labTestModel.findById(id).lean(); // ✅ lean() = plain JSON
+   }
+
+
 
 }

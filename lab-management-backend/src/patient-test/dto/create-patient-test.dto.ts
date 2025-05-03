@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, IsEnum, IsNumber, IsBoolean, IsMongoId } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsIn, IsString, IsEnum, IsNumber, IsBoolean, IsMongoId } from 'class-validator';
 
 export class CreatePatientTestDto {
   @IsNotEmpty()
@@ -35,4 +35,10 @@ export class CreatePatientTestDto {
   @IsOptional()
   @IsEnum(['pending', 'completed', 'cancelled'])
   status?: 'pending' | 'completed' | 'cancelled';
+}
+
+export class UpdateStatusDto {
+  @IsString()
+  @IsIn(['pending', 'in-progress', 'completed'])
+  status: string;
 }

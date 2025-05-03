@@ -26,16 +26,43 @@ export function debounce<T extends (...args: any[]) => any>(
 
 
 // ✅ Age calculator
-export const calculateAge = (dob: string | Date) => {
-  const dateObj = typeof dob === "string" ? new Date(dob) : dob;
+export function calculateAge(dobString?: string): string {
+  if (!dobString) return "-";
+
+  const dob = new Date(dobString);
   const today = new Date();
-  let age = today.getFullYear() - dateObj.getFullYear();
-  const m = today.getMonth() - dateObj.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < dateObj.getDate())) {
-    age--;
+
+  if (isNaN(dob.getTime())) return "-";
+
+  let years = today.getFullYear() - dob.getFullYear();
+  let months = today.getMonth() - dob.getMonth();
+  let days = today.getDate() - dob.getDate();
+
+  if (days < 0) {
+    months -= 1;
+    const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+    days += prevMonth.getDate();
   }
-  return age;
-};
+
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  if (years > 0) {
+    return `${years} year${years > 1 ? "s" : ""}`;
+  } else if (months > 0) {
+    return `${months} month${months > 1 ? "s" : ""}${days > 0 ? ` ${days} day${days > 1 ? "s" : ""}` : ""}`;
+  } else if (days > 0) {
+    return `${days} day${days > 1 ? "s" : ""}`;
+  } else {
+    return "Newborn";
+  }
+}
+
+
+
+
 
 
 // ✅ CNIC formatter

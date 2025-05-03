@@ -1,7 +1,9 @@
-import { Controller, Post, Body, Get, Param, Query } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, Query, Patch, UseGuards, Req } from '@nestjs/common';
 import { PatientTestService } from './patient-test.service';
-import { CreatePatientTestDto } from './dto/create-patient-test.dto';
+import { CreatePatientTestDto, UpdateStatusDto } from './dto/create-patient-test.dto';
 import { PatientTest } from './schemas/patient-test.schema';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
 
 @Controller('patient-test')
 export class PatientTestController {
@@ -23,6 +25,15 @@ export class PatientTestController {
     return this.testService.getTestsByLab(labId);
   }
 
+  @Patch(':id/status')
+  @UseGuards(JwtAuthGuard)
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateStatusDto,
+    @Req() req
+  ) {
+    return this.testService.updateStatus(id, dto.status, req.user.labId);
+  }
 
 
 

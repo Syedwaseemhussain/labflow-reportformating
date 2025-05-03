@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,65 +21,21 @@ import {
   Eye,
   CalendarRange,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { apiClient } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 
-// Sample reports data
-const reportsData = [
-  {
-    id: "RP-4321",
-    patientName: "Alice Brown",
-    patientId: "P-5685",
-    testType: "Liver Function Test",
-    status: "pending",
-    date: "2025-04-05",
-    doctorName: "Dr. Wilson",
-  },
-  {
-    id: "RP-4322",
-    patientName: "Bob Williams",
-    patientId: "P-5686",
-    testType: "Thyroid Profile",
-    status: "approved",
-    date: "2025-04-05",
-    doctorName: "Dr. Garcia",
-  },
-  {
-    id: "RP-4323",
-    patientName: "Carol Davis",
-    patientId: "P-5687",
-    testType: "Blood Glucose",
-    status: "delivered",
-    date: "2025-04-04",
-    doctorName: "Dr. Wilson",
-  },
-  {
-    id: "RP-4324",
-    patientName: "Dave Miller",
-    patientId: "P-5688",
-    testType: "Lipid Profile",
-    status: "pending",
-    date: "2025-04-04",
-    doctorName: "Dr. Johnson",
-  },
-  {
-    id: "RP-4325",
-    patientName: "Eve Wilson",
-    patientId: "P-5689",
-    testType: "Complete Blood Count",
-    status: "approved",
-    date: "2025-04-03",
-    doctorName: "Dr. Garcia",
-  },
-  {
-    id: "RP-4326",
-    patientName: "Frank Taylor",
-    patientId: "P-5690",
-    testType: "Hemoglobin A1C",
-    status: "delivered",
-    date: "2025-04-03",
-    doctorName: "Dr. Johnson",
-  },
-];
+interface Report {
+  _id: string;
+  patient: { fullName: string; patientId: string };
+  test: { testName: string; testCategory: string };
+  doctor?: { doctorName: string }; // optional if unassigned
+  createdAt: string;
+  status: "pending" | "approved" | "delivered";
+}
+
+
 
 const formatDate = (dateString: string) => {
   const date = new Date(dateString);
@@ -106,6 +61,30 @@ export default function Reports() {
   const [selectedReports, setSelectedReports] = useState<string[]>([]);
   const [currentTab, setCurrentTab] = useState("all");
   const { toast } = useToast();
+  const { token } = useAuth();
+  const [reports, setReports] = useState<Report[]>([]);
+
+
+  useEffect(() => {
+    const fetchReports = async () => {
+      try {
+        const res = await apiClient.get("/test-results/reports/all", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setReports(res.data);
+      } catch (err) {
+        toast({
+          title: "Failed to load reports",
+          description: "Please try again later",
+          variant: "destructive",
+        });
+      }
+    };
+
+    fetchReports();
+  }, []);
+
+
 
   const handleReportAction = (action: string, reportId: string) => {
     switch (action) {
@@ -132,11 +111,12 @@ export default function Reports() {
     }
   };
 
-  const filteredReports = reportsData.filter((report) => {
+  const filteredReports = reports.filter((report) => {
+    const searchLower = searchQuery.toLowerCase();
     const matchesSearch =
-      report.patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.testType.toLowerCase().includes(searchQuery.toLowerCase());
+      report.patient.fullName.toLowerCase().includes(searchLower) ||
+      report.patient.patientId.toLowerCase().includes(searchLower) ||
+      report.test.testName.toLowerCase().includes(searchLower);
 
     const matchesStatus = statusFilter === "all" || report.status === statusFilter;
     const matchesTab =
@@ -147,6 +127,7 @@ export default function Reports() {
 
     return matchesSearch && matchesStatus && matchesTab;
   });
+
 
   const toggleReportSelection = (reportId: string) => {
     if (selectedReports.includes(reportId)) {
@@ -160,7 +141,7 @@ export default function Reports() {
     if (selectedReports.length === filteredReports.length) {
       setSelectedReports([]);
     } else {
-      setSelectedReports(filteredReports.map((report) => report.id));
+      setSelectedReports(filteredReports.map((report) => report._id));
     }
   };
 
@@ -249,28 +230,36 @@ export default function Reports() {
               ) : (
                 filteredReports.map((report) => (
                   <div
-                    key={report.id}
+                    key={report._id}
                     className="flex items-center justify-between border p-3 rounded-md"
                   >
                     <div className="flex items-center gap-3">
                       <Checkbox
-                        checked={selectedReports.includes(report.id)}
-                        onCheckedChange={() => toggleReportSelection(report.id)}
+                        checked={selectedReports.includes(report._id)}
+                        onCheckedChange={() => toggleReportSelection(report._id)}
                       />
                       <div className="bg-lab-lightBlue p-2 rounded">
                         <FileText className="h-5 w-5 text-lab-blue" />
                       </div>
                       <div>
-                        <div className="font-medium">{report.patientName}</div>
+                        <div className="font-medium">
+                          {report.patient.fullName}{" "}
+                          {report.doctor?.doctorName && (
+                            <span className="text-sm text-muted-foreground block">
+                              Reported by: {report.doctor.doctorName}
+                            </span>
+                          )}
+                        </div>
+
                         <div className="text-sm text-muted-foreground">
-                          {report.testType} - {report.id}
+                          {report.test.testName} {/*- {report._id}*/}
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex items-center text-sm text-muted-foreground">
                         <CalendarRange className="mr-1 h-4 w-4" />
-                        {formatDate(report.date)}
+                        {formatDate(report.createdAt)}
                       </div>
                       <Badge variant="outline" className={getStatusColor(report.status)}>
                         {report.status}
@@ -280,7 +269,7 @@ export default function Reports() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => handleReportAction("view", report.id)}
+                          onClick={() => handleReportAction("view", report._id)}
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
@@ -288,7 +277,7 @@ export default function Reports() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => handleReportAction("download", report.id)}
+                          onClick={() => handleReportAction("download", report._id)}
                         >
                           <ArrowDownToLine className="h-4 w-4" />
                         </Button>
@@ -296,7 +285,7 @@ export default function Reports() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => handleReportAction("print", report.id)}
+                          onClick={() => handleReportAction("print", report._id)}
                         >
                           <Printer className="h-4 w-4" />
                         </Button>

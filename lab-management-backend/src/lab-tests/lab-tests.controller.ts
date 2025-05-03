@@ -1,7 +1,7 @@
 // src/lab-tests/lab-test.controller.ts
 
 import { Controller, Post, Query, Get, Body, Param, Patch, Delete, Req, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '@/auth/jwt-auth.guard'; // ✅ Use your Auth Guard
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LabTestService } from './lab-tests.service';
 
 
@@ -61,6 +61,12 @@ export class LabTestController {
    const labId = req.user.labId;
    return this.labTestService.getImportedGlobalTestIds(labId); // ✅ clean service call
  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id')
+  async getLabTestById(@Param('id') id: string) {
+    return this.labTestService.getLabTestById(id);
+  }
 
 
 

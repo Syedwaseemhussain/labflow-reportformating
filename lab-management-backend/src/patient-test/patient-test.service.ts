@@ -91,5 +91,14 @@ export class PatientTestService {
     }
   }
 
+  async updateStatus(id: string, status: string, labId: string) {
+    return this.testModel.findOneAndUpdate(
+      { _id: id, lab: labId },
+      { $set: { status } },
+      { new: true }
+    );
+  }
+
+
 
 }

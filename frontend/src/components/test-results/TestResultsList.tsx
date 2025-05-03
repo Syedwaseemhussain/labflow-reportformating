@@ -40,7 +40,7 @@ export default function TestResultsList() {
   }, []);
 
   return (
-    <Card>
+   <Card>
       <CardHeader>
         <CardTitle>Assigned Tests</CardTitle>
       </CardHeader>

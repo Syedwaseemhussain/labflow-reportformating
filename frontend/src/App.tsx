@@ -10,7 +10,7 @@ import { DashboardLayout } from "./components/layout/DashboardLayout";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-import Tests from "./pages/Tests";
+import TestsDisplay from "./pages/TestsDisplay";
 import TestManagement from "./pages/TestManagement";
 import Reports from "./pages/Reports";
 import Patients from "./pages/Patients";
@@ -31,6 +31,7 @@ import DoctorReferrals from "./pages/DoctorReferrals";
 import GenerateReport from "@/pages/TestResults/GenerateReport";
 import ViewPatientResult from "@/pages/TestResults/ViewPatientResult";
 import StartProcessing from "@/pages/TestResults/StartProcessing";
+import WriteReportPage from "@/pages/TestResults/WriteReportPage"
 
 
 const queryClient = new QueryClient();
@@ -66,7 +67,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
                   <DashboardLayout>
-                    <Tests />
+                    <TestsDisplay />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
@@ -170,6 +171,18 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            {/* Doctor Write Report Page - Manager, Owner */}
+            <Route
+              path="/test-results/report/:patientTestId"
+              element={
+                <ProtectedRoute allowedRoles={["manager", "owner"]}>
+                  <DashboardLayout>
+                    <WriteReportPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
 
             {/* Start Processing Page - Technician Only */}
             <Route

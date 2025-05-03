@@ -16,20 +16,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {apiClient} from "@/lib/api";
 import {AddResultDialog} from "@/components/test-results/AddResultDialog";
-import {TestResultsList} from "@/components/test-results/TestResultsList";
+//import TestResultsList from "@/components/test-results/TestResultsList";
 
 
 export default function TestManagement() {
-
-    console.log("🧩 TestManagement component mounted");
-    console.log("👤 User info", user);
-    console.log("🔑 Token", token);
-
 
   const [assignedTests, setAssignedTests] = useState([]);
   const { token, user } = useAuth();
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+
+     console.log("🧩 TestManagement component mounted");
+        console.log("👤 User info", user);
+        console.log("🔑 Token", token);
+
 
   useEffect(() => {
     if (!user?.labId || !token) return;
