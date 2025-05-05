@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './jwt.strategy';
-import { LabsModule } from '../lab/LabsModule';
+import { LabsModule } from '../lab/labs.module';
 
 
 @Module({

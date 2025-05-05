@@ -1,3 +1,5 @@
+// ✅ Fully Functional and Defensive Reports.tsx
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,33 +27,32 @@ import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { pdf } from "@react-pdf/renderer";
+import { saveAs } from "file-saver";
+import { TestResultPDF } from "@/components/test-results/TestResultPDF";
+import { useLabBranding } from "@/hooks/useLabBranding";
+
 
 interface Report {
   _id: string;
-  patient: { fullName: string; patientId: string };
-  test: { testName: string; testCategory: string };
-  doctor?: { doctorName: string }; // optional if unassigned
+  patientTest?: {
+    _id: string;
+    patient?: { fullName?: string; patientId?: string };
+    test?: { testName?: string; testCategory?: string };
+  };
+  doctor?: { doctorName?: string };
   createdAt: string;
   status: "pending" | "approved" | "delivered";
 }
 
-
-
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString();
-};
+const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
 
 const getStatusColor = (status: string) => {
   switch (status) {
-    case "pending":
-      return "bg-yellow-100 text-yellow-800 border-yellow-200";
-    case "approved":
-      return "bg-green-100 text-green-800 border-green-200";
-    case "delivered":
-      return "bg-blue-100 text-blue-800 border-blue-200";
-    default:
-      return "bg-gray-100 text-gray-800 border-gray-200";
+    case "pending": return "bg-yellow-100 text-yellow-800 border-yellow-200";
+    case "approved": return "bg-green-100 text-green-800 border-green-200";
+    case "delivered": return "bg-blue-100 text-blue-800 border-blue-200";
+    default: return "bg-gray-100 text-gray-800 border-gray-200";
   }
 };
 
@@ -63,6 +64,12 @@ export default function Reports() {
   const { toast } = useToast();
   const { token } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
+  const stripHtml = (html: string) => html?.replace(/<[^>]*>?/gm, '');
+  const { branding, loading } = useLabBranding();
+
+
+
+
 
 
   useEffect(() => {
@@ -73,83 +80,102 @@ export default function Reports() {
         });
         setReports(res.data);
       } catch (err) {
-        toast({
-          title: "Failed to load reports",
-          description: "Please try again later",
-          variant: "destructive",
-        });
+        toast({ title: "Failed to load reports", description: "Please try again later", variant: "destructive" });
       }
     };
-
     fetchReports();
-  }, []);
+  }, [token]);
 
+  const fetchFullReportById = async (patientTestId: string) => {
+    try {
+      const res = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return res.data;
+    } catch (err) {
+      toast({ title: "Error fetching report", description: "Could not load full test result data.", variant: "destructive" });
+      return null;
+    }
+  };
 
+  const generateAndDownloadPDF = async (result: any, fileName: string) => {
+  const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+    saveAs(blob, fileName);
+  };
 
-  const handleReportAction = (action: string, reportId: string) => {
+  const generateAndOpenPDF = async (result: any) => {
+  const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank");
+  };
+
+  const generateAndSharePDF = async (result: any) => {
+  const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+    const file = new File([blob], "report.pdf", { type: "application/pdf" });
+    if (navigator.share && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: "Lab Report", files: [file] });
+    } else {
+      toast({ title: "Sharing not supported", description: "Your device or browser does not support PDF sharing.", variant: "destructive" });
+    }
+  };
+
+  const handleReportAction = async (action: string, report: Report) => {
+    const patientTestId = report?.patientTest?._id;
+    if (!patientTestId) {
+      toast({ title: "Invalid report", description: "Missing patient test info.", variant: "destructive" });
+      return;
+    }
+
+    const fullReport = await fetchFullReportById(patientTestId);
+    if (!fullReport) return;
+
     switch (action) {
       case "download":
-        toast({
-          title: "Report downloaded",
-          description: `Report ${reportId} has been downloaded`,
-        });
+        await generateAndDownloadPDF(fullReport, `Report-${fullReport.patientTest?.patient?.patientId || report._id}.pdf`);
         break;
       case "print":
-        toast({
-          title: "Printing report",
-          description: `Report ${reportId} has been sent to printer`,
-        });
+      case "view":
+        await generateAndOpenPDF(fullReport);
         break;
       case "share":
-        toast({
-          title: "Share report",
-          description: `Please enter email to share report ${reportId}`,
-        });
-        break;
-      default:
+        await generateAndSharePDF(fullReport);
         break;
     }
   };
 
   const filteredReports = reports.filter((report) => {
-    const searchLower = searchQuery.toLowerCase();
+    const q = searchQuery.toLowerCase();
+    const fullName = report.patientTest?.patient?.fullName || "";
+    const patientId = report.patientTest?.patient?.patientId || "";
+    const testName = report.patientTest?.test?.testName || "";
+
     const matchesSearch =
-      report.patient.fullName.toLowerCase().includes(searchLower) ||
-      report.patient.patientId.toLowerCase().includes(searchLower) ||
-      report.test.testName.toLowerCase().includes(searchLower);
+      fullName.toLowerCase().includes(q) ||
+      patientId.toLowerCase().includes(q) ||
+      testName.toLowerCase().includes(q);
 
     const matchesStatus = statusFilter === "all" || report.status === statusFilter;
-    const matchesTab =
-      currentTab === "all" ||
-      (currentTab === "pending" && report.status === "pending") ||
-      (currentTab === "approved" && report.status === "approved") ||
-      (currentTab === "delivered" && report.status === "delivered");
+    const matchesTab = currentTab === "all" || report.status === currentTab;
 
     return matchesSearch && matchesStatus && matchesTab;
   });
 
-
-  const toggleReportSelection = (reportId: string) => {
-    if (selectedReports.includes(reportId)) {
-      setSelectedReports(selectedReports.filter((id) => id !== reportId));
-    } else {
-      setSelectedReports([...selectedReports, reportId]);
-    }
+  const toggleReportSelection = (id: string) => {
+    setSelectedReports((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   };
 
   const handleToggleAll = () => {
-    if (selectedReports.length === filteredReports.length) {
-      setSelectedReports([]);
-    } else {
-      setSelectedReports(filteredReports.map((report) => report._id));
-    }
+    setSelectedReports(
+      selectedReports.length === filteredReports.length ? [] : filteredReports.map((r) => r._id)
+    );
   };
 
   return (
     <div className="animate-fade-in">
       <div className="flex justify-between items-center mb-6">
         <h1 className="font-bold text-3xl">Reports Management</h1>
-
         <div className="flex gap-2">
           <Button variant="outline" disabled={selectedReports.length === 0}>
             <Printer className="mr-2 h-4 w-4" />
@@ -199,7 +225,7 @@ export default function Reports() {
           </div>
         </div>
 
-        <TabsContent value="all" className="space-y-4">
+        <TabsContent value={currentTab} className="space-y-4">
           <Card>
             <CardHeader className="pb-3">
               <div className="flex justify-between items-center">
@@ -216,9 +242,7 @@ export default function Reports() {
                     }
                     onCheckedChange={handleToggleAll}
                   />
-                  <label htmlFor="select-all" className="text-sm">
-                    Select All
-                  </label>
+                  <label htmlFor="select-all" className="text-sm">Select All</label>
                 </div>
               </div>
             </CardHeader>
@@ -229,10 +253,7 @@ export default function Reports() {
                 </div>
               ) : (
                 filteredReports.map((report) => (
-                  <div
-                    key={report._id}
-                    className="flex items-center justify-between border p-3 rounded-md"
-                  >
+                  <div key={report._id} className="flex items-center justify-between border p-3 rounded-md">
                     <div className="flex items-center gap-3">
                       <Checkbox
                         checked={selectedReports.includes(report._id)}
@@ -243,16 +264,15 @@ export default function Reports() {
                       </div>
                       <div>
                         <div className="font-medium">
-                          {report.patient.fullName}{" "}
+                          {report.patientTest?.patient?.fullName ?? "Unnamed"}
                           {report.doctor?.doctorName && (
                             <span className="text-sm text-muted-foreground block">
                               Reported by: {report.doctor.doctorName}
                             </span>
                           )}
                         </div>
-
                         <div className="text-sm text-muted-foreground">
-                          {report.test.testName} {/*- {report._id}*/}
+                          {report.patientTest?.test?.testName ?? "Unknown Test"}
                         </div>
                       </div>
                     </div>
@@ -265,38 +285,10 @@ export default function Reports() {
                         {report.status}
                       </Badge>
                       <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => handleReportAction("view", report._id)}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => handleReportAction("download", report._id)}
-                        >
-                          <ArrowDownToLine className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => handleReportAction("print", report._id)}
-                        >
-                          <Printer className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => handleReportAction("share", report.id)}
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleReportAction("view", report)}><Eye className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleReportAction("download", report)}><ArrowDownToLine className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleReportAction("print", report)}><Printer className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleReportAction("share", report)}><Share2 className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   </div>
@@ -304,18 +296,6 @@ export default function Reports() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="pending" className="space-y-4">
-          {/* Same structure as "all" tab but filtered to pending reports */}
-        </TabsContent>
-
-        <TabsContent value="approved" className="space-y-4">
-          {/* Same structure as "all" tab but filtered to approved reports */}
-        </TabsContent>
-
-        <TabsContent value="delivered" className="space-y-4">
-          {/* Same structure as "all" tab but filtered to delivered reports */}
         </TabsContent>
       </Tabs>
     </div>

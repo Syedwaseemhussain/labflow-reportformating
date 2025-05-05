@@ -25,4 +25,22 @@ export class UpdateLabDto {
   @IsOptional()
   @IsString()
   zip?: string;
+
+  // 🆕 New branding fields
+  @IsOptional()
+  @IsString()
+  tagline?: string;
+
+  @IsOptional()
+  @IsString()
+  logoUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  contact?: string;
+
+  @IsOptional()
+  @IsString()
+  footerNote?: string;
 }
+

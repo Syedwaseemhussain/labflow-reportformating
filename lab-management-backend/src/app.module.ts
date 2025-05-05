@@ -11,6 +11,8 @@ import { DoctorsModule } from './doctors/doctors.module';
 import { GlobalTestsModule } from './global-tests/global-tests.module';
 import { LabTestsModule } from './lab-tests/lab-tests.module';
 import { TestResultsModule } from './test-results/test-results.module';
+import { UploadController } from './upload/upload.controller';
+import { UploadModule } from './upload/upload.module';
 
 
 @Module({
@@ -26,7 +28,9 @@ import { TestResultsModule } from './test-results/test-results.module';
     DoctorsModule,
     GlobalTestsModule,
     LabTestsModule,
-    TestResultsModule, // ✅ Register it here, not inside itself
+    TestResultsModule,
+    UploadModule, // ✅ Register it here, not inside itself
   ],
+  controllers: [UploadController],
 })
 export class AppModule {}

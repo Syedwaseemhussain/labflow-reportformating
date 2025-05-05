@@ -29,18 +29,19 @@ export default function WriteReportPage() {
         const resultRes = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`);
         const result = resultRes.data;
 
-        setPatientInfo(result?.patient || null);
+        const patientTest = result?.patientTest;
+
+        setPatientInfo(patientTest?.patient || null);
         setParameters(result?.parameters || []);
         setRemarks(result?.doctorRemarks || "");
         setVisitDate(result?.createdAt || null);
         setDoctor(result?.reportedBy);
-        setReportedBy(result?.reportedBy || "");
+        setReportedBy(result?.reportedBy?.doctorName || ""); // if reportedBy is populated
 
-        // 👇 Fetch full test meta (name & type)
-        const testRes = await apiClient.get(`/lab-tests/${result.test}`);
+        // ✅ Use patientTest.test instead of separate API call
         setTestMeta({
-          name: testRes.data?.testName || "-",
-          type: testRes.data?.testType || testRes.data?.domain || "-"
+          name: patientTest?.test?.testName || "-",
+          type: patientTest?.test?.testCategory || patientTest?.test?.domain || "-"
         });
       } catch (err) {
         console.error("❌ Failed to fetch test result:", err);
@@ -49,6 +50,7 @@ export default function WriteReportPage() {
 
     if (patientTestId) fetchReportData();
   }, [patientTestId]);
+
 
   const handleSave = async () => {
     try {

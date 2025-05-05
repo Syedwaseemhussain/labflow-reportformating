@@ -44,8 +44,17 @@ export class TestResultsController {
     @Get('reports/all')
     @UseGuards(JwtAuthGuard)
     async getAllReports(@Req() req: any) {
+
       return this.testResultsService.getAllReports(req.user.labId);
     }
+
+    @Get(':id')
+    @UseGuards(JwtAuthGuard)
+    async getSingleReport(@Param('id') id: string, @Req() req) {
+      const labId = req.user.labId;
+      return this.testResultsService.getReportById(id, labId);
+    }
+
 
 
 }

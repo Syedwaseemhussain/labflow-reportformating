@@ -9,13 +9,31 @@ export class Lab {
   name: string;
 
   @Prop({ required: true, unique: true })
-  uniqueId: string; // e.g., LAB123XYZ
+  uniqueId: string;
 
-  @Prop({ required: false })
+  @Prop({ required: true, unique: true })
+  shortCode: string;
+
+  @Prop()
   logoUrl?: string;
 
-  @Prop({ required: true, unique: true }) // ✅ Add this
-  shortCode: string; // e.g., STL, GDC, etc.
+  @Prop()
+  tagline?: string;
+
+  @Prop()
+  address?: string;
+
+  @Prop()
+  city?: string;
+
+  @Prop()
+  email?: string;
+
+  @Prop()
+  contact?: string;
+
+  @Prop()
+  footerNote?: string;
 }
 
 export const LabSchema = SchemaFactory.createForClass(Lab);

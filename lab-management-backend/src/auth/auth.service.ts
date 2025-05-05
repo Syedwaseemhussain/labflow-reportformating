@@ -7,7 +7,7 @@ import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { InjectModel } from '@nestjs/mongoose'; // Add this import
 import { Lab, LabDocument } from '../lab/schemas/labs.schema'; // Add this import
 import { Model } from 'mongoose';
-import { LabsModule } from '../lab/LabsModule';
+import { LabsModule } from '../lab/labs.module';
 
 
 @Injectable()
