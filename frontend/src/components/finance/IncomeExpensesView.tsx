@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowDown, ArrowUp, DollarSign } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+//import { formatCurrency } from "@/lib/utils";
+import {useLabFormat} from "@/hooks/useLabFormat";
+
 
 interface Transaction {
   amount: number;
@@ -16,6 +18,7 @@ interface IncomeExpensesViewProps {
 
 export function IncomeExpensesView({ transactions }: IncomeExpensesViewProps) {
   const [period, setPeriod] = useState('month');
+  const {formatCurrency} =useLabFormat();
 
   const totalIncome = transactions.filter
     .filter(t => t.type === 'income')

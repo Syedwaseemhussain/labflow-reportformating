@@ -13,6 +13,11 @@ import { LabTestsModule } from './lab-tests/lab-tests.module';
 import { TestResultsModule } from './test-results/test-results.module';
 import { UploadController } from './upload/upload.controller';
 import { UploadModule } from './upload/upload.module';
+import { LabSettingsModule } from './lab-settings/lab-settings.module';
+import { OwnerDashboardController } from './owner_dashboard/owner_dashboard.controller';
+import { OwnerDashboardService } from './owner_dashboard/owner_dashboard.service';
+import { OwnerDashboardModule } from './owner_dashboard/owner_dashboard.module';
+import { FinancialOverviewModule } from './financial-overview/financial-overview.module';
 
 
 @Module({
@@ -29,8 +34,12 @@ import { UploadModule } from './upload/upload.module';
     GlobalTestsModule,
     LabTestsModule,
     TestResultsModule,
-    UploadModule, // ✅ Register it here, not inside itself
+    UploadModule,
+    LabSettingsModule,
+    OwnerDashboardModule,
+    FinancialOverviewModule, // ✅ Register it here, not inside itself
   ],
-  controllers: [UploadController],
+  controllers: [UploadController, OwnerDashboardController],
+  providers: [OwnerDashboardService],
 })
 export class AppModule {}

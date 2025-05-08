@@ -56,6 +56,12 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const navigate = useNavigate();
   const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
   const [searchDoctor, setSearchDoctor] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  React.useEffect(() => {
+    if (selectedDoctorId) setShowSuggestions(false);
+  }, [selectedDoctorId]);
+
 
 
   const filteredDoctors = doctors.filter((doctor) =>
@@ -157,9 +163,23 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
       });
 
       setShowInvoice(true);
-    } catch (error) {
-      showError("Test Registration Failed", error);
-    }
+    } catch (error: any) {
+        const msg = error?.response?.data?.message || "";
+
+        if (
+          msg.includes("E11000 duplicate key error") ||
+          msg.includes("already assigned")
+        ) {
+          toast({
+            title: "Duplicate Test Detected",
+            description: "One or more tests have already been assigned today.",
+            variant: "destructive",
+          });
+        } else {
+          showError("Test Registration Failed", error);
+        }
+      }
+
 
   };
 
@@ -207,7 +227,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
             <p><strong>Patient ID:</strong> {normalizedPatient.patientId}</p>
             <p><strong>Name:</strong> {normalizedPatient.fullName}</p>
             <p><strong>Age:</strong> {normalizedPatient.age}</p>
-            <p><strong>Gender:</strong> {normalizedPatient.gender}</p>
+            <p><strong>Gender:</strong> {normalizedPatient.gender.charAt(0).toUpperCase() + normalizedPatient.gender.slice(1)}</p>
             <p><strong>Contact:</strong> {normalizedPatient.contactNumber}</p>
           </div>
         </CardContent>
@@ -351,7 +371,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                    )}
 
                   </div>
-              )}
+
 
               {paymentMethod === "Bank Cards" && (
                 <div>
@@ -422,12 +442,13 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   value={searchDoctor}
                   onChange={(e) => {
                     setSearchDoctor(e.target.value);
+                    setShowSuggestions(true);  // show dropdown when typing
                     setSelectedDoctorId("");  // Clear selection if typing
                   }}
                 />
 
                 {/* Suggestion Dropdown */}
-                {searchDoctor && filteredDoctors.length > 0 && (
+                {searchDoctor && filteredDoctors.length > 0 && showSuggestions && selectedDoctorId === "" && (
                   <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto">
                     {filteredDoctors.map((doctor) => (
                       <div
@@ -436,6 +457,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                         onClick={() => {
                           setSelectedDoctorId(doctor._id);
                           setSearchDoctor(doctor.doctorName);
+                           setShowSuggestions(false);  // ✅ close dropdown after select
                         }}
                       >
                         {doctor.doctorName} ({doctor.specialization})

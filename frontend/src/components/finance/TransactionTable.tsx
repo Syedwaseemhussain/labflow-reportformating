@@ -5,9 +5,12 @@ import { format } from "date-fns";
 import MarkAsPaidDialog from "@/components/finance/MarkAsPaidDialog";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
-const formatCurrency = (amount: number | undefined | null) =>
-  `$${(amount ?? 0).toFixed(2)}`;
+
+
+/*const formatCurrency = (amount: number | undefined | null) =>
+  `$${(amount ?? 0).toFixed(2)}`;*/
 
 const formatDate = (date: string) => format(new Date(date), "dd MMM yyyy");
 
@@ -21,7 +24,7 @@ export const TransactionTable = ({
   data: any[];
   tab?: string;
   onSuccess?: () => void;
-}) => {
+}) => {const { formatCurrency} = useLabFormat();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
   return (

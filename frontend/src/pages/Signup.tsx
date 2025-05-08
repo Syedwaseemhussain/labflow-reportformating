@@ -4,7 +4,7 @@ import { Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import axios from "axios";
+import {apiClient} from "@/lib/api";
 import {
   Card,
   CardContent,
@@ -30,7 +30,7 @@ export default function Signup() {
     setIsLoading(true);
 
     try {
-      const response = await axios.post("http://localhost:3000/users/signup", {
+      const response = await apiClient.post("/users/signup", {
         name,
         email,
         password,

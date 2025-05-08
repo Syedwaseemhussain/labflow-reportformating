@@ -32,7 +32,7 @@ export function useTestOptions() {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        const labTests: Test[] = res.data ?? [];
+        const labTests: Test[] = (res.data ?? []).filter(t => t.isActive);
 
         const testNamesMap: Record<string, string[]> = {};
         const detailsMap: Record<string, Test> = {};

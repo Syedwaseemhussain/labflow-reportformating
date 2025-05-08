@@ -6,6 +6,8 @@ import { Model, Types } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
 import { GlobalTest, GlobalTestDocument } from '@/global-tests/schemas/global-test.schema'; // ✅ import global test schema
 import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { CreateLabTestDto } from './dto/create-lab-test.dto';
+import { UpdateLabTestDto } from './dto/update-lab-test.dto';
 
 
 @Injectable()
@@ -33,7 +35,7 @@ export class LabTestService {
     return this.labTestModel.find({ labId });
   }
 
-  async updateLabTest(labId: string, testId: string, updateData: Partial<LabTest>) {
+  async updateLabTest(labId: string, testId: string, updateData: UpdateLabTestDto) {
     if (updateData.isActive === true) {
       const existing = await this.labTestModel.findOne({
         _id: testId,
@@ -60,7 +62,7 @@ export class LabTestService {
 
 
 
-  async addCustomTest(labId: string, testData: Partial<LabTest>) {
+  async addCustomTest(labId: string, testData: CreateLabTestDto) {
       console.log("Saving Test:", testData);
     return this.labTestModel.create({ ...testData, labId });
   }

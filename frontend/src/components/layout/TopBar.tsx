@@ -50,14 +50,14 @@ export function TopBar() {
       <div className="flex items-center gap-4 lg:gap-6">
         <div className="w-60">
           <form>
-            <div className="relative">
+            {/*<div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
                 placeholder="Search..."
                 className="w-full bg-background pl-8 md:w-[200px] lg:w-[280px]"
               />
-            </div>
+            </div> */}
           </form>
         </div>
       </div>

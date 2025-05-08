@@ -7,6 +7,7 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AddResultDialog } from "@/components/test-results/AddResultDialog"; // adjust path if needed
 import { useNavigate } from "react-router-dom";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 export default function TestsDisplay() {
   const { toast } = useToast();
@@ -17,6 +18,8 @@ export default function TestsDisplay() {
   const [tests, setTests] = useState<any[]>([]);
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
+  const { formatDate } = useLabFormat();
+
 
   useEffect(() => {
     const fetchTests = async () => {
@@ -50,7 +53,7 @@ export default function TestsDisplay() {
     fetchTests();
   }, [token, user?.labId]);
 
-  const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
+  //const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
 
 
   const handleStartProcessing = async (testId: string) => {

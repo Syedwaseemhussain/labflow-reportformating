@@ -6,6 +6,7 @@ import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { PatientTest, PatientTestDocument } from '@/patient-test/schemas/patient-test.schema';
 import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
 import * as mongoose from 'mongoose';
+import { FinancialOverviewDto } from './dto/financial-overview.dto';
 
 @Injectable()
 export class DoctorsService {
@@ -58,35 +59,33 @@ export class DoctorsService {
   }
 
 
-  async findAll(labId: string) {
-    const doctors = await this.doctorModel.find({ labId }).lean();
+ async findAll(labId: string) {
+   const doctors = await this.doctorModel.find({ labId }).lean();
 
-    const doctorIds = doctors.map(doc => doc._id.toString());
+   return await Promise.all(doctors.map(async (doc) => {
+     const referredTests = await this.patientTestModel.find({
+       referredDoctorId: doc._id.toString(),
+     });
 
-    const referralCounts = await this.patientTestModel.aggregate([
-      {
-        $match: {
-          referredDoctorId: { $in: doctorIds },
-        },
-      },
-      {
-        $group: {
-          _id: "$referredDoctorId",
-          totalReferrals: { $sum: 1 },
-        },
-      },
-    ]);
+     const totalReferrals = referredTests.length;
+     const totalCommissionEarned = referredTests.reduce((sum, test) => {
+       return sum + (test.price * (doc.commission || 0)) / 100;
+     }, 0);
 
-    const referralMap = referralCounts.reduce((acc, curr) => {
-      acc[curr._id] = curr.totalReferrals;
-      return acc;
-    }, {} as Record<string, number>);
+     const totalCommissionPaid = doc.totalCommissionPaid ?? 0;
+     const pendingAmount = Math.max(0, totalCommissionEarned - totalCommissionPaid);
 
-    return doctors.map(doc => ({
-      ...doc,
-      totalReferrals: referralMap[doc._id.toString()] || 0,
-    }));
-  }
+     return {
+       ...doc,
+       totalReferrals,
+       totalCommissionEarned,
+       totalCommissionPaid,
+       pendingAmount,
+     };
+   }));
+ }
+
+
 
 
 
@@ -99,8 +98,10 @@ export class DoctorsService {
 
     const referredTests = await this.patientTestModel.find({ referredDoctorId: doctor._id.toString() })
       .populate('patient', 'fullName')
-      .populate('test', 'name price')
+      .populate('test', 'testName price')
       .exec();
+
+
 
     const patients = referredTests.map((ref) => ({
       patient: {
@@ -189,22 +190,32 @@ export class DoctorsService {
 
 
   async getDoctorReferrals(labId: string) {
-    const doctors = await this.doctorModel.find({ labId }).exec();
+    const doctors = await this.doctorModel.find({ labId }).lean();
 
-    return doctors.map((doc) => {
-      const totalReferrals = doc.patients?.length || 0; // ✅ Correct: total patients array length
-      const totalCommissionEarned = doc.patients?.reduce((sum, entry) => sum + (entry.commissionEarned || 0), 0);
+    return await Promise.all(doctors.map(async (doc) => {
+      const referredTests = await this.patientTestModel.find({
+        referredDoctorId: doc._id.toString(),
+      });
+
+      const totalReferrals = referredTests.length;
+      const totalCommissionEarned = referredTests.reduce((sum, test) => {
+        return sum + ((test.price || 0) * (doc.commission || 0)) / 100;
+      }, 0);
+
+      const totalCommissionPaid = doc.totalCommissionPaid ?? 0;
+      const pendingAmount = Math.max(0, totalCommissionEarned - totalCommissionPaid);
 
       return {
         doctorId: doc.doctorId,
         doctorName: doc.doctorName,
         totalReferrals,
         totalCommissionEarned,
-        totalCommissionPaid: doc.totalCommissionPaid ?? 0,
-        pendingAmount: (totalCommissionEarned ?? 0) - (doc.totalCommissionPaid ?? 0),
+        totalCommissionPaid,
+        pendingAmount,
       };
-    });
+    }));
   }
+
 
 
 

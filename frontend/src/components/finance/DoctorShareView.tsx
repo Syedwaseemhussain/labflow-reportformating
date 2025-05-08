@@ -1,74 +1,80 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
 import { useDoctorShares } from "@/hooks/Doctors/useDoctorShares";
-
-const sampleDoctorShares = [
-  {
-    doctorName: "Dr. John Smith",
-    testCount: 15,
-    totalAmount: 3000,
-    shareAmount: 750,
-    sharePercentage: 25,
-  },
-  {
-    doctorName: "Dr. Sarah Johnson",
-    testCount: 12,
-    totalAmount: 2400,
-    shareAmount: 600,
-    sharePercentage: 25,
-  },
-];
+import { useLabFormat } from "@/hooks/useLabFormat";
+import { Users } from "lucide-react";  // 👈 Import icon
 
 export function DoctorShareView() {
   const { doctorShares, loading } = useDoctorShares();
+  const { formatCurrency } = useLabFormat();
 
   const totalShares = doctorShares.reduce((sum, doc) => sum + (doc.totalCommissionEarned ?? 0), 0);
 
   if (loading) {
-    return <div className="p-6">Loading Doctor Commission Data...</div>;
+    return <div className="p-6 text-muted-foreground">Loading Doctor Commission Data...</div>;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 p-4">
       <Card>
-        <CardHeader>
-          <CardTitle>Total Doctor Shares</CardTitle>
+        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between">
+          <CardTitle className="text-lg md:text-xl font-semibold">
+            Total Doctor Shares
+          </CardTitle>
+          <div className="text-2xl font-bold text-primary">
+            {formatCurrency(totalShares)}
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{formatCurrency(totalShares)}</div>
+          <p className="text-muted-foreground text-sm">
+            This is the total commission earned by all doctors so far.
+          </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Doctor Share Details</CardTitle>
+          <CardTitle className="text-lg font-semibold">Doctor Share Details</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Doctor Name</TableHead>
-                <TableHead>Total Referrals</TableHead>
-                <TableHead>Total Earned</TableHead>
-                <TableHead>Total Paid</TableHead>
-                <TableHead className="text-right">Pending</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {doctorShares.map((doc: any) => (
-                <TableRow key={doc.doctorId}>
-                  <TableCell>{doc.doctorName}</TableCell>
-                  <TableCell>{doc.totalReferrals}</TableCell>
-                  <TableCell>{formatCurrency(doc.totalCommissionEarned)}</TableCell>
-                  <TableCell>{formatCurrency(doc.totalCommissionPaid)}</TableCell>
-                  <TableCell className="text-red-500 text-right">
-                    {formatCurrency(doc.pendingAmount)}
-                  </TableCell>
+          {doctorShares.length === 0 ? (
+            <p className="text-center text-muted-foreground py-6">No doctor share data available.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Doctor</TableHead>
+                  <TableHead>Total Referrals</TableHead>
+                  <TableHead>Total Earned</TableHead>
+                  <TableHead>Total Paid</TableHead>
+                  <TableHead className="text-right">Pending</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {doctorShares.map((doc: any) => (
+                  <TableRow key={doc.doctorId}>
+                    <TableCell>
+
+
+                        {doc.doctorName}
+
+                    </TableCell>
+                    <TableCell>
+                        <div className="flex items-center gap-2">
+                            <Users className="w-4 h-4 text-muted-foreground" /> {/* 👈 user icon */}
+                                {doc.totalReferrals}
+                        </div>
+                    </TableCell>
+                    <TableCell>{formatCurrency(doc.totalCommissionEarned)}</TableCell>
+                    <TableCell>{formatCurrency(doc.totalCommissionPaid)}</TableCell>
+                    <TableCell className={`text-right ${doc.pendingAmount > 0 ? 'text-red-500 font-semibold' : 'text-muted-foreground'}`}>
+                      {formatCurrency(doc.pendingAmount)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

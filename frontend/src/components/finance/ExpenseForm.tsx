@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createExpense } from "@/lib/api/expenses";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import {useLabFormat} from "@/hooks/useLabFormat";
+
 
 export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [open, setOpen] = useState(false);
@@ -52,6 +54,7 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       toast({
         title: "Expense recorded successfully!",
       });
+         onSuccess?.();  // ✅ trigger parent refresh
 
       setFormData({
         title: "",

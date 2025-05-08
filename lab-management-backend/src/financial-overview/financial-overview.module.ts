@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { FinanceService } from './financial-overview.service';
+import { FinanceController } from './financial-overview.controller';
+import { Invoice, InvoiceSchema } from '@/invoice/schemas/invoice.schema';
+import { Expense, ExpenseSchema } from '@/expense/schemas/expense.schema';
+import { Doctor, DoctorSchema } from '@/doctors/schemas/doctor.schema';
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Invoice.name, schema: InvoiceSchema },
+      { name: Expense.name, schema: ExpenseSchema },
+      { name: Doctor.name, schema: DoctorSchema },
+    ]),
+  ],
+  controllers: [FinanceController],
+  providers: [FinanceService],
+})
+export class FinancialOverviewModule {}

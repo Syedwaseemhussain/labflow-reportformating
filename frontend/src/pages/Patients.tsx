@@ -15,6 +15,7 @@ import { format } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import axios from "axios";
+import {useLabFormat} from "@/hooks/useLabFormat";
 
 
 import {
@@ -61,83 +62,10 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
 import { TestOrderForm } from "@/components/tests/TestOrderForm";
-import { API_BASE_URL } from "@/lib/constants"; // or wherever you store it
 import { useAuth } from "@/contexts/AuthContext"; // if you have a user context
+import {apiClient} from "@/lib/api";
 
-// Mock data for demonstration
-const mockPatients = [
-  {
-    id: "PAT-12345",
-    name: "John Doe",
-    age: 35,
-    gender: "Male",
-    contact: "+1 (555) 123-4567",
-    email: "john.doe@example.com",
-    address: "123 Main St, Anytown, USA",
-    registrationDate: "2025-01-15",
-    recentTests: [
-      {
-        id: "TEST-001",
-        name: "Blood Glucose",
-        date: "2025-04-10",
-        status: "completed" as const,
-      },
-      {
-        id: "TEST-002",
-        name: "Lipid Profile",
-        date: "2025-04-02",
-        status: "completed" as const,
-      },
-    ],
-  },
-  {
-    id: "PAT-12346",
-    name: "Jane Smith",
-    age: 42,
-    gender: "Female",
-    contact: "+1 (555) 987-6543",
-    email: "jane.smith@example.com",
-    address: "456 Oak Ave, Somewhere, USA",
-    registrationDate: "2025-02-20",
-    recentTests: [
-      {
-        id: "TEST-003",
-        name: "COVID-19 PCR",
-        date: "2025-04-12",
-        status: "pending" as const,
-      },
-    ],
-  },
-  {
-    id: "PAT-12347",
-    name: "Robert Johnson",
-    age: 58,
-    gender: "Male",
-    contact: "+1 (555) 456-7890",
-    email: "robert.johnson@example.com",
-    address: "789 Pine St, Nowhere, USA",
-    registrationDate: "2025-03-05",
-    recentTests: [],
-  },
-  {
-    id: "PAT-12348",
-    name: "Maria Garcia",
-    age: 29,
-    gender: "Female",
-    contact: "+1 (555) 234-5678",
-    email: "maria.garcia@example.com",
-    address: "101 Maple Dr, Elsewhere, USA",
-    registrationDate: "2025-03-10",
-    recentTests: [
-      {
-        id: "TEST-004",
-        name: "Complete Blood Count",
-        date: "2025-04-05",
-        status: "completed" as const,
-      },
-    ],
-  },
-];
+
 
 // Define type above the component
 type TestAssignment = {
@@ -177,6 +105,7 @@ export default function Patients() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
+const { formatDate } = useLabFormat();
 
   const { toast } = useToast();
   const { user, token } = useAuth();
@@ -186,7 +115,7 @@ export default function Patients() {
     if (!labId) return;
     const fetchPatients = async () => {
       try {
-        const res = await axios.get(`${API_BASE_URL}/patients/by-lab/${labId}`, {
+        const res = await apiClient.get(`/patients/by-lab/${labId}`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -218,7 +147,7 @@ export default function Patients() {
           return;
     }
 
-    const base = `${API_BASE_URL}/patients/search`;
+    const base = `apiClient/patients/search`;
 
     let url = "";
     if (/^\d{5}-\d{7}-\d$/.test(term)) {
@@ -423,11 +352,22 @@ export default function Patients() {
                             <TableCell>{new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()}</TableCell>
                             <TableCell>{patient.gender}</TableCell>
                             <TableCell>{patient.contactNumber}</TableCell>
-                            <TableCell>{new Date(patient.createdAt).toLocaleDateString()}</TableCell>
+                            <TableCell>{formatDate(patient.createdAt)}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/profile/${patient._id}`)}>View</Button>
-                                <Button size="sm" variant="outline" onClick={() => onNewTest?.(patient)}>New Test</Button>
+                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setRegisteredPatient(patient);
+                                    setStep(2);
+                                    setIsAddDialogOpen(true);
+                                  }}
+                                >
+                                  New Test
+                                </Button>
+
                               </div>
                             </TableCell>
                           </TableRow>

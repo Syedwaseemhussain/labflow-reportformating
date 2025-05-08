@@ -31,12 +31,18 @@ import DoctorReferrals from "./pages/DoctorReferrals";
 import GenerateReport from "@/pages/TestResults/GenerateReport";
 import ViewPatientResult from "@/pages/TestResults/ViewPatientResult";
 import StartProcessing from "@/pages/TestResults/StartProcessing";
-import WriteReportPage from "@/pages/TestResults/WriteReportPage"
+import WriteReportPage from "@/pages/TestResults/WriteReportPage";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+import  { useLabFormat } from "@/hooks/useLabFormat";
 
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+    useLabFormat();
+
+    return(
+
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <UserProvider>
@@ -265,6 +271,6 @@ const App = () => (
       </UserProvider>
     </TooltipProvider>
   </QueryClientProvider>
-);
+)};
 
 export default App;

@@ -41,5 +41,5 @@ export type PatientTestDocument = HydratedDocument<PatientTest>;
 // ✅ This exports the actual Mongoose schema
 export const PatientTestSchema = SchemaFactory.createForClass(PatientTest);
 
-PatientTestSchema.index({ lab: 1, patient: 1, test: 1, date: 1 }, { unique: true });
+PatientTestSchema.index({ lab: 1, patient: 1, test: 1, visitDate: 1 }, { unique: true });
 

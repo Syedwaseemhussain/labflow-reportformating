@@ -31,6 +31,8 @@ import { pdf } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
 import { TestResultPDF } from "@/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
+import { useLabFormat } from "@/hooks/useLabFormat";
+
 
 
 interface Report {
@@ -45,7 +47,9 @@ interface Report {
   status: "pending" | "approved" | "delivered";
 }
 
-const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
+//const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString();
+
+
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -66,6 +70,7 @@ export default function Reports() {
   const [reports, setReports] = useState<Report[]>([]);
   const stripHtml = (html: string) => html?.replace(/<[^>]*>?/gm, '');
   const { branding, loading } = useLabBranding();
+  const { formatDate } = useLabFormat();
 
 
 

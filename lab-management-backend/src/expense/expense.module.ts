@@ -10,5 +10,9 @@ import { ExpenseService } from './expense.service';
   ],
   controllers: [ExpenseController],
   providers: [ExpenseService],
+  exports: [
+      ExpenseService,
+      MongooseModule, // ✅ Add this line to export ExpenseModel
+    ],
 })
 export class ExpenseModule {}

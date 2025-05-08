@@ -33,6 +33,6 @@ import { BankCardService } from './bank-card/bank-card.service'; // ❌ previous
   ],
   controllers: [InvoiceController, PaymentMethodController, BankCardController],
   providers: [InvoiceService, PaymentMethodService, BankCardService],
-  exports: [InvoiceService, PaymentMethodService, BankCardService],
+  exports: [InvoiceService, PaymentMethodService, BankCardService,  MongooseModule],
 })
 export class InvoiceModule {}

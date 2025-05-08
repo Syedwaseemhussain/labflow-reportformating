@@ -25,7 +25,7 @@ export class PatientTestService {
       lab: testDto.lab,
       patient: testDto.patient,
       testId: testDto.testId,
-      visitDate: visitDate,
+      visitDate: testDto.visitDate,
     });
 
     if (alreadyExists) {

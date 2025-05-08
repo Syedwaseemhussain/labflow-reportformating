@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/use-toast";
 import ReferenceRangeEditor from "@/components/lab-tests/ReferenceRangeEditor";
 import { getLabId } from "@/lib/getLabId";
 import {apiClient} from "@/lib/api"
+import { useLabFormat } from "@/hooks/useLabFormat";
+
 
 
 interface Test {
@@ -38,6 +40,8 @@ export default function MyLabTests() {
   const [editingTest, setEditingTest] = useState<Test | null>(null);
   const [parameters, setParameters] = useState<Test["parameters"]>([]);
   const labId = getLabId();
+  const { formatCurrency } = useLabFormat();
+
 
   const fetchTests = async () => {
     try {
@@ -170,7 +174,7 @@ export default function MyLabTests() {
                   <TableCell>{test.testName}</TableCell>
                   <TableCell>{test.testCategory}</TableCell>
                   <TableCell>{test.testType || (test as any).domain || '-'}</TableCell>
-                  <TableCell>{typeof test.price === 'number' ? `PKR ${test.price.toFixed(2)}` : '-'}</TableCell>
+                  <TableCell>{typeof test.price === 'number' ? formatCurrency(test.price) : '-'}</TableCell>
                   <TableCell>{test.timeRequired ?? '-'}</TableCell>
                   <TableCell>
                     <Button

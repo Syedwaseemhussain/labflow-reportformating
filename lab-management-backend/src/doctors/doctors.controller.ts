@@ -1,9 +1,10 @@
-import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards, } from '@nestjs/common';import { DoctorsService } from './doctors.service';
+import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards, Query } from '@nestjs/common';import { DoctorsService } from './doctors.service';
 import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { Doctor } from './schemas/doctor.schema';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
+import { FinancialOverviewDto } from './dto/financial-overview.dto';
 
 
 
@@ -67,6 +68,10 @@ export class DoctorsController {
     const labId = req.user.labId; // 🏥 Lab ka filter
     return this.doctorsService.getDoctorReferrals(labId);
   }
+
+
+
+
 
 
 }

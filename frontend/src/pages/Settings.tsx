@@ -8,7 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
-
+import SystemSettings from "@/components/settings/SystemSettings"
+import {useLabFormat} from "@/hooks/useLabFormat"
 interface LabProfile {
   name: string;
   tagline?: string;
@@ -68,6 +69,7 @@ export default function Settings() {
         headers: { Authorization: `Bearer ${token}` },
       });
       toast({ title: "Profile updated successfully" });
+
     } catch {
       toast({ title: "Failed to save", variant: "destructive" });
     } finally {
@@ -273,7 +275,8 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="system">
-          <Card>
+            <SystemSettings />
+         {/* <Card>
             <CardHeader>
               <CardTitle>System Settings</CardTitle>
               <CardDescription>Configure system settings and preferences.</CardDescription>
@@ -283,7 +286,7 @@ export default function Settings() {
                 <p>This section is under development.</p>
               </div>
             </CardContent>
-          </Card>
+          </Card>*/}
         </TabsContent>
       </Tabs>
     </div>

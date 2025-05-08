@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DoctorProfileView } from "./DoctorProfileView";
 import { DoctorReferral } from "@/types/doctor"; // make sure this is correctly imported
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 
 
@@ -17,8 +18,11 @@ interface DoctorReferralTableProps {
 
 export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTableProps) {
   const [selectedDoctor, setSelectedDoctor] = useState<DoctorReferral | null>(null);
+  const { formatCurrency, formatDate } = useLabFormat();
+
 
   const calculateTotalCommission = (commission: number, totalReferrals: number) => {
+
     //return (commission * totalReferrals * 100).toFixed(2); // You can replace this with actual logic later
     return (commission * totalReferrals).toFixed(2);
   };
@@ -34,7 +38,7 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
             <TableHead>Hospital</TableHead>
             <TableHead>Commission %</TableHead>
             <TableHead>Total Referrals</TableHead>
-            <TableHead>Total Commission</TableHead>
+            <TableHead>Pending Commission</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -56,8 +60,9 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
                 </Badge>
               </TableCell>
               <TableCell>
-                PKR {calculateTotalCommission(doctor.commission, doctor.totalReferrals)}
-              </TableCell>
+               {/* {formatCurrency(calculateTotalCommission(doctor.commission, doctor.totalReferrals))} */}
+                {formatCurrency(doctor.pendingAmount)}
+                </TableCell>
               <TableCell>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => setSelectedDoctor(doctor)}>

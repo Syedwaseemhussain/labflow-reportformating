@@ -13,8 +13,7 @@ export class PatientController {
 async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
 {
   const { labId, labShortCode } = user;
-        console.log('🔥 JWT Payload:', user);
-        console.log('📦 Incoming Body:', body);
+
 
 
     if (!labId) {

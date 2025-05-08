@@ -32,17 +32,20 @@ import {usePaymentMethods} from "@/hooks/usePaymentMethods";
 import {useBankCards} from "@/hooks/useBankCards";
 import {DoctorShareView} from "@/components/finance/DoctorShareView"
 import {AddPaymentMethodDialog} from "@/components/finance/AddPaymentMethodDialog"
+import {useLabFormat} from "@/hooks/useLabFormat";
 
 const formatDateForAPI = (date: string | Date) => {
   const parsed = new Date(date);
   return isNaN(parsed.getTime()) ? undefined : format(parsed, "yyyy-MM-dd");
 };
-const formatCurrency = (amount: number | undefined | null) => `$${(amount ?? 0).toFixed(2)}`;
+//const formatCurrency = (amount: number | undefined | null) => `$${(amount ?? 0).toFixed(2)}`;
+
 
 export default function Finance() {
 
   const { methods, loading: methodsLoading, toggleMethod, addMethod } = usePaymentMethods();
   const { cards, loading: cardsLoading, toggleCard, addCard } = useBankCards();
+  const {formatCurrency } =useLabFormat();
 
   const { user } = useAuth();
   const { toast } = useToast();

@@ -11,6 +11,8 @@ import {
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
 import { useLabBranding } from "@/hooks/useLabBranding";
+import { useLabFormat } from "@/hooks/useLabFormat";
+
 
 // Optional: custom font or branding
 Font.register({
@@ -133,6 +135,8 @@ export const TestResultPDF = ({
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
   const doctor = result?.reportedBy?.doctorName || result?.reportedBy || "-";
+  const { formatDate, formatTime, formatCurrency } = useLabFormat();
+
 
   return (
     <Document>
@@ -181,9 +185,7 @@ export const TestResultPDF = ({
             <View style={styles.item}>
               <Text>
                 <Text style={styles.label}>Visit Date:</Text>{" "}
-                {result?.createdAt
-                  ? new Date(result.createdAt).toLocaleDateString()
-                  : "-"}
+                {result?.createdAt ? formatDate(result.createdAt) : "-"}
               </Text>
             </View>
           </View>

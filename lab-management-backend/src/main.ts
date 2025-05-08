@@ -7,7 +7,14 @@ import { join } from 'path';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.useGlobalPipes(new ValidationPipe());
+  // ✅ Enhanced ValidationPipe
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,               // Strips properties that are not in the DTO
+      forbidNonWhitelisted: true,   // Throws an error if unknown props are sent
+      transform: true,              // Automatically transforms payloads to DTO types
+    }),
+  );
 
   app.enableCors({
     origin: 'http://localhost:8080',
@@ -23,7 +30,7 @@ async function bootstrap() {
 
   // ✅ Serve static uploaded files
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
-    prefix: '/uploads/', // Access via http://localhost:3000/uploads/filename.png
+    prefix: '/uploads/',
   });
 
   await app.listen(3000);

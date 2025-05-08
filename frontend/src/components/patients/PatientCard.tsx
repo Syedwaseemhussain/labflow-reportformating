@@ -90,7 +90,7 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
                 >
                   <span>{test.name}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500">{test.date}</span>
+                    <span className="text-xs text-gray-500">{formatDate(test.date)}</span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-xs ${getStatusClass(test.status)}`}
                     >

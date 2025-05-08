@@ -14,12 +14,14 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { format } from "date-fns";
+import { useLabFormat } from "@/hooks/useLabFormat";
+
 
 const formatDate = (date: string) =>
   date ? format(new Date(date), "dd MMM yyyy") : "—";
 
-const formatCurrency = (amount: number | undefined | null) =>
-  `$${(amount ?? 0).toFixed(2)}`;
+/*const formatCurrency = (amount: number | undefined | null) =>
+  `$${(amount ?? 0).toFixed(2)}`; */
 
 export const ExpenseTable = ({
   title,
@@ -28,6 +30,7 @@ export const ExpenseTable = ({
   title: string;
   data: any[];
 }) => {
+    const { formatCurrency} = useLabFormat();
   return (
     <Card>
       <CardHeader>

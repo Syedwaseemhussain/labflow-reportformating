@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { useLabFormat } from "@/hooks/useLabFormat";
+
 
 
 
@@ -37,6 +39,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
   const [loading, setLoading] = useState(true);
   const [timeFrame, setTimeFrame] = useState<'daily' | 'weekly' | 'monthly' | 'custom'>('monthly');
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const { formatCurrency, formatDate } = useLabFormat();
+
     const [newPayment, setNewPayment] = useState({
       amount: '',
       paymentMethod: 'Cash' as const,
@@ -164,9 +168,9 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
             {[
               { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
               { title: "Commission Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Commission", value: `PKR ${totalCommissionEarned}`, icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Paid", value: `PKR ${totalCommissionPaid}`, icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Pending Amount", value: `PKR ${pendingAmount}`, icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
+              { title: "Total Commission", value: formatCurrency(totalCommissionEarned), icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Pending Amount", value: formatCurrency(pendingAmount), icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
             ].map((metric, idx) => (
               <Card key={idx}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -210,14 +214,14 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                                 </TableCell>
                                 <TableCell>
                                   {typeof entry.test === 'object'
-                                    ? entry.test?.testName || entry.test?.name
+                                    ? entry.test.testName ?? 'N/A'
                                     : entry.test || 'N/A'}
                                 </TableCell>
                                 <TableCell>
-                                  {entry.visitDate ? new Date(entry.visitDate).toLocaleDateString() : 'N/A'}
+                                  {entry.visitDate ? formatDate(entry.visitDate) : 'N/A'}
                                 </TableCell>
                                 <TableCell>
-                                  PKR {entry.commissionEarned ?? 0}
+                                  {formatCurrency(entry.commissionEarned ?? 0)}
                                 </TableCell>
                               </TableRow>
                             ))
@@ -260,8 +264,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                           {fullDoctor.payments?.map((payment, index) => (
                             <TableRow key={index}>
                               <TableCell>{"PAY-" + payment.paymentId.slice(-6).toUpperCase()}</TableCell>
-                              <TableCell>{payment.date ? new Date(payment.date).toLocaleDateString() : '-'}</TableCell>
-                              <TableCell>PKR {payment.amount}</TableCell>
+                              <TableCell>{payment.date ? formatDate(payment.date) : '-'}</TableCell>
+                              <TableCell>{formatCurrency(payment.amount)}</TableCell>
                               <TableCell>
                                 <Badge variant="outline">{payment.paymentMethod}</Badge>
                               </TableCell>

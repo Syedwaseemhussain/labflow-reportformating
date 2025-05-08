@@ -3,6 +3,9 @@
 import { Controller, Post, Query, Get, Body, Param, Patch, Delete, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LabTestService } from './lab-tests.service';
+import { CreateLabTestDto } from './dto/create-lab-test.dto';
+import { UpdateLabTestDto } from './dto/update-lab-test.dto';
+import { ImportGlobalTestDto } from './dto/import-global-test.dto';
 
 
 @Controller('lab-tests')
@@ -27,14 +30,14 @@ export class LabTestController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  async addCustomTest(@Req() req, @Body() body: any) {
+  async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.addCustomTest(labId, body);
   }
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  async updateTest(@Req() req, @Param('id') id: string, @Body() body: any) {
+  async updateTest(@Req() req, @Param('id') id: string, @Body() body: UpdateLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.updateLabTest(labId, id, body);
   }
@@ -49,7 +52,7 @@ export class LabTestController {
 
  @UseGuards(JwtAuthGuard)
   @Post('import-global')
-  async importSingleGlobalTest(@Body() body: { globalTestId: string }, @Req() req) {
+  async importSingleGlobalTest(@Body() body: ImportGlobalTestDto, @Req() req) {
     const labId = req.user.labId;
     const { globalTestId } = body;
     return this.labTestService.importSingleGlobalTest(globalTestId, labId);
