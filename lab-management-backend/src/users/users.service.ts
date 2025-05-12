@@ -41,6 +41,7 @@ export class UsersService {
       uniqueId,
       logoUrl: null, // logo can be updated later
       shortCode,  // Used for generating patient IDs (e.g. SHL-1234)
+      departments: createUserDto.departments, // pathology/radiology
     });
 
     // ✅ Step 3: Create user with lab reference & role 'owner'

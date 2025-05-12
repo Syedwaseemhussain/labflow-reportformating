@@ -34,6 +34,7 @@ import StartProcessing from "@/pages/TestResults/StartProcessing";
 import WriteReportPage from "@/pages/TestResults/WriteReportPage";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import  { useLabFormat } from "@/hooks/useLabFormat";
+import Profile from "./pages/Profile";
 
 
 const queryClient = new QueryClient();
@@ -252,6 +253,8 @@ const App = () => {
                 </ProtectedRoute>
               }
             />
+             <Route path="/profile" element={<Profile />} />
+
             {/* Settings Routes - Manager, Owner */}
             <Route
               path="/settings"

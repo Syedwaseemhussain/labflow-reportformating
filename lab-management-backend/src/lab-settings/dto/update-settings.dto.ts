@@ -54,4 +54,7 @@ export class UpdateSettingsDto {
   @IsString({ each: true })
   operationalCategories?: string[];
 
+
+
+
 }

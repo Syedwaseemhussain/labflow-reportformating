@@ -77,7 +77,7 @@ const navItems: NavItem[] = [
       title: "Doctor Referrals",
       href: "/doctor-referrals",
       icon: Stethoscope,
-      roles: ["manager", "owner", "receptionist"],
+      roles: ["manager", "owner"],
   },
 
  /* {
@@ -156,13 +156,14 @@ export function SideNav() {
   const filteredNavItems = navItems.filter((item) => user && item.roles.includes(user.role));
 
   return (
-    <div className="h-screen flex flex-col border-r bg-sidebar p-4 w-64">
+    <div className="h-screen flex flex-col border-r bg-background text-foreground p-4 w-64">
       <div className="flex items-center gap-2 mb-8 pl-2">
-        <div className="bg-lab-blue text-white p-1 rounded">
+        <div className="bg-primary text-primary-foreground p-1 rounded">
           <Activity size={22} className="stroke-[2.5px]" />
         </div>
         <h1 className="font-bold text-xl">LabFlow</h1>
       </div>
+
 
       <nav className="space-y-1 flex-1">
         {filteredNavItems.map((item) => (

@@ -348,7 +348,7 @@ export default function Test_Creation() {
   const typeOptions = ["Pathology", "Radiology"];
 
   return (
-    <div className="animate-fade-in p-6">
+    <div className="animate-fade-in p-6 bg-background text-foreground">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <h1 className="font-bold text-3xl text-primary">Test Management</h1>
 
@@ -728,7 +728,7 @@ export default function Test_Creation() {
       </div>
 
       {filteredTests.length === 0 ? (
-        <Card className="border-dashed border-2">
+        <Card className="border-dashed border-2 bg-card text-card-foreground">
           <CardContent className="flex flex-col items-center justify-center py-10">
             <AlertCircle className="h-10 w-10 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-1">No tests found</h3>
@@ -744,7 +744,7 @@ export default function Test_Creation() {
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-md border">
+        <div className="rounded-md border bg-card text-card-foreground">
           <Table>
             <TableHeader>
               <TableRow>

@@ -111,12 +111,12 @@ export default function UserManagement() {
   const fetchUsers = async () => {
     try {
       const token = localStorage.getItem("labflow_token");
-      console.log("Token:", token); // ✅ this should not be null/undefined
+     // console.log("Token:", token); // ✅ this should not be null/undefined
       const res = await fetch("http://localhost:3000/users/current-lab-users", {
         headers: { Authorization: `Bearer ${token}` },
       });
       const result = await res.json();
-      console.log("Fetched users:", result); // ✅ this should log { users: [...] }
+    //  console.log("Fetched users:", result); // ✅ this should log { users: [...] }
       const list = Array.isArray(result.users) ? result.users : [];
       setUsers(list);
     } catch (err: any) {

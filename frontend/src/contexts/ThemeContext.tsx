@@ -18,16 +18,21 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.setItem("themePreference", value);
   };
 
-  const applyTheme = (themePref: ThemePreference) => {
-    const root = window.document.documentElement;
-    const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+ const applyTheme = (themePref: ThemePreference) => {
+   const root = document.documentElement;
+   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 
-    if (themePref === "dark" || (themePref === "system" && systemDark)) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  };
+   root.classList.remove("light", "dark"); // Remove both before applying new
+
+   if (themePref === "dark") {
+     root.classList.add("dark");
+   } else if (themePref === "light") {
+     root.classList.add("light");
+   } else {
+     root.classList.add(systemDark ? "dark" : "light");
+   }
+ };
+
 
   useEffect(() => {
     const saved = (localStorage.getItem("themePreference") as ThemePreference) || "system";

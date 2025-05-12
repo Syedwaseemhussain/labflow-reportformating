@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsMobilePhone } from 'class-validator';
+import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray } from 'class-validator';
 
 export class UpdateLabDto {
   @IsOptional()
@@ -42,5 +42,11 @@ export class UpdateLabDto {
   @IsOptional()
   @IsString()
   footerNote?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsIn(['Pathology', 'Radiology'], { each: true })
+  departments?: string[];
+
 }
 

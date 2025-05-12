@@ -22,7 +22,7 @@ export class LabTestService {
     const labTests = globalTests.map((test) => ({
       labId,
       testName: test.testName,
-      domain: test.domain,
+      testType: test.testType,
       testCategory: test.testCategory,
       parameters: test.parameters,
     }));
@@ -93,7 +93,7 @@ export class LabTestService {
     const newLabTest = new this.labTestModel({
       labId,
       testName: globalTest.testName,
-      domain: globalTest.domain,
+      testType: globalTest.testType,
       testCategory: globalTest.testCategory,
       parameters: globalTest.parameters,
       globalTestId: globalTest._id,

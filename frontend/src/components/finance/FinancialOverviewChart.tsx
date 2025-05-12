@@ -56,7 +56,7 @@ export const FinancialOverviewChart: React.FC<Props> = () => {
   }
 
   return (
-    <div className="w-full bg-white shadow-md rounded-xl border px-6 py-4">
+    <div className="w-full bg-card text-card-foreground shadow-md rounded-xl border px-6 py-4">
       <div className="mb-4">
         <h2 className="text-xl font-semibold text-gray-800">📈 Financial Overview</h2>
         <p className="text-sm text-muted-foreground">
@@ -74,13 +74,14 @@ export const FinancialOverviewChart: React.FC<Props> = () => {
             tickFormatter={(val: number) => formatCurrency(val)}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: "#fff",
-              borderRadius: "8px",
-              border: "1px solid #e5e7eb",
-              boxShadow: "0 2px 10px rgba(0,0,0,0.05)",
-              fontSize: "14px",
-            }}
+             contentStyle={{
+                backgroundColor: "hsl(var(--card))",
+                color: "hsl(var(--card-foreground))",
+                borderRadius: "8px",
+                border: "1px solid hsl(var(--border))",
+                boxShadow: "0 2px 10px rgba(0, 0, 0, 0.1)",
+                fontSize: "14px",
+              }}
             formatter={(value: number, name: string) => [formatCurrency(value), name]}
           />
           <Legend verticalAlign="bottom" iconType="circle" height={36} />

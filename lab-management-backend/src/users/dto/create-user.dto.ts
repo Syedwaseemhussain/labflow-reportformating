@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, MinLength, IsMobilePhone } from 'class-validator';
+import { IsEmail, IsNotEmpty, MinLength, IsMobilePhone, IsIn, IsArray } from 'class-validator';
 
 
 export class CreateUserDto {
@@ -17,4 +17,8 @@ export class CreateUserDto {
 
   @IsNotEmpty()
   labName: string;
+
+  @IsArray()
+    @IsIn(['Pathology', 'Radiology'], { each: true })
+    departments: string[];
 }

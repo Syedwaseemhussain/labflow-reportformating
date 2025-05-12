@@ -65,4 +65,18 @@ export class UsersController {
   async deleteUser(@Param('id') id: string, @CurrentUser() user: UserDocument) {
     return this.usersService.deleteUser(id, user);
   }
+
+  // ✅ NEW: GET /users/me
+    @UseGuards(JwtAuthGuard)
+    @Get('me')
+    async getMyProfile(@Request() req) {
+      return this.usersService.findById(req.user._id);
+    }
+
+    // ✅ NEW: PATCH /users/me
+    @UseGuards(JwtAuthGuard)
+    @Patch('me')
+    async updateMyProfile(@Request() req, @Body() updateDto: UpdateUserDto) {
+      return this.usersService.update(req.user._id, updateDto);
+    }
 }

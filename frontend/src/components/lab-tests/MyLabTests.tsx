@@ -12,8 +12,6 @@ import { getLabId } from "@/lib/getLabId";
 import {apiClient} from "@/lib/api"
 import { useLabFormat } from "@/hooks/useLabFormat";
 
-
-
 interface Test {
   _id: string;
   testName: string;
@@ -31,7 +29,6 @@ interface Test {
   }[];
 }
 
-
 export default function MyLabTests() {
   const { toast } = useToast();
   const [tests, setTests] = useState<Test[]>([]);
@@ -40,8 +37,9 @@ export default function MyLabTests() {
   const [editingTest, setEditingTest] = useState<Test | null>(null);
   const [parameters, setParameters] = useState<Test["parameters"]>([]);
   const labId = getLabId();
+  const [labDepartments, setLabDepartments] = useState<string[]>([]);
+  const [selectedDepartment, setSelectedDepartment] = useState<string>("");
   const { formatCurrency } = useLabFormat();
-
 
   const fetchTests = async () => {
     try {
@@ -49,7 +47,12 @@ export default function MyLabTests() {
       const res = await apiClient.get("/lab-tests", {
          headers: { Authorization: `Bearer ${token}` }
       });
-      setTests(res.data || []);
+      setTests(
+        (res.data || []).map((t) => ({
+          ...t,
+          testType: t.testType || t.domain || "-",
+        }))
+      );
     } catch (err: any) {
       console.error(err);
       toast({ title: "Failed to fetch lab tests.", variant: "destructive" });
@@ -60,9 +63,11 @@ export default function MyLabTests() {
     fetchTests();
   }, []);
 
-  const filteredTests = tests.filter((test) =>
-    test.testName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTests = tests
+    .filter((test) =>
+      test.testName.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => a.testName.localeCompare(b.testName));
 
   const handleEdit = (test: Test) => {
     setEditingTest(test);
@@ -71,9 +76,8 @@ export default function MyLabTests() {
   };
 
   const handleDelete = async (id: string) => {
-
     const confirm = window.confirm("Are you sure you want to delete this test?");
-      if (!confirm) return;
+    if (!confirm) return;
 
     try {
       const token = localStorage.getItem("labflow_token");
@@ -91,7 +95,6 @@ export default function MyLabTests() {
     try {
       const token = localStorage.getItem("labflow_token");
 
-      // Optional frontend validation
       if (!test.price || !test.timeRequired) {
         if (!test.isActive) {
           toast({
@@ -119,8 +122,7 @@ export default function MyLabTests() {
         title: `Marked as ${!test.isActive ? "Active" : "Inactive"}`,
       });
 
-      fetchTests(); // 🔄 Refresh the list
-
+      fetchTests();
     } catch (err: any) {
       toast({
         title: "Status update failed",
@@ -130,28 +132,25 @@ export default function MyLabTests() {
     }
   };
 
-
-
   return (
     <div className="p-6 animate-fade-in">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">My Lab Tests</h1>
-        <Button onClick={() => { setEditingTest(null); setOpenDialog(true); }}>
+        <Button onClick={() => { setEditingTest(null);  setParameters([]); setOpenDialog(true); }}>
           <Plus className="mr-2 h-4 w-4" />
           Add New Test
         </Button>
       </div>
 
-      <div className="relative w-full">
+      <div className="relative w-full mb-4">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Search tests..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10" // Add padding-left to create space for icon
+          className="pl-10"
         />
       </div>
-
 
       {filteredTests.length === 0 ? (
         <p className="text-center text-muted-foreground">No tests found.</p>
@@ -164,6 +163,7 @@ export default function MyLabTests() {
                 <TableHead>Category</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Price</TableHead>
+                <TableHead>Turnaround Time</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -173,7 +173,7 @@ export default function MyLabTests() {
                 <TableRow key={test._id}>
                   <TableCell>{test.testName}</TableCell>
                   <TableCell>{test.testCategory}</TableCell>
-                  <TableCell>{test.testType || (test as any).domain || '-'}</TableCell>
+                  <TableCell>{test.testType || test.domain || '-'}</TableCell>
                   <TableCell>{typeof test.price === 'number' ? formatCurrency(test.price) : '-'}</TableCell>
                   <TableCell>{test.timeRequired ?? '-'}</TableCell>
                   <TableCell>
@@ -185,9 +185,7 @@ export default function MyLabTests() {
                     >
                       {test.isActive ? "Active" : "Inactive"}
                     </Button>
-
                   </TableCell>
-
                   <TableCell className="text-right space-x-2">
                     <Button size="icon" variant="ghost" onClick={() => handleEdit(test)}>
                       <Edit className="h-4 w-4" />
@@ -203,9 +201,6 @@ export default function MyLabTests() {
         </div>
       )}
 
-
-
-      {/* Add/Edit Dialog */}
       <AddEditTestDialog
         open={openDialog}
         onOpenChange={setOpenDialog}

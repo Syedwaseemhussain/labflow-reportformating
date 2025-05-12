@@ -120,7 +120,7 @@ const { formatDate } = useLabFormat();
             Authorization: `Bearer ${token}`,
           },
         });
-              console.log("🧪 Patients from API:", res.data); // ✅ Log it here
+             // console.log("🧪 Patients from API:", res.data); // ✅ Log it here
 
          const sortedPatients = res.data.sort((a, b) =>
               a.fullName.localeCompare(b.fullName)
@@ -130,7 +130,7 @@ const { formatDate } = useLabFormat();
         setPatients(sortedPatients);
         setFilteredPatients(sortedPatients);
       } catch (err) {
-        console.error("Failed to fetch patients", err);
+       // console.error("Failed to fetch patients", err);
       }
     };
     fetchPatients();
@@ -181,7 +181,7 @@ const { formatDate } = useLabFormat();
 
         setFilteredPatients(sortedResults);
     } catch (error) {
-      console.error("❌ Search error", error);
+      //console.error("❌ Search error", error);
       toast({
         title: "Not found",
         description: "No matching patient found",

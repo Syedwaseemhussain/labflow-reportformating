@@ -11,7 +11,7 @@ export class GlobalTest {
   testName: string;
 
   @Prop({ required: true })
-  domain: string; // Example: Pathology, Radiology, etc.
+  testType: string; // Example: Pathology, Radiology, etc.
 
   @Prop({ required: true })
   testCategory: string; // Example: Hematology, Microbiology, etc.

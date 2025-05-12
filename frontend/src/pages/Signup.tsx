@@ -24,6 +24,15 @@ export default function Signup() {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [departments, setDepartments] = useState<string[]>([]);
+
+  const toggleDepartment = (dept: string, checked: boolean) => {
+    const updated = checked
+      ? [...departments, dept]
+      : departments.filter((d) => d !== dept);
+    setDepartments(updated);
+  };
+
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +45,7 @@ export default function Signup() {
         password,
         mobile,
         labName,
+        departments,
       });
 
       const user = response.data.user;
@@ -131,6 +141,29 @@ export default function Signup() {
                   required
                 />
               </div>
+
+              <div className="space-y-2">
+  <Label>Departments</Label>
+  <div className="flex items-center gap-4">
+    <label className="flex items-center gap-1">
+      <input
+        type="checkbox"
+        checked={departments.includes("Pathology")}
+        onChange={(e) => toggleDepartment("Pathology", e.target.checked)}
+      />
+      <span>Pathology</span>
+    </label>
+    <label className="flex items-center gap-1">
+      <input
+        type="checkbox"
+        checked={departments.includes("Radiology")}
+        onChange={(e) => toggleDepartment("Radiology", e.target.checked)}
+      />
+      <span>Radiology</span>
+    </label>
+  </div>
+</div>
+
             </CardContent>
 
             <CardFooter className="flex flex-col space-y-4">

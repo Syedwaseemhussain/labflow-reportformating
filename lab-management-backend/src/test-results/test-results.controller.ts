@@ -41,12 +41,7 @@ export class TestResultsController {
       return this.testResultsService.updateDoctorRemarks(patientTestId, remarksDto, req.user);
     }
 
-    @Get('reports/all')
-    @UseGuards(JwtAuthGuard)
-    async getAllReports(@Req() req: any) {
 
-      return this.testResultsService.getAllReports(req.user.labId);
-    }
 
     @Get(':id')
     @UseGuards(JwtAuthGuard)
@@ -54,6 +49,13 @@ export class TestResultsController {
       const labId = req.user.labId;
       return this.testResultsService.getReportById(id, labId);
     }
+
+    @Get('/reports/all')
+    @UseGuards(JwtAuthGuard)
+    async getAllReports(@Req() req) {
+      return this.testResultsService.getReportablePatientTests(req.user.labId);
+    }
+
 
 
 

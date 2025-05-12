@@ -14,7 +14,7 @@ export class LabTest {
   testName: string;
 
   @Prop({ required: true })
-  domain: string;
+  testType: string;
 
   @Prop({ required: true })
   testCategory: string;

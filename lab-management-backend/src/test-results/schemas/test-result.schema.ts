@@ -21,6 +21,10 @@ export class TestResult {
   @Prop({ type: String })
   reportedBy?: string;
 
+  @Prop({ type: String, enum: ["pending", "in-process", "completed", "approved"], default: "pending" })
+  status: string;
+
+
 
 
 

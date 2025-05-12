@@ -42,6 +42,9 @@ export class LabSettings {
 
 
 
+
+
+
 }
 
 export const LabSettingsSchema = SchemaFactory.createForClass(LabSettings);

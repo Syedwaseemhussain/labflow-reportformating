@@ -6,10 +6,11 @@ interface Test {
   _id: string;
   testName: string;
   testCategory: string;
-  testType?: string;     // some might have this
-  domain?: string;       // fallback for older tests
+  testType?: string;
+  domain?: string;
   price: number;
   timeRequired?: string;
+  isActive?: boolean;
   parameters?: {
     name: string;
     unit: string;
@@ -17,51 +18,88 @@ interface Test {
   }[];
 }
 
-export function useTestOptions() {
+interface UseTestOptionsResult {
+  loading: boolean;
+  testTypes: string[];
+  testCategories: Record<string, string[]>;
+  testNames: Record<string, Test[]>;
+  testDetailsMap: Record<string, Test>;
+}
+
+export function useTestOptions(): UseTestOptionsResult {
   const { token, user } = useAuth();
-  const [testTypes, setTestTypes] = useState<string[]>([]);
-  const [testNames, setTestNames] = useState<Record<string, string[]>>({});
-  const [testDetailsMap, setTestDetailsMap] = useState<Record<string, Test>>({});
+  const [loading, setLoading] = useState(true);
+  const [testData, setTestData] = useState<UseTestOptionsResult>({
+    loading: false,
+    testTypes: [],
+    testCategories: {},
+    testNames: {},
+    testDetailsMap: {},
+  });
 
   useEffect(() => {
     if (!token || !user?.labId) return;
 
-    const fetchLabTests = async () => {
+    const fetchTestSettings = async () => {
       try {
-        const res = await apiClient.get("/lab-tests", {
+        setLoading(true);
+
+        // Step 1: Get lab settings (departments)
+        const labProfileRes = await apiClient.get("/lab/profile", {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        const labTests: Test[] = (res.data ?? []).filter(t => t.isActive);
+        const departments: string[] = labProfileRes.data?.departments || [];
 
-        const testNamesMap: Record<string, string[]> = {};
-        const detailsMap: Record<string, Test> = {};
-
-        labTests.forEach((test) => {
-          const type = test.testType || test.domain;
-          if (!type) return;
-
-          if (!testNamesMap[type]) {
-            testNamesMap[type] = [];
-          }
-
-          if (!testNamesMap[type].includes(test.testName)) {
-            testNamesMap[type].push(test.testName);
-          }
-
-          detailsMap[test.testName] = test;
+        // Step 2: Get active lab tests
+        const testsRes = await apiClient.get("/lab-tests", {
+          headers: { Authorization: `Bearer ${token}` },
         });
 
-        setTestTypes(Object.keys(testNamesMap));
-        setTestNames(testNamesMap);
-        setTestDetailsMap(detailsMap);
-      } catch (error) {
-        console.error("❌ Failed to load lab tests:", error);
+        const labTests: Test[] = testsRes.data?.filter((t: Test) => t.isActive) || [];
+
+        const testCategories: Record<string, Set<string>> = {};
+        const testNamesByType: Record<string, Test[]> = {};
+        const testDetailsMap: Record<string, Test> = {};
+
+        labTests.forEach((test) => {
+          const type = test.testType || test.domain || "Uncategorized";
+          const category = test.testCategory || "General";
+
+          if (!testCategories[type]) testCategories[type] = new Set();
+          testCategories[type].add(category);
+
+          if (!testNamesByType[type]) testNamesByType[type] = [];
+          testNamesByType[type].push(test);
+
+          testDetailsMap[test.testName] = test;
+        });
+
+        setTestData({
+          loading: false,
+          testTypes: departments,
+          testCategories: Object.fromEntries(
+            Object.entries(testCategories).map(([k, v]) => [k, Array.from(v)])
+          ),
+          testNames: testNamesByType,
+          testDetailsMap,
+        });
+      } catch (err) {
+        //console.error("❌ useTestOptions: Error loading test data", err);
+        setTestData({
+          loading: false,
+          testTypes: [],
+          testCategories: {},
+          testNames: {},
+          testDetailsMap: {},
+        });
+      } finally {
+        setLoading(false);
       }
     };
 
-    fetchLabTests();
+    fetchTestSettings();
   }, [token, user?.labId]);
 
-  return { testTypes, testNames, testDetailsMap };
+  return testData;
 }

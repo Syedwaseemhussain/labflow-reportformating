@@ -44,6 +44,11 @@ export class CreateTestResultDto {
   @Type(() => ParameterEntryDto)
   parameters: ParameterEntryDto[];
 
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+
 
 
 }

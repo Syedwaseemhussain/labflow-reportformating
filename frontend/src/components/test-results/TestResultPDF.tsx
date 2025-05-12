@@ -115,6 +115,20 @@ const styles = StyleSheet.create({
     bottom: 10,
     right: 30,
   },
+    watermark: {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%, -50%) rotate(-30deg)",
+      fontSize: 42,
+      opacity: 0.1,
+      fontWeight: "extrabold",
+      color: "#000",
+      textTransform: "uppercase",
+    },
+
+
+
 });
 
 export const TestResultPDF = ({
@@ -227,6 +241,11 @@ export const TestResultPDF = ({
             </View>
           ))}
         </View>
+
+        {result?.status === "completed" && !result?.doctorRemarks && (
+          <Text style={styles.watermark} fixed>UNVERIFIED</Text>
+        )}
+
 
         {/* Doctor Remarks */}
         {result?.doctorRemarks && (

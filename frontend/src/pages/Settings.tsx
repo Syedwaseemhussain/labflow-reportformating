@@ -10,6 +10,9 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import SystemSettings from "@/components/settings/SystemSettings"
 import {useLabFormat} from "@/hooks/useLabFormat"
+import { Checkbox } from "@/components/ui/checkbox";
+
+
 interface LabProfile {
   name: string;
   tagline?: string;
@@ -22,6 +25,7 @@ interface LabProfile {
   zip?: string;
   email?: string;
   phone?: string;
+  departments?: string[];
 }
 
 export default function Settings() {
@@ -41,7 +45,16 @@ export default function Settings() {
     zip: "",
     email: "",
     phone: "",
+    departments:[],
   });
+
+
+  const toggleDepartment = (dept: string, checked: boolean) => {
+      const updated = checked
+        ? [...(lab.departments || []), dept]
+        : (lab.departments || []).filter((d) => d !== dept);
+      handleChange("departments", updated);
+    };
 
   const handleChange = (key: keyof LabProfile, value: string) => {
     setLab((prev) => ({ ...prev, [key]: value }));
@@ -64,8 +77,11 @@ export default function Settings() {
 
   const handleSave = async () => {
     setIsSaving(true);
+    // 🔥 FILTER unwanted fields from lab object
+      const { _id, uniqueId, createdAt, updatedAt, __v, shortCode, ...cleanLab } = lab;
+    console.log("🔥 PATCH payload:", cleanLab);
     try {
-      await apiClient.patch("/lab/profile", lab, {
+      await apiClient.patch("/lab/profile", cleanLab, {
         headers: { Authorization: `Bearer ${token}` },
       });
       toast({ title: "Profile updated successfully" });
@@ -120,11 +136,14 @@ export default function Settings() {
         <TabsList>
           <TabsTrigger value="profile">Lab Profile</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
+
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="system">System</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
+
+
           <Card>
             <CardHeader>
               <CardTitle>Lab Profile</CardTitle>
@@ -177,6 +196,30 @@ export default function Settings() {
                   />
                 </div>
               </div>
+
+              <div className="flex items-center gap-4">
+                <Label className="min-w-[100px]">Department</Label>
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-1">
+                    <Checkbox
+                      id="pathology"
+                      checked={lab.departments?.includes("Pathology")}
+                      onCheckedChange={(checked) => toggleDepartment("Pathology", checked as boolean)}
+                    />
+                    <span>Pathology</span>
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <Checkbox
+                      id="radiology"
+                      checked={lab.departments?.includes("Radiology")}
+                      onCheckedChange={(checked) => toggleDepartment("Radiology", checked as boolean)}
+                    />
+                    <span>Radiology</span>
+                  </label>
+                </div>
+              </div>
+
+
 
               <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>
@@ -237,6 +280,8 @@ export default function Settings() {
           </Card>
         </TabsContent>
 
+        {/* Users */}
+
         <TabsContent value="users">
           <Card>
             <CardHeader>
@@ -250,6 +295,9 @@ export default function Settings() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* User Profile */}
+
 
         <TabsContent value="notifications">
           <Card>

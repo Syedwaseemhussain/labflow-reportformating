@@ -40,6 +40,42 @@ interface AddEditTestDialogProps {
   setParameters: (data: any[]) => void;
 }
 
+const categoryMap: Record<string, string[]> = {
+  Pathology: [
+    "Biochemistry",
+    "Hematology",
+    "Microbiology",
+    "Serology",
+    "Molecular Biology",
+    "Immunology",
+    "Histopathology",
+    "Cytology"
+  ],
+  Radiology: [
+    "X-Ray",
+    "Ultrasound",
+    "CT Scan",
+    "MRI",
+    "Mammography",
+    "Doppler",
+    "Fluoroscopy",
+    "ECHO"
+  ],
+};
+const testNameMap: Record<string, Record<string, string[]>> = {
+  Pathology: {
+    Hematology: ["CBC", "ESR", "Platelet Count"],
+    Biochemistry: ["Blood Sugar", "Lipid Profile", "Liver Function Test"],
+    Serology: ["CRP", "Widal", "Typhidot"],
+  },
+  Radiology: {
+    "X-Ray": ["X-Ray Chest", "X-Ray Spine"],
+    Ultrasound: ["Abdominal Ultrasound", "Pelvis Scan"],
+    "CT Scan": ["CT Brain", "CT Abdomen"],
+  },
+};
+
+
 
 export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest, parameters, setParameters }: AddEditTestDialogProps) {
   const form = useForm<TestFormValues>({
@@ -58,6 +94,12 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
 
   const [ranges, setRanges] = React.useState<any[]>([]);
   const { toast } = useToast();
+  const [departments, setDepartments] = useState<string[]>([]);
+  const selectedDept = form.watch("testType");
+  const availableCategories = categoryMap[selectedDept] || [];
+  const [testNameSuggestions, setTestNameSuggestions] = useState<string[]>([]);
+
+
 
   // ✅ Auto populate on edit
   useEffect(() => {
@@ -75,8 +117,52 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
       if (editingTest.parameters && editingTest.parameters.length > 0) {
           setParameters(editingTest.parameters);
       }
-    }
+    }else
+        {form.reset({
+             testType: "",
+             testCategory: "",
+             testName: "",
+             price: 0,
+             timeRequired: "",
+             instructions: "",
+             isActive: true,
+           });}
+
   }, [editingTest, form, setParameters]);
+
+
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      const token = localStorage.getItem("labflow_token");
+      const res = await apiClient.get("/lab/profile", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setDepartments(res.data?.departments || []);
+    };
+
+    fetchDepartments();
+  }, []);
+
+  useEffect(() => {
+    if (departments.length === 1 && !editingTest) {
+      form.setValue("testType", departments[0]);
+    }
+  }, [departments, editingTest]);
+
+  useEffect(() => {
+    const subscription = form.watch(({ testType, testCategory }) => {
+      if (testType && testCategory) {
+        const suggestions = testNameMap[testType]?.[testCategory] || [];
+        setTestNameSuggestions(suggestions);
+      }
+    });
+
+    return () => subscription.unsubscribe?.();
+  }, [form]);
+
+
+
 
 
 
@@ -127,7 +213,7 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[650px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editingTest ? "Edit Test" : "Add New Test"}</DialogTitle>
           <DialogDescription>
@@ -146,14 +232,26 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
                 name="testType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Test Type</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
+                    <FormLabel>Department</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept} value={dept}>
+                            {dept}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
 
               {/* Test Category */}
               <FormField
@@ -162,13 +260,30 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Test Category</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value}
+                      disabled={!selectedDept} // ✅ disables when no department selected
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableCategories.map((cat) => (
+                          <SelectItem key={cat} value={cat}>
+                            {cat}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+
             </div>
 
             {/* Test Name */}
@@ -179,12 +294,20 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
                 <FormItem>
                   <FormLabel>Test Name</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <>
+                      <Input {...field} list="testNameSuggestions" placeholder="Enter test name" />
+                      <datalist id="testNameSuggestions">
+                        {testNameSuggestions.map((name) => (
+                          <option key={name} value={name} />
+                        ))}
+                      </datalist>
+                    </>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
 
             {/* Price and Time */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -273,17 +396,21 @@ export function AddEditTestDialog({ open, onOpenChange, fetchTests, editingTest,
             />
 
              {/* Reference Range UI (Dynamic & Editable) */}
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>Reference Ranges</CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <ReferenceRangeEditor
-                              parameters={parameters}
-                              onChange={(updated) => setParameters(updated)}
-                            />
-                          </CardContent>
-                        </Card>
+                       {selectedDept && selectedDept !== "Radiology" && (
+                         <Card>
+                           <CardHeader>
+                             <CardTitle>Reference Ranges</CardTitle>
+                           </CardHeader>
+                           <CardContent>
+                             <ReferenceRangeEditor
+                               parameters={parameters}
+                               onChange={(updated) => setParameters(updated)}
+                               testCategory={form.watch("testCategory")}
+                             />
+                           </CardContent>
+                         </Card>
+                       )}
+
 
 
             {/* Footer */}

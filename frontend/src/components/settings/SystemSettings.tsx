@@ -14,9 +14,7 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useLabFormat } from "@/hooks/useLabFormat"; // 💡 You must export this from useLabFormat
-
-
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 // ✅ Inline Zod schema + type
 const schema = z.object({
@@ -29,7 +27,6 @@ const schema = z.object({
   reportDecimalPlaces: z.coerce.number().min(0),
   timezone: z.string(),
   themePreference: z.enum(['light', 'dark', 'system']),
-  operationalCategories: z.array(z.string()),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -51,23 +48,43 @@ export default function SystemSettings() {
       reportDecimalPlaces: 1,
       timezone: "Asia/Karachi",
       themePreference: 'system',
-      operationalCategories: [],
-      newCategory: "",
-
     },
   });
 
+  const selectedTheme = form.watch("themePreference");
+
   useEffect(() => {
-    apiClient.get("/settings").then((res) => form.reset(res.data));
+    apiClient.get("/settings").then((res) => {
+      const safeDefaults: FormValues = {
+        currency: "PKR",
+        dateFormat: "DD/MM/YYYY",
+        timeFormat: "12hr",
+        language: "en",
+        invoiceFooter: "",
+        roundingPrecision: 0,
+        reportDecimalPlaces: 1,
+        timezone: "Asia/Karachi",
+        themePreference: "system",
+        ...res.data,
+      };
+      form.reset(safeDefaults);
+      setTheme(safeDefaults.themePreference);
+    });
   }, [form]);
+
+  useEffect(() => {
+    if (selectedTheme) {
+      setTheme(selectedTheme);
+    }
+  }, [selectedTheme, setTheme]);
 
   const onSubmit = async (data: FormValues) => {
     try {
       await apiClient.patch("/settings", data);
-       refresh(); // ✅ triggers re-fetch & updates everywhere
-
+      refresh();
       toast({ title: "Updated", description: "System settings saved." });
     } catch (err) {
+      console.error("❌ Save failed:", err.response?.data || err.message);
       toast({ title: "Error", description: "Failed to save", variant: "destructive" });
     }
   };
@@ -76,7 +93,6 @@ export default function SystemSettings() {
     <div className="max-w-2xl mx-auto space-y-6">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-
           <div className="grid grid-cols-2 gap-4">
             <FormField name="currency" control={form.control} render={({ field }) => (
               <FormItem>
@@ -152,64 +168,12 @@ export default function SystemSettings() {
             </FormItem>
           )} />
 
-
-
           <FormField name="timezone" control={form.control} render={({ field }) => (
             <FormItem>
               <FormLabel>Timezone</FormLabel>
               <FormControl><Input {...field} /></FormControl>
             </FormItem>
           )} />
-
-          <FormField name="operationalCategories" control={form.control} render={({ field }) => (
-  <FormItem>
-    <FormLabel>Operational Categories</FormLabel>
-
-    {/* Existing categories list */}
-    <div className="space-y-2">
-      {field.value.map((cat, index) => (
-        <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-          <span>{cat}</span>
-          <button
-            type="button"
-            className="text-red-500 text-sm"
-            onClick={() => {
-              const newCats = field.value.filter((_, i) => i !== index);
-              field.onChange(newCats);
-            }}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-    </div>
-
-    {/* Add new category input */}
-    <div className="flex gap-2 mt-2">
-      <Input
-        type="text"
-        placeholder="New category"
-        value={form.watch("newCategory") || ""}
-        onChange={(e) => form.setValue("newCategory", e.target.value)}
-      />
-      <Button
-        type="button"
-        onClick={() => {
-          const newCat = form.getValues("newCategory")?.trim();
-          if (newCat && !field.value.includes(newCat)) {
-            field.onChange([...field.value, newCat]);
-            form.setValue("newCategory", ""); // clear input
-          }
-        }}
-      >
-        Add
-      </Button>
-    </div>
-
-    <FormMessage />
-  </FormItem>
-)} />
-
 
           <div className="grid grid-cols-2 gap-4">
             <FormField name="roundingPrecision" control={form.control} render={({ field }) => (

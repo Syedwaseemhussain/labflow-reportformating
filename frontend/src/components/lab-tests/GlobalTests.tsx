@@ -28,6 +28,8 @@ export default function GlobalTests() {
    const [isLoading, setIsLoading] = useState(true); // ✅ loading flag
 
 
+
+
  useEffect(() => {
    const fetchAll = async () => {
      try {
@@ -49,10 +51,12 @@ export default function GlobalTests() {
  }, []);
 
 
- // Corrected filter
- const filteredTests = globalTests.filter((test) =>
-   test.testName.toLowerCase().includes(searchQuery.toLowerCase())
- );
+ // 1. Alphabetical sorting
+      const filteredTests = globalTests
+        .filter((test) =>
+          test.testName.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+        .sort((a, b) => a.testName.localeCompare(b.testName));
 
 
   const handleImport = async (test: GlobalTest) => {

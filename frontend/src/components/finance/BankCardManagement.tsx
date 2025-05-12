@@ -141,12 +141,17 @@ export function BankCardManagement() {
                     {new Date(card.endDate).toLocaleDateString()}
                   </TableCell>
                   <TableCell>
-                    <span className={`text-xs px-2 py-1 rounded-full ${
-                      card.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    }`}>
+                    <span
+                      className={`text-xs px-2 py-1 rounded-full font-medium ${
+                        card.isActive
+                          ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
+                          : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300"
+                      }`}
+                    >
                       {card.isActive ? "Active" : "Inactive"}
                     </span>
                   </TableCell>
+
                   <TableCell className="text-right flex gap-2 justify-end">
                     <Button variant="ghost" size="sm" onClick={() => toggleCard(card._id)}>
                       {card.isActive ? "Disable" : "Enable"}

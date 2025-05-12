@@ -36,11 +36,11 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { user, token } = useAuth();
   const { toast } = useToast();
   const { showError } = useErrorToast();
-  const { testTypes, testNames, testDetailsMap } = useTestOptions();
+  const { testTypes, testCategories, testNames, testDetailsMap } = useTestOptions();
    const { cards } = useBankCards();
-
+//console.log("🧪 Dynamic Departments:", testTypes);
   const [selectedTests, setSelectedTests] = useState([
-    { type: "", name: "", price: 0, timeRequired: "" },
+    { type: "", category: "", name: "", price: 0, timeRequired: "" },
   ]);
   const [discount, setDiscount] = useState(0);
   const { methods, loading, fetchMethods, } = usePaymentMethods(); // ✅ Central source se fetch hoga
@@ -71,23 +71,36 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
   const handleTestChange = (index, field, value) => {
     const updated = [...selectedTests];
-    updated[index] = { ...updated[index], [field]: value };
 
-    if (field === "name" && value) {
+    if (field === "type") {
+      const defaultCategory = testCategories?.[value]?.[0] || "";
+      updated[index] = {
+        ...updated[index],
+        type: value,
+        category: defaultCategory, // ✅ store category silently
+        name: "",
+        price: 0,
+        timeRequired: "",
+      };
+    } else if (field === "name" && value) {
       const details = testDetailsMap[value];
       updated[index] = {
         ...updated[index],
+        name: value,
         price: details?.price || 0,
         timeRequired: details?.timeRequired || "N/A",
         _id: details?._id || null,
       };
+    } else {
+      updated[index][field] = value;
     }
 
     setSelectedTests(updated);
   };
 
+
   const handleAddTest = () => {
-    setSelectedTests([...selectedTests, { type: "", name: "", price: 0, timeRequired: "" }]);
+    setSelectedTests([...selectedTests, { type: "", category: "", name: "", price: 0, timeRequired: "" }]);
   };
 
   const handleRemoveTest = (index) => {
@@ -261,15 +274,17 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   disabled={!test.type}
                 >
                   <SelectTrigger><SelectValue placeholder="Select Test" /></SelectTrigger>
+
                   <SelectContent>
-                    {(testNames[test.type] || [])
-                      .filter((name) =>
-                        name === selectedTests[index].name ||
-                        !selectedTests.some((t, i) => i !== index && t.name === name)
-                      )
-                      .map((name) => (
-                        <SelectItem key={name} value={name}>{name}</SelectItem>
-                      ))}
+                    {testNames[test.type]?.map((testItem) => (
+                      <SelectItem
+                        key={testItem._id}
+                        value={testItem.testName}
+                        disabled={selectedTests.some(t => t.name === testItem.testName && t._id !== testItem._id)}
+                      >
+                        {testItem.testName}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -354,7 +369,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                    // ✅ If methods available
 
                     <select
-                      className="w-full border px-3 py-2 rounded-md"
+                      className="w-full border px-3 py-2 rounded-md radix-select-content"
                       value={paymentMethod}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -380,7 +395,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                     <p className="text-sm text-muted-foreground">Loading bank cards...</p>
                   ) : (
                     <select
-                      className="w-full border px-3 py-2 rounded-md"
+                      className="w-full border px-3 py-2 rounded-md radix-select-content"
                       value={bankName}
                       onChange={(e) => {
                         const selected = e.target.value;
@@ -435,8 +450,8 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Referral Doctor</label>
+              <div className="space-y-2 radix-select-content">
+                <label className="text-sm font-medium radix-select-content">Referral Doctor</label>
                 <Input
                   placeholder="Search or type doctor name"
                   value={searchDoctor}
@@ -449,7 +464,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
                 {/* Suggestion Dropdown */}
                 {searchDoctor && filteredDoctors.length > 0 && showSuggestions && selectedDoctorId === "" && (
-                  <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto">
+                  <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto radix-select-content">
                     {filteredDoctors.map((doctor) => (
                       <div
                         key={doctor._id}

@@ -34,6 +34,9 @@ export class Lab {
 
   @Prop()
   footerNote?: string;
+
+  @Prop({ type: [String], enum: ['Pathology', 'Radiology'] })
+  departments: string[];
 }
 
 export const LabSchema = SchemaFactory.createForClass(Lab);
