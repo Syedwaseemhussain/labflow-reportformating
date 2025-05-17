@@ -1,5 +1,3 @@
-// src/global-tests/global-tests.controller.ts
-
 import {
   Controller,
   Get,
@@ -8,17 +6,26 @@ import {
   Delete,
   Param,
   Body,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { GlobalTestsService } from './global-tests.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateGlobalTestDto } from './dto/create-global-test.dto';
 import { UpdateGlobalTestDto } from './dto/update-global-test.dto';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { GlobalTest, GlobalTestDocument } from './schemas/global-test.schema';
 
 @UseGuards(JwtAuthGuard)
 @Controller('global-tests')
 export class GlobalTestsController {
-  constructor(private readonly globalTestsService: GlobalTestsService) {}
+  constructor(
+    private readonly globalTestsService: GlobalTestsService,
+
+    @InjectModel(GlobalTest.name)
+    private globalTestModel: Model<GlobalTestDocument>,
+  ) {}
 
   @Get()
   findAll() {
@@ -38,5 +45,27 @@ export class GlobalTestsController {
   @Delete(':id')
   delete(@Param('id') id: string) {
     return this.globalTestsService.delete(id);
+  }
+
+  // ✅ New route for alias suggestions
+  @Get('suggest-aliases')
+  async suggestGlobalAliases(@Query('search') search: string) {
+    const regex = new RegExp(search, 'i');
+
+    const results = await this.globalTestModel.find({
+      $or: [
+        { testName: regex },
+        { aliases: regex },
+        { shortNames: regex },
+      ],
+    }).limit(10);
+
+    const suggestions = [
+      ...results.map(r => r.testName),
+      ...results.flatMap(r => r.aliases || []),
+      ...results.flatMap(r => r.shortNames || []),
+    ];
+
+    return Array.from(new Set(suggestions.map(s => s.trim())));
   }
 }

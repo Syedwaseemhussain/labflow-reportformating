@@ -1,3 +1,12 @@
+/**
+ * 🔐 ROUTE PERMISSION SYSTEM (Permission-based, not role-based)
+ * Each route is wrapped with <ProtectedRoute permission="xyz">
+ * Permissions are dynamically assigned via RolesTab system
+ * This replaces legacy allowedRoles[] checks
+ */
+
+
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -40,7 +49,8 @@ import Profile from "./pages/Profile";
 const queryClient = new QueryClient();
 
 const App = () => {
-    useLabFormat();
+    const { settings } = useLabFormat(); // ✅ FIXED: capture returned value to avoid reload loop
+      const { hydrated } = useAuth();
 
     return(
 
@@ -56,216 +66,182 @@ const App = () => {
             <Route path="/signup" element={<Signup />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
 
-            {/* Dashboard Routes - All Roles */}
+            {/* Dashboard → Accessible to all logged-in users */}
+            <Route path="/dashboard" element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Dashboard />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Tests Display → Only users with view_tests permission */}
+            <Route path="/tests" element={
+              <ProtectedRoute permission="view_tests">
+                <DashboardLayout>
+                  <TestsDisplay />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Test Management → Users with manage_tests can modify test configs */}
+            <Route path="/test-management" element={
+              <ProtectedRoute permission="manage_tests">
+                <DashboardLayout>
+                  <TestManagement />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Test Creation → Users with create_test can define new test types */}
+            <Route path="/test-creation" element={
+              <ProtectedRoute permission="create_test">
+                <DashboardLayout>
+                  <TestCreation />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Reports → Users who can view all patient test reports */}
+            <Route path="/reports" element={
+              <ProtectedRoute permission="view_reports">
+                <DashboardLayout>
+                  <Reports />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Patients → Users with view_patients can access patient records */}
+            <Route path="/patients" element={
+              <ProtectedRoute permission="view_patients">
+                <DashboardLayout>
+                  <Patients />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Patient Registration → Only allowed to add_patient permission holders */}
+            <Route path="/patient-registration" element={
+              <ProtectedRoute permission="add_patient">
+                <DashboardLayout>
+                  <PatientRegistration />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Patient Profile → Dynamic route to view a single patient */}
             <Route
-              path="/dashboard"
+              path="/patients/:patientId"
               element={
+                <ProtectedRoute permission="view_patients">
+                  <DashboardLayout>
+                    <PatientProfile />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+
+            {/* Appointments → Controlled via view_appointments */}
+            <Route path="/appointments" element={
+              <ProtectedRoute permission="view_appointments">
+                <DashboardLayout>
+                  <Appointments />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Report Generation → Technician/Manager can generate reports */}
+            <Route path="/generate-report/:id" element={
+              <ProtectedRoute permission="generate_report">
+                <DashboardLayout>
+                  <GenerateReport />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* View Results → For report viewing access only */}
+            <Route path="/patient-test-result/:id" element={
+              <ProtectedRoute permission="view_results">
+                <DashboardLayout>
+                  <ViewPatientResult />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Write Report → Doctors with write_report can write their comments */}
+            <Route path="/test-results/report/:patientTestId" element={
+              <ProtectedRoute permission="write_report">
+                <DashboardLayout>
+                  <WriteReportPage />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Start Processing → Lab Technician view for processing samples */}
+            <Route path="/technician/start-processing/:id" element={
+              <ProtectedRoute permission="process_tests">
+                <DashboardLayout>
+                  <StartProcessing />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Finance → Allowed to users with view_finance access only */}
+            <Route path="/finance" element={
+              <ProtectedRoute permission="view_finance">
+                <DashboardLayout>
+                  <Finance />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Doctor Referrals → Doctors or admins who can view_referrals */}
+            <Route path="/doctor-referrals" element={
+              <ProtectedRoute permission="view_referrals">
+                <DashboardLayout>
+                  <DoctorReferrals />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* User Management → Only for manage_users access */}
+            <Route path="/user-management" element={
+              <ProtectedRoute permission="manage_users">
+                <DashboardLayout>
+                  <UserManagement />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Add User Screen → For role assignment users only */}
+            <Route path="/add-user" element={
+              <ProtectedRoute permission="assign_roles">
+                <DashboardLayout>
+                  <AddUserScreen />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* Settings → Restricted to users with access_settings permission */}
+            <Route path="/settings" element={
+              <ProtectedRoute permission="access_settings">
+                <DashboardLayout>
+                  <Settings />
+                </DashboardLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* User Profile → Currently logged-in user info/settings */}
+            <Route  path="/profile" element={
                 <ProtectedRoute>
                   <DashboardLayout>
-                    <Dashboard />
+                    <Profile />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
             />
 
-            {/* Tests Routes - Technician, Manager, Owner */}
-            <Route
-              path="/tests"
-              element={
-                <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <TestsDisplay />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Test Management Routes - Manager, Owner */}
-            <Route
-              path="/test-management"
-              element={
-                <ProtectedRoute allowedRoles={["manager", "owner"]}>
-                  <DashboardLayout>
-                    <TestManagement />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Test Management Routes - Manager, Owner */}
-            <Route
-              path="/test-creation"
-              element={
-                <ProtectedRoute allowedRoles={["manager", "owner"]}>
-                  <DashboardLayout>
-                    <TestCreation />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Reports Routes - Receptionist, Manager, Owner */}
-            <Route
-              path="/reports"
-              element={
-                <ProtectedRoute allowedRoles={["receptionist", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <Reports />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Patients Routes - Receptionist, Manager, Owner */}
-            <Route
-              path="/patients"
-              element={
-                <ProtectedRoute allowedRoles={["receptionist", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <Patients />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Patients Routes - Receptionist, Manager, Owner */}
-            <Route
-              path="/patient-registration"
-              element={
-                <ProtectedRoute allowedRoles={["receptionist", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <PatientRegistration />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Patient Profile Routes */}
-            <Route path="/patients/:patientId" element={<PatientProfile />} />
-
-            {/* Appointments Routes - Receptionist, Manager, Owner */}
-            <Route
-              path="/appointments"
-              element={
-                <ProtectedRoute allowedRoles={["receptionist", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <Appointments />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Generate Report Page - Technician, Manager, Owner */}
-            <Route
-              path="/generate-report/:id"
-              element={
-                <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <GenerateReport />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-            {/* View Patient Test Result Page - Technician, Manager, Owner */}
-            <Route
-              path="/patient-test-result/:id"
-              element={
-                <ProtectedRoute allowedRoles={["technician", "manager", "owner"]}>
-                  <DashboardLayout>
-                    <ViewPatientResult />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-            {/* Doctor Write Report Page - Manager, Owner */}
-            <Route
-              path="/test-results/report/:patientTestId"
-              element={
-                <ProtectedRoute allowedRoles={["manager", "owner"]}>
-                  <DashboardLayout>
-                    <WriteReportPage />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-
-            {/* Start Processing Page - Technician Only */}
-            <Route
-              path="/technician/start-processing/:id"
-              element={
-                <ProtectedRoute allowedRoles={["technician"]}>
-                  <DashboardLayout>
-                    <StartProcessing />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-
-
-            {/* Finance Routes - Manager, Owner */}
-            <Route
-              path="/finance"
-              element={
-                <ProtectedRoute allowedRoles={["manager", "owner"]}>
-                  <DashboardLayout>
-                    <Finance />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-            {/* Inventory Route*/}
-            <Route path="/inventory" element={<Inventory />} />
-
-            {/* Dr Referral Route*/}
-            <Route path="/doctor-referrals" element={<DoctorReferrals />} />
-
-            {/* Notifications Routes - All Roles */}
-            <Route
-              path="/notifications"
-              element={
-                <ProtectedRoute>
-                  <DashboardLayout>
-                    <Notifications />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-            {/* User Management - Only Owner */}
-            <Route
-              path="/user-management"
-              element={
-                <ProtectedRoute allowedRoles={["owner"]}>
-                  <DashboardLayout>
-                    <UserManagement />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/add-user"
-              element={
-                <ProtectedRoute allowedRoles={["owner"]}>
-                  <DashboardLayout>
-                    <AddUserScreen />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
-             <Route path="/profile" element={<Profile />} />
-
-            {/* Settings Routes - Manager, Owner */}
-            <Route
-              path="/settings"
-              element={
-                <ProtectedRoute allowedRoles={["manager", "owner"]}>
-                  <DashboardLayout>
-                    <Settings />
-                  </DashboardLayout>
-                </ProtectedRoute>
-              }
-            />
 
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />

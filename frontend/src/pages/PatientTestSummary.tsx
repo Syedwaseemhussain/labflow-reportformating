@@ -109,10 +109,19 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     setSelectedTests(updated);
   };
 
-  const totalAmount = useMemo(
-    () => selectedTests.reduce((sum, t) => sum + (t.price || 0), 0) - discount,
-    [selectedTests, discount]
+  const subtotal = useMemo(
+    () => selectedTests.reduce((sum, t) => sum + (t.price || 0), 0),
+    [selectedTests]
   );
+  const discountAmount = useMemo(
+    () => subtotal * (discount / 100),
+    [subtotal, discount]
+  );
+  const totalAmount = useMemo(
+    () => subtotal - discountAmount,
+    [subtotal, discountAmount]
+  );
+
 
   const handleSubmitToBackend = async () => {
     try {
@@ -128,16 +137,33 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
         return;
       }
 
-      const testPayloads = selectedTests
-        .filter((test) => test._id && test.price)
-        .map((test) => ({
-          test: test._id,
-          testName: test.name,
-          price: test.price,
-          visitDate: new Date().toDateString(),
-          referredDoctorId: selectedDoctorId || undefined,
 
-        }));
+ // Apply discount per test at runtime
+    const discountValue = discount || 0; // This comes from your state, set by UI or card select etc.
+    const discountedTests = selectedTests.map(test => {
+      if (test.price && test._id) {
+        // Calculate discounted price
+        const discountedPrice = Math.round(test.price * (1 - discountValue / 100));
+        return {
+          ...test,
+          price: discountedPrice,
+          originalPrice: test.price, // Optional, for reporting
+        };
+      }
+      // For unselected tests, just keep as is
+      return { ...test, originalPrice: test.price || 0 };
+    });
+
+    const testPayloads = discountedTests
+      .filter((test) => test._id && test.price)
+      .map((test) => ({
+        test: test._id,
+        testName: test.name,
+        price: test.price,               // Discounted price (MAIN)
+        originalPrice: test.originalPrice, // Gross price (OPTIONAL)
+        visitDate: new Date().toDateString(),
+        referredDoctorId: selectedDoctorId || undefined,
+      }));
 
       if (!testPayloads.length) {
         toast({

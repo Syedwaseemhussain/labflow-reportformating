@@ -208,7 +208,7 @@ export default function TestsDisplay() {
 
       {/* Main Content */}
       <Card className="overflow-hidden border-0 shadow-md">
-        <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-white">
+        <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-foreground">
           <h2 className="text-xl font-medium flex items-center gap-2">
             <Activity className="h-5 w-5" /> Test Status Overview
           </h2>

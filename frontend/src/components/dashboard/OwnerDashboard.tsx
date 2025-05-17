@@ -19,9 +19,7 @@ export function OwnerDashboard() {
   const { formatCurrency } = useLabFormat();
 
   if (loading || !data) return <p className="text-muted">Loading dashboard...</p>;
-  console.log("✅ data.totalTests:", data.totalTests);
-  console.log("✅ data.totalTests.value:", data.totalTests?.value);
-  console.log("✅ departmentStats:", data.departmentStats);
+
 
 
 

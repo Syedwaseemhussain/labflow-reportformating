@@ -1,33 +1,28 @@
+// src/auth/ProtectedRoute.tsx
 import { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-
-type UserRole = "receptionist" | "technician" | "manager" | "owner";
+import { usePermission } from "@/hooks/usePermission";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  allowedRoles?: UserRole[];
+  permission?: string; // NEW: permission check instead of roles
 }
 
-export function ProtectedRoute({
-  children,
-  allowedRoles = ["receptionist", "technician", "manager", "owner"],
-}: ProtectedRouteProps) {
+export function ProtectedRoute({ children, permission }: ProtectedRouteProps) {
   const { user, token, isLoading } = useAuth();
+  const { hasPermission } = usePermission();
   const location = useLocation();
 
   if (isLoading) {
-    // You could render a loading spinner here
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
   }
 
-  if (!user) {
-    // Redirect to login if not authenticated
+  if (!user || !token) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role as UserRole)) {
-    // Redirect to unauthorized page if user's role is not allowed
+  if (permission && !hasPermission(permission)) {
     return <Navigate to="/unauthorized" state={{ from: location }} replace />;
   }
 

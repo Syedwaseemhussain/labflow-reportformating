@@ -38,7 +38,7 @@ interface Report {
     patient?: { fullName?: string; patientId?: string };
     test?: { testName?: string; testType?: string };
   };
-  doctor?: { doctorName?: string };
+  reportedBy?: { doctorName?: string };
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
 
@@ -80,9 +80,7 @@ export default function Reports() {
           headers: { Authorization: `Bearer ${token}` },
         });
         setReports(res.data.sort((a: Report, b: Report) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-            console.log("💡 Report statuses:", res.data.map((r: any) => r.status));
-            console.log("🔍 Sample report:", res.data[0]);
-            console.log("📦 report.patientTest:", res.data[0]?.patientTest);
+
 
 
       } catch (err) {
@@ -106,7 +104,9 @@ export default function Reports() {
     }
   };
 
+
   const generateAndDownloadPDF = async (result: any, fileName: string) => {
+
     const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
     saveAs(blob, fileName);
   };
@@ -146,6 +146,8 @@ export default function Reports() {
 
     const fullReport = await fetchFullReportById(patientTestId);
     if (!fullReport) return;
+    console.log("🔍 FULL REPORT BEFORE PDF:", fullReport);
+
 
     // 👇 Recompute status just before PDF rendering
     const hasTestResult = (fullReport.parameters || []).length > 0;
@@ -452,11 +454,16 @@ export default function Reports() {
                                 </div>
                               )}
                             </div>
-                            {report.doctor?.doctorName && (
+                            {report.reportedBy && (
                               <span className="text-xs text-muted-foreground block mt-1">
-                                Reported by: {report.doctor.doctorName}
+                                Reported by:{" "}
+                                {report.reportedBy?.role?.name === "doctor" && report.reportedBy?.name
+                                  ? `Dr. ${report.reportedBy.name}`
+                                  : report.reportedBy?.name || report.reportedBy?.email || "Unknown"}
                               </span>
                             )}
+
+
                           </div>
                         </div>
                         <div className="flex items-center gap-5">

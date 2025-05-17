@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { NotFoundException } from "@nestjs/common";
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
 import { PatientTest, PatientTestDocument } from '../patient-test/schemas/patient-test.schema';
 import { UpdateDoctorRemarksDto } from './dto/update-doctor-remarks.dto';
@@ -26,29 +25,47 @@ export class TestResultsService {
     return result.save();
   }
 
-  async getByPatientTest(patientTestId: string, labId: string) {
-    return this.resultModel
-      .findOne({ patientTest: patientTestId, lab: labId })
-      .populate({
-        path: 'patientTest',
-        populate: [
-          { path: 'patient', select: 'fullName gender dob patientId' },
-          { path: 'test', select: 'testName testType domain testCategory' },
-        ],
-      })
-      .populate('reportedBy', 'doctorName')
-      .lean();
-  }
+ async getByPatientTest(patientTestId: string, labId: string) {
+   return this.resultModel
+     .findOne({ patientTest: patientTestId, lab: labId })
+     .populate({
+       path: 'patientTest',
+       populate: [
+         { path: 'patient', select: 'fullName gender dob patientId' },
+         { path: 'test', select: 'testName testType domain testCategory' },
+       ],
+     })
+     .populate({
+       path: 'reportedBy',
+       model: 'User', // ✅ ensure correct model
+       select: 'name email role',
+       populate: {
+         path: 'role',
+         model: 'Role', // ✅ ensure correct model
+         select: 'name',
+       },
+     })
+     .lean();
+ }
+
 
   async updateDoctorRemarks(patientTestId: string, dto: UpdateDoctorRemarksDto, user: any) {
     const result = await this.resultModel.findOneAndUpdate(
       { patientTest: patientTestId, lab: user.labId },
       {
         doctorRemarks: dto.doctorRemarks,
-        reportedBy: dto.reportedBy,
+        reportedBy: user._id,
       },
       { new: true }
-    );
+    )
+    .populate({
+      path: 'reportedBy',
+      select: 'name email role',
+      populate: {
+        path: 'role',
+        select: 'name',
+      },
+    });
 
     if (!result) {
       throw new NotFoundException('Test result not found.');
@@ -57,7 +74,7 @@ export class TestResultsService {
     return result;
   }
 
-  // ✅ NEW: Unified Reports Logic
+
   async getReportablePatientTests(labId: string) {
     const patientTests = await this.patientTestModel
       .find({ lab: labId })
@@ -67,7 +84,15 @@ export class TestResultsService {
 
     const results = await this.resultModel
       .find({ lab: labId })
-      .populate('reportedBy')
+      .populate({
+        path: 'reportedBy',
+        select: 'name email role',
+        populate: {
+          path: 'role',
+          select: 'name', // This will give you: result.reportedBy.role.name === 'doctor'
+        },
+      })
+
       .lean();
 
     const resultMap = new Map(results.map(r => [r.patientTest.toString(), r]));
@@ -79,14 +104,9 @@ export class TestResultsService {
       const hasRemarks = !!result?.doctorRemarks;
 
       let status = "pending";
-
-      if (hasParams && hasRemarks) {
-        status = "approved"; // ✅ Highest priority
-      } else if (hasParams && !hasRemarks) {
-        status = "completed";
-      } else if (result && !hasParams && !hasRemarks) {
-        status = "in-progress";
-      }
+      if (hasParams && hasRemarks) status = "approved";
+      else if (hasParams) status = "completed";
+      else if (result) status = "in-progress";
 
       return {
         _id: result?._id || pt._id,
@@ -94,11 +114,10 @@ export class TestResultsService {
         result,
         status,
         createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
-        doctor: result?.reportedBy || null,
+        reportedBy: result?.reportedBy || null, // ✅ consistent key
       };
     });
   }
-
 
   async getReportById(id: string, labId: string) {
     return this.resultModel
@@ -110,11 +129,18 @@ export class TestResultsService {
           { path: 'test' },
         ],
       })
-      .populate('reportedBy')
+      .populate({
+        path: 'reportedBy',
+        select: 'name email role',
+        populate: {
+          path: 'role',
+          select: 'name', // This will give you: result.reportedBy.role.name === 'doctor'
+        },
+      })
+ // ✅ updated
       .exec();
   }
 
-  // Optional: keep legacy reports if needed
   async getAllReportsLegacy(labId: string) {
     const results = await this.resultModel
       .find({ lab: labId })
@@ -125,24 +151,17 @@ export class TestResultsService {
           { path: 'test', select: 'testName testType testCategory' },
         ],
       })
-      .populate('reportedBy', 'doctorName')
+      .populate('reportedBy', 'name role email') // ✅ updated
       .lean();
 
     return results.map((report) => {
       const hasTestResult = (report.parameters || []).length > 0;
       const hasRemarks = !!report.doctorRemarks;
-      const patientTest = report.patientTest as { status?: string };
 
       let computedStatus = "pending";
-
-      if (hasTestResult && hasRemarks) {
-        computedStatus = "approved"; // Highest priority
-      } else if (hasTestResult && !hasRemarks) {
-        computedStatus = "completed";
-      } else if (report && !hasTestResult && !hasRemarks) {
-        computedStatus = "in-progress";
-      }
-
+      if (hasTestResult && hasRemarks) computedStatus = "approved";
+      else if (hasTestResult) computedStatus = "completed";
+      else computedStatus = "in-progress";
 
       return {
         ...report,

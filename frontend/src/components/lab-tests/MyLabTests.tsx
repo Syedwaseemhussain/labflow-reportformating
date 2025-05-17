@@ -4,12 +4,19 @@ import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit, Trash, Search } from "lucide-react";
-import { Table, TableHeader, TableBody, TableRow, TableCell, TableHead } from "@/components/ui/table";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableHead,
+} from "@/components/ui/table";
 import { AddEditTestDialog } from "./AddEditTestDialog";
 import { useToast } from "@/components/ui/use-toast";
 import ReferenceRangeEditor from "@/components/lab-tests/ReferenceRangeEditor";
 import { getLabId } from "@/lib/getLabId";
-import {apiClient} from "@/lib/api"
+import { apiClient } from "@/lib/api";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
 interface Test {
@@ -45,7 +52,7 @@ export default function MyLabTests() {
     try {
       const token = localStorage.getItem("labflow_token");
       const res = await apiClient.get("/lab-tests", {
-         headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       setTests(
         (res.data || []).map((t) => ({
@@ -87,7 +94,11 @@ export default function MyLabTests() {
       toast({ title: "Test deleted successfully." });
       fetchTests();
     } catch (err: any) {
-      toast({ title: "Failed to delete test", description: err.message, variant: "destructive" });
+      toast({
+        title: "Failed to delete test",
+        description: err.message,
+        variant: "destructive",
+      });
     }
   };
 
@@ -136,7 +147,13 @@ export default function MyLabTests() {
     <div className="p-6 animate-fade-in">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">My Lab Tests</h1>
-        <Button onClick={() => { setEditingTest(null);  setParameters([]); setOpenDialog(true); }}>
+        <Button
+          onClick={() => {
+            setEditingTest(null); // ✅ clear edit mode
+            setParameters([]); // ✅ clear ref ranges
+            setOpenDialog(true);
+          }}
+        >
           <Plus className="mr-2 h-4 w-4" />
           Add New Test
         </Button>
@@ -173,9 +190,13 @@ export default function MyLabTests() {
                 <TableRow key={test._id}>
                   <TableCell>{test.testName}</TableCell>
                   <TableCell>{test.testCategory}</TableCell>
-                  <TableCell>{test.testType || test.domain || '-'}</TableCell>
-                  <TableCell>{typeof test.price === 'number' ? formatCurrency(test.price) : '-'}</TableCell>
-                  <TableCell>{test.timeRequired ?? '-'}</TableCell>
+                  <TableCell>{test.testType || test.domain || "-"}</TableCell>
+                  <TableCell>
+                    {typeof test.price === "number"
+                      ? formatCurrency(test.price)
+                      : "-"}
+                  </TableCell>
+                  <TableCell>{test.timeRequired ?? "-"}</TableCell>
                   <TableCell>
                     <Button
                       variant="outline"
@@ -187,10 +208,18 @@ export default function MyLabTests() {
                     </Button>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                    <Button size="icon" variant="ghost" onClick={() => handleEdit(test)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleEdit(test)}
+                    >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => handleDelete(test._id)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleDelete(test._id)}
+                    >
                       <Trash className="h-4 w-4 text-destructive" />
                     </Button>
                   </TableCell>
@@ -203,7 +232,13 @@ export default function MyLabTests() {
 
       <AddEditTestDialog
         open={openDialog}
-        onOpenChange={setOpenDialog}
+        onOpenChange={(isOpen) => {
+          setOpenDialog(isOpen);
+          if (!isOpen) {
+            setEditingTest(null);   // ✅ very important for reset
+            setParameters([]);      // ✅ also clear range
+          }
+        }}
         fetchTests={fetchTests}
         editingTest={editingTest}
         parameters={parameters}

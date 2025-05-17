@@ -26,6 +26,13 @@ export class GlobalTest {
     unit: string;
     normalRange: string;
   }>;
+
+  @Prop({ type: [String], default: [] }) // ✅ Add this
+    shortNames: string[];
+
+  @Prop({ type: [String], default: [] })
+  aliases: string[];
+
 }
 
 export const GlobalTestSchema = SchemaFactory.createForClass(GlobalTest);

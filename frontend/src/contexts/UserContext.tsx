@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { apiClient } from "@/lib/api";
 
-type UserRole = "receptionist" | "technician" | "manager" | "owner" | "guest";
+type UserRole = string;
 
 interface User {
   email: string;
@@ -22,20 +23,33 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check for user in localStorage on component mount
-    const storedUser = localStorage.getItem("labflow_user");
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (error) {
-        console.error("Error parsing user data", error);
-      }
+    const token = localStorage.getItem("labflow_token");
+
+    if (token) {
+      apiClient.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+
+      apiClient.get("/users/me")
+        .then((res) => {
+          const fullUser = res.data;
+          const normalizedUser = {
+            ...fullUser,
+            role: typeof fullUser.role === "object" ? fullUser.role.name : fullUser.role,
+          };
+          setUser(normalizedUser);
+        })
+        .catch((err) => {
+          console.error("❌ Failed to fetch user", err);
+          localStorage.removeItem("labflow_token");
+          setUser(null);
+        })
+        .finally(() => setIsLoading(false));
+    } else {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
   const logout = () => {
-    localStorage.removeItem("labflow_user");
+    localStorage.removeItem("labflow_token");
     setUser(null);
   };
 
@@ -47,9 +61,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 }
 
 export function useUser() {
-  const context = useContext(UserContext);
-  if (context === undefined) {
-    throw new Error("useUser must be used within a UserProvider");
-  }
-  return context;
+  const ctx = useContext(UserContext);
+  if (!ctx) throw new Error("useUser must be used within a UserProvider");
+  return ctx;
 }

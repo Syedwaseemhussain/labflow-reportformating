@@ -29,6 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       _id: payload._id,
       email: payload.email,
       role: payload.role,
+      permissions: payload.permissions,
       labId: payload.labId,  // 👈 this must be included
       labName: payload.labName,
       labShortCode: payload.labShortCode,  //Lab Short Code

@@ -85,7 +85,8 @@ export default function WriteReportPage() {
     };
 
     if (patientTestId) fetchReportData();
-  }, [patientTestId, toast]);
+  }, [patientTestId]);
+
 
   const handleSave = async () => {
     try {
@@ -102,7 +103,8 @@ export default function WriteReportPage() {
 
       await apiClient.patch(`/test-results/${patientTestId}`, {
         doctorRemarks: remarks,
-        reportedBy: user?._id || "unknown"
+         reportedBy: user?._id, // ✅ This is required to populate Reported By
+
       });
 
       toast({
@@ -264,7 +266,7 @@ export default function WriteReportPage() {
           <div className="mt-6 space-y-2">
             <label className="block font-medium text-sm">Reported By</label>
             <Input
-              value={user?.fullName || ""}
+              value={user?.name  || ""}
               readOnly
               className="bg-muted"
             />

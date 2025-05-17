@@ -1,10 +1,11 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, IsOptional, IsMongoId } from 'class-validator';
 
 export class UpdateDoctorRemarksDto {
+  @IsOptional()
   @IsString()
-  doctorRemarks: string;
+  doctorRemarks?: string;
 
   @IsOptional()
-    @IsString()
-        reportedBy?: string;
+  @IsMongoId()
+  reportedBy?: string;
 }

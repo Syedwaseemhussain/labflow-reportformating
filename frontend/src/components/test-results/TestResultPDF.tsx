@@ -148,8 +148,17 @@ export const TestResultPDF = ({
 }) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
-  const doctor = result?.reportedBy?.doctorName || result?.reportedBy || "-";
   const { formatDate, formatTime, formatCurrency } = useLabFormat();
+  const reporter =
+    result?.reportedBy?.role?.name === "doctor" && result?.reportedBy?.name
+      ? `Dr. ${result?.reportedBy?.name}`
+      : result?.reportedBy?.name || result?.reportedBy?.email || "Unknown";
+
+      console.log("📄 PDF Result Payload", result);
+
+
+
+
 
 
   return (
@@ -158,7 +167,7 @@ export const TestResultPDF = ({
         {/* Branding Header */}
         <View style={styles.header}>
           {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
-          <Text style={styles.labName}>{branding.name}</Text>
+          <Text style={styles.labName}>{branding.name || "Lab Name"}</Text>
           {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
 
           {branding.tagline && <Text>{branding.tagline}</Text>}
@@ -251,14 +260,15 @@ export const TestResultPDF = ({
         {result?.doctorRemarks && (
           <View style={styles.remarks}>
             <Text style={styles.sectionTitle}>Doctor's Remarks</Text>
-            <Text>{result.doctorRemarks.replace(/<[^>]*>?/gm, "")}</Text>
+            <Text>{(result.doctorRemarks || "").replace(/<[^>]*>?/gm, "")}</Text>
+
           </View>
         )}
 
         {/* Reported By */}
         <View style={{ marginTop: 12 }}>
           <Text>
-            <Text style={styles.label}>Reported By:</Text> {doctor}
+            <Text style={styles.label}>Reported By:</Text> {reporter}
           </Text>
         </View>
 

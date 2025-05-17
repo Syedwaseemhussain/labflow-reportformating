@@ -12,13 +12,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useUser } from "@/contexts/UserContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { Separator } from "@/components/ui/separator";
 
 export function TopBar() {
   const [notifications, setNotifications] = useState(3);
-  const { user, logout } = useUser();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -61,16 +61,7 @@ export function TopBar() {
     <div className="flex h-16 items-center justify-between border-b px-6 bg-background text-foreground">
       <div className="flex items-center gap-4 lg:gap-6">
         <div className="w-60">
-          <form>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search lab resources..."
-                className="w-full bg-background pl-8 md:w-[200px] lg:w-[280px]"
-              />
-            </div>
-          </form>
+
         </div>
       </div>
 
@@ -136,7 +127,8 @@ export function TopBar() {
               <DropdownMenuLabel className="flex flex-col p-0">
                 <span className="font-semibold text-base">{user?.name || "Guest"}</span>
                 <span className="text-xs font-normal text-muted-foreground">
-                  {user ? getRoleName(user.role) : "Not logged in"}
+                  {user ? getRoleName(user.role?.name || "") : "Not logged in"}
+
                 </span>
               </DropdownMenuLabel>
             </div>

@@ -1,8 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
-import { Lab } from 'src/lab/schemas/labs.schema';
+import { Document, Types } from 'mongoose';
+import { Role } from '../../roles/schemas/role.schema';
 
-export type UserDocument = HydratedDocument<User>;
+export type UserDocument = User & Document;
 
 @Schema({ timestamps: true })
 export class User {
@@ -12,23 +12,23 @@ export class User {
   @Prop({ required: true, unique: true })
   email: string;
 
-  @Prop({ required: true })
+  @Prop()
   password: string;
 
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Lab', required: true })
-  lab: MongooseSchema.Types.ObjectId;
+  @Prop({ required: true })
+  mobile: string;
 
-  @Prop({ required: true, enum: ['receptionist', 'technician', 'manager', 'owner', 'guest'], default: 'owner' })
-  role: string;
+  @Prop({ type: Types.ObjectId, ref: Role.name }) // ✅ Role linked by reference
+  role: Types.ObjectId;
 
-  @Prop()
-  mobile?: string;
+  @Prop({ default: 'active' })
+  status: 'active' | 'inactive';
 
   @Prop({ default: false })
-  isPrimary: boolean; // 👈 used to identify the main owner
+  isPrimary: boolean;
 
-
-
+  @Prop({ type: Types.ObjectId, ref: 'Lab' })
+  lab: Types.ObjectId;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

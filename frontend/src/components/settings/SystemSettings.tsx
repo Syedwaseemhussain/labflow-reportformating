@@ -13,7 +13,7 @@ import {
   Form, FormItem, FormLabel, FormControl, FormMessage, FormField,
 } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
-import { useTheme } from "@/contexts/ThemeContext";
+//import { useTheme } from "@/contexts/ThemeContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
 // ✅ Inline Zod schema + type
@@ -26,14 +26,14 @@ const schema = z.object({
   roundingPrecision: z.coerce.number().min(0),
   reportDecimalPlaces: z.coerce.number().min(0),
   timezone: z.string(),
-  themePreference: z.enum(['light', 'dark', 'system']),
+ // themePreference: z.enum(['light', 'dark', 'system']),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 export default function SystemSettings() {
   const { toast } = useToast();
-  const { setTheme } = useTheme();
+  //const { setTheme } = useTheme();
   const { refresh } = useLabFormat();
 
   const form = useForm<FormValues>({
@@ -47,11 +47,11 @@ export default function SystemSettings() {
       roundingPrecision: 0,
       reportDecimalPlaces: 1,
       timezone: "Asia/Karachi",
-      themePreference: 'system',
+      //themePreference: 'system',
     },
   });
 
-  const selectedTheme = form.watch("themePreference");
+  //const selectedTheme = form.watch("themePreference");
 
   useEffect(() => {
     apiClient.get("/settings").then((res) => {
@@ -64,19 +64,15 @@ export default function SystemSettings() {
         roundingPrecision: 0,
         reportDecimalPlaces: 1,
         timezone: "Asia/Karachi",
-        themePreference: "system",
+       // themePreference: "system",
         ...res.data,
       };
       form.reset(safeDefaults);
-      setTheme(safeDefaults.themePreference);
+     // setTheme(safeDefaults.themePreference);
     });
   }, [form]);
 
-  useEffect(() => {
-    if (selectedTheme) {
-      setTheme(selectedTheme);
-    }
-  }, [selectedTheme, setTheme]);
+
 
   const onSubmit = async (data: FormValues) => {
     try {
@@ -152,7 +148,7 @@ export default function SystemSettings() {
             )} />
           </div>
 
-          <FormField name="themePreference" control={form.control} render={({ field }) => (
+         {/* <FormField name="themePreference" control={form.control} render={({ field }) => (
             <FormItem>
               <FormLabel>Theme Preference</FormLabel>
               <Select value={field.value} onValueChange={field.onChange}>
@@ -166,7 +162,7 @@ export default function SystemSettings() {
                 </SelectContent>
               </Select>
             </FormItem>
-          )} />
+          )} /> */}
 
           <FormField name="timezone" control={form.control} render={({ field }) => (
             <FormItem>

@@ -205,7 +205,10 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                 </TableHeader>
                 <TableBody>
                           {fullDoctor?.patients?.length > 0 ? (
-                            fullDoctor.patients.map((entry, idx) => (
+                            // Sort karein pehle
+                              [...fullDoctor.patients]
+                                .sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
+                                .map((entry, idx) => (
                               <TableRow key={idx}>
                                 <TableCell>
                                   {typeof entry.patient === 'object'

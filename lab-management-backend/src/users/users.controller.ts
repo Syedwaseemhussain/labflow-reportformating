@@ -37,26 +37,29 @@ export class UsersController {
     return this.usersService.createStaff(dto, user as AuthenticatedUser);
   }
 
-  @Get('current-lab-users')
   @UseGuards(JwtAuthGuard)
-  async getLabUsers(@Req() req) {
+  @Get('current-lab-users')
+   async getLabUsers(@Req() req) {
        console.log("[DEBUG] Authenticated user:", req.user);
-    const user = req.user;
+
     const labId = req.user?.labId; // or user?.labId depending on how you saved it
+    console.log('[DEBUG] labId:', labId);
 
     if (!labId) {
       throw new BadRequestException('Lab ID is missing from token');
     }
+   //  return this.usersService.getUsersByLab(labId);
 
     const users = await this.usersService.getUsersByLab(labId);
       console.log('[DEBUG] Returning users:', users.map(u => u.email));
       return { users }; // ✅ required for frontend to work
-  }
+   }
 
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
+      console.log("📩 PATCH endpoint hit for", id);
     return this.usersService.updateUser(id, dto);
   }
 
@@ -69,14 +72,14 @@ export class UsersController {
   // ✅ NEW: GET /users/me
     @UseGuards(JwtAuthGuard)
     @Get('me')
-    async getMyProfile(@Request() req) {
+    async getMyProfile(@Req() req) {
       return this.usersService.findById(req.user._id);
     }
 
     // ✅ NEW: PATCH /users/me
     @UseGuards(JwtAuthGuard)
     @Patch('me')
-    async updateMyProfile(@Request() req, @Body() updateDto: UpdateUserDto) {
-      return this.usersService.update(req.user._id, updateDto);
+    async updateMyProfile(@Req() req, @Body() updateDto: UpdateUserDto) {
+      return this.usersService.updateUserProfile(req.user._id, updateDto);
     }
 }

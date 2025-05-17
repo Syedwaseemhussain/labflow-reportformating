@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsOptional, MinLength,  } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, MinLength, Matches  } from 'class-validator';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -9,14 +9,22 @@ export class UpdateUserDto {
   email?: string;
 
   @IsOptional()
+  @Matches(/^03\d{9}$/, { message: 'Mobile number must be in format 03XXXXXXXXX' })
+  mobile?: string;
+
+  @IsOptional()
   @MinLength(6)
   password?: string;
 
   @IsOptional()
-  @IsEnum(['receptionist', 'technician', 'manager', 'owner', 'guest'])
   role?: string;
 
   @IsOptional()
-  @IsEnum(['active', 'inactive'])
-  status?: string;
+    @IsEnum(['active', 'inactive'])
+    status?: 'active' | 'inactive';
+
+  @IsOptional()
+  @IsEnum(['light', 'dark', 'system'])
+  themePreference?: string;
+
 }

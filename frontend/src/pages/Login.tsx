@@ -37,16 +37,23 @@ export default function Login() {
         password,
       });
 
-      const { access_token, user } = response.data || {};
+      const { access_token, user: rawUser } = response.data || {};
 
-      if (access_token && user) {
-        localStorage.setItem("labflow_token", access_token);
-        localStorage.setItem("labflow_user", JSON.stringify(user));
-        setUser(user); // ✅ updates context immediately
+      if (access_token && rawUser) {
+        // normalize role → ensure it's a string
+              const normalizedUser = {
+                ...rawUser,
+                role: typeof rawUser.role === "object"
+                  ? rawUser.role
+                  : { name: rawUser.role, permissions: [] }, // fallback
+              };
+             localStorage.setItem("labflow_token", access_token);
+            // localStorage.setItem("labflow_user", JSON.stringify(normalizedUser));
+             setUser(normalizedUser); // now role is always a string
         setToken(access_token);
         toast({
           title: "Login successful",
-          description: `Welcome ${user.name}!`,
+          description: `Welcome ${rawUser.name}!`,
         });
 
         navigate("/dashboard"); // ✅ only runs if both token & user exist
@@ -71,7 +78,7 @@ export default function Login() {
   return (
     <div className="flex h-screen w-full items-center justify-center bg-lab-lightBlue bg-opacity-40">
       <div className="w-full max-w-md px-4">
-        <Card className="border-2 shadow-lg">
+        <Card className="border shadow-md bg-card text-foreground">
           <CardHeader className="space-y-2 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lab-blue">
               <Activity className="h-6 w-6 text-white" />

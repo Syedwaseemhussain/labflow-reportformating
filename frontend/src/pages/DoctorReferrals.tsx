@@ -33,7 +33,7 @@ export default function DoctorReferrals() {
   };
 
   return (
-    <DashboardLayout>
+
       <div className="animate-fade-in">
         <div className="flex justify-between items-center mb-6">
           <h1 className="font-bold text-3xl flex items-center gap-2">Doctor Referrals</h1>
@@ -63,6 +63,6 @@ export default function DoctorReferrals() {
           initialData={editingDoctor}
         />
       </div>
-    </DashboardLayout>
+
   );
 }

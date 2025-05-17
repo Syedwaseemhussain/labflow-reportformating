@@ -3,6 +3,8 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import { apiClient } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 // ✅ initialize plugins
 dayjs.extend(utc);
@@ -18,6 +20,7 @@ type LabSettings = {
 };
 
 export function useLabFormat() {
+    const { hydrated } = useAuth(); // ✅ wait until token is loaded
   const [settings, setSettings] = useState<LabSettings | null>(cachedSettings);
 
   const fetchSettings = async () => {
@@ -36,10 +39,14 @@ export function useLabFormat() {
   };
 
   useEffect(() => {
-    if (!cachedSettings) {
-      fetchSettings();
-    }
-  }, []);
+     if (!hydrated || !localStorage.getItem("labflow_token")) return;
+
+     if (!cachedSettings) {
+       apiClient.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem("labflow_token")}`;
+       fetchSettings();
+     }
+
+  }, [hydrated]);
 
   const refresh = () => {
     cachedSettings = null;

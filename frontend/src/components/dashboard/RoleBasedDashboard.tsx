@@ -1,25 +1,28 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { roleDashboardMap } from "@/constants/roleDashboardMap";
+import { normalizeRole } from "@/lib/normalizeRole";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-import { ReceptionistDashboard } from "./ReceptionistDashboard";
-import { TechnicianDashboard } from "./TechnicianDashboard";
-import { ManagerDashboard } from "./ManagerDashboard";
-import { OwnerDashboard } from "./OwnerDashboard";
-
-export function RoleBasedDashboard() {
+export default function RoleBasedDashboard() {
   const { user } = useAuth();
 
   if (!user) return null;
 
-  switch (user.role) {
-    case "receptionist":
-      return <ReceptionistDashboard />;
-    case "technician":
-      return <TechnicianDashboard />;
-    case "manager":
-      return <ManagerDashboard />;
-    case "owner":
-      return <OwnerDashboard />;
-    default:
-      return <div>Unknown role: {user.role}</div>;
+  const roleName = normalizeRole(user.role);
+  const DashboardComponent = roleDashboardMap[roleName];
+
+  if (!DashboardComponent) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>No Dashboard Configured</CardTitle>
+        </CardHeader>
+        <CardContent>
+          No dashboard component is mapped for role: <strong>{roleName}</strong>
+        </CardContent>
+      </Card>
+    );
   }
+
+  return <DashboardComponent />;
 }

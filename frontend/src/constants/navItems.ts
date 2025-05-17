@@ -1,0 +1,18 @@
+import {
+  Home, Users, FlaskConical, FileText, Settings, DollarSign,
+  UserPlus, TestTube, Bell, Stethoscope, ClipboardList, Microscope
+} from "lucide-react";
+
+
+export const navItems = [
+  { label: "Dashboard", path: "/dashboard", icon: Home },
+    { label: "Test Creation", path: "/test-creation", icon: FlaskConical, permission: "create_test" },
+  { label: "Patients", path: "/patients", icon: Users, permission: "view_patients" },
+ // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
+  { label: "Tests Management", path: "/tests", icon: Microscope, permission: "view_tests" },
+  { label: "Reports", path: "/reports", icon: FileText, permission: "view_reports" },
+  { label: "Finance", path: "/finance", icon: DollarSign, permission: "view_finance" },
+  { label: "Doctor Referrals", path: "/doctor-referrals", icon: Stethoscope, permission: "view_referrals" },
+  { label: "User Management", path: "/user-management", icon: Users, permission: "manage_users" },
+  { label: "Settings", path: "/settings", icon: Settings, permission: "access_settings" },
+];

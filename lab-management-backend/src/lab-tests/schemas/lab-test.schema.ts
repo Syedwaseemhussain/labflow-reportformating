@@ -13,8 +13,12 @@ export class LabTest {
   @Prop({ required: true })
   testName: string;
 
+  @Prop({ type: [String], default: [] })
+  shortNames: string[];
+
   @Prop({ required: true })
   testType: string;
+
 
   @Prop({ required: true })
   testCategory: string;
@@ -35,6 +39,9 @@ export class LabTest {
   @Prop({ type: Types.ObjectId, ref: 'GlobalTest' })
   globalTestId?: string;
 
+  @Prop({ type: [String], default: [] }) // ✅ add this
+    aliases: string[];
+
 
   @Prop({ default: true })
   isActive: boolean;
@@ -43,3 +50,5 @@ export class LabTest {
 }
 
 export const LabTestSchema = SchemaFactory.createForClass(LabTest);
+LabTestSchema.index({ labId: 1, testName: 1 }, { unique: true });
+

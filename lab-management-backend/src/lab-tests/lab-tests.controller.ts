@@ -1,56 +1,38 @@
-// src/lab-tests/lab-test.controller.ts
-
-import { Controller, Post, Query, Get, Body, Param, Patch, Delete, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Query,
+  Get,
+  Body,
+  Param,
+  Patch,
+  Delete,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LabTestService } from './lab-tests.service';
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
 import { ImportGlobalTestDto } from './dto/import-global-test.dto';
-
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
 
 @Controller('lab-tests')
 @UseGuards(JwtAuthGuard)
 export class LabTestController {
-  constructor(private readonly labTestService: LabTestService) {}
-
+  constructor(
+    private readonly labTestService: LabTestService,
+    @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
+  ) {}
 
   @Post('copy-from-global')
-  @UseGuards(JwtAuthGuard)
-  async copyFromGlobal(@Body()body: any, @Req() req) {
+  async copyFromGlobal(@Body() body: any, @Req() req) {
     const labId = req.user.labId;
     return this.labTestService.copyGlobalTestsToLab(labId);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Get()
-  async getAllLabTests(@Req() req) {
-    const labId = req.user.labId;
-    return this.labTestService.getLabTests(labId);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Post()
-  async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
-    const labId = req.user.labId;
-    return this.labTestService.addCustomTest(labId, body);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Patch(':id')
-  async updateTest(@Req() req, @Param('id') id: string, @Body() body: UpdateLabTestDto) {
-    const labId = req.user.labId;
-    return this.labTestService.updateLabTest(labId, id, body);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Delete(':id')
-  async deleteTest(@Req() req, @Param('id') id: string) {
-    const labId = req.user.labId;
-    return this.labTestService.deleteLabTest(labId, id);
-  }
-
-
- @UseGuards(JwtAuthGuard)
   @Post('import-global')
   async importSingleGlobalTest(@Body() body: ImportGlobalTestDto, @Req() req) {
     const labId = req.user.labId;
@@ -58,19 +40,79 @@ export class LabTestController {
     return this.labTestService.importSingleGlobalTest(globalTestId, labId);
   }
 
- @Get('imported-global-ids')
- @UseGuards(JwtAuthGuard)
- async getImportedGlobalTestIds(@Req() req) {
-   const labId = req.user.labId;
-   return this.labTestService.getImportedGlobalTestIds(labId); // ✅ clean service call
- }
+  @Get('imported-global-ids')
+  async getImportedGlobalTestIds(@Req() req) {
+    const labId = req.user.labId;
+    return this.labTestService.getImportedGlobalTestIds(labId);
+  }
 
-  @UseGuards(JwtAuthGuard)
+  @Get('short-names/suggest')
+  async suggestShortNames(@Query('search') search: string) {
+    const regex = new RegExp(search, 'i');
+    const tests = await this.labTestModel.find({
+      $or: [
+        { testName: regex },
+        { shortNames: regex },
+      ],
+    }).limit(10);
+
+    const names = [
+      ...tests.map(t => t.testName),
+      ...tests.flatMap(t => t.shortNames || []),
+    ];
+
+    return Array.from(new Set(names.map(n => n.trim())));
+  }
+
+  @Get('aliases')
+  async searchAliases(@Query('search') search: string) {
+    const regex = new RegExp(search, 'i');
+    const tests = await this.labTestModel.find({
+      $or: [
+        { aliases: regex },
+        { shortNames: regex },
+        { testName: regex },
+      ],
+    }).limit(10);
+    console.log("🔍 Found matches:", tests);
+
+
+    const aliases = [
+      ...tests.flatMap(t => t.aliases || []),
+      ...tests.flatMap(t => t.shortNames || []),
+      ...tests.map(t => t.testName),
+    ];
+
+    return Array.from(new Set(aliases.map(n => n.trim())));
+  }
+
+
+  @Get()
+  async getAllLabTests(@Req() req) {
+    const labId = req.user.labId;
+    return this.labTestService.getLabTests(labId);
+  }
+
+  @Post()
+  async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
+    const labId = req.user.labId;
+    return this.labTestService.addCustomTest(labId, body);
+  }
+
+  @Patch(':id')
+  async updateTest(@Req() req, @Param('id') id: string, @Body() body: UpdateLabTestDto) {
+    const labId = req.user.labId;
+    return this.labTestService.updateLabTest(labId, id, body);
+  }
+
+  @Delete(':id')
+  async deleteTest(@Req() req, @Param('id') id: string) {
+    const labId = req.user.labId;
+    return this.labTestService.deleteLabTest(labId, id);
+  }
+
   @Get(':id')
   async getLabTestById(@Param('id') id: string) {
     return this.labTestService.getLabTestById(id);
   }
-
-
-
 }

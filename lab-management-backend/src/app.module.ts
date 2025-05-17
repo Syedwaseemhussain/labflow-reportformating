@@ -18,6 +18,9 @@ import { OwnerDashboardController } from './owner_dashboard/owner_dashboard.cont
 import { OwnerDashboardService } from './owner_dashboard/owner_dashboard.service';
 import { OwnerDashboardModule } from './owner_dashboard/owner_dashboard.module';
 import { FinancialOverviewModule } from './financial-overview/financial-overview.module';
+import { RolesController } from './roles/roles.controller';
+import { RolesService } from './roles/roles.service';
+import { RolesModule } from './roles/roles.module';
 
 
 @Module({
@@ -37,7 +40,8 @@ import { FinancialOverviewModule } from './financial-overview/financial-overview
     UploadModule,
     LabSettingsModule,
     OwnerDashboardModule,
-    FinancialOverviewModule, // ✅ Register it here, not inside itself
+    FinancialOverviewModule,
+    RolesModule, // ✅ Register it here, not inside itself
   ],
   controllers: [UploadController, OwnerDashboardController],
   providers: [OwnerDashboardService],

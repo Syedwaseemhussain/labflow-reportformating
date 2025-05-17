@@ -6,16 +6,15 @@ import { UserDocument } from '../users/schemas/user.schema';
 import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { InjectModel } from '@nestjs/mongoose'; // Add this import
 import { Lab, LabDocument } from '../lab/schemas/labs.schema'; // Add this import
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose'; // ✅ For ObjectId typing
 import { LabsModule } from '../lab/labs.module';
-
 
 @Injectable()
 export class AuthService {
   constructor(
     private usersService: UsersService,  // 🔁 Service to access user DB
     private jwtService: JwtService,       // 🔐 Used to sign JWT tokens
-   @InjectModel(Lab.name) private labModel: Model<LabDocument>, // ✅ Inject Lab model
+    @InjectModel(Lab.name) private labModel: Model<LabDocument>, // ✅ Inject Lab model
   ) {}
 
   // 🔐 Validate user credentials
@@ -26,8 +25,9 @@ export class AuthService {
     // ❌ No user found? Invalid credentials
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
-    // ✅ Populate lab reference (for labId, shortCode, labName)
-    await user.populate('lab');
+    // ✅ Populate lab reference (for labId,  labName)
+    await user.populate(['lab', 'role']); // ✅ populate both lab and role
+
 
     // ✅ Compare hashed password with entered password
     const isMatch = await bcrypt.compare(password, user.password);
@@ -42,49 +42,52 @@ export class AuthService {
     // ✅ Validate and get populated user
     const user = await this.validateUser(email, password) as UserDocument;
 
-
     // ✅ Extract lab info from populated reference
-    const lab = user.lab as any;
-   // const shortCode = await generateSmartShortCode(lab.name, labModel);
-    // 🔍 Debug: log full lab info
-      console.log('🏥 Populated lab info:', lab);
+    const lab = (user.lab as unknown) as LabDocument; // ✅ FIXED cast
 
+    // const shortCode = await generateSmartShortCode(lab.name, labModel);
+    // 🔍 Debug: log full lab info
+    console.log('🏥 Populated lab info:', lab);
 
     // ❌ Make sure lab details exist
-    if (!lab ) {
+    if (!lab) {
       throw new UnauthorizedException('Lab info incomplete or shortCode missing.');
     }
+
     let shortCode = lab.shortCode;
+
     // 🧪 Debug — verify shortCode is present
-      console.log('🔎 lab.shortCode:', lab.shortCode);
+    console.log('🔎 lab.shortCode:', lab.shortCode);
+
     if (!shortCode) {
       console.warn(`⚠️ Lab "${lab.name}" is missing shortCode. Generating now...`);
-       console.log('🏥  lab Shortcode info:', shortCode);
-
-      }
-
+      console.log('🏥  lab Shortcode info:', shortCode);
+    }
 
     // ✅ Create token payload with embedded lab info
+    const role = user.role as any;
     const payload = {
-      _id: user._id.toString(),      // User ID
-      email: user.email,            // Email
-      role: user.role,              // Role: admin / owner / receptionist
-      labId: lab._id.toString(),    // Inject lab ID (used in patient queries)
-      labName: lab.name,            // Used in UI or patient labels
-      labShortCode: lab.shortCode,    // Used for generating patient IDs (e.g. SHL-1234)
+      _id: String(user._id),              // ✅ FIXED
+      email: user.email,
+      role: (user.role as any).name,
+      permissions: role.permissions,
+      labId: String(lab._id),             // ✅ FIXED
+      labName: lab.name,
+      labShortCode: lab.shortCode,
     };
+
     // 🔐 Debug: final payload before signing
-      console.log('✅ Final JWT Payload:', payload);
+    console.log('✅ Final JWT Payload:', payload);
 
     // ✅ Return signed token + public profile
     return {
       access_token: this.jwtService.sign(payload),  // 🔐 JWT with embedded info
       user: {
-        _id: user._id,
+        _id: String(user._id),          // ✅ FIXED
         name: user.name,
         email: user.email,
         role: user.role,
-        labId: lab._id,
+        labId: String(lab._id),         // ✅ FIXED
         labName: lab.name,
         labShortCode: lab.shortCode,
       },

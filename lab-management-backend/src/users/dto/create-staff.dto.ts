@@ -1,6 +1,6 @@
 // src/users/dto/create-staff.dto.ts
 
-import { IsEmail, IsEnum, IsNotEmpty, MinLength, IsMobilePhone } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, MinLength, IsMobilePhone, IsMongoId  } from 'class-validator';
 
 export class CreateStaffDto {
   @IsNotEmpty()
@@ -16,9 +16,10 @@ export class CreateStaffDto {
   @IsMobilePhone('en-PK', {}, { message: 'Invalid Pakistani mobile number' })
   mobile: string;
 
-  @IsEnum(["owner", "manager", "technician", "receptionist", "guest"])
+   @IsNotEmpty()
+   @IsMongoId()
   role: string;
 
   @IsEnum(["active", "inactive"])
-  status: string;
+   status?: 'active' | 'inactive';
 }
