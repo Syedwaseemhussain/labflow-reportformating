@@ -3,10 +3,12 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Expense, ExpenseSchema } from './schemas/expense.schema';
 import { ExpenseController } from './expense.controller';
 import { ExpenseService } from './expense.service';
+import { LabSettingsModule } from '@/lab-settings/lab-settings.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([{ name: Expense.name, schema: ExpenseSchema }]),
+    LabSettingsModule,
   ],
   controllers: [ExpenseController],
   providers: [ExpenseService],

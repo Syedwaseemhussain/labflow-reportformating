@@ -12,11 +12,30 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { useOwnerDashboard } from "@/hooks/useOwnerDashboard";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import dayjs from "dayjs";
+import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import { useFilteredData } from "@/hooks/useFilteredData";
+
 
 export function OwnerDashboard() {
-  const [selectedPeriod, setSelectedPeriod] = useState("week");
-  const { data, loading } = useOwnerDashboard(selectedPeriod);
   const { formatCurrency } = useLabFormat();
+
+    // 🔁 Centralized Date Filter State
+    const [rangeOption, setRangeOption] = useState("7days");
+    const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
+    const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+
+    // ✅ Must come after startDate/endDate are initialized
+    const { data, loading } = useOwnerDashboard(startDate, endDate);
+
+    const selectedPeriod = {
+        today: "today",
+        yesterday: "yesterday",
+        "7days": "this week",
+        thisMonth: "this month",
+        lastMonth: "last month",
+        custom: "custom range"
+      }[rangeOption] || "period";
 
   if (loading || !data) return <p className="text-muted">Loading dashboard...</p>;
 
@@ -30,17 +49,16 @@ export function OwnerDashboard() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
         <h1 className="font-bold text-3xl">Owner Dashboard</h1>
         <div className="flex gap-2 mt-2 sm:mt-0">
-          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-            <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Select period" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">Today</SelectItem>
-              <SelectItem value="week">This Week</SelectItem>
-              <SelectItem value="month">This Month</SelectItem>
-              <SelectItem value="quarter">This Quarter</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="mt-3"> {/* ✅ Nudges the filter downward slightly */}
+                        <DateRangeFilterBar
+                          rangeOption={rangeOption}
+                          setRangeOption={setRangeOption}
+                          startDate={startDate}
+                          setStartDate={setStartDate}
+                          endDate={endDate}
+                          setEndDate={setEndDate}
+                        />
+          </div>
         </div>
       </div>
 
@@ -90,7 +108,8 @@ export function OwnerDashboard() {
               <CardDescription>Monthly revenue breakdown</CardDescription>
             </CardHeader>
             <CardContent>
-              <RevenueChart period={selectedPeriod} />
+              <RevenueChart startDate={startDate} endDate={endDate} />
+
             </CardContent>
           </Card>
         </div>

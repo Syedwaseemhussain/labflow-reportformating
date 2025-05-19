@@ -8,6 +8,15 @@ import { OwnerDashboardStatsDto } from './dto/get-owner-dashboard-stats.dto';
 import { LabSettings, LabSettingsDocument } from '@/lab-settings/schemas/lab-settings.schema';
 import { Doctor, DoctorDocument } from '@/doctors/schemas/doctor.schema';
 
+// ✅ Fix: Use require() for compatibility with NestJS/CommonJS
+const dayjs = require('dayjs');
+const utc = require('dayjs/plugin/utc');
+const timezone = require('dayjs/plugin/timezone');
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+
 
 @Injectable()
 export class OwnerDashboardService {
@@ -25,17 +34,14 @@ export class OwnerDashboardService {
 
   ) {}
 
-  async getOwnerDashboardStats(labId: string, period: string): Promise<OwnerDashboardStatsDto> {
+async getOwnerDashboardStats(labId: string, startDate: string, endDate: string): Promise<OwnerDashboardStatsDto> {
+    const settings = await this.labSettingsModel.findOne({ labId: labId });
+    if (!settings) throw new Error('Lab settings not found');
 
-     // ✅ Fetch lab settings using labId
-        const settings = await this.labSettingsModel.findOne({ labId: labId });
-        if (!settings) throw new Error('Lab settings not found');
-        const timeZone = settings.timezone || 'Asia/Karachi'; // fallback
-    const { getPeriodRange } = require('../utils/getPeriodRange');
-    const { startDate, endDate } = getPeriodRange(period, timeZone);// or use lab.timeZone if dynamic
+    const timeZone = settings.timezone || 'Asia/Karachi';
+    const start = dayjs.tz(startDate, timeZone).startOf('day').toDate();
+    const end = dayjs.tz(endDate, timeZone).endOf('day').toDate();
     const operationalCategories = settings.operationalCategories || [];
-
-
 
     const [
       totalTests,
@@ -48,14 +54,14 @@ export class OwnerDashboardService {
       opAgg,
       commissionAgg,
     ] = await Promise.all([
-      this.patientTestModel.countDocuments({ lab: labId, visitDate: { $gte: startDate, $lte: endDate } }),
+      this.patientTestModel.countDocuments({ lab: labId, visitDate: { $gte: start, $lte: end } }),
       this.patientTestModel.aggregate([
-        { $match: { lab: new Types.ObjectId(labId), visitDate: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: null, avg: { $avg: '$price' } } }
+        { $match: { lab: new Types.ObjectId(labId), visitDate: { $gte: start, $lte: end } } },
+        { $group: { _id: null, avg: { $avg: '$price' } } },
       ]),
-      this.patientTestModel.distinct('patient', { lab: new Types.ObjectId(labId), visitDate: { $gte: startDate, $lte: endDate } }),
+      this.patientTestModel.distinct('patient', { lab: new Types.ObjectId(labId), visitDate: { $gte: start, $lte: end } }),
       this.patientTestModel.aggregate([
-        { $match: { lab: new Types.ObjectId(labId), visitDate: { $gte: startDate, $lte: endDate } } },
+        { $match: { lab: new Types.ObjectId(labId), visitDate: { $gte: start, $lte: end } } },
         { $lookup: { from: 'labtests', localField: 'test', foreignField: '_id', as: 'labTestDetails' } },
         { $lookup: { from: 'globaltests', localField: 'test', foreignField: '_id', as: 'globalTestDetails' } },
         {
@@ -76,32 +82,29 @@ export class OwnerDashboardService {
             revenue: { $sum: "$price" }
           }
         },
-        { $sort: { count: -1 } }, // 👈 optional: sort by highest count
-        { $project: { _id: 0, testName: "$_id", count: 1, revenue: 1 } }
-      ]),
-
-
-
-      this.invoiceModel.aggregate([
-        { $match: { labId: labId, createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: null, total: { $sum: '$paidAmount' } } }
+        { $sort: { count: -1 } },
+        { $project: { _id: 0, testName: "$_id", count: 1, revenue: 1 } },
       ]),
       this.invoiceModel.aggregate([
-        { $match: { labId: labId, createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: null, unpaid: { $sum: { $subtract: ['$totalAmount', '$paidAmount'] } } } }
+        { $match: { labId, createdAt: { $gte: start, $lte: end } } },
+        { $group: { _id: null, total: { $sum: '$paidAmount' } } },
+      ]),
+      this.invoiceModel.aggregate([
+        { $match: { labId, createdAt: { $gte: start, $lte: end } } },
+        { $group: { _id: null, unpaid: { $sum: { $subtract: ['$totalAmount', '$paidAmount'] } } } },
       ]),
       this.expenseModel.aggregate([
-        { $match: { labId: labId, category: 'Salary', createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
+        { $match: { labId, category: 'Salary', createdAt: { $gte: start, $lte: end } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       this.expenseModel.aggregate([
-        { $match: { labId: labId, category: { $in: operationalCategories }, createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
+        { $match: { labId, category: { $in: operationalCategories }, createdAt: { $gte: start, $lte: end } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
       this.doctorModel.aggregate([
-        { $match: { labId: labId } },
+        { $match: { labId } },
         { $unwind: { path: '$payments', preserveNullAndEmptyArrays: true } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$payments.amount', 0] } } } }
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$payments.amount', 0] } } } },
       ]),
     ]);
 
@@ -130,77 +133,54 @@ export class OwnerDashboardService {
     };
   }
 
-  async getRevenueChart(labId: string, period: string) {
-      const { getPeriodRange } = require('../utils/getPeriodRange');
-      const settingsTimeZone = 'Asia/Karachi'; // or fetch from lab settings
-      const { startDate, endDate } = getPeriodRange(period, settingsTimeZone);
 
-      let groupFormat: any;
-      switch (period) {
-        case 'today':
-          groupFormat = { $hour: { date: '$createdAt', timezone: settingsTimeZone } };
-          break;
-        case 'week':
-          groupFormat = { $dayOfWeek: { date: '$createdAt', timezone: settingsTimeZone } };
-          break;
-        case 'month':
-          groupFormat = { $week: { date: '$createdAt', timezone: settingsTimeZone } };
-          break;
-        case 'quarter':
-          groupFormat = { $month: { date: '$createdAt', timezone: settingsTimeZone } };
-          break;
-        default:
-          groupFormat = { $dayOfWeek: { date: '$createdAt', timezone: settingsTimeZone } };
-      }
+  async getRevenueChart(labId: string, startDate: string, endDate: string) {
+    const settings = await this.labSettingsModel.findOne({ labId });
+    if (!settings) throw new Error("Lab settings not found");
 
-      // ✅ Revenue aggregation
-      const revenueAgg = await this.invoiceModel.aggregate([
-        { $match: { labId, createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: groupFormat, revenue: { $sum: '$paidAmount' } } },
-      ]);
+    const timeZone = settings.timezone || "Asia/Karachi";
 
-      // ✅ Expense aggregation
-      const expenseAgg = await this.expenseModel.aggregate([
-        { $match: { labId, createdAt: { $gte: startDate, $lte: endDate } } },
-        { $group: { _id: groupFormat, expenses: { $sum: '$amount' } } },
-      ]);
+    const start = dayjs.tz(startDate, timeZone).startOf("day").toDate();
+    const end = dayjs.tz(endDate, timeZone).endOf("day").toDate();
 
-      // ✅ Merge both results
-      const combinedMap = new Map<string, any>();
+    const groupFormat = {
+      $dayOfMonth: { date: "$createdAt", timezone: timeZone },
+    };
 
-      for (const rev of revenueAgg) {
-        combinedMap.set(rev._id.toString(), { name: rev._id.toString(), revenue: rev.revenue, expenses: 0 });
-      }
+    const revenueAgg = await this.invoiceModel.aggregate([
+      { $match: { labId, createdAt: { $gte: start, $lte: end } } },
+      { $group: { _id: groupFormat, revenue: { $sum: "$paidAmount" } } },
+    ]);
 
-      for (const exp of expenseAgg) {
-        if (combinedMap.has(exp._id.toString())) {
-          combinedMap.get(exp._id.toString()).expenses = exp.expenses;
-        } else {
-          combinedMap.set(exp._id.toString(), { name: exp._id.toString(), revenue: 0, expenses: exp.expenses });
-        }
-      }
+    const expenseAgg = await this.expenseModel.aggregate([
+      { $match: { labId, createdAt: { $gte: start, $lte: end } } },
+      { $group: { _id: groupFormat, expenses: { $sum: "$amount" } } },
+    ]);
 
-      // ✅ Format output names
-      const formatLabel = (period: string, id: number) => {
-        const labelsMap = { 1: 'Sun', 2: 'Mon', 3: 'Tue', 4: 'Wed', 5: 'Thu', 6: 'Fri', 7: 'Sat' };
-        const months = { 1: 'Jan', 2: 'Feb', 3: 'Mar', 4: 'Apr', 5: 'May', 6: 'Jun', 7: 'Jul', 8: 'Aug', 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dec' };
+    const combinedMap = new Map<string, any>();
 
-        if (period === 'week') return labelsMap[id];
-        if (period === 'month') return `Week ${id}`;
-        if (period === 'quarter') return months[id];
-        if (period === 'today') return `${id}:00`;
-        return id.toString();
-      };
-
-
-      const data = Array.from(combinedMap.values()).map(item => ({
-        name: formatLabel(period, +item.name),
-        revenue: item.revenue,
-        expenses: item.expenses,
-      }));
-
-
-      return data;
+    for (const rev of revenueAgg) {
+      combinedMap.set(rev._id.toString(), {
+        name: rev._id.toString(),
+        revenue: rev.revenue,
+        expenses: 0,
+      });
     }
+
+    for (const exp of expenseAgg) {
+      if (combinedMap.has(exp._id.toString())) {
+        combinedMap.get(exp._id.toString()).expenses = exp.expenses;
+      } else {
+        combinedMap.set(exp._id.toString(), {
+          name: exp._id.toString(),
+          revenue: 0,
+          expenses: exp.expenses,
+        });
+      }
+    }
+
+    return Array.from(combinedMap.values());
+  }
+
   }
 

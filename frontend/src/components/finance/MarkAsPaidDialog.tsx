@@ -35,6 +35,8 @@ const MarkAsPaidDialog: React.FC<MarkAsPaidDialogProps> = ({
   const [bankName, setBankName] = useState("");
   const { methods } = usePaymentMethods();
   const { cards } = useBankCards();
+
+
   const fetchInvoice = async () => {
     try {
       const res = await apiClient.get(`/invoices/${invoiceId}`);
@@ -61,13 +63,19 @@ const MarkAsPaidDialog: React.FC<MarkAsPaidDialogProps> = ({
     }
 
     try {
-      await apiClient.patch("/invoices/mark-paid", {
+         const res = await apiClient.patch("/invoices/mark-paid", {
         invoiceId,
         paidAmount,
         paymentMethod,
         bankName,
       });
 
+        // ✅ Validate backend response
+            if (!res?.data || !res.data._id || !["Paid", "Partially Paid"].includes(res.data.paymentStatus)) {
+              throw new Error("Invalid payment response from server");
+            }
+
+        // ✅ Success only if paymentStatus is valid
       toast({
             title: "✅ Payment Successful",
             description: `Rs. ${paidAmount} received.`,

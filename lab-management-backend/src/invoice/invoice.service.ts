@@ -221,30 +221,43 @@ export class InvoiceService
     const invoice = await this.invoiceModel.findById(id);
     if (!invoice) throw new BadRequestException("Invoice not found");
 
-    const newPaidAmount = (invoice.paidAmount || 0) + dto.paidAmount;
+    const { paidAmount, paymentMethod, bankName } = dto;
 
-    if (newPaidAmount > invoice.totalAmount ) {
-        throw new BadRequestException("Paid amount exceeds total amount");
-      }
-    if (newPaidAmount <=0 ) {
-            throw new BadRequestException("Enter valid Paid amount ");
-          }
+    // ✅ Sanity checks
+    if (!paidAmount || paidAmount <= 0) {
+      throw new BadRequestException("Enter a valid paid amount");
+    }
 
+    if (!paymentMethod) {
+      throw new BadRequestException("Payment method is required");
+    }
 
+    const dueAmount = invoice.totalAmount - (invoice.paidAmount || 0);
+    if (paidAmount > dueAmount) {
+      throw new BadRequestException("Paid amount exceeds due amount");
+    }
+
+    // ✅ Calculate new values
+    const newPaidAmount = (invoice.paidAmount || 0) + paidAmount;
     let newStatus: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+
     if (newPaidAmount >= invoice.totalAmount) newStatus = 'Paid';
-    else if (newPaidAmount > 0) newStatus = 'Partially Paid';
+    else newStatus = 'Partially Paid';
 
-    invoice.paidAmount = newPaidAmount;
-    invoice.paymentStatus = newStatus;
-    invoice.paymentMethod = dto.paymentMethod;
-    invoice.bankName = dto.bankName || undefined;
-    //invoice.updatedAt = new Date();
-
-    await invoice.save();
-
-    return invoice;
+    // ✅ Save only if everything is valid
+    try {
+      invoice.paidAmount = newPaidAmount;
+      invoice.paymentStatus = newStatus;
+      invoice.paymentMethod = paymentMethod;
+      invoice.bankName = bankName || undefined;
+      await invoice.save();
+      return invoice;
+    } catch (err) {
+      console.error("❌ Failed to update invoice:", err);
+      throw new BadRequestException("Payment failed, please try again.");
+    }
   }
+
 
   async getInvoiceById(id: string, labId: string) {
     const invoice = await this.invoiceModel.findOne({ _id: id, labId })

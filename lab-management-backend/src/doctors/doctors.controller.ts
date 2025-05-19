@@ -29,14 +29,19 @@ export class DoctorsController {
 
 
   @UseGuards(JwtAuthGuard)
-  @Get('by-id/:doctorId')  // ✅ Correct route
-    async findOne(@Param('doctorId') doctorId: string) {
-      const doctor = await this.doctorsService.findOne(doctorId);
-      if (!doctor) {
-        throw new NotFoundException('Doctor not found');
-      }
-      return doctor;
+  @Get('by-id/:doctorId')
+  async findOne(
+    @Param('doctorId') doctorId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    const doctor = await this.doctorsService.findOne(doctorId, startDate, endDate);
+    if (!doctor) {
+      throw new NotFoundException('Doctor not found');
     }
+    return doctor;
+  }
+
 
 
 

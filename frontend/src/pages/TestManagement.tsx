@@ -1,63 +1,48 @@
-// ✅ Patched: TestManagement now shows patient-assigned tests (PatientTests)
-import { useEffect, useState } from "react";
-import axios from "axios";
+import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { FileText, MoreHorizontal } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {apiClient} from "@/lib/api";
-import {AddResultDialog} from "@/components/test-results/AddResultDialog";
-//import TestResultsList from "@/components/test-results/TestResultsList";
-
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AddResultDialog } from "@/components/test-results/AddResultDialog";
+import TestResultsList from "@/components/test-results/TestResultsList";
+import { useFilteredData } from "@/hooks/useFilteredData";
+import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import dayjs from "dayjs";
 
 export default function TestManagement() {
-
-  const [assignedTests, setAssignedTests] = useState([]);
   const { token, user } = useAuth();
+
+  const [rangeOption, setRangeOption] = useState("today");
+  const [startDate, setStartDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+
+  const { data: assignedTests, loading } = useFilteredData("/patient-test/by-lab", {
+    labId: user?.labId,
+    startDate,
+    endDate,
+  });
+
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
-
-     console.log("🧩 TestManagement component mounted");
-        console.log("👤 User info", user);
-        console.log("🔑 Token", token);
-
-
-  useEffect(() => {
-    if (!user?.labId || !token) return;
-
-    apiClient
-      .get(`/patient-test/by-lab?labId=${user.labId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-      .then((res) => {
-        console.log("✅ Patient Tests", res.data);
-        setAssignedTests(res.data);
-      })
-      .catch((err) => {
-        console.error("❌ Failed to fetch tests", err);
-      });
-  }, [user?.labId, token]);
-
-
 
   const formatDate = (date: string) => new Date(date).toLocaleDateString();
 
   return (
     <div className="animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center mb-4">
         <h1 className="font-bold text-3xl">Assigned Tests</h1>
       </div>
+
+      <DateRangeFilterBar
+        rangeOption={rangeOption}
+        setRangeOption={setRangeOption}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+      />
 
       <div className="rounded-md border">
         <Table>
@@ -72,53 +57,62 @@ export default function TestManagement() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {assignedTests.map((test: any) => (
-              <TableRow key={test._id}>
-                <TableCell>{test.test?.testName || "—"}</TableCell>
-                <TableCell>
-                  <div>
-                    <div>{test.patient?.fullName || "—"}</div>
-                    <div className="text-xs text-muted-foreground">{test.patient?.regNumber || "—"}</div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
-                    {test.status || "—"}
-                  </Badge>
-                </TableCell>
-                <TableCell>{test.visitDate ? formatDate(test.visitDate) : "—"}</TableCell>
-                <TableCell className="text-right">${test.price?.toFixed(2)}</TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setSelectedTest(test);
-                          setAddDialogOpen(true);
-                        }}
-                      >
-                        ➕ Add Result
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <FileText className="mr-2 h-4 w-4" /> View Report
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>Delete</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center">Loading...</TableCell>
               </TableRow>
-            ))}
+            ) : assignedTests.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-muted-foreground">No tests found for selected range.</TableCell>
+              </TableRow>
+            ) : (
+              assignedTests.map((test: any) => (
+                <TableRow key={test._id}>
+                  <TableCell>{test.test?.testName || "—"}</TableCell>
+                  <TableCell>
+                    <div>
+                      <div>{test.patient?.fullName || "—"}</div>
+                      <div className="text-xs text-muted-foreground">{test.patient?.regNumber || "—"}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                      {test.status || "—"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{test.visitDate ? formatDate(test.visitDate) : "—"}</TableCell>
+                  <TableCell className="text-right">${test.price?.toFixed(2)}</TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setSelectedTest(test);
+                            setAddDialogOpen(true);
+                          }}
+                        >
+                          ➕ Add Result
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <FileText className="mr-2 h-4 w-4" /> View Report
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>Delete</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
 
-      {/* ✅ Dialog + List here inside main div */}
       {selectedTest && (
         <>
           <AddResultDialog
@@ -134,5 +128,4 @@ export default function TestManagement() {
       )}
     </div>
   );
-
 }

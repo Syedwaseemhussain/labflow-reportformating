@@ -20,10 +20,15 @@ export class PatientTestController {
     return this.testService.getTestsByPatient(patientId);
   }
 
-  @Get('by-lab')
-  async getByLab(@Query('labId') labId: string) {
-    return this.testService.getTestsByLab(labId);
+  @Get("/by-lab")
+  async getTestsByLab(
+    @Query('labId') labId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ) {
+    return this.testService.getTestsByLab(labId, startDate, endDate);
   }
+
 
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)

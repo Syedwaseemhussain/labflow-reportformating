@@ -89,19 +89,22 @@ export class DoctorsService {
 
 
 
-  async findOne(id: string) {
-    //const doctor = await this.doctorModel.findOne({ doctorId: id }).exec() ;
-      const doctor = await this.doctorModel.findOne({ doctorId: id }).lean();
-
-
+  async findOne(id: string, startDate?: string, endDate?: string) {
+    const doctor = await this.doctorModel.findOne({ doctorId: id }).lean();
     if (!doctor) return null;
 
-    const referredTests = await this.patientTestModel.find({ referredDoctorId: doctor._id.toString() })
+    const match: any = { referredDoctorId: doctor._id.toString() };
+    if (startDate && endDate) {
+      match.visitDate = {
+        $gte: new Date(startDate),
+        $lte: new Date(endDate),
+      };
+    }
+
+    const referredTests = await this.patientTestModel.find(match)
       .populate('patient', 'fullName')
       .populate('test', 'testName price')
       .exec();
-
-
 
     const patients = referredTests.map((ref) => ({
       patient: {
@@ -128,6 +131,7 @@ export class DoctorsService {
       patients,
     };
   }
+
 
 
 

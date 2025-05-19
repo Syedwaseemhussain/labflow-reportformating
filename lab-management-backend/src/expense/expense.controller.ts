@@ -5,6 +5,7 @@ import {
   Get,
   Req,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ExpenseService } from './expense.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
@@ -25,7 +26,18 @@ export class ExpenseController {
   }
 
   @Get('by-lab')
-  async getExpenses(@Req() req) {
-    return this.expenseService.getExpensesByLab(req.user.labId);
+  async getExpenses(
+    @Req() req,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+
+  ) {
+    return this.expenseService.getExpensesByLab(
+      req.user.labId,
+      startDate,
+      endDate,
+
+    );
   }
+
 }

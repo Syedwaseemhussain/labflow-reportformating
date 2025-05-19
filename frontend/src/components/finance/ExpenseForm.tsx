@@ -18,6 +18,7 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+  const { currency, dateFormat } = useLabFormat();
 
   const [formData, setFormData] = useState({
     title: "",
@@ -101,7 +102,7 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           </div>
 
           <div>
-            <Label>Amount</Label>
+            <Label>Amount {currency ? `(${currency})` : ""}</Label>
             <Input
               type="number"
               value={formData.amount}
@@ -112,7 +113,7 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           </div>
 
           <div>
-            <Label>Date</Label>
+            Date <span className="text-xs text-muted-foreground">(Format: {dateFormat})</span>
             <Input
               type="date"
               value={formData.date}

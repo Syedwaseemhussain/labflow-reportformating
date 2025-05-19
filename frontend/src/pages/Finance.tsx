@@ -1,3 +1,6 @@
+//src/pages/Finance.tsx
+
+
 import { useState, useEffect, useMemo } from "react";
 import {
   Card,
@@ -12,8 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { FinancialOverviewChart } from "@/components/finance/FinancialOverviewChart";
-import { useFilteredInvoices } from "@/hooks/useFilteredInvoices";
-import { format } from "date-fns";
+import { useFilteredData } from "@/hooks/useFilteredData";
 import {
   TrendingUp,
   TrendingDown,
@@ -25,7 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { TransactionTable } from "@/components/finance/TransactionTable";
 import { ExpenseTable } from "@/components/finance/ExpenseTable";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
-import {MarkAsPaidDialog} from "@/components/finance/MarkAsPaidDialog"; // ✅ no curly braces
+import MarkAsPaidDialog from "@/components/finance/MarkAsPaidDialog"; // ✅ no curly braces
 import PaymentMethodsView  from "@/components/finance/PaymentMethodsView";
 import { BankCardManagement } from "@/components/finance/BankCardManagement";
 import {usePaymentMethods} from "@/hooks/usePaymentMethods";
@@ -33,54 +35,55 @@ import {useBankCards} from "@/hooks/useBankCards";
 import {DoctorShareView} from "@/components/finance/DoctorShareView"
 import {AddPaymentMethodDialog} from "@/components/finance/AddPaymentMethodDialog"
 import {useLabFormat} from "@/hooks/useLabFormat";
+import dayjs from 'dayjs';
+import isBetween from 'dayjs/plugin/isBetween';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 
-const formatDateForAPI = (date: string | Date) => {
-  const parsed = new Date(date);
-  return isNaN(parsed.getTime()) ? undefined : format(parsed, "yyyy-MM-dd");
-};
-//const formatCurrency = (amount: number | undefined | null) => `$${(amount ?? 0).toFixed(2)}`;
+// Extend dayjs
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.tz.setDefault('Asia/Karachi'); // Set your appropriate timezone
 
+dayjs.extend(isBetween);
 
 export default function Finance() {
 
   const { methods, loading: methodsLoading, toggleMethod, addMethod } = usePaymentMethods();
   const { cards, loading: cardsLoading, toggleCard, addCard } = useBankCards();
-  const {formatCurrency } =useLabFormat();
+  const {formatCurrency, formatDate } =useLabFormat();
 
   const { user } = useAuth();
   const { toast } = useToast();
 
+     const [rangeOption, setRangeOption] = useState("7days");
+     const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
+     const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+
+
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [rangeOption, setRangeOption] = useState("7days");
-  const [startDate, setStartDate] = useState(() => {
-    const today = new Date();
-    today.setDate(today.getDate() - 6);
-    return today.toISOString().split("T")[0];
-  });
-  const [endDate, setEndDate] = useState(() => {
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    return today.toISOString().split("T")[0];
-  });
+
   const [status, setStatus] = useState("all");
-  const [expenses, setExpenses] = useState<any[]>([]);
   const [openAddPaymentDialog, setOpenAddPaymentDialog] = useState(false);
+  const [markPaidOpen, setMarkPaidOpen] = useState(false);
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
 
-  useEffect(() => {
-    if (user?.labId) fetchAndSetExpenses();
-  }, [user]);
 
-  const fetchAndSetExpenses = async () => {
-    const data = await fetchExpenses();
-    setExpenses(data);
-  };
+   // Update your useFilteredData call for expenses
+   // Update your useFilteredData call for expenses
+   const { data: expenses = [], loading: loadingExpenses } = useFilteredData("/expenses/by-lab", {
+     labId: user?.labId,
+     startDate: dayjs(startDate).startOf('day').toISOString(), // Convert to ISO string at start of day
+     endDate: dayjs(endDate).endOf('day').toISOString(), // Convert to ISO string at end of day
+   });
 
-  const { invoices = [], loading } = useFilteredInvoices({
+   const { data: invoices = [], loading } = useFilteredData("/invoices/filter", {
     search: searchQuery,
     status,
-    startDate: formatDateForAPI(startDate),
-    endDate: formatDateForAPI(endDate),
+    startDate,
+    endDate,
   });
 
   const filteredTransactions = useMemo(() => {
@@ -95,6 +98,27 @@ export default function Finance() {
     });
   }, [invoices, searchQuery, status]);
 
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter(exp => {
+      // Date filtering (already handled by backend, but adding client-side as fallback)
+      const expenseDate = dayjs(exp.date || exp.createdAt);
+      const isInDateRange = expenseDate.isBetween(
+        dayjs(startDate),
+        dayjs(endDate),
+        'day',
+        '[]'
+      );
+
+      const matchSearch =
+        !searchQuery ||
+        exp.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        exp.notes?.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return isInDateRange && matchSearch;
+    });
+  }, [expenses, searchQuery, startDate, endDate]);
+
+
   const incomeOnly = useMemo(() => filteredTransactions.filter(i => i.paymentStatus?.toLowerCase() === "paid"), [filteredTransactions]);
   const unpaidIncome = useMemo(() => filteredTransactions.filter(
     i => i.paymentStatus?.toLowerCase() !== "paid" && i.type !== "expense"
@@ -107,7 +131,7 @@ export default function Finance() {
     const dataMap: Record<string, { income: number, expense: number }> = {};
 
     invoices.forEach((i) => {
-      const date = format(new Date(i.createdAt), "dd MMM");
+      const date = formatDate(new Date(i.createdAt));
       if (!dataMap[date]) dataMap[date] = { income: 0, expense: 0 };
       if (i.paymentStatus?.toLowerCase() === "paid") {
         dataMap[date].income += i.totalAmount;
@@ -115,7 +139,7 @@ export default function Finance() {
     });
 
     expenses.forEach((e) => {
-      const date = format(new Date(e.createdAt || e.date), "dd MMM");
+      const date = formatDate(new Date(e.createdAt || e.date));
       if (!dataMap[date]) dataMap[date] = { income: 0, expense: 0 };
       dataMap[date].expense += e.amount;
     });
@@ -171,6 +195,8 @@ export default function Finance() {
 
       <FinancialOverviewChart data={chartData} />
 
+
+
       <Tabs defaultValue="all" className="mt-6">
         <TabsList className="flex flex-wrap gap-2">
           <TabsTrigger value="all">All</TabsTrigger>
@@ -195,8 +221,7 @@ export default function Finance() {
             data={unpaidIncome}
             tab="unpaid-income"
             onSuccess={() => {
-              fetchAndSetExpenses();
-              refetch(); // ✅ from useFilteredInvoices
+              toast({ title: "Invoice updated", description: "Data has been refreshed." });
             }}
           />
         </TabsContent>
@@ -206,9 +231,8 @@ export default function Finance() {
         <TabsContent value="expense">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">Expense Transactions</h2>
-            <ExpenseForm onSuccess={fetchAndSetExpenses} />
           </div>
-          <ExpenseTable title="Expense Transactions" data={expenses} />
+          <ExpenseTable title="Expense Transactions" data={filteredExpenses} />
         </TabsContent>
         <TabsContent value="commission">
                  {<DoctorShareView />}
@@ -223,6 +247,19 @@ export default function Finance() {
         </TabsContent>
 
       </Tabs>
+
+
+        {selectedInvoiceId && (
+            <MarkAsPaidDialog
+              invoiceId={selectedInvoiceId}
+              open={markPaidOpen}
+              onClose={() => setMarkPaidOpen(false)}
+              onSuccess={() => {
+                toast({ title: "Invoice updated", description: "Data has been refreshed." });
+                setMarkPaidOpen(false);  // ✅ Close dialog
+              }}
+            />
+          )}
     </div>
   );
 }

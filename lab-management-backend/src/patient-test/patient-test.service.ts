@@ -75,21 +75,31 @@ export class PatientTestService {
       .exec();
   }
 
-  async getTestsByLab(labId: string): Promise<PatientTest[]> {
+  async getTestsByLab(labId: string, startDate?: string, endDate?: string): Promise<PatientTest[]> {
     try {
-      console.log("🔍 Fetching tests for lab:", labId);
+      const query: any = { lab: labId };
+
+      // Date Filters
+      if (startDate && endDate) {
+        query.visitDate = {
+          $gte: new Date(startDate),
+          $lte: new Date(endDate),
+        };
+      }
+
       const result = await this.testModel
-        .find({ lab: labId })
+        .find(query)
         .populate('test')
         .populate('patient')
         .exec();
-      console.log("✅ Found", result.length, "tests");
+
       return result;
     } catch (err) {
       console.error("❌ getTestsByLab Error:", err);
       throw new Error("Server crash in getTestsByLab");
     }
   }
+
 
   async updateStatus(id: string, status: string, labId: string) {
     return this.testModel.findOneAndUpdate(

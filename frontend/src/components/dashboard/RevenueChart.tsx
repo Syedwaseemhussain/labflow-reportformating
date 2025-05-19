@@ -5,7 +5,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
 interface RevenueChartProps {
-  period: string;
+    startDate: string;
+    endDate: string;
 }
 
 interface ChartPoint {
@@ -14,15 +15,17 @@ interface ChartPoint {
   expenses: number;
 }
 
-export function RevenueChart({ period }: RevenueChartProps) {
+export function RevenueChart({ startDate, endDate }: RevenueChartProps) {
     const { toast } = useToast();
    const { formatCurrency } = useLabFormat();
 
   const { data, isLoading, error } = useQuery<ChartPoint[]>({
-    queryKey: ['revenueChart', period],
-    queryFn: async () => {
-      const res = await apiClient.get(`/dashboard/owner/chart?period=${period}`);
-      return res.data; // ✅ assumes API returns an array of { name, revenue, expenses }
+      queryKey: ['revenueChart', startDate, endDate],
+      queryFn: async () => {
+        const res = await apiClient.get('/dashboard/owner/chart', {
+          params: { startDate, endDate },
+        });
+        return res.data; // ✅ assumes API returns an array of { name, revenue, expenses }
     }
   });
 

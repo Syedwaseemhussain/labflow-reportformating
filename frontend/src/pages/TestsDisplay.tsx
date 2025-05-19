@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useState } from "react";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
@@ -9,81 +11,63 @@ import { AddResultDialog } from "@/components/test-results/AddResultDialog";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, FileText, Activity, FlaskConical, FilePlus2, Eye, ClipboardList } from "lucide-react";
+import {
+  Loader2, FileText, Activity, FlaskConical,
+  FilePlus2, Eye, ClipboardList,
+} from "lucide-react";
+import dayjs from "dayjs";
+import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import { useFilteredData } from "@/hooks/useFilteredData";
 
 export default function TestsDisplay() {
   const { toast } = useToast();
   const { token, user } = useAuth();
   const navigate = useNavigate();
-
-  const [tests, setTests] = useState<any[]>([]);
-  const [selectedTest, setSelectedTest] = useState<any>(null);
-  const [isDialogOpen, setDialogOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const { formatDate } = useLabFormat();
 
-  useEffect(() => {
-    const fetchTests = async () => {
-      try {
-        setLoading(true);
-        if (!user?.labId || !token) return;
+  const [selectedTest, setSelectedTest] = useState<any>(null);
+  const [isDialogOpen, setDialogOpen] = useState(false);
 
-        const res = await apiClient.get(`/patient-test/by-lab?labId=${user.labId}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+  const [rangeOption, setRangeOption] = useState("7days");
+  const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
+  const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
 
-        const transformed = res.data.map((t: any) => ({
-          _id: t._id,
-          testId: t.test?._id,
-          testType: (t.test?.testType || t.test?.domain) ?? "pathology",
-          domain: t.test?.domain ?? "",
-          name: t.test?.testName || t.testName || "-",
-          patientName: t.patient?.fullName || "-",
-          patientId: t.patient?._id || "",
-          visitDate: t.visitDate,
-          status: t.status || "pending",
-          gender: t.patient?.gender || "male"
-        }));
+  const { data: testsRaw, loading } = useFilteredData("/patient-test/by-lab", {
+    labId: user?.labId,
+    startDate,
+    endDate,
+  });
 
-        // Sort by latest first using _id timestamp
-        const sorted = transformed.sort((a, b) => {
-          const timeA = new Date(parseInt(a._id.substring(0, 8), 16) * 1000);
-          const timeB = new Date(parseInt(b._id.substring(0, 8), 16) * 1000);
-          return timeB.getTime() - timeA.getTime();
-        });
-
-        setTests(sorted);
-      } catch (err) {
-        console.error("❌ Error fetching tests:", err);
-        toast({ title: "Failed to load tests", variant: "destructive" });
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTests();
-  }, [token, user?.labId, toast]);
+  const tests = (testsRaw || []).map((t: any) => ({
+    _id: t._id,
+    testId: t.test?._id,
+    testType: (t.test?.testType || t.test?.domain) ?? "pathology",
+    domain: t.test?.domain ?? "",
+    name: t.test?.testName || t.testName || "-",
+    patientName: t.patient?.fullName || "-",
+    patientId: t.patient?._id || "",
+    visitDate: t.visitDate,
+    status: t.status || "pending",
+    gender: t.patient?.gender || "male"
+  })).sort((a, b) => {
+    const timeA = new Date(parseInt(a._id.substring(0, 8), 16) * 1000);
+    const timeB = new Date(parseInt(b._id.substring(0, 8), 16) * 1000);
+    return timeB.getTime() - timeA.getTime();
+  });
 
   const handleRadiologyReport = async (test: any) => {
     try {
-      // Step 1: mark as completed
       await apiClient.patch(`/patient-test/${test._id}/status`, {
         status: "completed"
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      }, { headers: { Authorization: `Bearer ${token}` } });
 
-      // Step 2: try to create test result
       await apiClient.post(`/test-results`, {
         test: test.testId,
         patient: test.patientId,
         patientTest: test._id,
-        parameters: [] // Radiology → no values
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+        parameters: []
+      }, { headers: { Authorization: `Bearer ${token}` } });
 
-      // Step 3: navigate to report page
       navigate(`/test-results/report/${test._id}`);
     } catch (err) {
       console.error("❌ Failed to initialize Radiology result:", err);
@@ -97,7 +81,6 @@ export default function TestsDisplay() {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      setTests(prev => prev.map(t => t._id === testId ? { ...t, status: "in-progress" } : t));
       toast({
         title: "Processing Started",
         description: "The test is now marked as in-progress"
@@ -114,13 +97,9 @@ export default function TestsDisplay() {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      setTests(prev => prev.map(t => t._id === test._id ? { ...t, status: "completed" } : t));
       setSelectedTest(test);
       setDialogOpen(true);
-      toast({
-        title: "Test Completed",
-        description: "Please enter the test results"
-      });
+      toast({ title: "Test Completed", description: "Please enter the test results" });
     } catch (error) {
       console.error("❌ Failed to complete test:", error);
       toast({ title: "Failed to mark complete", variant: "destructive" });
@@ -144,37 +123,27 @@ export default function TestsDisplay() {
         parameters: cleanedParams
       };
 
-      console.log("📤 Payload to /test-results", payload);
-
       await apiClient.post("/test-results", payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      toast({
-        title: "Result Saved",
-        description: "Successfully saved test results.",
-      });
-
+      toast({ title: "Result Saved", description: "Successfully saved test results." });
       setDialogOpen(false);
     } catch (error) {
       console.error("❌ Error saving result:", error);
       toast({
         title: "Failed to Save Result",
         description: "Please try again later.",
-        variant: "destructive",
+        variant: "destructive"
       });
     }
   };
 
-  // Helper function for badge styling by status
   const getBadgeStyles = (status: string) => {
     switch (status) {
-      case "completed":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "in-progress":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      default:
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "completed": return "bg-green-100 text-green-800 border-green-200";
+      case "in-progress": return "bg-blue-100 text-blue-800 border-blue-200";
+      default: return "bg-yellow-100 text-yellow-800 border-yellow-200";
     }
   };
 
@@ -192,21 +161,39 @@ export default function TestsDisplay() {
   return (
     <div className="p-6 space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="flex justify-between items-center border-b pb-4">
+      <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Test Management</h1>
           <p className="text-muted-foreground mt-1">
             Manage and process patient test samples
           </p>
         </div>
-        <div className="flex gap-2 items-center">
-          <Badge variant="outline" className="bg-primary/10 text-primary">
+
+        <div className="flex items-center gap-4">
+          <Badge
+            variant="outline"
+            className="bg-primary/10 text-primary text-sm px-3 py-1"
+          >
             {tests.length} Tests
           </Badge>
+
+          <div className="mt-3"> {/* ✅ Nudges the filter downward slightly */}
+              <DateRangeFilterBar
+                rangeOption={rangeOption}
+                setRangeOption={setRangeOption}
+                startDate={startDate}
+                setStartDate={setStartDate}
+                endDate={endDate}
+                setEndDate={setEndDate}
+              />
+            </div>
         </div>
       </div>
 
-      {/* Main Content */}
+
+
+
+      {/* Main Table */}
       <Card className="overflow-hidden border-0 shadow-md">
         <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-foreground">
           <h2 className="text-xl font-medium flex items-center gap-2">
@@ -222,7 +209,7 @@ export default function TestsDisplay() {
               </div>
               <h3 className="text-lg font-medium">No Tests Assigned</h3>
               <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                There are currently no tests assigned to your lab. New tests will appear here when they're assigned.
+                There are currently no tests assigned to your lab.
               </p>
             </div>
           </CardContent>
@@ -245,13 +232,8 @@ export default function TestsDisplay() {
                   const isEven = index % 2 === 0;
 
                   return (
-                    <TableRow
-                      key={test._id}
-                      className={`${isEven ? 'bg-card' : 'bg-muted'} hover:bg-muted/70 transition-colors`}
-                    >
-                      <TableCell className="font-mono text-xs">
-                        {`Test-${test._id.slice(0, 6)}`}
-                      </TableCell>
+                    <TableRow key={test._id} className={`${isEven ? "bg-card" : "bg-muted"} hover:bg-muted/70 transition-colors`}>
+                      <TableCell className="font-mono text-xs">{`Test-${test._id.slice(0, 6)}`}</TableCell>
                       <TableCell className="font-medium">{test.name}</TableCell>
                       <TableCell>{test.patientName}</TableCell>
                       <TableCell>{formatDate(test.visitDate)}</TableCell>
@@ -274,21 +256,13 @@ export default function TestsDisplay() {
                         ) : (
                           <>
                             {test.status === "pending" && (
-                              <Button
-                                size="sm"
-                                onClick={() => handleStartProcessing(test._id)}
-                                className="gap-1.5"
-                              >
+                              <Button size="sm" onClick={() => handleStartProcessing(test._id)} className="gap-1.5">
                                 <FlaskConical className="h-3.5 w-3.5" />
                                 Start Processing
                               </Button>
                             )}
                             {test.status === "in-progress" && (
-                              <Button
-                                size="sm"
-                                onClick={() => handleCompleteProcessing(test)}
-                                className="gap-1.5"
-                              >
+                              <Button size="sm" onClick={() => handleCompleteProcessing(test)} className="gap-1.5">
                                 <FilePlus2 className="h-3.5 w-3.5" />
                                 Enter Test Values
                               </Button>

@@ -11,16 +11,19 @@ export class OwnerDashboardController {
 
   @Get('overview')
   async getStats(
-    @Query('period') period: string = 'week',
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
     @CurrentUser() user: any
   ): Promise<OwnerDashboardStatsDto> {
-    return this.dashboardService.getOwnerDashboardStats(user.labId, period);
+    return this.dashboardService.getOwnerDashboardStats(user.labId, startDate, endDate);
   }
 
   @Get('chart')
-  async getRevenueChart(@Query('period') period: string, @CurrentUser() user: any  )
-  {
-    return this.dashboardService.getRevenueChart(user.labId, period);
+  async getRevenueChart(
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @CurrentUser() user: any
+  ) {
+    return this.dashboardService.getRevenueChart(user.labId, startDate, endDate);
   }
-
 }
