@@ -9,7 +9,7 @@ export class User {
   @Prop({ required: true })
   name: string;
 
-  @Prop({ required: true, unique: true })
+  @Prop({ required: true })
   email: string;
 
   @Prop()
@@ -32,3 +32,5 @@ export class User {
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
+// ✅ Compound index: (email + lab must be unique together)
+UserSchema.index({ email: 1, lab: 1 }, { unique: true });

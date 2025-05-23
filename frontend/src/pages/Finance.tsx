@@ -59,7 +59,7 @@ export default function Finance() {
 
 
   const [searchQuery, setSearchQuery] = useState("");
-
+  const [activeTab, setActiveTab] = useState("all");
   const [status, setStatus] = useState("all");
   const [openAddPaymentDialog, setOpenAddPaymentDialog] = useState(false);
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
@@ -246,7 +246,7 @@ console.log({
 
 
 
-      <Tabs defaultValue="all" className="mt-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
         <TabsList className="flex flex-wrap gap-2">
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="income">Income</TabsTrigger>
@@ -261,16 +261,21 @@ console.log({
         <TabsContent value="income">
           <TransactionTable title="Income Transactions" data={incomeOnly} />
         </TabsContent>
+
         <TabsContent value="unpaid-income">
           <TransactionTable
+            key={`unpaid-${refreshVersion}`}
             title="Unpaid Income"
             data={unpaidIncome}
             tab="unpaid-income"
             onSuccess={() => {
+              refreshInvoices(); // ✅ force refetch
               toast({ title: "Invoice updated", description: "Data has been refreshed." });
+              setActiveTab("unpaid-income");
             }}
           />
         </TabsContent>
+
 
 
 

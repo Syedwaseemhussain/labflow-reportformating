@@ -14,7 +14,8 @@ export interface FilterParams {
 
 export function useFilteredData<T = any>(
   endpoint: string,
-  filters: FilterParams
+  filters: FilterParams,
+   deps: any[] = [] // ✅ Accept external dependency array
 ) {
   const { token } = useAuth();
   const [data, setData] = useState<T[]>([]);
@@ -46,7 +47,7 @@ export function useFilteredData<T = any>(
     };
 
     fetchFilteredData();
-  }, [JSON.stringify(filters), endpoint, token]);
+  }, [JSON.stringify(filters), endpoint, token, ...deps]);
 
   return { data, loading };
 }

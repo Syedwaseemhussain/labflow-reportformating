@@ -199,13 +199,18 @@ export default function MyLabTests() {
                   <TableCell>{test.timeRequired ?? "-"}</TableCell>
                   <TableCell>
                     <Button
-                      variant="outline"
                       size="sm"
-                      disabled={!test.isActive && (!test.price || !test.timeRequired)}
                       onClick={() => handleToggleStatus(test)}
+                      disabled={!test.isActive && (!test.price || !test.timeRequired)}
+                      className={
+                        test.isActive
+                          ? "bg-blue-600 hover:bg-blue-700 text-white"
+                          : "border border-gray-300 text-gray-700 bg-white"
+                      }
                     >
                       {test.isActive ? "Active" : "Inactive"}
                     </Button>
+
                   </TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button

@@ -29,7 +29,7 @@ import { User, Mail, Key, Phone, CheckCircle, UserCircle, XCircle } from "lucide
 const baseSchema = z.object({
   name:   z.string().min(1, "Name is required"),
   email:  z.string().email("Invalid email"),
-  mobile: z.string().regex(/^03\\d{9}$/, "Must be a valid PK mobile"),
+  mobile: z.string().regex(/^03\d{9}$/, "Must be a valid PK mobile"),
   role:   z.string().min(1, "Select a role"),
   status: z.enum(["active", "inactive"]),
 });
@@ -107,7 +107,7 @@ export default function UserForm({
 
 
       const method = isEdit ? "patch" : "post";
-      const url = isEdit ? `/users/${defaultValues!._id}` : `/users`;
+      const url = isEdit ? `/users/${defaultValues!._id}` : `/users/create-staff`;
       const token = localStorage.getItem("labflow_token");
 
       await apiClient[method](url, payload, {

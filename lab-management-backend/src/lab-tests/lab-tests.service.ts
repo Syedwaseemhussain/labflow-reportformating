@@ -44,9 +44,20 @@ export class LabTestService {
   }
 
   async getImportedGlobalTestIds(labId: string): Promise<string[]> {
-    const importedTests = await this.labTestModel.find({ lab: labId }, 'globalTestId');
+    const importedTests = await this.labTestModel
+      .find({ labId, globalTestId: { $exists: true } })
+      .select('globalTestId')
+      .lean();
+
     return importedTests
-      .map(test => test.globalTestId)
+      .map((t) => {
+        const id = t.globalTestId as unknown as Types.ObjectId | string | undefined;
+
+        if (typeof id === 'string') return id;
+        if (id instanceof Types.ObjectId) return id.toString();
+
+        return null;
+      })
       .filter((id): id is string => typeof id === 'string');
   }
 

@@ -44,7 +44,8 @@ export const ExpenseTable = ({
             <CardTitle>{title}</CardTitle>
             <CardDescription>Showing expense transactions</CardDescription>
           </div>
-          <ExpenseForm />
+          <ExpenseForm onSuccess={onSuccess} />
+
         </div>
       </CardHeader>
 
@@ -63,7 +64,9 @@ export const ExpenseTable = ({
           </TableHeader>
           <TableBody>
             {data.length > 0 ? (
-              data.map((exp) => (
+             [...data]
+               .sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime())
+               .map((exp) => (
                 <TableRow key={exp._id}>
                   <TableCell>{exp.expenseNumber || "—"}</TableCell>
                   <TableCell>{formatDate(exp.date)}</TableCell>

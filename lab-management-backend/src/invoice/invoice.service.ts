@@ -251,6 +251,12 @@ export class InvoiceService
       invoice.paymentMethod = paymentMethod;
       invoice.bankName = bankName || undefined;
       await invoice.save();
+      console.log("✅ Invoice Updated:", {
+        id,
+        newStatus: invoice.paymentStatus,
+        paidAmount: invoice.paidAmount,
+      });
+
       return invoice;
     } catch (err) {
       console.error("❌ Failed to update invoice:", err);

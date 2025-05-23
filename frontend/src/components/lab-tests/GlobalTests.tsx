@@ -50,6 +50,16 @@ export default function GlobalTests() {
    fetchAll();
  }, []);
 
+    const refreshImportedIds = async () => {
+      try {
+        const res = await apiClient.get("/lab-tests/imported-global-ids");
+        setImportedIds(res.data ?? []);
+      } catch (err) {
+        console.error("Failed to refresh imported list");
+      }
+    };
+
+
 
  // 1. Alphabetical sorting
       const filteredTests = globalTests
@@ -68,6 +78,8 @@ export default function GlobalTests() {
         //category: test.testCategory, // ✅ testCategory mapped to category
         //parameters: test.parameters, // ✅ full parameter list also sent
       });
+      const refreshed = await apiClient.get("/lab-tests/imported-global-ids");
+       console.log("🔄 Refreshed Imported IDs:", refreshed.data);
       toast({ title: "Test imported successfully!" });
       setImportedIds([...importedIds, test._id]); // ✅ mark as imported
     } catch (error) {
@@ -112,14 +124,24 @@ export default function GlobalTests() {
                 {test.parameters?.[0]?.unit || "-"}
               </TableCell>
               <TableCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleImport(test)}
-                  disabled={importedIds.includes(test._id)}
-                >
-                  {importedIds.includes(test._id) ? "Imported" : "Import"}
-                </Button>
+                {importedIds.includes(test._id) ? (
+                  <Button
+                    disabled
+                    className="bg-green-100 text-green-800 border border-green-300 cursor-default"
+                    size="sm"
+                  >
+                    ✅ Imported
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => handleImport(test)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                    size="sm"
+                  >
+                    Import
+                  </Button>
+                )}
+
               </TableCell>
             </TableRow>
           ))}
