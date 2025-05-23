@@ -8,6 +8,8 @@ import { UserPlus } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useDoctorReferrals } from "@/hooks/doctors/useDoctorReferrals";
 import { DoctorReferral } from "@/types/doctor"; // ✅ make sure this type is imported
+import LoadingScreen from "@/components/LoadingScreen";
+
 
 
 export default function DoctorReferrals() {
@@ -31,6 +33,8 @@ export default function DoctorReferrals() {
     setIsAddDialogOpen(false);
     setEditingDoctor(null);
   };
+
+  if (loading) return <LoadingScreen/>;
 
   return (
 

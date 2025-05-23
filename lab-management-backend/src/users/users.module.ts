@@ -5,12 +5,15 @@ import { UsersController } from './users.controller';
 import { User, UserSchema } from './schemas/user.schema';
 import { LabsModule } from '../lab/labs.module';
 import { RolesModule } from '../roles/roles.module';
+import {LabSettingsModule} from '../lab-settings/lab-settings.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
     LabsModule, // if lab is injected in UsersService
     RolesModule, // getting Roles
+    LabSettingsModule, //getting Lab System
+
   ],
   controllers: [UsersController],
   providers: [UsersService],

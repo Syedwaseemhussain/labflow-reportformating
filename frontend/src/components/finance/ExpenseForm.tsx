@@ -47,7 +47,8 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       const payload = {
         ...formData,
         amount: Number(formData.amount),
-        labId: user?.labId || "", // 👈 ensure labId goes if needed
+        labId: user?.labId || "",
+        date: new Date(formData.date).toISOString(),
       };
 
       await createExpense(payload);
@@ -85,7 +86,8 @@ export const ExpenseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-full max-w-md sm:rounded-lg p-6 max-h-[90vh] overflow-y-auto">
+
         <DialogHeader>
           <DialogTitle className="text-xl">Record New Expense</DialogTitle>
         </DialogHeader>

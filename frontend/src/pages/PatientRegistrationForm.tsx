@@ -54,7 +54,7 @@ import { useNavigate } from "react-router-dom";
 import { PatientCard } from "@/components/patients/PatientCard";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/api";
-import { API_BASE_URL, mobileZod } from "@/lib/constants";
+import { mobileZod } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext"; // ✅ Get lab info and token
 import { useTestOptions } from "@/hooks/useTestOptions";
 import { formatCnic, validateMobile } from "@/lib/validators";
@@ -167,7 +167,7 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
                 </Popover>
                 {field.value && (
                   <span className="text-sm text-muted-foreground mt-1">
-                    Age: {calculateAge(field.value)} years
+                    Age: {calculateAge(field.value)}
                   </span>
                 )}
                 <FormMessage />
@@ -255,7 +255,7 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
             )} />
 
             {/* Referred By */}
-            <FormField control={form.control} name="referredBy" render={({ field }) => (
+           {/* <FormField control={form.control} name="referredBy" render={({ field }) => (
               <FormItem>
                 <FormLabel>Referred By</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
@@ -271,8 +271,8 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
                   </SelectContent>
                 </Select>
                 <FormMessage />
-              </FormItem>
-            )} />
+              </FormItem> */}
+
           </div>
 
           {/* Submit Button */}

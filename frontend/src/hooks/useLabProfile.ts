@@ -1,0 +1,56 @@
+// hooks/useLabProfile.ts
+import { useEffect, useState, useCallback } from "react";
+import { apiClient } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/components/ui/use-toast";
+
+export interface LabProfile {
+  name: string;
+  tagline?: string;
+  logoUrl?: string;
+  address?: string;
+  contact?: string;
+  footerNote?: string;
+  shortCode?: string;
+  city?: string;
+  zip?: string;
+  email?: string;
+  phone?: string;
+  departments?: string[];
+}
+
+export function useLabProfile() {
+  const { user, token } = useAuth();
+  const { toast } = useToast();
+  const [lab, setLab] = useState<LabProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchLab = useCallback(async () => {
+    if (!user?.labId || !token) {
+    return;
+    }
+    setLoading(true);
+
+    try {
+      const res = await apiClient.get("/lab/profile", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setLab(res.data);
+    } catch {
+      toast({ title: "Failed to load lab profile", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.labId, token]);
+
+  useEffect(() => {
+    fetchLab();
+  }, [fetchLab]);
+
+  return {
+    lab,
+    setLab,
+    loading,
+    refetch: fetchLab,
+  };
+}

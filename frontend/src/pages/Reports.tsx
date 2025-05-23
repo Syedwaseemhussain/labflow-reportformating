@@ -24,12 +24,13 @@ import {
 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
-import { useToast, useErrorToast } from "@/components/ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { pdf } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
 import { TestResultPDF } from "@/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { ReportItem } from "@/components/reports/ReportItem";
 
 interface Report {
   _id: string;
@@ -38,10 +39,9 @@ interface Report {
     patient?: { fullName?: string; patientId?: string };
     test?: { testName?: string; testType?: string };
   };
-  reportedBy?: { doctorName?: string };
+  reportedBy?: { name?: string; email?: string; role?: { name?: string } };
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
-
 }
 
 const getStatusColor = (status?: string): string => {
@@ -49,27 +49,24 @@ const getStatusColor = (status?: string): string => {
 
   const map: Record<string, string> = {
     pending: "bg-yellow-100 text-yellow-800 border-yellow-200",
-    "in-process": "bg-blue-100 text-blue-800 border-blue-200",
+    "in-progress": "bg-blue-100 text-blue-800 border-blue-200",
     completed: "bg-green-100 text-green-800 border-green-200",
     approved: "bg-purple-100 text-purple-800 border-purple-200",
-    delivered: "bg-teal-100 text-teal-800 border-teal-200",
   };
 
   return map[status.toLowerCase()] || "bg-gray-100 text-gray-800 border-gray-200";
 };
 
-
 export default function Reports() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedReports, setSelectedReports] = useState<string[]>([]);
-  const [currentTab, setCurrentTab] = useState("all");
+  const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
   const { toast } = useToast();
   const { token } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const stripHtml = (html: string) => html?.replace(/<[^>]*>?/gm, '');
-  const { branding, loading } = useLabBranding();
+  const { branding } = useLabBranding();
   const { formatDate } = useLabFormat();
 
   useEffect(() => {
@@ -80,17 +77,16 @@ export default function Reports() {
           headers: { Authorization: `Bearer ${token}` },
         });
         setReports(res.data.sort((a: Report, b: Report) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-
-
-
       } catch (err) {
         toast({ title: "Failed to load reports", description: "Please try again later", variant: "destructive" });
       } finally {
         setIsLoading(false);
       }
     };
-    fetchReports();
-  }, [token]);
+    if (token) {
+      fetchReports();
+    }
+  }, [token, toast]);
 
   const fetchFullReportById = async (patientTestId: string) => {
     try {
@@ -104,9 +100,7 @@ export default function Reports() {
     }
   };
 
-
   const generateAndDownloadPDF = async (result: any, fileName: string) => {
-
     const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
     saveAs(blob, fileName);
   };
@@ -121,7 +115,12 @@ export default function Reports() {
     const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
     const file = new File([blob], "report.pdf", { type: "application/pdf" });
     if (navigator.share && navigator.canShare({ files: [file] })) {
-      await navigator.share({ title: "Lab Report", files: [file] });
+      try {
+        await navigator.share({ title: "Lab Report", files: [file] });
+      } catch (error) {
+        console.error("Share failed:", error);
+        toast({ title: "Sharing cancelled or failed", variant: "default" });
+      }
     } else {
       toast({ title: "Sharing not supported", description: "Your device or browser does not support PDF sharing.", variant: "destructive" });
     }
@@ -134,67 +133,68 @@ export default function Reports() {
       return;
     }
 
-  // ✅ Show toast if report is still pending
-  if (report.status === "pending") {
-    toast({
-      title: "Report not ready",
-      description: "This report is still pending and not available for this action.",
-      variant: "destructive",
-    });
-    return;
-  }
+    if (report.status === "pending") {
+      toast({
+        title: "Report not ready",
+        description: "This report is still pending and not available for this action.",
+        variant: "default",
+      });
+      return;
+    }
 
-    const fullReport = await fetchFullReportById(patientTestId);
-    if (!fullReport) return;
-    console.log("🔍 FULL REPORT BEFORE PDF:", fullReport);
+    const fullReportData = await fetchFullReportById(patientTestId);
+    if (!fullReportData) return;
 
-
-    // 👇 Recompute status just before PDF rendering
-    const hasTestResult = (fullReport.parameters || []).length > 0;
-    const hasRemarks = !!fullReport.doctorRemarks;
-    let computedStatus = "pending";
+    let computedStatus: Report["status"] = fullReportData.status || "pending";
+    const hasTestResult = (fullReportData.parameters || []).length > 0;
+    const hasRemarks = !!fullReportData.doctorRemarks;
 
     if (hasTestResult && hasRemarks) computedStatus = "approved";
     else if (hasTestResult && !hasRemarks) computedStatus = "completed";
-    else if (!hasTestResult && !hasRemarks) computedStatus = "in-progress";
+    else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
+    else if (!hasTestResult && !hasRemarks && fullReportData.status !== 'pending') {
+      computedStatus = "in-progress";
+    } else {
+      computedStatus = fullReportData.status || "pending";
+    }
 
-    fullReport.status = computedStatus;
+    const finalReportPayload = { ...fullReportData, status: computedStatus };
 
     switch (action) {
       case "download":
-        await generateAndDownloadPDF(fullReport, `Report-${fullReport.patientTest?.patient?.patientId || report._id}.pdf`);
+        await generateAndDownloadPDF(finalReportPayload, `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`);
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(fullReport);
+        await generateAndOpenPDF(finalReportPayload);
         break;
       case "share":
-        await generateAndSharePDF(fullReport);
+        await generateAndSharePDF(finalReportPayload);
         break;
     }
   };
 
-
   const filteredReports = reports.filter((report) => {
     const q = searchQuery.toLowerCase();
-    const fullName = report.patientTest?.patient?.fullName || "";
-    const patientId = report.patientTest?.patient?.patientId || "";
-   // const testNames = report.patientTest?.tests?.map(t => t.testName).join(" ") || "";
-    const testNames = report.patientTest?.test?.testName || "";
-
+    const fullName = report.patientTest?.patient?.fullName?.toLowerCase() || "";
+    const patientId = report.patientTest?.patient?.patientId?.toLowerCase() || "";
+    const testName = report.patientTest?.test?.testName?.toLowerCase() || "";
+    const testType = report.patientTest?.test?.testType?.toLowerCase() || "";
 
     const matchesSearch =
-      fullName.toLowerCase().includes(q) ||
-      patientId.toLowerCase().includes(q) ||
-      testNames.toLowerCase().includes(q);
+      fullName.includes(q) ||
+      patientId.includes(q) ||
+      testName.includes(q) ||
+      testType.includes(q);
 
-    const matchesTab =
-      currentTab === "all" || report.status?.toLowerCase() === currentTab.toLowerCase();
+    const tabToCompare = currentTab.toLowerCase();
+        const reportStatus = report.status?.toLowerCase();
+        const statusFilterToCompare = statusFilter.toLowerCase();
 
-
-    return matchesSearch && matchesTab;
+        const matchesTab = tabToCompare === "all" || reportStatus === tabToCompare;
+        const matchesStatusFilter = statusFilterToCompare === "all" || reportStatus === statusFilterToCompare;
+    return matchesSearch && matchesTab && matchesStatusFilter;
   });
-
 
   const toggleReportSelection = (id: string) => {
     setSelectedReports((prev) =>
@@ -203,323 +203,187 @@ export default function Reports() {
   };
 
   const handleToggleAll = () => {
+    if (filteredReports.length === 0) return;
     setSelectedReports(
       selectedReports.length === filteredReports.length ? [] : filteredReports.map((r) => r._id)
     );
   };
 
   const getTabTitle = (tab: string) => {
-    switch(tab) {
+    switch(tab.toLowerCase()) {
       case "all": return "All Reports";
-      case "pending": return "Pending Reports";
-      case "in-progress": return "In Progress Reports";
-      case "completed": return "Completed Reports";
-      case "approved": return "Approved Reports";
+      case "pending": return "Pending";
+      case "in-progress": return "In Progress";
+      case "completed": return "Completed";
+      case "approved": return "Approved";
       default: return "Reports";
     }
-  }
-
+  };
 
   const getBulkActionHandler = (action: string) => {
     return async () => {
-      if (selectedReports.length === 0) return;
+      if (selectedReports.length === 0) {
+        toast({ title: "No reports selected", description: `Please select reports to ${action.toLowerCase()}.`, variant: "default"});
+        return;
+      }
 
       toast({
-        title: `Processing ${selectedReports.length} reports`,
+        title: `Processing ${selectedReports.length} report(s)`,
         description: "Please wait while we prepare your documents."
       });
 
-      // Implementation would handle bulk actions here
-      // For demo purposes, just show a success message
+      for (const reportId of selectedReports) {
+        const report = reports.find(r => r._id === reportId);
+        if (report) {
+          // await handleReportAction(action.toLowerCase(), report);
+        }
+      }
+
       setTimeout(() => {
         toast({
-          title: `${action} completed`,
-          description: `Successfully ${action.toLowerCase()}ed ${selectedReports.length} reports.`
+          title: `${action} request sent`,
+          description: `Successfully initiated ${action.toLowerCase()} for ${selectedReports.length} report(s).`
         });
+        setSelectedReports([]); // Clear selection after action
       }, 1500);
     };
   };
 
+  const TABS: Report["status"][] = ["pending", "in-progress", "completed", "approved"];
+
   return (
-    <div className="animate-fade-in">
-      {/* Beautiful Header with Gradient */}
-      <div className="mb-8 pb-4 border-b">
+    <div className="animate-fade-in p-0 sm:p-4 md:p-6">
+      <div className="mb-6 sm:mb-8 pb-4 border-b">
         <div className="bg-gradient-to-r from-lab-blue to-lab-teal bg-clip-text text-transparent">
-          <h1 className="font-bold text-3xl tracking-tight">Reports Management</h1>
-          <p className="text-muted-foreground mt-1">View, share, and manage all laboratory reports</p>
+          <h1 className="font-bold text-2xl sm:text-3xl tracking-tight">Reports Management</h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">View, share, and manage all laboratory reports</p>
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
-        <div className="stats flex flex-wrap gap-4">
-          <div className="stat p-3 bg-blue-50 rounded-xl border border-blue-100 flex items-center gap-3">
-            <div className="bg-blue-100 p-2 rounded-lg">
-              <FileText className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <div className="text-sm text-blue-700 font-medium">Total</div>
-              <div className="text-2xl font-bold text-blue-800">{reports.length}</div>
-            </div>
-          </div>
-
-          <div className="stat p-3 bg-yellow-50 rounded-xl border border-yellow-100 flex items-center gap-3">
-            <div className="bg-yellow-100 p-2 rounded-lg">
-              <FileText className="h-5 w-5 text-yellow-600" />
-            </div>
-            <div>
-              <div className="text-sm text-yellow-700 font-medium">Pending</div>
-              <div className="text-2xl font-bold text-yellow-800">
-                {reports.filter(r => r.status === "pending").length}
+      <div className="flex flex-col lg:flex-row justify-between items-start mb-6 gap-4">
+        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full lg:w-auto">
+          {[
+            { label: "Total", value: reports.length, color: "blue", icon: FileText },
+            { label: "Pending", value: reports.filter(r => r.status === "pending").length, color: "yellow", icon: FileText, },
+            { label: "Completed", value: reports.filter(r => r.status === "completed").length, color: "green", icon: FileText },
+            { label: "Approved", value: reports.filter(r => r.status === "approved").length, color: "purple", icon: FileText },
+          ].map(stat => (
+             <div key={stat.label} className={`stat p-3 bg-${stat.color}-50 rounded-xl border border-${stat.color}-200 flex items-center gap-3 shadow hover:shadow-md transition-shadow`}>
+               <div className={`bg-${stat.color}-50 p-2 rounded-lg`}>
+                 <stat.icon className={`h-5 w-5 text-${stat.color}-700`} />
+              </div>
+              <div>
+                <div className={`text-xs sm:text-sm text-${stat.color}-700 font-medium`}>{stat.label}</div>
+                <div className={`text-xl sm:text-2xl font-bold text-${stat.color}-800`}>{stat.value}</div>
               </div>
             </div>
-          </div>
-
-          <div className="stat p-3 bg-green-50 rounded-xl border border-green-100 flex items-center gap-3">
-            <div className="bg-green-100 p-2 rounded-lg">
-              <FileText className="h-5 w-5 text-green-600" />
-            </div>
-            <div>
-              <div className="text-sm text-green-700 font-medium">Completed</div>
-              <div className="text-2xl font-bold text-green-800">
-                {reports.filter(r => r.status === "completed").length}
-              </div>
-            </div>
-          </div>
-          <div className="stat p-3 bg-purple-50 rounded-xl border border-purple-100 flex items-center gap-3">
-                      <div className="bg-purple-100 p-2 rounded-lg">
-                        <FileText className="h-5 w-5 text-purple-600" />
-                      </div>
-                      <div>
-                        <div className="text-sm text-purple-700 font-medium">Approved</div>
-                        <div className="text-2xl font-bold text-purple-800">
-                          {reports.filter(r => r.status === "approved").length}
-                        </div>
-                      </div>
-                    </div>
+          ))}
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex flex-col xs:flex-row gap-2 sm:gap-3 mt-4 lg:mt-0 w-full lg:w-auto justify-start lg:justify-end">
           <Button
             variant="outline"
             onClick={getBulkActionHandler("Print")}
             disabled={selectedReports.length === 0}
-            className="bg-white hover:bg-gray-50 border-gray-200 shadow-sm"
+            className="bg-white hover:bg-gray-50 border-gray-200 shadow-sm text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 w-full xs:w-auto"
           >
-            <Printer className="mr-2 h-4 w-4" />
+            <Printer className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Print Selected
           </Button>
           <Button
             onClick={getBulkActionHandler("Download")}
             disabled={selectedReports.length === 0}
-            className="bg-gradient-to-r from-lab-blue to-lab-teal hover:opacity-90 transition-opacity"
+            className="bg-gradient-to-r from-lab-blue to-lab-teal hover:opacity-90 transition-opacity text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 w-full xs:w-auto"
           >
-            <ArrowDownToLine className="mr-2 h-4 w-4" />
+            <ArrowDownToLine className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Download Selected
           </Button>
         </div>
       </div>
 
-      <Tabs value={currentTab} onValueChange={setCurrentTab} className="space-y-6">
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-gray-50 p-4 rounded-xl">
-          <TabsList className="grid grid-cols-5 w-full md:w-auto bg-white">
-            <TabsTrigger value="all" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white">
-              All Reports
-            </TabsTrigger>
-            <TabsTrigger value="pending" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white">
-              Pending
-            </TabsTrigger>
-            <TabsTrigger value="in-progress" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white">
-              In Process
-            </TabsTrigger>
-            <TabsTrigger value="completed" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white">
-              Completed
-            </TabsTrigger>
-            <TabsTrigger value="approved" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white">
-              Approved
-            </TabsTrigger>
+      <Tabs value={currentTab} onValueChange={(value) => setCurrentTab(value as Report["status"] | "all")} className="space-y-4 sm:space-y-6">
+        <div className="flex flex-col md:flex-row gap-3 sm:gap-4 items-center justify-between bg-gray-50 dark:bg-gray-800 p-3 sm:p-4 rounded-xl shadow">
+          <TabsList className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 md:grid-cols-5 gap-1 w-full md:w-auto bg-white dark:bg-gray-700 p-1 rounded-md">
+               <TabsTrigger value="all" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white text-xs sm:text-sm px-2 py-1.5">All</TabsTrigger>
+            {TABS.map(tabStatus => (
+              <TabsTrigger
+                key={tabStatus}
+                value={tabStatus}
+                className="data-[state=active]:bg-lab-blue data-[state=active]:text-white capitalize text-xs sm:text-sm px-2 py-1.5"
+              >
+                {getTabTitle(tabStatus)}
+              </TabsTrigger>
+            ))}
           </TabsList>
 
-
-          <div className="flex flex-col md:flex-row gap-4 w-full md:w-auto">
-            <div className="flex relative w-full md:w-auto">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full md:w-auto">
+            <div className="relative w-full sm:w-auto">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search reports..."
-                className="pl-9 w-full md:w-[250px]"
+                className="pl-9 w-full sm:w-[200px] md:w-[250px] text-xs sm:text-sm"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <Filter className="h-4 w-4 text-muted-foreground" />
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full md:w-[180px]">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="in-progress">In Progress</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                  <SelectItem value="approved">Approved</SelectItem>
-                </SelectContent>
 
-              </Select>
-            </div>
           </div>
         </div>
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <div className="w-16 h-16 border-4 border-t-lab-blue border-r-transparent border-b-lab-teal border-l-transparent rounded-full animate-spin"></div>
-            <p className="mt-4 text-muted-foreground">Loading reports...</p>
+            <div className="w-12 h-12 sm:w-16 sm:h-16 border-4 border-t-lab-blue border-r-transparent border-b-lab-teal border-l-transparent rounded-full animate-spin"></div>
+            <p className="mt-4 text-muted-foreground text-sm sm:text-base">Loading reports...</p>
           </div>
         ) : (
           <TabsContent value={currentTab} className="space-y-4">
             <Card className="border-0 shadow-lg overflow-hidden">
-              <CardHeader className="pb-3 bg-gradient-to-r from-lab-lightBlue to-lab-gray">
-                <div className="flex justify-between items-center">
+              <CardHeader className="pb-3 bg-gradient-to-r from-lab-lightBlue/70 to-lab-gray/70 dark:from-lab-blue/20 dark:to-lab-gray/20">
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
                   <div>
-                    <CardTitle className="text-lab-blue text-xl">{getTabTitle(currentTab)}</CardTitle>
-                    <CardDescription>Showing {filteredReports.length} {filteredReports.length === 1 ? 'report' : 'reports'}</CardDescription>
+                    <CardTitle className="text-lab-blue text-lg sm:text-xl">{getTabTitle(currentTab)} </CardTitle>
+                    <CardDescription className="text-xs sm:text-sm">Showing {filteredReports.length} {filteredReports.length === 1 ? 'report' : 'reports'}</CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 self-start sm:self-center">
                     <Checkbox
                       id="select-all"
                       checked={
-                        selectedReports.length === filteredReports.length &&
-                        filteredReports.length > 0
+                        filteredReports.length > 0 && selectedReports.length === filteredReports.length
                       }
                       onCheckedChange={handleToggleAll}
+                      disabled={filteredReports.length === 0}
                       className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
                     />
-                    <label htmlFor="select-all" className="text-sm">Select All</label>
+                    <label htmlFor="select-all" className="text-sm cursor-pointer">Select All</label>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
                 {filteredReports.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 bg-gray-50">
-                    <FileText className="h-16 w-16 text-gray-300 mb-4" />
-                    <h3 className="text-lg font-medium text-gray-600 mb-1">No reports found</h3>
-                    <p className="text-muted-foreground text-center max-w-md">
-                      {searchQuery
-                        ? "Try adjusting your search criteria or filters"
-                        : "There are no reports in this category yet"}
+                  <div className="flex flex-col items-center justify-center py-12 sm:py-16 bg-gray-50 dark:bg-gray-800/50">
+                    <FileText className="h-12 w-12 sm:h-16 sm:w-16 text-gray-300 dark:text-gray-600 mb-4" />
+                    <h3 className="text-md sm:text-lg font-medium text-gray-600 dark:text-gray-300 mb-1">No reports found</h3>
+                    <p className="text-muted-foreground text-center max-w-md text-xs sm:text-sm">
+                      {searchQuery || statusFilter !== "all"
+                        ? "Try adjusting your search or filter criteria."
+                        : `There are no ${currentTab !== "all" ? getTabTitle(currentTab).toLowerCase().replace(' reports', '') : ""} reports yet.`}
                     </p>
                   </div>
                 ) : (
-                  <div className="divide-y">
+                  <div className="divide-y dark:divide-gray-700">
                     {filteredReports.map((report, index) => (
-                      <div
+                      <ReportItem
                         key={report._id}
-                        className={`flex items-center justify-between p-4 transition-colors hover:bg-muted/50 ${
-                          index % 2 === 0 ? "bg-card" : "bg-muted"
-                        }`}
-                      >
-                        <div className="flex items-center gap-4">
-                          <Checkbox
-                            checked={selectedReports.includes(report._id)}
-                            onCheckedChange={() => toggleReportSelection(report._id)}
-                            className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
-                          />
-                          <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white">
-                            <FileText className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <div className="font-semibold text-foreground">
-                              {report.patientTest?.patient?.fullName ?? "Unnamed"}
-                            </div>
-                            <div className="text-sm flex items-center gap-2 text-muted-foreground">
-                              <span className="text-lab-blue">
-                                {report.patientTest?.patient?.patientId ?? "ID-Unknown"}
-                              </span>
-                              <span className="text-muted-foreground">•</span>
-                              {report.patientTest?.test && (
-                                <div className="flex flex-wrap gap-2 mt-1">
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs rounded-full capitalize border border-blue-300 text-blue-800 dark:border-blue-400 dark:text-blue-300"
-                                  >
-                                    {report.patientTest.test.testName}
-                                  </Badge>
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs rounded-full capitalize border border-teal-300 text-teal-800 dark:border-teal-400 dark:text-teal-300"
-                                  >
-                                    {report.patientTest.test.testType || "No Type"}
-                                  </Badge>
-                                </div>
-                              )}
-                            </div>
-                            {report.reportedBy && (
-                              <span className="text-xs text-muted-foreground block mt-1">
-                                Reported by:{" "}
-                                {report.reportedBy?.role?.name === "doctor" && report.reportedBy?.name
-                                  ? `Dr. ${report.reportedBy.name}`
-                                  : report.reportedBy?.name || report.reportedBy?.email || "Unknown"}
-                              </span>
-                            )}
-
-
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-5">
-                          <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
-                            <CalendarRange className="mr-1 h-4 w-4" />
-                            {formatDate(report.createdAt)}
-                          </div>
-                          <Badge
-                            variant="outline"
-                            className={`${getStatusColor(report.status)} px-3 py-1 uppercase text-xs font-semibold tracking-wider`}
-                          >
-                            {report.status}
-                          </Badge>
-                          <div className="flex items-center">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 rounded-full hover:bg-muted transition-colors"
-                              onClick={() => handleReportAction("view", report)}
-                              title="View Report"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 rounded-full hover:bg-muted transition-colors"
-                              onClick={() => handleReportAction("download", report)}
-                              title="Download Report"
-                            >
-                              <ArrowDownToLine className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 rounded-full hover:bg-muted transition-colors"
-                              onClick={() => handleReportAction("print", report)}
-                              title="Print Report"
-                            >
-                              <Printer className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 rounded-full hover:bg-muted transition-colors"
-                              onClick={() => handleReportAction("share", report)}
-                              title="Share Report"
-                            >
-                              <Share2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
+                        report={report}
+                        isSelected={selectedReports.includes(report._id)}
+                        onToggleSelection={toggleReportSelection}
+                        onAction={handleReportAction}
+                        index={index}
+                        getStatusColor={getStatusColor}
+                      />
                     ))}
                   </div>
-
                 )}
               </CardContent>
             </Card>

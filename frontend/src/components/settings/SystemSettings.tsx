@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 import {
   Form, FormItem, FormLabel, FormControl, FormMessage, FormField,
 } from "@/components/ui/form";
@@ -31,7 +33,15 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export default function SystemSettings() {
+type Props = {
+  isOnboarding?: boolean;
+  isSaving?: boolean;
+  activeTab?: string;
+  onContinue?: () => void;
+};
+
+
+export default function SystemSettings({ isOnboarding = false, isSaving = false, activeTab, onContinue }: Props) {
   const { toast } = useToast();
   //const { setTheme } = useTheme();
   const { refresh } = useLabFormat();
@@ -79,6 +89,12 @@ export default function SystemSettings() {
       await apiClient.patch("/settings", data);
       refresh();
       toast({ title: "Updated", description: "System settings saved." });
+
+      // ✅ Only during onboarding, move to Payments
+          if (isOnboarding && typeof onContinue === "function") {
+            onContinue();
+          }
+
     } catch (err) {
       console.error("❌ Save failed:", err.response?.data || err.message);
       toast({ title: "Error", description: "Failed to save", variant: "destructive" });
@@ -86,6 +102,13 @@ export default function SystemSettings() {
   };
 
   return (
+   <Card>
+   <CardHeader>
+                 <CardTitle>Lab System</CardTitle>
+                 <CardDescription>
+                   Manage your laboratory's general settings.
+                 </CardDescription>
+               </CardHeader>
     <div className="max-w-2xl mx-auto space-y-6">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
@@ -192,11 +215,20 @@ export default function SystemSettings() {
               <FormLabel>Invoice Footer</FormLabel>
               <FormControl><Textarea rows={3} {...field} /></FormControl>
             </FormItem>
-          )} />
+            )}
+          />
 
-          <Button type="submit" className="w-full">Save Settings</Button>
+            <div className="pt-4 flex">
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? "Saving..." : isOnboarding ? "Save & Continue" : "Save Changes"}
+              </Button>
+            </div>
+
+
+
         </form>
       </Form>
     </div>
+  </Card>
   );
 }

@@ -101,15 +101,20 @@ export default function WriteReportPage() {
 
       setIsSaving(true);
 
+      // Step 1: Save Doctor Remarks
       await apiClient.patch(`/test-results/${patientTestId}`, {
         doctorRemarks: remarks,
-         reportedBy: user?._id, // ✅ This is required to populate Reported By
+        reportedBy: user?._id,
+      });
 
+      // ✅ Step 2: Mark test as "approved"
+      await apiClient.patch(`/patient-test/${patientTestId}/status`, {
+        status: "approved",
       });
 
       toast({
-        title: "Success",
-        description: "Doctor's remarks saved successfully",
+        title: "Report Finalized",
+        description: "Doctor's remarks saved and test marked as approved",
       });
     } catch (err) {
       console.error("❌ Failed to save remarks:", err);
@@ -123,16 +128,6 @@ export default function WriteReportPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-[80vh]">
-        <div className="flex flex-col items-center space-y-4">
-          <Loader2 className="h-12 w-12 animate-spin text-primary" />
-          <p className="text-lg font-medium text-muted-foreground">Loading report data...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="p-6 space-y-8 max-w-5xl mx-auto">
@@ -259,7 +254,7 @@ export default function WriteReportPage() {
                   ["clean"]
                 ]
               }}
-              className="rounded-md min-h-[200px] bg-card text-foreground"
+
             />
           </div>
 

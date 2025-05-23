@@ -225,11 +225,18 @@ function UsersTab() {
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => handleDelete(user._id)}
+                        disabled={user.role?.name?.toLowerCase() === "owner"}
+                        onClick={() => {
+                          if (user.role?.name?.toLowerCase() === "owner") return;
+                          handleDelete(user._id);
+                        }}
+                        className={user.role?.name?.toLowerCase() === "owner" ? "opacity-60 cursor-not-allowed" : ""}
                       >
                         <Trash2 className="mr-2 h-4 w-4 text-red-600" />
-                        Delete
+                        {user.role?.name?.toLowerCase() === "owner" ? "Protected" : "Delete"}
                       </DropdownMenuItem>
+
+
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>

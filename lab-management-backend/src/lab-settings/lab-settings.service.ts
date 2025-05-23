@@ -14,7 +14,7 @@ export class LabSettingsService {
   ) {}
 
   async getSettings(labId: string) {
-    return this.settingsModel.findOne({ labId }) || null;
+    return this.settingsModel.findOne({ labId }).lean() || null;
   }
 
   async updateSettings(labId: string, dto: UpdateSettingsDto) {

@@ -5,10 +5,8 @@
  * This replaces legacy allowedRoles[] checks
  */
 
-
 import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -18,6 +16,8 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardLayout } from "./components/layout/DashboardLayout";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import { useAppReady } from "@/hooks/useAppReady";
+import LoadingScreen from "@/components/LoadingScreen";
 import Dashboard from "./pages/Dashboard";
 import TestsDisplay from "./pages/TestsDisplay";
 import TestManagement from "./pages/TestManagement";
@@ -46,27 +46,68 @@ import  { useLabFormat } from "@/hooks/useLabFormat";
 import Profile from "./pages/Profile";
 
 
+
 const queryClient = new QueryClient();
 
 const App = () => {
-    const { settings } = useLabFormat(); // ✅ FIXED: capture returned value to avoid reload loop
-      const { hydrated } = useAuth();
+     const { ready, user, needsOnboarding } = useAppReady();
+
+
+
+
+    // ✅ Wait until both user and settings hydration complete
+    if (!ready)
+    {
+        return <LoadingScreen/>;
+    }
+
+    // 1. No user: show login/signup
+    if (!user) {
+        return (
+          <BrowserRouter>
+           <>
+            <Toaster />
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+           </>
+          </BrowserRouter>
+        );
+      }
+
+
+    // 2. User present but settings are missing/null or settingsCompleted is false
+    if (needsOnboarding) {
+      return (
+          <BrowserRouter>
+            <QueryClientProvider client={queryClient}>
+              <TooltipProvider>
+                <UserProvider>
+                  <Toaster />
+                  <DashboardLayout fadeSidebar forceSettings>
+                    <Settings isOnboarding />
+                  </DashboardLayout>
+                </UserProvider>
+              </TooltipProvider>
+            </QueryClientProvider>
+          </BrowserRouter>
+        );
+      }
+
+    // 3. If reached here, user is logged in AND settings are ready, render rest of the app
+
 
     return(
-
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <UserProvider>
-        <Toaster />
-        <Sonner />
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/unauthorized" element={<Unauthorized />} />
+     <QueryClientProvider client={queryClient}>
+       <TooltipProvider>
+        <UserProvider>
+         <Toaster />
+            <Routes>
 
-            {/* Dashboard → Accessible to all logged-in users */}
+                {/* Dashboard → Accessible to all logged-in users */}
             <Route path="/dashboard" element={
               <ProtectedRoute>
                 <DashboardLayout>
@@ -245,11 +286,16 @@ const App = () => {
 
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </UserProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
-)};
+         </Routes>
 
+
+
+       </UserProvider>
+
+      </TooltipProvider>
+     </QueryClientProvider>
+     </BrowserRouter>
+  );
+
+}
 export default App;

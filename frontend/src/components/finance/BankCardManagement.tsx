@@ -75,12 +75,13 @@ export function BankCardManagement() {
             >
               <div className="space-y-4 py-4">
                 <Label htmlFor="bankName">Bank Name</Label>
-                <Input name="bankName" required defaultValue={editCard?.bankName || ""} />
+                <Input name="bankName" placeholder="HBL / NBP / UBL" required defaultValue={editCard?.bankName || ""} />
 
                 <Label htmlFor="discount">Discount (%)</Label>
                 <Input
                   type="number"
                   name="discount"
+                  placeholder="Enter the value of discount for Bank Card"
                   required
                   defaultValue={editCard?.discountPercentage || ""}
                 />

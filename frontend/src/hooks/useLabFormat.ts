@@ -5,51 +5,63 @@ import timezone from "dayjs/plugin/timezone";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
-
-// ✅ initialize plugins
+// ✅ Initialize dayjs plugins
 dayjs.extend(utc);
 dayjs.extend(timezone);
-
-let cachedSettings: LabSettings | null = null;
 
 type LabSettings = {
   currency: string;
   dateFormat: string;
   timeFormat: "12hr" | "24hr";
-  timeZone: string; // ✅ added timezone
+  timeZone: string;
+  settingsCompleted: boolean;
+  [key: string]: any;
 };
 
+const SETTINGS_CACHE_KEY = "labflow_settings";
+
 export function useLabFormat() {
-    const { hydrated } = useAuth(); // ✅ wait until token is loaded
-  const [settings, setSettings] = useState<LabSettings | null>(cachedSettings);
+  const { token, user } = useAuth();
+  const [settings, setSettings] = useState<LabSettings | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   const fetchSettings = async () => {
     try {
-      const res = await apiClient.get("/settings");
-      cachedSettings = {
-        currency: res.data.currency || "PKR",
-        dateFormat: res.data.dateFormat || "DD/MM/YYYY",
-        timeFormat: res.data.timeFormat || "12hr",
-        timeZone: res.data.timeZone || "Asia/Karachi", // ✅ fallback
-      };
-      setSettings(cachedSettings);
+      const res = await apiClient.get("/settings", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.data) {
+        setSettings(res.data);
+        localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(res.data));
+      }
     } catch (err) {
-      console.error("Failed to load lab settings:", err);
+      console.error("❌ Failed to fetch settings", err);
+      setSettings(null);
+    } finally {
+      setHydrated(true);
     }
   };
 
   useEffect(() => {
-     if (!hydrated || !localStorage.getItem("labflow_token")) return;
+    const cached = localStorage.getItem(SETTINGS_CACHE_KEY);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        setSettings(parsed);
+      } catch {
+        console.warn("⚠️ Invalid cached settings, ignoring.");
+      }
+    }
 
-     if (!cachedSettings) {
-       apiClient.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem("labflow_token")}`;
-       fetchSettings();
-     }
-
-  }, [hydrated]);
+    if (token && user?.labId) {
+      fetchSettings();
+    } else {
+      setHydrated(true); // avoid blocking render
+    }
+  }, [token, user?.labId]);
 
   const refresh = () => {
-    cachedSettings = null;
     fetchSettings();
   };
 
@@ -75,9 +87,11 @@ export function useLabFormat() {
 
   return {
     settings,
+    hydrated,
+    setSettings,
+    refresh,
     formatCurrency,
     formatDate,
     formatTime,
-    refresh,
   };
 }

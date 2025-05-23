@@ -15,6 +15,8 @@ import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { Role, RoleDocument } from 'src/roles/schemas/role.schema'; // ✅ needed for create()
+import { LabSettings, LabSettingsDocument } from 'src/lab-settings/schemas/lab-settings.schema';
+
 
 interface AuthenticatedUser extends UserDocument {
   labId: string;
@@ -26,17 +28,23 @@ export class UsersService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Role.name) private roleModel: Model<RoleDocument>,
     @InjectLabModel(Lab.name) private labModel: Model<LabDocument>,
+    @InjectModel(LabSettings.name) private labSettingsModel: Model<LabSettingsDocument>,
+
   ) {}
 
   // Owner signup with lab creation
   async create(createUserDto: CreateUserDto): Promise<User> {
+
+      // Check user exists
     const existing = await this.userModel.findOne({ email: createUserDto.email });
     if (existing) throw new ConflictException('Email already registered');
 
+    // Generate Lab details
     const shortCode = await generateSmartShortCode(createUserDto.labName, this.labModel);
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
     const uniqueId = `LAB-${Date.now().toString(36).toUpperCase()}`;
 
+    // 1. Create Lab
     const lab = await this.labModel.create({
       name: createUserDto.labName,
       uniqueId,
@@ -45,10 +53,24 @@ export class UsersService {
       departments: createUserDto.departments,
     });
 
+    // 2. Create LabSettings (with settingsCompleted: false)
+      await this.labSettingsModel.create({
+        labId: lab._id,
+        currency: 'PKR', // Default or use from dto if present
+        dateFormat: 'DD/MM/YYYY',
+        timeFormat: '12hr',
+        language: 'en',
+        timezone: 'Asia/Karachi',
+        themePreference: 'system',
+        settingsCompleted: false,   // This is the KEY for wizard gating
+        // Add more defaults as needed
+      });
+
     // ✅ Lookup 'owner' role ID
     const ownerRole = await this.roleModel.findOne({ name: 'owner' });
     if (!ownerRole) throw new NotFoundException("Owner role not found");
 
+    // 4. Create User
     const createdUser = new this.userModel({
       name: createUserDto.name,
       email: createUserDto.email,
@@ -181,7 +203,10 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<User> {
-    const user = await this.userModel.findById(id).select('-password');
+    const user = await this.userModel
+      .findById(id)
+      .select('-password')
+      .populate('role'); // ✅ THIS
     if (!user) throw new NotFoundException('User not found');
     return user;
   }

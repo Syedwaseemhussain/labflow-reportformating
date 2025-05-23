@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 @layer base {
+
+
   :root {
     --background: 210 40% 98%;
     --foreground: 222.2 84% 4.9%;
@@ -42,6 +44,13 @@
     --sidebar-accent-foreground: 201 85% 25%;
     --sidebar-border: 201 30% 90%;
     --sidebar-ring: 201 85% 60%;
+
+    /* 📝 ReactQuill editor height fix */
+      .ql-editor {
+        min-height: 200px; /* or 250px, 300px as needed */
+        font-size: 1rem;
+        line-height: 1.75;
+      }
   }
 
   .dark {

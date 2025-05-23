@@ -40,6 +40,8 @@ export class LabSettings {
   @Prop({ type: [String], default: [] })
   operationalCategories: string[];
 
+  @Prop({ default: false })
+  settingsCompleted: boolean;
 
 
 

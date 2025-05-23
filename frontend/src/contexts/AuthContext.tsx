@@ -1,13 +1,17 @@
-// src/contexts/AuthContext.tsx
-import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
 import { apiClient } from "@/lib/api";
-
-type UserRole = "receptionist" | "technician" | "manager" | "owner" | "guest";
 
 interface User {
   _id: string;
   name: string;
   email: string;
+  labId: string;
   role: {
     name: string;
     permissions: string[];
@@ -53,7 +57,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const hydrateUser = async () => {
       try {
         const res = await apiClient.get("/users/me");
-        setUser(res.data);
+        const raw = res.data;
+
+        let resolvedRole = raw.role;
+        if (typeof raw.role === "string") {
+          try {
+            const roleRes = await apiClient.get(`/roles/${raw.role}`);
+            resolvedRole = roleRes.data;
+          } catch (err) {
+            console.warn("⚠️ Failed to fetch role details", err);
+          }
+        }
+
+        const normalizedUser: User = {
+          _id: raw._id ?? "",
+          name: raw.name ?? "Unnamed",
+          email: raw.email ?? "unknown@example.com",
+          labId: raw.lab ?? "",
+          themePreference: raw.themePreference ?? "light",
+          role:
+            typeof resolvedRole === "object" && resolvedRole?.name
+              ? resolvedRole
+              : { name: "guest", permissions: [] },
+        };
+
+        setUser(normalizedUser);
         setToken(savedToken);
       } catch (err) {
         console.error("❌ Failed to fetch user", err);
@@ -61,7 +89,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setToken(null);
       } finally {
-        setHydrated(true); // ✅ ensures UI can load even if user fetch fails
+        setHydrated(true);
       }
     };
 
@@ -75,7 +103,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, hydrated, setUser, setToken, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        hydrated,
+        setUser,
+        setToken,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

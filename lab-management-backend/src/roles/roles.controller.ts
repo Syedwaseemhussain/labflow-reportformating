@@ -1,7 +1,14 @@
-// src/roles/roles.controller.ts
 import {
-  Controller, Get, Post, Body, Param, Delete, Patch,
-  UseGuards
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  Patch,
+  UseGuards,
+  ForbiddenException,
+  Req,
 } from '@nestjs/common';
 import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
@@ -14,27 +21,44 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Post()
-  create(@Body() dto: CreateRoleDto) {
-    return this.rolesService.create(dto);
+  async create(@Body() dto: CreateRoleDto, @Req() req: any) {
+    const labId = req.user.labId;
+    return this.rolesService.create({ ...dto, lab: labId });
   }
 
   @Get()
-  findAll() {
-    return this.rolesService.findAll();
+  async findAll(@Req() req: any) {
+    const labId = req.user.labId;
+    return this.rolesService.findAll(labId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.rolesService.findById(id);
+  async findOne(@Param('id') id: string, @Req() req: any) {
+    const labId = req.user.labId;
+    const role = await this.rolesService.findById(id);
+    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
+      throw new ForbiddenException("You can't access this role");
+    }
+    return role;
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
+  async update(@Param('id') id: string, @Body() dto: UpdateRoleDto, @Req() req: any) {
+    const labId = req.user.labId;
+    const role = await this.rolesService.findById(id);
+    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
+      throw new ForbiddenException("You can't update this role");
+    }
     return this.rolesService.update(id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @Req() req: any) {
+    const labId = req.user.labId;
+    const role = await this.rolesService.findById(id);
+    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
+      throw new ForbiddenException("You can't delete this role");
+    }
     return this.rolesService.remove(id);
   }
 }

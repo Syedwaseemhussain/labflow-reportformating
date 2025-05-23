@@ -93,29 +93,36 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">;
 
-function toast({ ...props }: Toast) {
-  const id = genId();
-  const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id });
-  const update = (props: ToasterToast) =>
-    dispatch({ type: "UPDATE_TOAST", toast: { ...props, id } });
+// 🔥 Bridge toast() calls to update memory state from anywhere
+ let showToast: ((toast: ToasterToast) => void) | null = null;
 
-  dispatch({
-    type: "ADD_TOAST",
-    toast: {
-      ...props,
-      id,
-      open: true,
-      onOpenChange: (open) => !open && dismiss(),
-    },
-  });
+ // 🔄 Patch toast() to call live dispatcher
+ function toast(props: Toast) {
+   const id = genId();
+   const toastObj: ToasterToast = {
+     ...props,
+     id,
+     open: true,
+     onOpenChange: (open) => !open && dispatch({ type: "DISMISS_TOAST", toastId: id }),
+   };
 
-  return { id, dismiss, update };
-}
+   if (showToast) {
+     showToast(toastObj); // ✅ update UI
+   }
+
+   return {
+     id,
+     dismiss: () => dispatch({ type: "DISMISS_TOAST", toastId: id }),
+     update: (updated) => dispatch({ type: "UPDATE_TOAST", toast: { ...updated, id } }),
+   };
+ }
+
 
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
   React.useEffect(() => {
     listeners.push(setState);
+    showToast = (toast) => dispatch({ type: "ADD_TOAST", toast });
     return () => {
       const index = listeners.indexOf(setState);
       if (index > -1) listeners.splice(index, 1);

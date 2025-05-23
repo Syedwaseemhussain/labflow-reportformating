@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { FileText, MoreHorizontal } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { AddResultDialog } from "@/components/test-results/AddResultDialog";
 import TestResultsList from "@/components/test-results/TestResultsList";
 import { useFilteredData } from "@/hooks/useFilteredData";
@@ -17,17 +21,33 @@ export default function TestManagement() {
   const [rangeOption, setRangeOption] = useState("today");
   const [startDate, setStartDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [refreshKey, setRefreshKey] = useState(0); // ✅ for background revalidation
 
-  const { data: assignedTests, loading } = useFilteredData("/patient-test/by-lab", {
+  const { data: assignedTests = [], loading } = useFilteredData("/patient-test/by-lab", {
     labId: user?.labId,
     startDate,
     endDate,
+    refreshKey,
   });
 
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [localTests, setLocalTests] = useState<any[]>([]);
+
+
+  // Sync local state on fetch
+  useEffect(() => {
+    setLocalTests(assignedTests);
+  }, [assignedTests]);
 
   const formatDate = (date: string) => new Date(date).toLocaleDateString();
+
+  const updateTestStatus = useCallback((id: string, status: string) => {
+    setLocalTests(prev =>
+      prev.map(test => test._id === id ? { ...test, status } : test)
+    );
+    setTimeout(() => setRefreshKey(k => k + 1), 800); // 🔁 gentle revalidation
+  }, []);
 
   return (
     <div className="animate-fade-in">
@@ -61,12 +81,12 @@ export default function TestManagement() {
               <TableRow>
                 <TableCell colSpan={6} className="text-center">Loading...</TableCell>
               </TableRow>
-            ) : assignedTests.length === 0 ? (
+            ) : localTests.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center text-muted-foreground">No tests found for selected range.</TableCell>
               </TableRow>
             ) : (
-              assignedTests.map((test: any) => (
+              localTests.map((test: any) => (
                 <TableRow key={test._id}>
                   <TableCell>{test.test?.testName || "—"}</TableCell>
                   <TableCell>
@@ -117,8 +137,15 @@ export default function TestManagement() {
         <>
           <AddResultDialog
             open={isAddDialogOpen}
-            onClose={() => setAddDialogOpen(false)}
+            onClose={() => {
+              setAddDialogOpen(false);
+              setSelectedTest(null);
+              setRefreshKey(k => k + 1); // ✅ refresh on close
+            }}
             test={selectedTest}
+            onResultSubmit={(status) => {
+              updateTestStatus(selectedTest._id, status); // ✅ optional update hook
+            }}
           />
           <div className="mt-6">
             <h2 className="text-lg font-semibold mb-2">Previous Results</h2>

@@ -43,7 +43,7 @@ export class ExpenseService {
 
     return this.expenseModel.create({
       ...dto,
-      date: dayjs(dto.date).toDate(), // Proper date conversion
+     date: dayjs(dto.date).toDate(), // Proper date conversion
       expenseNumber,
     });
   }
@@ -58,25 +58,12 @@ export class ExpenseService {
 
       if (startDate && endDate) {
         // Convert to local timezone, then to UTC for MongoDB
-        const start = dayjs.tz(startDate, timeZone).startOf('day').utc().toDate();
-        const end = dayjs.tz(endDate, timeZone).endOf('day').utc().toDate();
+       const start = dayjs.tz(startDate, timeZone).startOf('day').utc().toDate();
+       const end = dayjs.tz(endDate, timeZone).add(1, 'day').startOf('day').utc().toDate();
 
-        console.log('Adjusted date range filter:', {
-          input: { startDate, endDate, timeZone },
-          utcRange: { start, end },
-          explanation: 'Includes full local days in UTC time'
-        });
-
-        match.date = { $gte: start, $lte: end };
+       match.date = { $gte: start, $lt: end }; // ✅ Correct range
       }
-  // 👇 NEW DEBUG LINES
-  if (match.date) {
-    console.log("Type of $gte:", typeof match.date.$gte, match.date.$gte);
-    console.log("Type of $lte:", typeof match.date.$lte, match.date.$lte);
-  }
-
-      const results = await this.expenseModel.find(match).exec();
-      console.log("ALL EXPENSES:", results.length, results);
+       const results = await this.expenseModel.find(match).exec();
       return results;
 
   }

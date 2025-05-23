@@ -14,7 +14,6 @@ import { useForm } from "react-hook-form";
 import { format } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import axios from "axios";
 import {useLabFormat} from "@/hooks/useLabFormat";
 
 
@@ -58,6 +57,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import LoadingScreen from "@/components/LoadingScreen";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
@@ -105,7 +105,7 @@ export default function Patients() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
-const { formatDate } = useLabFormat();
+  const { formatDate } = useLabFormat();
 
   const { toast } = useToast();
   const { user, token } = useAuth();
@@ -169,7 +169,7 @@ const { formatDate } = useLabFormat();
     }
 
     try {
-      const res = await axios.get(url, {
+      const res = await apiClient.get(url, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -201,7 +201,7 @@ const { formatDate } = useLabFormat();
     });
   };
 
-
+//if (loading) return <LoadingScreen/>;
 
   return (
     <div className="p-6 animate-fade-in">

@@ -28,10 +28,7 @@ import { TransactionTable } from "@/components/finance/TransactionTable";
 import { ExpenseTable } from "@/components/finance/ExpenseTable";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import MarkAsPaidDialog from "@/components/finance/MarkAsPaidDialog"; // ✅ no curly braces
-import PaymentMethodsView  from "@/components/finance/PaymentMethodsView";
-import { BankCardManagement } from "@/components/finance/BankCardManagement";
-import {usePaymentMethods} from "@/hooks/usePaymentMethods";
-import {useBankCards} from "@/hooks/useBankCards";
+import LoadingScreen from "@/components/LoadingScreen";
 import {DoctorShareView} from "@/components/finance/DoctorShareView"
 import {AddPaymentMethodDialog} from "@/components/finance/AddPaymentMethodDialog"
 import {useLabFormat} from "@/hooks/useLabFormat";
@@ -49,8 +46,7 @@ dayjs.extend(isBetween);
 
 export default function Finance() {
 
-  const { methods, loading: methodsLoading, toggleMethod, addMethod } = usePaymentMethods();
-  const { cards, loading: cardsLoading, toggleCard, addCard } = useBankCards();
+
   const {formatCurrency, formatDate } =useLabFormat();
 
   const { user } = useAuth();
@@ -69,24 +65,98 @@ export default function Finance() {
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const refreshInvoices = () => setRefreshVersion(v => v + 1);
 
 
-   // Update your useFilteredData call for expenses
-   // Update your useFilteredData call for expenses
-   const { data: expenses = [], loading: loadingExpenses } = useFilteredData("/expenses/by-lab", {
-     labId: user?.labId,
-     startDate: dayjs(startDate).startOf('day').toISOString(), // Convert to ISO string at start of day
-     endDate: dayjs(endDate).endOf('day').toISOString(), // Convert to ISO string at end of day
-   });
 
-   const { data: invoices = [], loading } = useFilteredData("/invoices/filter", {
+
+   // ✅ Corrected useFilteredData calls
+    const { data: expenses = [], loading: loadingExpenses } = useFilteredData(
+      "/expenses/by-lab",
+      {
+        startDate,
+        endDate,
+      },
+      [refreshVersion] // Dependency added
+    );
+
+    const { data: invoices = [], loading} = useFilteredData("/invoices/filter", {
     search: searchQuery,
     status,
     startDate,
     endDate,
-  });
+  }, [refreshVersion]); // ← inject version as dependency
 
-  const filteredTransactions = useMemo(() => {
+ const filteredExpenses = useMemo(() => {
+   if (!expenses) return [];
+
+   return expenses.filter((exp) => {
+     const matchesSearch =
+       !searchQuery ||
+       exp.expenseNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+       exp.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+       exp.notes?.toLowerCase().includes(searchQuery.toLowerCase());
+
+     const expenseDate = dayjs(exp.date); // ✅ No `.utc()` here
+     const inRange = expenseDate.isBetween(
+       dayjs(startDate).startOf("day"),
+       dayjs(endDate).endOf("day"),
+       null,
+       "[]"
+     );
+
+     return matchesSearch && inRange;
+   });
+ }, [expenses, searchQuery, startDate, endDate]);
+console.log({
+  startFilter: dayjs(startDate).startOf("day").toISOString(),
+  endFilter: dayjs(endDate).endOf("day").toISOString(),
+});
+
+    const normalizedExpenses = filteredExpenses.map(exp => ({
+        ...exp,
+        type: "expense",
+        paymentStatus: "paid",
+        invoiceNumber: exp.expenseNumber,
+        totalAmount: exp.amount,
+        createdAt: exp.date || exp.createdAt,
+      }));
+
+    const combinedTransactions = useMemo(() => {
+      return [...invoices, ...normalizedExpenses];
+    }, [invoices, normalizedExpenses]);
+
+// All Tab Filter
+
+   const filteredAllTransactions = useMemo(() => {
+     return combinedTransactions.filter((item) => {
+       const matchSearch =
+         !searchQuery ||
+         item.invoiceNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+         item?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+         item?.notes?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+         item?.patientId?.fullName?.toLowerCase().includes(searchQuery.toLowerCase());
+
+       const matchStatus =
+         status === "all" || item.paymentStatus?.toLowerCase() === status.toLowerCase();
+
+       const date = dayjs(item.createdAt || item.date);
+       const inRange = date.isBetween(
+         dayjs(startDate).startOf("day"),
+         dayjs(endDate).endOf("day"),
+         null,
+         "[]"
+       );
+
+       return matchSearch && matchStatus && inRange;
+     });
+   }, [combinedTransactions, searchQuery, status, startDate, endDate]);
+
+
+
+
+ const filteredTransactions = useMemo(() => {
     return invoices.filter((inv) => {
       const matchSearch = !searchQuery ||
         inv.invoiceNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -98,34 +168,13 @@ export default function Finance() {
     });
   }, [invoices, searchQuery, status]);
 
-  const filteredExpenses = useMemo(() => {
-    return expenses.filter(exp => {
-      // Date filtering (already handled by backend, but adding client-side as fallback)
-      const expenseDate = dayjs(exp.date || exp.createdAt);
-      const isInDateRange = expenseDate.isBetween(
-        dayjs(startDate),
-        dayjs(endDate),
-        'day',
-        '[]'
-      );
-
-      const matchSearch =
-        !searchQuery ||
-        exp.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        exp.notes?.toLowerCase().includes(searchQuery.toLowerCase());
-
-      return isInDateRange && matchSearch;
-    });
-  }, [expenses, searchQuery, startDate, endDate]);
-
-
   const incomeOnly = useMemo(() => filteredTransactions.filter(i => i.paymentStatus?.toLowerCase() === "paid"), [filteredTransactions]);
   const unpaidIncome = useMemo(() => filteredTransactions.filter(
     i => i.paymentStatus?.toLowerCase() !== "paid" && i.type !== "expense"
   ), [filteredTransactions]);
 
   const totalIncome = incomeOnly.reduce((sum, i) => sum + i.totalAmount, 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
 
   const chartData = useMemo(() => {
     const dataMap: Record<string, { income: number, expense: number }> = {};
@@ -138,16 +187,16 @@ export default function Finance() {
       }
     });
 
-    expenses.forEach((e) => {
+    filteredExpenses.forEach((e) => {
       const date = formatDate(new Date(e.createdAt || e.date));
       if (!dataMap[date]) dataMap[date] = { income: 0, expense: 0 };
       dataMap[date].expense += e.amount;
     });
 
     return Object.entries(dataMap).map(([date, val]) => ({ date, ...val }));
-  }, [invoices, expenses]);
+  }, [invoices, filteredExpenses]);
 
-  if (loading) return <div className="text-center py-20">Loading...</div>;
+  if (loading) return <LoadingScreen/>;
 
   return (
     <div className="animate-fade-in">
@@ -204,13 +253,10 @@ export default function Finance() {
           <TabsTrigger value="expense">Expenses</TabsTrigger>
           <TabsTrigger value="commission">Dr Commission</TabsTrigger>
           <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
-          <TabsTrigger value="payment-methods">Payment Methods</TabsTrigger>
-          <TabsTrigger value="bank-card-management">Bank Card Management</TabsTrigger>
-
         </TabsList>
 
         <TabsContent value="all">
-          <TransactionTable title="All Transactions" data={filteredTransactions} />
+          <TransactionTable title="All Transactions" data={filteredAllTransactions} />
         </TabsContent>
         <TabsContent value="income">
           <TransactionTable title="Income Transactions" data={incomeOnly} />
@@ -231,22 +277,19 @@ export default function Finance() {
         <TabsContent value="expense">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">Expense Transactions</h2>
+
           </div>
-          <ExpenseTable title="Expense Transactions" data={filteredExpenses} />
+          <ExpenseTable title="Expense Transactions" data={filteredExpenses} onSuccess={() => setRefreshVersion(v => v + 1)} />
         </TabsContent>
         <TabsContent value="commission">
                  {<DoctorShareView />}
         </TabsContent>
 
-        <TabsContent value="payment-methods">
-                  <PaymentMethodsView />
-        </TabsContent>
 
-        <TabsContent value="bank-card-management">
-                  <BankCardManagement />
-        </TabsContent>
 
       </Tabs>
+
+
 
 
         {selectedInvoiceId && (
@@ -254,7 +297,8 @@ export default function Finance() {
               invoiceId={selectedInvoiceId}
               open={markPaidOpen}
               onClose={() => setMarkPaidOpen(false)}
-              onSuccess={() => {
+              onSuccess={(paymentData) => {
+                  refreshInvoices();
                 toast({ title: "Invoice updated", description: "Data has been refreshed." });
                 setMarkPaidOpen(false);  // ✅ Close dialog
               }}

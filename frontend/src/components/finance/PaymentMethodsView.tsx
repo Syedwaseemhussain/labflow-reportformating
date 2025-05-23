@@ -39,7 +39,7 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="ml-auto">
               <Plus className="h-4 w-4 mr-2" />
               Add Method
             </Button>
@@ -71,9 +71,9 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
 
               <div className="space-y-4 py-4">
                 <Label htmlFor="name">Method Name</Label>
-                <Input name="name" required />
+                <Input name="name" required placeholder="Cash/Bank/Easy Paisa, Jazz Cash"/>
                 <Label htmlFor="description">Description (Optional)</Label>
-                <Input name="description" />
+                <Input name="description" placeholder="Add any Description"/>
               </div>
               <DialogFooter>
                 <Button type="submit">Add Method</Button>

@@ -14,7 +14,7 @@ import { LabsModule } from '../lab/labs.module';
     PassportModule,
     JwtModule.register({
       secret: 'superSecretKey',
-      signOptions: { expiresIn: '7d' },
+            signOptions: { expiresIn: '7d' },
     }),
     LabsModule,
   ],

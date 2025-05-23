@@ -3,6 +3,7 @@ import {
   IsNotEmpty,
   IsNumber,
   IsOptional,
+  IsDateString,
 } from 'class-validator';
 
 export class CreateExpenseDto {
@@ -25,7 +26,7 @@ export class CreateExpenseDto {
   @IsString()
   notes?: string;
 
-  @IsString()
+  @IsDateString()
   @IsNotEmpty()
   date: string;
 

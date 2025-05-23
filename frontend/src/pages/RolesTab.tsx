@@ -24,11 +24,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { Check, Plus, Edit, Trash2 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/lib/api";
 import { RoleForm } from "@/components/RoleForm";
 import { ALL_PERMISSIONS } from "@/constants/permissions";
 
 export default function RolesTab() {
+  const { user } = useAuth(); // ✅ get labId
   const { toast } = useToast();
   const [roles, setRoles] = useState<Role[]>([]);
   const [map, setMap] = useState<Record<string, Set<string>>>({});
@@ -128,18 +130,27 @@ export default function RolesTab() {
                       <Button variant="ghost" size="icon">•••</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setCurrent(r);
-                          setEditOpen(true);
-                        }}
-                      >
-                        <Edit className="mr-2 h-4 w-4" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleDelete(r._id)}>
-                        <Trash2 className="mr-2 h-4 w-4 text-red-600" /> Delete
-                      </DropdownMenuItem>
+                      {r.name.toLowerCase() === "owner" ? (
+                        <DropdownMenuItem disabled className="opacity-60">
+                          <Edit className="mr-2 h-4 w-4" /> Protected Role
+                        </DropdownMenuItem>
+                      ) : (
+                        <>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setCurrent(r);
+                              setEditOpen(true);
+                            }}
+                          >
+                            <Edit className="mr-2 h-4 w-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleDelete(r._id)}>
+                            <Trash2 className="mr-2 h-4 w-4 text-red-600" /> Delete
+                          </DropdownMenuItem>
+                        </>
+                      )}
                     </DropdownMenuContent>
+
                   </DropdownMenu>
                 </TableCell>
               </TableRow>

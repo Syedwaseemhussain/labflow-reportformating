@@ -15,10 +15,11 @@ export default function RoleBasedDashboard() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>No Dashboard Configured</CardTitle>
+          <CardTitle>Welcome, {user.name}</CardTitle>
         </CardHeader>
-        <CardContent>
-          No dashboard component is mapped for role: <strong>{roleName}</strong>
+        <CardContent className="text-muted-foreground">
+          You are logged in, but no dashboard is configured for your role
+          <strong>{roleName ? ` (${roleName})` : ""}</strong>.
         </CardContent>
       </Card>
     );

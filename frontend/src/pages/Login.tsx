@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUser } from "@/contexts/UserContext";
 import { useAuth } from "@/contexts/AuthContext"; // ✅ Get lab info and token
-
 import {
   Card,
   CardContent,
@@ -51,6 +50,8 @@ export default function Login() {
             // localStorage.setItem("labflow_user", JSON.stringify(normalizedUser));
              setUser(normalizedUser); // now role is always a string
         setToken(access_token);
+
+
         toast({
           title: "Login successful",
           description: `Welcome ${rawUser.name}!`,
@@ -65,15 +66,17 @@ export default function Login() {
         });
       }
     } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Login failed",
-        description: err?.response?.data?.message || "Invalid credentials.",
-      });
+         toast({
+             variant: "destructive",
+             title: "Login failed",
+             description:
+               err?.response?.data?.message || "Invalid credentials or server error.",
+           });
     } finally {
       setIsLoading(false);
     }
   };
+
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-lab-lightBlue bg-opacity-40">

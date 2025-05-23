@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/table";
 import { format } from "date-fns";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { ExpenseForm } from "./ExpenseForm";
+
 
 
 const formatDate = (date: string) =>
@@ -26,18 +28,28 @@ const formatDate = (date: string) =>
 export const ExpenseTable = ({
   title,
   data,
+   onSuccess,
 }: {
   title: string;
   data: any[];
+  onSuccess?: () => void;
 }) => {
     const { formatCurrency} = useLabFormat();
   return (
+
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>Showing expense transactions</CardDescription>
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>Showing expense transactions</CardDescription>
+          </div>
+          <ExpenseForm />
+        </div>
       </CardHeader>
+
       <CardContent>
+
         <Table>
           <TableHeader>
             <TableRow>

@@ -4,88 +4,59 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
+import LoadingScreen from "@/components/LoadingScreen";
 import { useAuth } from "@/contexts/AuthContext";
-import SystemSettings from "@/components/settings/SystemSettings"
-import {useLabFormat} from "@/hooks/useLabFormat"
-import { Checkbox } from "@/components/ui/checkbox";
+import SystemSettings from "@/components/settings/SystemSettings";
+import PaymentMethodsView from "@/components/finance/PaymentMethodsView";
+import { BankCardManagement } from "@/components/finance/BankCardManagement";
+import { useNavigate } from "react-router-dom";
+import { useLabFormat } from "@/hooks/useLabFormat";
+import { useLabProfile } from "@/hooks/useLabProfile"; // ✅ custom hook
 
+const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "payments"];
 
-interface LabProfile {
-  name: string;
-  tagline?: string;
-  logoUrl?: string;
-  address?: string;
-  contact?: string;
-  footerNote?: string;
-  shortCode?: string;
-  city?: string;
-  zip?: string;
-  email?: string;
-  phone?: string;
-  departments?: string[];
-}
-
-export default function Settings() {
+export default function Settings({ isOnboarding = false }) {
   const { toast } = useToast();
-  const { user, token } = useAuth();
+  const { user, token, logout, setUser } = useAuth();
+  const navigate = useNavigate();
+  const { refresh: refreshSettings } = useLabFormat();
+  const { lab, setLab, loading: labLoading, refetch: refetchLab } = useLabProfile(); // ✅ centralized
+
   const [isSaving, setIsSaving] = useState(false);
-
-  const [lab, setLab] = useState<LabProfile>({
-    name: "",
-    tagline: "",
-    logoUrl: "",
-    address: "",
-    contact: "",
-    footerNote: "",
-    shortCode: "",
-    city: "",
-    zip: "",
-    email: "",
-    phone: "",
-    departments:[],
-  });
-
+  const [activeTab, setActiveTab] = useState<"profile" | "system" | "payments">("profile");
+  const [unlockedTabIndex, setUnlockedTabIndex] = useState(0);
 
   const toggleDepartment = (dept: string, checked: boolean) => {
-      const updated = checked
-        ? [...(lab.departments || []), dept]
-        : (lab.departments || []).filter((d) => d !== dept);
-      handleChange("departments", updated);
-    };
-
-  const handleChange = (key: keyof LabProfile, value: string) => {
-    setLab((prev) => ({ ...prev, [key]: value }));
+    const updated = checked
+      ? [...(lab?.departments || []), dept]
+      : (lab?.departments || []).filter((d) => d !== dept);
+    handleChange("departments", updated);
   };
 
-  useEffect(() => {
-    const fetchLab = async () => {
-      if (!user?.labId || !token) return;
-      try {
-        const res = await apiClient.get("/lab/profile", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setLab(res.data);
-      } catch {
-        toast({ title: "Failed to load lab profile", variant: "destructive" });
-      }
-    };
-    fetchLab();
-  }, [user?.labId, token]);
+  const handleChange = (key: keyof typeof lab, value: any) => {
+    if (!lab) return;
+    setLab((prev) => ({ ...prev!, [key]: value }));
+  };
 
   const handleSave = async () => {
+    if (!lab) return;
     setIsSaving(true);
-    // 🔥 FILTER unwanted fields from lab object
-      const { _id, uniqueId, createdAt, updatedAt, __v, shortCode, ...cleanLab } = lab;
-    console.log("🔥 PATCH payload:", cleanLab);
+    const { _id, uniqueId, createdAt, updatedAt, __v, shortCode, ...cleanLab } = lab;
     try {
       await apiClient.patch("/lab/profile", cleanLab, {
         headers: { Authorization: `Bearer ${token}` },
       });
       toast({ title: "Profile updated successfully" });
-
+      if (isOnboarding) {
+        const currentIdx = TABS.indexOf(activeTab);
+        if (currentIdx < TABS.length - 1) {
+          setUnlockedTabIndex(currentIdx + 1);
+          setActiveTab(TABS[currentIdx + 1]);
+        }
+      }
     } catch {
       toast({ title: "Failed to save", variant: "destructive" });
     } finally {
@@ -95,10 +66,8 @@ export default function Settings() {
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-
-    const isValidImage = file.type.startsWith("image/");
-    if (!isValidImage) {
+    if (!file || !lab) return;
+    if (!file.type.startsWith("image/")) {
       toast({ title: "Please upload a valid image", variant: "destructive" });
       return;
     }
@@ -115,9 +84,8 @@ export default function Settings() {
       });
 
       const logoUrl = res.data.url;
-      setLab((prev) => ({ ...prev, logoUrl }));
+      setLab((prev) => ({ ...prev!, logoUrl }));
 
-      // Optional: immediately persist logo
       await apiClient.patch("/lab/profile", { logoUrl }, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -128,22 +96,80 @@ export default function Settings() {
     }
   };
 
+  const handleSystemSaved = () => {
+    setUnlockedTabIndex(2);       // unlock Payments tab
+    setActiveTab("payments");     // move to Payments tab
+  };
+
+  const handleFinish = async () => {
+    setIsSaving(true);
+    try {
+      await apiClient.patch("/settings", { settingsCompleted: true }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const res = await apiClient.get("/users/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const raw = res.data;
+      setUser({
+        _id: raw._id,
+        name: raw.name,
+        email: raw.email,
+        themePreference: raw.themePreference,
+        role: typeof raw.role === "object" && raw.role.name
+          ? raw.role
+          : { name: "guest", permissions: [] },
+      });
+
+      await refreshSettings();
+      await refetchLab(); // ✅ refetch fresh data after onboarding
+
+      toast({ title: "Setup Complete. Welcome!" });
+
+      setTimeout(() => {
+        window.location.href = "/dashboard";
+      }, 1000);
+    } catch {
+      toast({ title: "Failed to complete onboarding", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const onboardingTabProps = isOnboarding
+    ? {
+        value: activeTab,
+        onValueChange: (val: any) => {
+          const idx = TABS.indexOf(val);
+          if (idx <= unlockedTabIndex) setActiveTab(val);
+        },
+      }
+    : { value: activeTab, onValueChange: setActiveTab };
+
+  if (labLoading || !lab) {
+    return <LoadingScreen/>;
+  }
+
   return (
     <div className="animate-fade-in px-4 sm:px-0">
       <h1 className="font-bold text-3xl mb-6">Settings</h1>
-
-      <Tabs defaultValue="profile" className="space-y-4">
+      <Tabs {...onboardingTabProps} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="profile">Lab Profile</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
-
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="system">System</TabsTrigger>
+          <TabsTrigger value="profile" disabled={isOnboarding && unlockedTabIndex < 0}>
+            Lab Profile
+          </TabsTrigger>
+          <TabsTrigger value="system" disabled={isOnboarding && unlockedTabIndex < 1}>
+            System
+          </TabsTrigger>
+          <TabsTrigger value="payments" disabled={isOnboarding && unlockedTabIndex < 2}>
+            Payments & Cards
+          </TabsTrigger>
         </TabsList>
 
+        {/* === PROFILE TAB === */}
         <TabsContent value="profile">
-
-
           <Card>
             <CardHeader>
               <CardTitle>Lab Profile</CardTitle>
@@ -152,14 +178,9 @@ export default function Settings() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-
               <div className="space-y-2">
                 <Label htmlFor="lab-name">Laboratory Name</Label>
-                <Input
-                  id="lab-name"
-                  value={lab.name}
-                  onChange={(e) => handleChange("name", e.target.value)}
-                />
+                <Input id="lab-name" value={lab.name} onChange={(e) => handleChange("name", e.target.value)} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -181,19 +202,11 @@ export default function Settings() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone Number</Label>
-                  <Input
-                    id="phone"
-                    value={lab.contact}
-                    onChange={(e) => handleChange("contact", e.target.value)}
-                  />
+                  <Input id="phone" value={lab.contact} onChange={(e) => handleChange("contact", e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email Address</Label>
-                  <Input
-                    id="email"
-                    value={lab.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                  />
+                  <Input id="email" value={lab.email} onChange={(e) => handleChange("email", e.target.value)} />
                 </div>
               </div>
 
@@ -219,33 +232,19 @@ export default function Settings() {
                 </div>
               </div>
 
-
-
               <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>
-                <Input
-                  id="address"
-                  value={lab.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
-                />
+                <Input id="address" value={lab.address} onChange={(e) => handleChange("address", e.target.value)} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="city">City</Label>
-                  <Input
-                    id="city"
-                    value={lab.city}
-                    onChange={(e) => handleChange("city", e.target.value)}
-                  />
+                  <Input id="city" value={lab.city} onChange={(e) => handleChange("city", e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="zip">ZIP Code</Label>
-                  <Input
-                    id="zip"
-                    value={lab.zip}
-                    onChange={(e) => handleChange("zip", e.target.value)}
-                  />
+                  <Input id="zip" value={lab.zip} onChange={(e) => handleChange("zip", e.target.value)} />
                 </div>
               </div>
 
@@ -263,78 +262,46 @@ export default function Settings() {
                 <Label htmlFor="logo">Lab Logo</Label>
                 <Input type="file" id="logo" onChange={handleLogoUpload} />
                 {lab.logoUrl && (
-                  <img
-                    src={lab.logoUrl}
-                    alt="Lab Logo"
-                    className="h-16 mt-2 rounded border shadow-sm"
-                  />
+                  <img src={lab.logoUrl} alt="Lab Logo" className="h-16 mt-2 rounded border shadow-sm" />
                 )}
               </div>
 
               <div className="pt-4">
                 <Button onClick={handleSave} disabled={isSaving}>
-                  {isSaving ? "Saving..." : "Save Changes"}
+                  {isOnboarding ? "Save & Continue" : isSaving ? "Saving..." : "Save Changes"}
                 </Button>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Users */}
-
-        <TabsContent value="users">
-          <Card>
-            <CardHeader>
-              <CardTitle>User Management</CardTitle>
-              <CardDescription>Manage staff accounts and permissions.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                <p>This section is under development.</p>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* User Profile */}
-
-
-        <TabsContent value="notifications">
-          <Card>
-            <CardHeader>
-              <CardTitle>Notification Settings</CardTitle>
-              <CardDescription>Configure notification preferences.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {["test-completion", "patient-arrival", "inventory", "email-notifications"].map((id) => (
-                <div className="flex items-center justify-between" key={id}>
-                  <div className="space-y-0.5">
-                    <Label htmlFor={id}>Enable {id.replace(/-/g, " ")}</Label>
-                    <p className="text-sm text-muted-foreground">Receive alerts for {id.replace(/-/g, " ")}</p>
-                  </div>
-                  <Switch id={id} defaultChecked />
-                </div>
-              ))}
-              <div className="pt-4">
-                <Button onClick={handleSave}>Save Preferences</Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
+        {/* === SYSTEM ===*/}
         <TabsContent value="system">
-            <SystemSettings />
-         {/* <Card>
-            <CardHeader>
-              <CardTitle>System Settings</CardTitle>
-              <CardDescription>Configure system settings and preferences.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                <p>This section is under development.</p>
-              </div>
-            </CardContent>
-          </Card>*/}
+          <SystemSettings
+            isOnboarding={isOnboarding}
+            isSaving={isSaving}
+            activeTab={activeTab}
+            onContinue={handleSystemSaved}
+
+
+          />
+
+        </TabsContent>
+
+
+        {/* === PAYMENTS === */}
+        <TabsContent value="payments">
+          <div className="flex flex-col gap-8">
+            <PaymentMethodsView />
+            <BankCardManagement />
+          </div>
+          {isOnboarding && (
+            <div className="pt-4 flex">
+              <Button onClick={handleFinish} disabled={isSaving}>
+                {isSaving ? "Finishing..." : "Finish"}
+              </Button>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

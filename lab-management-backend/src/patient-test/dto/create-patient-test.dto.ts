@@ -39,6 +39,6 @@ export class CreatePatientTestDto {
 
 export class UpdateStatusDto {
   @IsString()
-  @IsIn(['pending', 'in-progress', 'completed'])
+  @IsIn(['pending', 'in-progress', 'completed', 'approved'])
   status: string;
 }

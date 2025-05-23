@@ -21,7 +21,7 @@ export class Expense {
   notes?: string;
 
   @Prop({ required: true })
-  date: string; // stored as yyyy-mm-dd string
+  date: Date; // stored as yyyy-mm-dd string
 
   @Prop({ required: true })
   labId: string;
