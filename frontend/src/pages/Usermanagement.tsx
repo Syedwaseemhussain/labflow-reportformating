@@ -33,6 +33,8 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 import { Search, Filter, Plus, Edit, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
+import LoadingScreen from "@/components/LoadingScreen";
+
 
 import RolesTab from "./RolesTab";
 import UserForm from "@/components/UserForm";
@@ -49,6 +51,16 @@ type User = {
 
 export default function UserManagement() {
   const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
+  const [loading, setLoading] = useState(true);
+      useEffect(() => {
+          setLoading(true);
+          // simulate fetch delay
+          const timeout = setTimeout(() => setLoading(false), 800);
+          return () => clearTimeout(timeout);
+        }, []);
+
+    if (loading) return <LoadingScreen/>;
+
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">User Management</h1>

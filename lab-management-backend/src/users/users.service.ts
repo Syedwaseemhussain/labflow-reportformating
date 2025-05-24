@@ -3,10 +3,12 @@ import {
   ConflictException,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
+import * as nodemailer from 'nodemailer';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User, UserDocument } from './schemas/user.schema';
 import { Lab, LabDocument } from 'src/lab/schemas/labs.schema';
@@ -16,7 +18,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { Role, RoleDocument } from 'src/roles/schemas/role.schema'; // ✅ needed for create()
 import { LabSettings, LabSettingsDocument } from 'src/lab-settings/schemas/lab-settings.schema';
-
+import { MailerService } from '../mailer/mailer.service';
 
 interface AuthenticatedUser extends UserDocument {
   labId: string;
@@ -29,6 +31,7 @@ export class UsersService {
     @InjectModel(Role.name) private roleModel: Model<RoleDocument>,
     @InjectLabModel(Lab.name) private labModel: Model<LabDocument>,
     @InjectModel(LabSettings.name) private labSettingsModel: Model<LabSettingsDocument>,
+    private readonly mailerService: MailerService,
 
   ) {}
 
@@ -84,6 +87,58 @@ export class UsersService {
 
     return createdUser.save();
   }
+  //Email Verification
+  async sendEmailVerificationOtp(userId: string, email: string) {
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    await this.userModel.findByIdAndUpdate(userId, {
+      emailVerificationOtp: otp,
+      otpExpiry: expiry,
+    });
+
+    // 📨 Setup Nodemailer transport
+    const transporter = nodemailer.createTransport({
+      service: 'gmail', // or 'smtp.mailtrap.io' etc
+      auth: {
+        user: process.env.SMTP_EMAIL,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"LabFlow Verification" <${process.env.SMTP_EMAIL}>`,
+      to: email,
+      subject: 'Verify your Email - LabFlow',
+      text: `Your OTP is ${otp}. It will expire in 10 minutes.`,
+    });
+
+    return { message: 'Verification OTP sent to email.' };
+  }
+
+  //Verification of OTP
+  async verifyEmailOtp(email: string, otp: string) {
+    const user = await this.userModel.findOne({ email });
+    if (!user) throw new NotFoundException("User not found");
+
+    const now = new Date();
+
+    if (
+      user.emailVerificationOtp !== otp ||
+      !user.otpExpiry ||
+      user.otpExpiry < now
+    ) {
+      throw new BadRequestException("Invalid or expired OTP");
+    }
+
+    user.emailVerified = true;
+    user.emailVerificationOtp = undefined;
+    user.otpExpiry = undefined;
+    await user.save();
+
+    return { message: "✅ Email verified successfully" };
+  }
+
 
   async findByEmail(email: string): Promise<User | null> {
     return this.userModel.findOne({ email }).populate('lab').exec();
@@ -210,4 +265,59 @@ export class UsersService {
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
+  // 📩 Step 1: Send OTP
+  async sendPasswordResetOtp(email: string) {
+
+    const user = await this.userModel.findOne({ email });
+    if (!user) throw new BadRequestException("User not found");
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    user.resetPasswordOtp = otp;
+    user.resetPasswordOtpExpiry = expiry;
+    await user.save();
+
+    await this.mailerService.sendEmail(
+      user.email,
+      'LabFlow Password Reset',
+      `Your OTP is ${otp}. It expires in 10 minutes.`,
+      `<p>Your OTP is <strong>${otp}</strong>. It expires in 10 minutes.</p>`
+    );
+
+    return { message: "Password reset OTP sent." };
+  }
+
+  // 🔐 Step 2: Verify OTP
+  async verifyPasswordResetOtp(email: string, otp: string) {
+    const user = await this.userModel.findOne({ email });
+    if (!user || user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
+      throw new BadRequestException("Invalid or expired OTP");
+    }
+    return { message: "OTP verified" }; // ✅ only verification
+  }
+  //Step 3: Verify Password
+  async resetPassword(email: string, otp: string, newPassword: string, oldPassword?: string) {
+    const user = await this.userModel.findOne({ email });
+    if (!user) throw new NotFoundException("User not found");
+
+    // Optional old password check (for extra security if needed)
+    if (oldPassword && !(await bcrypt.compare(oldPassword, user.password))) {
+      throw new BadRequestException("Old password is incorrect");
+    }
+
+    if (user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
+      throw new BadRequestException("Invalid or OTP has expired ");
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetPasswordOtp = undefined;
+    user.resetPasswordOtpExpiry = undefined;
+    await user.save();
+
+    return { message: "Password has been reset successfully." };
+  }
+
+
+
 }

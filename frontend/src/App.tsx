@@ -44,6 +44,9 @@ import WriteReportPage from "@/pages/TestResults/WriteReportPage";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import  { useLabFormat } from "@/hooks/useLabFormat";
 import Profile from "./pages/Profile";
+import VerifyEmail from "./pages/VerifyEmail";
+import ForgetPassword from "@/pages/ForgetPassword";
+
 
 
 
@@ -70,6 +73,8 @@ const App = () => {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/forgot-password" element={<ForgetPassword />}/>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
            </>
@@ -86,7 +91,7 @@ const App = () => {
               <TooltipProvider>
                 <UserProvider>
                   <Toaster />
-                  <DashboardLayout fadeSidebar forceSettings>
+                  <DashboardLayout  forceSettings>
                     <Settings isOnboarding />
                   </DashboardLayout>
                 </UserProvider>

@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import { Role } from '../../roles/schemas/role.schema';
 
-export type UserDocument = User & Document;
+export type UserDocument = User & Document<Types.ObjectId>;;
 
 @Schema({ timestamps: true })
 export class User {
@@ -29,6 +29,26 @@ export class User {
 
   @Prop({ type: Types.ObjectId, ref: 'Lab' })
   lab: Types.ObjectId;
+
+  // ✅ Email verification fields
+    @Prop({ default: false })
+    emailVerified: boolean;
+
+    @Prop()
+    emailVerificationOtp?: string;
+
+    @Prop()
+    otpExpiry?: Date;
+
+    //Password reset
+
+    @Prop()
+    resetPasswordOtp?: string;
+
+    @Prop()
+    resetPasswordOtpExpiry?: Date;
+
+
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

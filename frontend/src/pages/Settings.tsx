@@ -29,6 +29,13 @@ export default function Settings({ isOnboarding = false }) {
   const [activeTab, setActiveTab] = useState<"profile" | "system" | "payments">("profile");
   const [unlockedTabIndex, setUnlockedTabIndex] = useState(0);
 
+  const [showBanner, setShowBanner] = useState(true);
+
+  useEffect(() => {
+        const timeout = setTimeout(() => setShowBanner(false), 100000);
+        return () => clearTimeout(timeout);
+      }, []);
+
   const toggleDepartment = (dept: string, checked: boolean) => {
     const updated = checked
       ? [...(lab?.departments || []), dept]
@@ -152,8 +159,15 @@ export default function Settings({ isOnboarding = false }) {
     return <LoadingScreen/>;
   }
 
+
   return (
     <div className="animate-fade-in px-4 sm:px-0">
+
+          {isOnboarding && showBanner && (
+            <div className="fixed top-0 left-0 right-0 z-50 px-4 py-3 bg-lab-blue text-white text-sm text-center shadow-md">
+              🎉 Welcome to LabFlow, <strong>{user?.name?.split(" ")[0]}</strong>! Let's complete your lab setup.
+            </div>
+          )}
       <h1 className="font-bold text-3xl mb-6">Settings</h1>
       <Tabs {...onboardingTabProps} className="space-y-4">
         <TabsList>

@@ -1,12 +1,27 @@
 import { SideNav } from "./SideNav";
 import { TopBar } from "./TopBar";
 
-export function DashboardLayout({ children, fadeSidebar = false, forceSettings = false }) {
+
+interface DashboardLayoutProps {
+  children: React.ReactNode;
+  fadeSidebar?: boolean;
+  forceSettings?: boolean;
+}
+
+
+export function DashboardLayout({ children, fadeSidebar = false, forceSettings = false }: DashboardLayoutProps)
+{
+      const showSidebar = !forceSettings;
+
   return (
     <div className="flex h-screen bg-background">
-      {/* SideNav with optional fade/disable */}
-      <SideNav className={fadeSidebar ? "opacity-40 pointer-events-none select-none"  : ""} />
 
+      {/* Conditionally render sidebar */}
+           {showSidebar && (
+                   <div className={`transition-all duration-300 ${fadeSidebar ? "opacity-50" : "opacity-100"}`}>
+                     <SideNav />
+                   </div>
+                 )}
       <div className="flex  flex-col flex-1 overflow-hidden">
         {/* TopBar with optional fade/disable */}
         <TopBar className={fadeSidebar ? "opacity-40 pointer-events-none select-none" : ""} />

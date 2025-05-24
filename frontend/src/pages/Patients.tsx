@@ -110,10 +110,13 @@ export default function Patients() {
   const { toast } = useToast();
   const { user, token } = useAuth();
   const labId = user?._id;
+  const [loadingPatients, setLoadingPatients] = useState(false);
+
 
   useEffect(() => {
     if (!labId) return;
     const fetchPatients = async () => {
+       setLoadingPatients(true);
       try {
         const res = await apiClient.get(`/patients/by-lab/${labId}`, {
           headers: {
@@ -130,8 +133,10 @@ export default function Patients() {
         setPatients(sortedPatients);
         setFilteredPatients(sortedPatients);
       } catch (err) {
-       // console.error("Failed to fetch patients", err);
-      }
+       toast({ title: "Failed to load patients", variant: "destructive" });
+           } finally {
+             setLoadingPatients(false);
+           }
     };
     fetchPatients();
   }, [labId]);
@@ -201,7 +206,7 @@ export default function Patients() {
     });
   };
 
-//if (loading) return <LoadingScreen/>;
+    if (loadingPatients) return <LoadingScreen/>;
 
   return (
     <div className="p-6 animate-fade-in">

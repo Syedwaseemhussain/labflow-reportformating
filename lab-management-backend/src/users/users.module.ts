@@ -6,6 +6,7 @@ import { User, UserSchema } from './schemas/user.schema';
 import { LabsModule } from '../lab/labs.module';
 import { RolesModule } from '../roles/roles.module';
 import {LabSettingsModule} from '../lab-settings/lab-settings.module';
+import {MailerModule} from '../mailer/mailer.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import {LabSettingsModule} from '../lab-settings/lab-settings.module';
     LabsModule, // if lab is injected in UsersService
     RolesModule, // getting Roles
     LabSettingsModule, //getting Lab System
+    MailerModule, //Email Verification
 
   ],
   controllers: [UsersController],

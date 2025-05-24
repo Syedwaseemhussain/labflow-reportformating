@@ -33,6 +33,11 @@ export class AuthService {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) throw new UnauthorizedException('Invalid credentials');
 
+    // ✅ Email verification check
+      if (!user.emailVerified) {
+        throw new UnauthorizedException("Please verify your email to login.");
+      }
+
     // ✅ Return user if valid
     return user;
   }

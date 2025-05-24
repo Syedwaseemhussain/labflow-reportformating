@@ -21,11 +21,18 @@ import { FinancialOverviewModule } from './financial-overview/financial-overview
 import { RolesController } from './roles/roles.controller';
 import { RolesService } from './roles/roles.service';
 import { RolesModule } from './roles/roles.module';
-
+import { MailerService } from './mailer/mailer.service';
+import { MailerModule } from './mailer/mailer.module';
+import { ConfigModule } from '@nestjs/config'; // ✅ Add this
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env.production', // or just `.env` if you're running locally
+    }),
     MongooseModule.forRoot('mongodb://localhost:27017/labflow'),
+
     UsersModule,
     AuthModule,
     TestsModule,
@@ -41,7 +48,8 @@ import { RolesModule } from './roles/roles.module';
     LabSettingsModule,
     OwnerDashboardModule,
     FinancialOverviewModule,
-    RolesModule, // ✅ Register it here, not inside itself
+    RolesModule,
+    MailerModule,
   ],
   controllers: [UploadController, OwnerDashboardController],
   providers: [OwnerDashboardService],

@@ -26,6 +26,7 @@ export default function Signup() {
   const navigate = useNavigate();
   const [departments, setDepartments] = useState<string[]>([]);
 
+
   const toggleDepartment = (dept: string, checked: boolean) => {
     const updated = checked
       ? [...departments, dept]
@@ -57,7 +58,8 @@ export default function Signup() {
         description: `Welcome ${user.name}! Your account has been created.`,
       });
 
-      navigate("/dashboard");
+      navigate("/verify-email", { state: { email } });
+
     } catch (error: any) {
       toast({
         variant: "destructive",
