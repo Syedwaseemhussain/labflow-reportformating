@@ -1,0 +1,25 @@
+name: 🔁 Sync to usmangillani5
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout source repo
+        uses: actions/checkout@v3
+
+      - name: 🔐 Set up Git identity
+        run: |
+          git config user.name "GitHub Sync Bot"
+          git config user.email "sync-bot@github.com"
+
+      - name: 🔁 Push to target repo
+        env:
+          TARGET_REPO_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+        run: |
+          git remote add live https://x-access-token:${TARGET_REPO_TOKEN}@github.com/usmangillani5/LabFlow.git
+          git push live main --force
