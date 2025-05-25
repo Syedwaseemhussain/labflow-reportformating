@@ -260,7 +260,7 @@ export class UsersService {
   async findById(id: string): Promise<User> {
     const user = await this.userModel
       .findById(id)
-      .select('-password')
+      .select('password')
       .populate('role'); // ✅ THIS
     if (!user) throw new NotFoundException('User not found');
     return user;

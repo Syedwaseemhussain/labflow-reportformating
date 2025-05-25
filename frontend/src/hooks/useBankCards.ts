@@ -62,5 +62,6 @@ export const useBankCards = () => {
     loading,
     addCard,
     toggleCard,
+     updateCard,
   };
 };

@@ -9,15 +9,11 @@ import {
   IsBoolean,
   ValidateIf,
   IsNumber,
+  Min, Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateDoctorDto {
-
-  @IsString()
-  @IsNotEmpty()
-  labId?: string;
-
 
   @IsString()
   @IsNotEmpty()
@@ -36,6 +32,8 @@ export class CreateDoctorDto {
 
   @IsNumber()
   @IsOptional()
+  @Min(0)
+  @Max(100)
   commission?: number;
 
   @IsOptional()
@@ -44,7 +42,5 @@ export class CreateDoctorDto {
 
 
 
-  @IsString()
-  @IsNotEmpty()
-  labShortCode: string;
+
 }

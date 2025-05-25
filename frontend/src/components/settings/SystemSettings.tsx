@@ -109,8 +109,8 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                    Manage your laboratory's general settings.
                  </CardDescription>
                </CardHeader>
-    <div className="max-w-2xl mx-auto space-y-6">
-      <Form {...form}>
+    <div className="px-4 sm:px-6 space-y-6">
+         <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           <div className="grid grid-cols-2 gap-4">
             <FormField name="currency" control={form.control} render={({ field }) => (

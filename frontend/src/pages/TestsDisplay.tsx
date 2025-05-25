@@ -217,10 +217,12 @@ export default function TestsDisplay() {
                     <TableCell className="font-medium">{test.name}</TableCell>
                     <TableCell>{test.patientName}</TableCell>
                     <TableCell>{formatDate(test.visitDate)}</TableCell>
-                    <TableCell>
+                    <TableCell className="min-w-[160px]">
+                      <div className="flex flex-wrap gap-2">
                       <Badge variant="outline" className={getBadgeStyles(test.status)}>
                         {test.status}
                       </Badge>
+                      </div>
                     </TableCell>
                     <TableCell>
                       {test.testType === "Radiology" ? (

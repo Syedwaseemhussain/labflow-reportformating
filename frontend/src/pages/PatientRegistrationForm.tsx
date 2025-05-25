@@ -121,7 +121,7 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
       <h1 className="font-bold text-3xl mb-6">Patient Management</h1>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 w-full">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             {/* Full Name */}
             <FormField control={form.control} name="fullName" render={({ field }) => (
               <FormItem>
@@ -276,7 +276,7 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
           </div>
 
           {/* Submit Button */}
-          <div className="flex justify-end">
+          <div className="flex justify-center sm:justify-end">
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Registering..." : "Register Patient"}
             </Button>

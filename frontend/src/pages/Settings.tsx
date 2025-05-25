@@ -191,7 +191,7 @@ export default function Settings({ isOnboarding = false }) {
                 Manage laboratory branding and general report settings.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 px-2 sm:px-4">
               <div className="space-y-2">
                 <Label htmlFor="lab-name">Laboratory Name</Label>
                 <Input id="lab-name" value={lab.name} onChange={(e) => handleChange("name", e.target.value)} />
@@ -224,10 +224,10 @@ export default function Settings({ isOnboarding = false }) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4">
-                <Label className="min-w-[100px]">Department</Label>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                <Label className="sm:min-w-[100px]">Department</Label>
+                <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                  <label className="flex items-center gap-2">
                     <Checkbox
                       id="pathology"
                       checked={lab.departments?.includes("Pathology")}
@@ -235,7 +235,7 @@ export default function Settings({ isOnboarding = false }) {
                     />
                     <span>Pathology</span>
                   </label>
-                  <label className="flex items-center gap-1">
+                  <label className="flex items-center gap-2">
                     <Checkbox
                       id="radiology"
                       checked={lab.departments?.includes("Radiology")}
@@ -245,6 +245,7 @@ export default function Settings({ isOnboarding = false }) {
                   </label>
                 </div>
               </div>
+
 
               <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>

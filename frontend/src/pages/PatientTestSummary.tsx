@@ -39,6 +39,10 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { testTypes, testCategories, testNames, testDetailsMap } = useTestOptions();
    const { cards } = useBankCards();
 //console.log("🧪 Dynamic Departments:", testTypes);
+//console.log("🪪 Token:", token);
+///console.log("💳 Bank Cards:", cards);
+
+
   const [selectedTests, setSelectedTests] = useState([
     { type: "", category: "", name: "", price: 0, timeRequired: "" },
   ]);
@@ -253,7 +257,8 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   };
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
+
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">Patient Test Summary</h2>
         <Button variant="outline" onClick={onBack}>Back</Button>
@@ -291,7 +296,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
           </div>
 
           <div>
-            <div className="flex items-end gap-2">
+            <div className="flex flex-wrap items-end gap-2">
               <div className="flex-1">
                 <Label>Test Name</Label>
                 <Select
@@ -347,7 +352,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   setStatus(val);
                   setShowPaymentMethod(val === "Paid" || val === "Partially Paid");
                 }}
-                className="flex gap-6"
+                className="flex flex-wrap gap-4 sm:gap-6"
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Paid" id="paid" />
@@ -381,6 +386,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                  <div>
                     <Label className="block mb-1 font-medium">Payment Method</Label>
                   {methods.filter((m) => m.isActive).length === 0 ? (
+
                    // ⚡ If NO active methods
                     <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">No Payment Methods found.</p>
@@ -414,9 +420,12 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   </div>
 
 
-              {paymentMethod === "Bank Cards" && (
+              {paymentMethod === "Bank" && cards.some((c) => c.isActive) && (
+
+
                 <div>
                   <Label className="block mb-2 font-medium">Bank Name</Label>
+
                   {cards.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Loading bank cards...</p>
                   ) : (

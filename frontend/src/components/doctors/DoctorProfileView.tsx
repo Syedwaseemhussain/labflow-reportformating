@@ -113,7 +113,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                 <Badge variant="secondary">{fullDoctor?.specialization || "Specialization N/A"}</Badge>
                 <Badge variant="outline">{fullDoctor?.hospital || "Hospital N/A"}</Badge>
               </div>
-              <p className="text-sm text-muted-foreground">{fullDoctor?.contact || "No Contact Info"}</p>
+              <p className="text-sm text-muted-foreground">{fullDoctor?.contact|| fullDoctor?.mobile_number || "No Contact Info"}</p>
             </div>
           </div>
         </CardHeader>

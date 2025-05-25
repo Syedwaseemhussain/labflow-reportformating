@@ -31,11 +31,11 @@ export const useDoctorReferrals = () => {
       hospital: newDoctor.hospital,
       commission: Number(newDoctor.commission),
       mobile_number: formattedMobileNumber, // ✅ formatted for @IsMobilePhone
-      labId: user?.labId,
-      labShortCode: user?.labShortCode,
+      //labId: user?.labId,
+     // labShortCode: user?.labShortCode,
     };
 
-    console.log("📦 Final outgoing payload:", payload);
+    //console.log("📦 Final outgoing payload:", payload);
 
     const created = await addDoctor(payload);
     setReferrals((prev) => [...prev, created]);

@@ -18,8 +18,9 @@ export class TestResult {
   @Prop()
   doctorRemarks?: string
 
-  @Prop({ type: String })
-  reportedBy?: string;
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  reportedBy: Types.ObjectId;
+
 
   @Prop({ type: String, enum: ["pending", "in-process", "completed", "approved"], default: "pending" })
   status: string;

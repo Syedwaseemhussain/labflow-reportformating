@@ -26,7 +26,7 @@ interface Report {
     _id: string;
     patient?: { fullName?: string; patientId?: string };
     test?: { testName?: string; testType?: string };
-  };
+  }| null;
   reportedBy?: { name?: string; email?: string; role?: { name?: string } };
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
@@ -57,14 +57,10 @@ export const ReportItem: React.FC<ReportItemProps> = ({
   const testName = report.patientTest?.test?.testName ?? "Unknown Test";
   const testType = report.patientTest?.test?.testType ?? "No Type";
 
-  let reportedByName = "Unknown";
-  if (report.reportedBy) {
-    if (report.reportedBy.role?.name === "doctor" && report.reportedBy.name) {
-      reportedByName = `Dr. ${report.reportedBy.name}`;
-    } else {
-      reportedByName = report.reportedBy.name || report.reportedBy.email || "Unknown";
-    }
-  }
+  const reportedByName =
+    report.reportedBy?.role?.name === "doctor" && report.reportedBy?.name
+      ? `Dr. ${report.reportedBy.name}`
+      : report.reportedBy?.name || report.reportedBy?.email || " ";
 
   const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
   const commonDropdownItemClass = "flex items-center gap-2 cursor-pointer";
@@ -117,10 +113,17 @@ export const ReportItem: React.FC<ReportItemProps> = ({
   const actionDropdown = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className={commonButtonClass}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={commonButtonClass}
+          aria-label="More actions"
+          title="More actions"
+        >
           <MoreVertical className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
+
       <DropdownMenuContent align="end">
         <DropdownMenuItem
           className={commonDropdownItemClass}
@@ -156,61 +159,63 @@ export const ReportItem: React.FC<ReportItemProps> = ({
 
   return (
     <div
-      className={`flex flex-col md:flex-row md:items-center md:justify-between p-4 transition-colors hover:bg-muted/50 ${
+      className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 ${
         index % 2 === 0 ? "bg-card" : "bg-muted"
       }`}
     >
-      {/* Left Side: Checkbox, Icon, Patient Info, Test Info */}
-      <div className="flex items-center gap-3 mb-4 md:mb-0">
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onToggleSelection(report._id)}
-          className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue shrink-0"
-        />
-        <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white shrink-0">
-          <FileText className="h-5 w-5" />
+      {/* Patient Info + Test */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
+        <div className="flex items-start sm:items-center gap-3 shrink-0">
+          <Checkbox
+            checked={isSelected}
+            onCheckedChange={() => onToggleSelection(report._id)}
+            className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
+          />
+          <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white shrink-0">
+            <FileText className="h-5 w-5" />
+          </div>
         </div>
-        <div className="flex-grow">
+
+        <div className="flex flex-col gap-1 w-full">
           <div className="font-semibold text-foreground">{patientName}</div>
-          <div className="text-sm text-muted-foreground flex items-center gap-1 flex-wrap">
+          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <span className="text-lab-blue">{patientId}</span>
-            <span className="hidden sm:inline text-muted-foreground">•</span>
             <Badge
               variant="outline"
-              className="text-xs capitalize border-blue-300 text-blue-800"
+              className="border-blue-300 text-blue-800 text-[11px]"
             >
               {testName}
             </Badge>
             <Badge
               variant="outline"
-              className="text-xs capitalize border-teal-300 text-teal-800"
+              className="border-teal-300 text-teal-800 text-[11px]"
             >
               {testType}
             </Badge>
           </div>
           {report.reportedBy && (
-            <span className="text-xs text-muted-foreground block mt-1">
-              Reported by: {reportedByName}
-            </span>
+            <span className="text-xs text-muted-foreground">Reported by: {reportedByName}</span>
           )}
         </div>
       </div>
 
-      {/* Right Side: Date, Status, Actions */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-        <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap order-2 md:order-1">
+      {/* Date, Status, Actions */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3 mt-3 md:mt-0 min-w-[min-content]">
+        <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
           <CalendarRange className="mr-1.5 h-4 w-4" />
           {formatDate(report.createdAt)}
         </div>
+
         <Badge
           variant="outline"
           className={`${getStatusColor(
             report.status
-          )} px-3 py-1 uppercase text-xs font-semibold tracking-wider order-1 md:order-2 shrink-0 self-start md:self-center`}
+          )} px-3 py-1 uppercase text-xs font-semibold tracking-wider`}
         >
           {report.status}
         </Badge>
-        <div className="flex items-center order-3 md:order-3 shrink-0">
+
+        <div className="flex items-center">
           {isMobile ? actionDropdown : actionButtons}
         </div>
       </div>

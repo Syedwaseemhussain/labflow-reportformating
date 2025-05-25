@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Bell, Search, User, LogOut, Settings, UserCircle } from "lucide-react";
+import {
+  Bell,
+  Search,
+  User,
+  LogOut,
+  Settings,
+  UserCircle,
+  Menu,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +24,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { Separator } from "@/components/ui/separator";
 
-export function TopBar() {
+interface TopBarProps {
+  className?: string;
+  onToggleSidebar?: () => void;
+}
+
+export function TopBar({ className = '', onToggleSidebar }: TopBarProps) {
   const [notifications, setNotifications] = useState(3);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -49,102 +62,70 @@ export function TopBar() {
 
   const getRoleName = (role: string) => {
     switch (role) {
-      case "receptionist": return "Receptionist";
-      case "technician": return "Lab Technician";
-      case "manager": return "Lab Manager";
-      case "owner": return "Lab Owner";
-      default: return role;
+      case "receptionist":
+        return "Receptionist";
+      case "technician":
+        return "Technician";
+      case "manager":
+        return "Manager";
+      case "owner":
+        return "Lab Owner";
+      default:
+        return role;
     }
   };
 
   return (
-    <div className="flex h-16 items-center justify-between border-b px-6 bg-background text-foreground">
-      <div className="flex items-center gap-4 lg:gap-6">
-        <div className="w-60">
+    <div className={`flex items-center justify-between px-4 py-2 shadow-sm bg-white ${className}`}>
+      {/* ☰ Mobile Hamburger */}
+      <button
+        className="md:hidden text-gray-700 focus:outline-none"
+        onClick={onToggleSidebar}
+      >
+        <Menu className="w-6 h-6" />
+      </button>
 
-        </div>
-      </div>
+      {/* Placeholder Title or Logo */}
+      <div className="text-lg font-semibold text-gray-800">LabFlow</div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
+        {/* 🔔 Notifications */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="relative hover:bg-blue-50 transition-colors">
-              <Bell className="h-5 w-5" />
-              {notifications > 0 && (
-                <Badge
-                  className="absolute -top-1 -right-1 h-5 w-5 rounded-full p-0 flex items-center justify-center"
-                  variant="destructive"
-                >
-                  {notifications}
-                </Badge>
-              )}
-            </Button>
+          <DropdownMenuTrigger className="relative">
+            <Bell className="w-5 h-5" />
+            {notifications > 0 && (
+              <Badge className="absolute -top-2 -right-2 text-xs">
+                {notifications}
+              </Badge>
+            )}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[300px]">
-            <div className="flex items-center justify-between px-2 py-1.5">
-              <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-              {notifications > 0 && (
-                <Button variant="ghost" size="sm" onClick={clearNotifications} className="text-xs h-8">
-                  Clear All
-                </Button>
-              )}
-            </div>
-            <DropdownMenuSeparator />
-            <div className="max-h-[300px] overflow-auto">
-              {notifications > 0 ? (
-                <>
-                  <DropdownMenuItem className="flex flex-col items-start cursor-pointer hover:bg-blue-50">
-                    <p className="font-medium">New test results available</p>
-                    <p className="text-sm text-muted-foreground">Patient: John Doe - 15 minutes ago</p>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="flex flex-col items-start cursor-pointer hover:bg-blue-50">
-                    <p className="font-medium">Test sample arriving</p>
-                    <p className="text-sm text-muted-foreground">Scheduled for 2:30 PM today</p>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="flex flex-col items-start cursor-pointer hover:bg-blue-50">
-                    <p className="font-medium">Report pending approval</p>
-                    <p className="text-sm text-muted-foreground">For patient: Sarah Smith - 1 hour ago</p>
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <div className="py-4 px-2 text-center text-muted-foreground">
-                  No new notifications
-                </div>
-              )}
-            </div>
+          <DropdownMenuContent>
+            <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+            <DropdownMenuItem onClick={clearNotifications}>
+              Clear All
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* 👤 Profile Menu */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative hover:bg-blue-50 transition-colors">
-              <User className="h-5 w-5" />
-              <div className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></div>
-            </Button>
+          <DropdownMenuTrigger className="flex items-center gap-1">
+            <UserCircle className="w-6 h-6" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[220px]">
-            <div className="flex flex-col space-y-2 p-2">
-              <DropdownMenuLabel className="flex flex-col p-0">
-                <span className="font-semibold text-base">{user?.name || "Guest"}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {user ? getRoleName(user.role?.name || "") : "Not logged in"}
-
-                </span>
-              </DropdownMenuLabel>
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={navigateToProfile} className="cursor-pointer gap-2">
-              <UserCircle className="h-4 w-4" />
-              Profile
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={navigateToSettings} className="cursor-pointer gap-2">
-              <Settings className="h-4 w-4" />
-              Settings
+          <DropdownMenuContent>
+            <DropdownMenuLabel>{user?.name || "User"}</DropdownMenuLabel>
+            <DropdownMenuItem disabled>
+              {user?.role?.name || "Role"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout} className="text-red-500 cursor-pointer">
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
+            <DropdownMenuItem onClick={navigateToProfile}>
+              <User className="mr-2 h-4 w-4" /> Profile
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={navigateToSettings}>
+              <Settings className="mr-2 h-4 w-4" /> Settings
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" /> Logout
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

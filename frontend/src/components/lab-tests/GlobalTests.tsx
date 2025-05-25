@@ -95,7 +95,7 @@ export default function GlobalTests() {
 
 
   return (
-    <div className="space-y-4">
+    <div className="w-full">
       <Input
         placeholder="Search tests..."
         value={searchQuery}

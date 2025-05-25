@@ -49,11 +49,11 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
             </p>
             <p className="text-sm">{patient.contact}</p>
           </div>
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2 justify-start sm:justify-end">
             <Button
               variant="outline"
               size="sm"
-              className="h-8"
+              className="text-sm px-2.5 sm:px-3 h-8"
               onClick={() => navigate(`/patients/${patient.id}`)}
             >
               <User className="h-4 w-4 mr-1" />
@@ -62,7 +62,7 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
             <Button
               variant="outline"
               size="sm"
-              className="h-8"
+              className="text-sm px-2.5 sm:px-3 h-8"
               onClick={() => onNewTest?.(patient)}
             >
               <FileText className="h-4 w-4 mr-1" />

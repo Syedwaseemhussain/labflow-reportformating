@@ -210,13 +210,13 @@ export default function Patients() {
 
   return (
     <div className="p-6 animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
         <h1 className="font-bold text-3xl">Patient Management</h1>
 
         {/* Patient Registration Dialog */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
-            <Button onClick={() => { setStep(1); setIsAddDialogOpen(true); }}>
+            <Button onClick={() => { setStep(1); setIsAddDialogOpen(true); }} className="text-sm sm:text-base px-3 sm:px-4 py-2">
               <Plus className="mr-2 h-4 w-4" />
               Add New Patient
             </Button>

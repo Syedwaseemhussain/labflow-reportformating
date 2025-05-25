@@ -93,9 +93,11 @@ export class TestResultsService {
         },
       })
 
-      .lean();
+      //.lean();
+      .exec();
 
-    const resultMap = new Map(results.map(r => [r.patientTest.toString(), r]));
+     const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
+
 
     return patientTests.map(pt => {
       const result = resultMap.get(pt._id.toString());
@@ -111,10 +113,9 @@ export class TestResultsService {
       return {
         _id: result?._id || pt._id,
         patientTest: pt,
-        result,
-        status,
         createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
         reportedBy: result?.reportedBy || null, // ✅ consistent key
+        status,
       };
     });
   }

@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
-import { toast } from "@/components/ui/use-toast"; // ✅ Import toast if not imported
+import { toast } from "@/components/ui/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 interface AddDoctorReferralDialogProps {
   isOpen: boolean;
@@ -15,7 +17,6 @@ interface AddDoctorReferralDialogProps {
   initialData?: DoctorReferral | null;
 }
 
-// ✅ Specialization Options
 const specializationOptions = ["Cardiologist", "Neurologist", "Endocrinologist"];
 
 export function AddDoctorReferralDialog({
@@ -26,32 +27,34 @@ export function AddDoctorReferralDialog({
 }: AddDoctorReferralDialogProps) {
   const { register, handleSubmit, reset, setValue } = useForm<DoctorReferral>();
   const [contact, setContact] = useState<string>("");
-
-  // ✅ specialization ka controlled state
   const [specialization, setSpecialization] = useState<string>("");
+   const { user, token } = useAuth();
+
 
   useEffect(() => {
     if (initialData) {
       reset(initialData);
       setSpecialization(initialData.specialization || "");
+      setContact(initialData.contact||  initialData.mobile_number  || "");
     } else {
       reset();
       setSpecialization("");
+      setContact("");
     }
   }, [initialData, reset]);
 
   const onSubmit = (data: DoctorReferral) => {
-    // ✅ Commission Validation
-    if (isNaN(Number(data.commission))) {
+    const commissionValue = Number(data.commission);
+
+    if (isNaN(commissionValue) || commissionValue < 0 || commissionValue > 100) {
       toast({
         variant: "destructive",
         title: "Invalid Commission",
-        description: "Commission must be a valid number.",
+        description: "Commission must be a number between 0 and 100.",
       });
       return;
     }
 
-    // ✅ Contact Number Validation
     const contactPattern = /^03\d{2}-\d{7}$/;
     if (!contactPattern.test(data.contact)) {
       toast({
@@ -62,16 +65,16 @@ export function AddDoctorReferralDialog({
       return;
     }
 
-    // ✅ Manually specialization inject into form data
-    const finalData = {
+    onAddReferral({
       ...data,
+      commission: commissionValue,
       specialization,
-    };
 
-    // ✅ Pass to parent
-    onAddReferral(finalData);
+    });
+
     reset();
     setSpecialization("");
+    setContact("");
     onClose();
   };
 
@@ -82,62 +85,63 @@ export function AddDoctorReferralDialog({
           <DialogTitle>{initialData ? "Edit Doctor Referral" : "Add New Doctor Referral"}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <Label>Doctor Name</Label>
-            <Input {...register("doctorName", { required: true })} />
-          </div>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-h-[80vh] overflow-y-auto px-1 sm:px-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label>Doctor Name</Label>
+              <Input {...register("doctorName", { required: true })} />
+            </div>
 
-          <div>
-            <Label>Specialization</Label>
-
-            {/* Dropdown */}
-            <Select onValueChange={(value) => setSpecialization(value)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select specialization" />
-              </SelectTrigger>
-              <SelectContent>
-                {specializationOptions.map((option, idx) => (
-                  <SelectItem key={idx} value={option}>
-                    {option}
-                  </SelectItem>
+            <div>
+              <Label>Specialization</Label>
+              <Input
+                placeholder="Select or type specialization"
+                list="specialization-options"
+                value={specialization}
+                onChange={e => setSpecialization(e.target.value)}
+              />
+              <datalist id="specialization-options">
+                {specializationOptions.map(opt => (
+                  <option key={opt} value={opt} />
                 ))}
-              </SelectContent>
-            </Select>
+              </datalist>
+              <div className="text-xs text-muted-foreground mt-1">
+                Pick from suggestions or type your own. It will be saved.
+              </div>
+            </div>
 
-            {/* OR Manual typing */}
-            <Input
-              placeholder="Or enter specialization manually"
-              className="w-full mt-2"
-              value={specialization}
-              onChange={(e) => setSpecialization(e.target.value)}
-            />
-          </div>
 
-          <div>
-            <Label>Contact Number</Label>
-            <Input
+            <div>
+              <Label>Contact Number</Label>
+              <Input
                 placeholder="03XX-XXXXXXX"
                 value={contact}
+                {...register("contact")}
                 onChange={(e) => {
-                  let value = e.target.value.replace(/\D/g, ""); // Remove non-numeric characters
+                  let value = e.target.value.replace(/\D/g, "");
                   if (value.length > 4) {
-                    value = value.slice(0, 4) + '-' + value.slice(4);
+                    value = value.slice(0, 4) + '-' + value.slice(4, 11);
                   }
                   setContact(value);
-                  setValue("contact", value); // Update form value
+                  setValue("contact", value);
                 }}
               />
-          </div>
+            </div>
 
-          <div>
-            <Label>Hospital/Clinic</Label>
-            <Input {...register("hospital")} />
-          </div>
+            <div>
+              <Label>Hospital/Clinic</Label>
+              <Input {...register("hospital")} />
+            </div>
 
-          <div>
-            <Label>Commission %</Label>
-            <Input type="number" {...register("commission", { required: true })} />
+            <div>
+              <Label>Commission %</Label>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                {...register("commission", { required: true })}
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-4">

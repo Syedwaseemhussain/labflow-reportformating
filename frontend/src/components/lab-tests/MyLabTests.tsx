@@ -144,8 +144,8 @@ export default function MyLabTests() {
   };
 
   return (
-    <div className="p-6 animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
+    <div className="w-full animate-fade-in max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
         <h1 className="text-2xl font-bold">My Lab Tests</h1>
         <Button
           onClick={() => {
@@ -153,13 +153,14 @@ export default function MyLabTests() {
             setParameters([]); // ✅ clear ref ranges
             setOpenDialog(true);
           }}
+            className="text-sm sm:text-base px-3 sm:px-4 py-2"
         >
           <Plus className="mr-2 h-4 w-4" />
           Add New Test
         </Button>
       </div>
 
-      <div className="relative w-full mb-4">
+      <div className="relative w-full sm:w-64 mb-4">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder="Search tests..."
@@ -172,8 +173,8 @@ export default function MyLabTests() {
       {filteredTests.length === 0 ? (
         <p className="text-center text-muted-foreground">No tests found.</p>
       ) : (
-        <div className="rounded-md border">
-          <Table>
+        <div className="rounded-md border overflow-x-auto">
+          <Table  className="min-w-full">
             <TableHeader>
               <TableRow>
                 <TableHead>Test Name</TableHead>

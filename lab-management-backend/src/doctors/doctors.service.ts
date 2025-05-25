@@ -26,13 +26,15 @@ export class DoctorsService {
   async create(createDoctorDto: CreateDoctorDto, user: any): Promise<Doctor> {
     createDoctorDto.normalizedFullName = this.normalizeName(createDoctorDto.doctorName);
 
-    const { mobile_number } = createDoctorDto;
-    const { labId, labShortCode } = user;
+   // const { mobile_number } = createDoctorDto;
+    //const { labId, labShortCode } = user;
+    console.log("LabId:", user.labId);
+    console.log("LabCode:", user.labShortCode);
 
     // Check duplicate doctor
     const doctorExists = await this.doctorModel.findOne({
-      labId,
-      mobile_number,
+      labId: user.labId,
+      mobile_number: createDoctorDto.mobile_number,
       normalizedFullName: createDoctorDto.normalizedFullName,
     });
 
@@ -43,14 +45,16 @@ export class DoctorsService {
     }
 
     // Generate doctorId like GDC-DR-003
-    const count = await this.doctorModel.countDocuments({ labId });
+    const count = await this.doctorModel.countDocuments({ labId: user.labId });
     const padded = (count + 1).toString().padStart(3, '0');
-    const doctorId = `${labShortCode}-DR-${padded}`;
+    const doctorId = `${user.labShortCode}-DR-${padded}`;
+
 
     return this.doctorModel.create({
       ...createDoctorDto,
       doctorId,
-      labId,
+      labId: user.labId,
+      labShortCode: user.labShortCode,
       commission: createDoctorDto.commission || 0,
       totalReferrals: 0,
       totalCommissionEarned: 0,
@@ -84,9 +88,6 @@ export class DoctorsService {
      };
    }));
  }
-
-
-
 
 
   async findOne(id: string, startDate?: string, endDate?: string) {

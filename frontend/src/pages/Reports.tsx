@@ -260,26 +260,32 @@ export default function Reports() {
         </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row justify-between items-start mb-6 gap-4">
-        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full lg:w-auto">
+      <div className="flex flex-col lg:flex-row justify-between items-start mb-6 gap-4 w-full">
+        <div className="flex flex-wrap justify-start sm:justify-between items-start mb-6 gap-3 w-full">
           {[
             { label: "Total", value: reports.length, color: "blue", icon: FileText },
-            { label: "Pending", value: reports.filter(r => r.status === "pending").length, color: "yellow", icon: FileText, },
+            { label: "Pending", value: reports.filter(r => r.status === "pending").length, color: "yellow", icon: FileText },
             { label: "Completed", value: reports.filter(r => r.status === "completed").length, color: "green", icon: FileText },
             { label: "Approved", value: reports.filter(r => r.status === "approved").length, color: "purple", icon: FileText },
           ].map(stat => (
-             <div key={stat.label} className={`stat p-3 bg-${stat.color}-50 rounded-xl border border-${stat.color}-200 flex items-center gap-3 shadow hover:shadow-md transition-shadow`}>
-               <div className={`bg-${stat.color}-50 p-2 rounded-lg`}>
-                 <stat.icon className={`h-5 w-5 text-${stat.color}-700`} />
+            <div
+              key={stat.label}
+              className={`flex flex-1 min-w-[140px] sm:max-w-[200px] items-center gap-3 p-3 rounded-xl border border-${stat.color}-200 bg-${stat.color}-50 shadow hover:shadow-md transition-shadow`}
+            >
+              <div className={`bg-${stat.color}-100 p-2 rounded-lg`}>
+                <stat.icon className={`h-5 w-5 text-${stat.color}-700`} />
               </div>
               <div>
-                <div className={`text-xs sm:text-sm text-${stat.color}-700 font-medium`}>{stat.label}</div>
-                <div className={`text-xl sm:text-2xl font-bold text-${stat.color}-800`}>{stat.value}</div>
+                <div className={`text-xs text-${stat.color}-700 font-medium`}>{stat.label}</div>
+                <div className={`text-xl font-bold text-${stat.color}-800`}>{stat.value}</div>
               </div>
             </div>
           ))}
         </div>
 
+
+
+        {/*}
         <div className="flex flex-col xs:flex-row gap-2 sm:gap-3 mt-4 lg:mt-0 w-full lg:w-auto justify-start lg:justify-end">
           <Button
             variant="outline"
@@ -298,39 +304,54 @@ export default function Reports() {
             <ArrowDownToLine className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Download Selected
           </Button>
-        </div>
+        </div>*/}
       </div>
 
-      <Tabs value={currentTab} onValueChange={(value) => setCurrentTab(value as Report["status"] | "all")} className="space-y-4 sm:space-y-6">
-        <div className="flex flex-col md:flex-row gap-3 sm:gap-4 items-center justify-between bg-gray-50 dark:bg-gray-800 p-3 sm:p-4 rounded-xl shadow">
-          <TabsList className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 md:grid-cols-5 gap-1 w-full md:w-auto bg-white dark:bg-gray-700 p-1 rounded-md">
-               <TabsTrigger value="all" className="data-[state=active]:bg-lab-blue data-[state=active]:text-white text-xs sm:text-sm px-2 py-1.5">All</TabsTrigger>
-            {TABS.map(tabStatus => (
-              <TabsTrigger
-                key={tabStatus}
-                value={tabStatus}
-                className="data-[state=active]:bg-lab-blue data-[state=active]:text-white capitalize text-xs sm:text-sm px-2 py-1.5"
-              >
-                {getTabTitle(tabStatus)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+     <Tabs
+       value={currentTab}
+       onValueChange={(value) => setCurrentTab(value as Report["status"] | "all")}
+       className="space-y-4 sm:space-y-6"
+     >
+       <div className="flex flex-col sm:flex-row flex-wrap lg:flex-nowrap items-start sm:items-center justify-between gap-3 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl shadow">
 
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full md:w-auto">
-            <div className="relative w-full sm:w-auto">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search reports..."
-                className="pl-9 w-full sm:w-[200px] md:w-[250px] text-xs sm:text-sm"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+         {/* Tabs Section */}
+         <div className="w-full sm:w-auto overflow-x-auto">
+           <TabsList className="inline-flex w-max gap-2 bg-white dark:bg-gray-700 p-1 rounded-md">
+             <TabsTrigger
+               value="all"
+               className="whitespace-nowrap text-xs sm:text-sm px-3 py-1.5 data-[state=active]:bg-lab-blue data-[state=active]:text-white"
+             >
+               All
+             </TabsTrigger>
+             {TABS.map((tabStatus) => (
+               <TabsTrigger
+                 key={tabStatus}
+                 value={tabStatus}
+                 className="whitespace-nowrap text-xs sm:text-sm capitalize px-3 py-1.5 data-[state=active]:bg-lab-blue data-[state=active]:text-white"
+               >
+                 {getTabTitle(tabStatus)}
+               </TabsTrigger>
+             ))}
+           </TabsList>
+         </div>
+
+         {/* Search Bar (shrinks and aligns right on large screens) */}
+         <div className="w-full sm:w-auto flex-1 max-w-sm">
+           <div className="relative">
+             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+             <Input
+               placeholder="Search reports..."
+               className="pl-9 text-xs sm:text-sm w-full"
+               value={searchQuery}
+               onChange={(e) => setSearchQuery(e.target.value)}
+             />
+           </div>
+         </div>
+       </div>
 
 
-          </div>
-        </div>
 
+        {/* Loading state */}
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-12">
             <div className="w-12 h-12 sm:w-16 sm:h-16 border-4 border-t-lab-blue border-r-transparent border-b-lab-teal border-l-transparent rounded-full animate-spin"></div>
@@ -342,15 +363,15 @@ export default function Reports() {
               <CardHeader className="pb-3 bg-gradient-to-r from-lab-lightBlue/70 to-lab-gray/70 dark:from-lab-blue/20 dark:to-lab-gray/20">
                 <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
                   <div>
-                    <CardTitle className="text-lab-blue text-lg sm:text-xl">{getTabTitle(currentTab)} </CardTitle>
-                    <CardDescription className="text-xs sm:text-sm">Showing {filteredReports.length} {filteredReports.length === 1 ? 'report' : 'reports'}</CardDescription>
+                    <CardTitle className="text-lab-blue text-lg sm:text-xl">{getTabTitle(currentTab)}</CardTitle>
+                    <CardDescription className="text-xs sm:text-sm">
+                      Showing {filteredReports.length} {filteredReports.length === 1 ? "report" : "reports"}
+                    </CardDescription>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-center">
                     <Checkbox
                       id="select-all"
-                      checked={
-                        filteredReports.length > 0 && selectedReports.length === filteredReports.length
-                      }
+                      checked={filteredReports.length > 0 && selectedReports.length === filteredReports.length}
                       onCheckedChange={handleToggleAll}
                       disabled={filteredReports.length === 0}
                       className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
@@ -359,6 +380,7 @@ export default function Reports() {
                   </div>
                 </div>
               </CardHeader>
+
               <CardContent className="p-0">
                 {filteredReports.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 sm:py-16 bg-gray-50 dark:bg-gray-800/50">
@@ -367,7 +389,7 @@ export default function Reports() {
                     <p className="text-muted-foreground text-center max-w-md text-xs sm:text-sm">
                       {searchQuery || statusFilter !== "all"
                         ? "Try adjusting your search or filter criteria."
-                        : `There are no ${currentTab !== "all" ? getTabTitle(currentTab).toLowerCase().replace(' reports', '') : ""} reports yet.`}
+                        : `There are no ${currentTab !== "all" ? getTabTitle(currentTab).toLowerCase().replace(" reports", "") : ""} reports yet.`}
                     </p>
                   </div>
                 ) : (
@@ -390,6 +412,7 @@ export default function Reports() {
           </TabsContent>
         )}
       </Tabs>
+
     </div>
   );
 }
