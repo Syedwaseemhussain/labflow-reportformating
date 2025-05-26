@@ -9,17 +9,69 @@ export const apiClient = axios.create({
     "Content-Type": "application/json",
   },
 });
+// ✅ Attach Authorization token to every request
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("labflow_token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+let isRefreshing = false;
+let refreshSubscribers = [];
+
+function onRefreshed(token) {
+  refreshSubscribers.forEach(cb => cb(token));
+  refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(cb) {
+  refreshSubscribers.push(cb);
+}
 
 apiClient.interceptors.response.use(
   res => res,
-  err => {
+  async err => {
     const status = err.response?.status;
+    const originalRequest = err.config;
 
-    if (status === 401 && window.location.pathname !== "/login") {
-      console.warn("⛔ Unauthorized — clearing session.");
-      localStorage.removeItem("labflow_token");
-      window.location.replace("/login");
-      return Promise.reject(err);
+    // Check if refresh_token is available and not already trying
+    if (
+      status === 401 &&
+      !originalRequest._retry && // prevent infinite loop
+      localStorage.getItem("refresh_token") &&
+      window.location.pathname !== "/login"
+    ) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        try {
+          const { data } = await apiClient.post("/auth/refresh-token", {
+            refreshToken: localStorage.getItem("refresh_token"),
+          });
+          localStorage.setItem("labflow_token", data.accessToken);
+          localStorage.setItem("refresh_token", data.refreshToken || localStorage.getItem("refresh_token")); // support rotation
+          isRefreshing = false;
+          onRefreshed(data.accessToken);
+        } catch (e) {
+          isRefreshing = false;
+          localStorage.removeItem("labflow_token");
+          localStorage.removeItem("refresh_token");
+          window.location.replace("/login");
+          return Promise.reject(err);
+        }
+      }
+      // Queue the failed request and retry after refresh
+      return new Promise((resolve, reject) => {
+        addRefreshSubscriber(token => {
+          originalRequest.headers["Authorization"] = "Bearer " + token;
+          originalRequest._retry = true;
+          resolve(apiClient(originalRequest));
+        });
+      });
     }
 
     const message =
@@ -27,9 +79,6 @@ apiClient.interceptors.response.use(
       err?.response?.data?.error ||
       err?.message ||
       "Something went wrong";
-
-    // ✅ Inject this log to confirm execution
-    console.log("🔥 Toast Trigger:", message);
 
     toast({
       variant: "destructive",
@@ -40,3 +89,4 @@ apiClient.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+

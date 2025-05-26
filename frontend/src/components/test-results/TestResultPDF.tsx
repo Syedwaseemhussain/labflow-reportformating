@@ -1,5 +1,3 @@
-// TestResultPDF.tsx
-
 import {
   Document,
   Page,
@@ -10,9 +8,7 @@ import {
   Image,
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
-import { useLabBranding } from "@/hooks/useLabBranding";
 import { useLabFormat } from "@/hooks/useLabFormat";
-
 
 // Optional: custom font or branding
 Font.register({
@@ -57,7 +53,6 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     marginBottom: 4,
   },
-
   horizontalBlock: {
     marginBottom: 12,
     padding: 6,
@@ -115,20 +110,17 @@ const styles = StyleSheet.create({
     bottom: 10,
     right: 30,
   },
-    watermark: {
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%) rotate(-30deg)",
-      fontSize: 42,
-      opacity: 0.1,
-      fontWeight: "extrabold",
-      color: "#000",
-      textTransform: "uppercase",
-    },
-
-
-
+  watermark: {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    transform: "translate(-50%, -50%) rotate(-30deg)",
+    fontSize: 42,
+    opacity: 0.1,
+    fontWeight: "extrabold",
+    color: "#000",
+    textTransform: "uppercase",
+  },
 });
 
 export const TestResultPDF = ({
@@ -146,33 +138,43 @@ export const TestResultPDF = ({
     poweredBy: string;
   };
 }) => {
+  // Defensive check: Prevent crash if branding is missing
+  if (!branding) {
+    return (
+      <Document>
+        <Page style={styles.page}>
+          <Text>Lab Info data missing. Please reload/contact admin.</Text>
+        </Page>
+      </Document>
+    );
+  }
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
-  const { formatDate, formatTime, formatCurrency } = useLabFormat();
+  const { formatDate } = useLabFormat();
   const reporter =
     result?.reportedBy?.role?.name === "doctor" && result?.reportedBy?.name
       ? `Dr. ${result?.reportedBy?.name}`
       : result?.reportedBy?.name || result?.reportedBy?.email || "Unknown";
 
-      console.log("📄 PDF Result Payload", result);
-
-
-
-
-
-
+  // -- THE PATCH: Always wrap in <Text>, never double render tagline, skip if empty
   return (
     <Document>
       <Page style={styles.page}>
         {/* Branding Header */}
         <View style={styles.header}>
-          {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
+          {branding.logoUrl && (
+            <Image src={branding.logoUrl} style={styles.logo} />
+          )}
           <Text style={styles.labName}>{branding.name || "Lab Name"}</Text>
-          {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
-
-          {branding.tagline && <Text>{branding.tagline}</Text>}
-          {branding.address && <Text>{branding.address}</Text>}
-          {branding.contact && <Text>Contact: {branding.contact}</Text>}
+          {!!branding.tagline && branding.tagline.trim() !== "" && (
+            <Text style={styles.tagline}>{branding.tagline}</Text>
+          )}
+          {!!branding.address && branding.address.trim() !== "" && (
+            <Text>{branding.address}</Text>
+          )}
+          {!!branding.contact && branding.contact.trim() !== "" && (
+            <Text>Contact: {branding.contact}</Text>
+          )}
         </View>
 
         {/* Patient Info */}
@@ -194,7 +196,10 @@ export const TestResultPDF = ({
             <View style={styles.item}>
               <Text>
                 <Text style={styles.label}>Gender:</Text>{" "}
-                {patient?.gender || "-"}
+                {patient?.gender
+                  ? patient.gender.charAt(0).toUpperCase() +
+                    patient.gender.slice(1)
+                  : "-"}
               </Text>
             </View>
           </View>
@@ -252,16 +257,18 @@ export const TestResultPDF = ({
         </View>
 
         {result?.status === "completed" && !result?.doctorRemarks && (
-          <Text style={styles.watermark} fixed>UNVERIFIED</Text>
+          <Text style={styles.watermark} fixed>
+            UNVERIFIED
+          </Text>
         )}
-
 
         {/* Doctor Remarks */}
         {result?.doctorRemarks && (
           <View style={styles.remarks}>
             <Text style={styles.sectionTitle}>Doctor's Remarks</Text>
-            <Text>{(result.doctorRemarks || "").replace(/<[^>]*>?/gm, "")}</Text>
-
+            <Text>
+              {(result.doctorRemarks || "").replace(/<[^>]*>?/gm, "")}
+            </Text>
           </View>
         )}
 
@@ -272,22 +279,20 @@ export const TestResultPDF = ({
           </Text>
         </View>
 
+        {/* Footer Branding */}
+        <View style={styles.footer}>
+          <Text>{branding.footerNote || ""}</Text>
+          <Text>{branding.poweredBy || ""}</Text>
+        </View>
 
-    {/* Footer Branding */}
-           <View style={styles.footer}>
-             <Text>{branding.footerNote}</Text>
-             <Text>{branding.poweredBy}</Text>
-           </View>
-
-           {/* Page Number */}
-           <View style={styles.pageNumber} fixed>
-             <Text
-               render={({ pageNumber, totalPages }) =>
-                 `Page ${pageNumber} of ${totalPages}`
-               }
-             />
-           </View>
-
+        {/* Page Number */}
+        <View style={styles.pageNumber} fixed>
+          <Text
+            render={({ pageNumber, totalPages }) =>
+              `Page ${pageNumber} of ${totalPages}`
+            }
+          />
+        </View>
       </Page>
     </Document>
   );

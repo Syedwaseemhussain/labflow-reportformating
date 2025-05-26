@@ -106,6 +106,7 @@ export default function Reports() {
   };
 
   const generateAndOpenPDF = async (result: any) => {
+      if (typeof window === "undefined") return; // prevent SSR error
     const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank");

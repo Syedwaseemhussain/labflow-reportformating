@@ -162,11 +162,13 @@ export default function WriteReportPage() {
               </div>
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">Gender</p>
-                <p className="font-medium">{patientInfo?.gender || "-"}</p>
+                <p className="font-medium">{patientInfo?.gender
+                    ? patientInfo.gender.charAt(0).toUpperCase() + patientInfo.gender.slice(1): "-"}
+                </p>
               </div>
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">Age</p>
-                <p className="font-medium">{calculateAge(patientInfo?.dob)} years</p>
+                <p className="font-medium">{calculateAge(patientInfo?.dob)} </p>
               </div>
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">Visit Date</p>

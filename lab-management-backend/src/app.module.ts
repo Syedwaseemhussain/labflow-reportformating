@@ -31,7 +31,9 @@ import { ConfigModule } from '@nestjs/config'; // ✅ Add this
       isGlobal: true,
       envFilePath: '.env.production', // or just `.env` if you're running locally
     }),
-    MongooseModule.forRoot('mongodb://localhost:27017/labflow'),
+    MongooseModule.forRoot(process.env.MONGODB_URI || "mongodb://localhost:27017/labflow"),
+
+
 
     UsersModule,
     AuthModule,

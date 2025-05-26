@@ -6,7 +6,7 @@ import { DoctorReferralTable } from "@/components/doctors/DoctorReferralTable";
 import { AddDoctorReferralDialog } from "@/components/doctors/AddDoctorReferralDialog";
 import { UserPlus } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { useDoctorReferrals } from "@/hooks/doctors/useDoctorReferrals";
+import { useDoctorReferrals } from "@/hooks/Doctors/useDoctorReferrals";
 import { DoctorReferral } from "@/types/doctor"; // ✅ make sure this type is imported
 import LoadingScreen from "@/components/LoadingScreen";
 

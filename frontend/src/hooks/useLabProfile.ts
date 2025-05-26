@@ -27,6 +27,7 @@ export function useLabProfile() {
 
   const fetchLab = useCallback(async () => {
     if (!user?.labId || !token) {
+        setLoading(false);
     return;
     }
     setLoading(true);

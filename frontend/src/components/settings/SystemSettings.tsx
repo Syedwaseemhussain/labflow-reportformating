@@ -79,8 +79,17 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       };
       form.reset(safeDefaults);
      // setTheme(safeDefaults.themePreference);
-    });
+    })
+        .catch((err) => {
+             console.error("❌ Failed to fetch settings:", err);
+             toast({
+               title: "Error",
+               description: "Failed to load system settings. Please re-login or try again.",
+               variant: "destructive",
+             });
+        });
   }, [form]);
+
 
 
 

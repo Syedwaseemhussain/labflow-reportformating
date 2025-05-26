@@ -26,12 +26,12 @@ export class TestResultsService {
   }
 
  async getByPatientTest(patientTestId: string, labId: string) {
-   return this.resultModel
+   const result= await this.resultModel
      .findOne({ patientTest: patientTestId, lab: labId })
      .populate({
        path: 'patientTest',
        populate: [
-         { path: 'patient', select: 'fullName gender dob patientId' },
+         { path: 'patient', select: 'fullName gender dateOfBirth  patientId' },
          { path: 'test', select: 'testName testType domain testCategory' },
        ],
      })
@@ -46,6 +46,17 @@ export class TestResultsService {
        },
      })
      .lean();
+     const populatedResult = result as any;
+
+       if (
+         populatedResult?.patientTest?.patient?.dateOfBirth &&
+         !populatedResult.patientTest.patient.dob
+       ) {
+         populatedResult.patientTest.patient.dob = populatedResult.patientTest.patient.dateOfBirth;
+       }
+
+       return populatedResult;
+
  }
 
 

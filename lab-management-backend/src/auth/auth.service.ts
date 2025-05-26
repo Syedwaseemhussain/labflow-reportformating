@@ -2,12 +2,13 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { UserDocument } from '../users/schemas/user.schema';
 import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { InjectModel } from '@nestjs/mongoose'; // Add this import
 import { Lab, LabDocument } from '../lab/schemas/labs.schema'; // Add this import
 import { Model, Types } from 'mongoose'; // ✅ For ObjectId typing
 import { LabsModule } from '../lab/labs.module';
+import { User, UserDocument } from "../users/schemas/user.schema"; // Adjust path if needed
+
 
 @Injectable()
 export class AuthService {
@@ -15,6 +16,8 @@ export class AuthService {
     private usersService: UsersService,  // 🔁 Service to access user DB
     private jwtService: JwtService,       // 🔐 Used to sign JWT tokens
     @InjectModel(Lab.name) private labModel: Model<LabDocument>, // ✅ Inject Lab model
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
+
   ) {}
 
   // 🔐 Validate user credentials
@@ -61,15 +64,7 @@ export class AuthService {
 
     let shortCode = lab.shortCode;
 
-    // 🧪 Debug — verify shortCode is present
-    console.log('🔎 lab.shortCode:', lab.shortCode);
-
-    if (!shortCode) {
-      console.warn(`⚠️ Lab "${lab.name}" is missing shortCode. Generating now...`);
-      console.log('🏥  lab Shortcode info:', shortCode);
-    }
-
-    // ✅ Create token payload with embedded lab info
+    /// ✅ Create token payload with embedded lab info
     const role = user.role as any;
     const payload = {
       _id: String(user._id),              // ✅ FIXED
@@ -81,12 +76,23 @@ export class AuthService {
       labShortCode: lab.shortCode,
     };
 
-    // 🔐 Debug: final payload before signing
-    console.log('✅ Final JWT Payload:', payload);
+    // Short-lived access token
+    const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+    // Long-lived refresh token
+    const refreshToken = this.jwtService.sign(payload, {
+      secret: process.env.JWT_REFRESH_SECRET,
+      expiresIn: '7d',
+    });
+
+    // Store hashed refresh token
+    user.refreshToken = await bcrypt.hash(refreshToken, 10);
+    await user.save();
 
     // ✅ Return signed token + public profile
     return {
-      access_token: this.jwtService.sign(payload),  // 🔐 JWT with embedded info
+      access_token: accessToken,
+      refresh_token: refreshToken,
+
       user: {
         _id: String(user._id),          // ✅ FIXED
         name: user.name,
@@ -98,4 +104,38 @@ export class AuthService {
       },
     };
   }
+
+    //Refresh Token
+
+   async refreshToken(refreshToken: string) {
+     try {
+       const payload = this.jwtService.verify(refreshToken, {
+         secret: process.env.JWT_REFRESH_SECRET,
+       });
+
+       const user = await this.userModel.findById(payload._id || payload.sub);
+       if (!user?.refreshToken) throw new UnauthorizedException("No refresh token");
+
+       // Validate existing refreshToken (hashed compare)
+       const isValid = await bcrypt.compare(refreshToken, user.refreshToken);
+       if (!isValid) throw new UnauthorizedException("Refresh token mismatch");
+
+       // **Rotate**: create new refresh token & hash it
+       const newRefreshToken = this.jwtService.sign(
+         { _id: user._id, labId: user.lab, role: user.role, email: user.email },
+         { secret: process.env.JWT_REFRESH_SECRET, expiresIn: '7d' }
+       );
+       user.refreshToken = await bcrypt.hash(newRefreshToken, 10);
+       await user.save();
+
+       // Always also create new access token
+       const newAccessToken = this.jwtService.sign(
+         { _id: String(user._id), labId: String(user.lab), role: user.role, email: user.email },
+         { expiresIn: '15m' }
+       );
+       return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+     } catch (e) {
+       throw new UnauthorizedException("Invalid or expired refresh token");
+     }
+   }
 }

@@ -35,7 +35,15 @@ export default function Profile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await apiClient.get("/users/me");
+        const token = localStorage.getItem("labflow_token"); // or use from useAuth()
+
+        const res = await apiClient.get("/users/me", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+
         const data = res.data;
         setFormData({
           name: data.name || "",
@@ -49,6 +57,8 @@ export default function Profile() {
         toast({ title: "Error", description: "Failed to load profile" });
       }
     };
+
+
     fetchProfile();
   }, []);
 

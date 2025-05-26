@@ -257,14 +257,14 @@ export class UsersService {
     return { message: 'User deleted successfully' };
   }
 
-  async findById(id: string): Promise<User> {
-    const user = await this.userModel
+  async findById(id: string) {
+    return this.userModel
       .findById(id)
-      .select('password')
-      .populate('role'); // ✅ THIS
-    if (!user) throw new NotFoundException('User not found');
-    return user;
+      .select('name email mobile jobTitle department themePreference role lab') // ✅ clean field selection
+      .populate('role', 'name permissions') // ✅ includes role name and permissions
+      .lean(); // ✅ returns plain JS object
   }
+
   // 📩 Step 1: Send OTP
   async sendPasswordResetOtp(email: string) {
 

@@ -36,28 +36,26 @@ export default function Login() {
         password,
       });
 
-      const { access_token, user: rawUser } = response.data || {};
+      const { access_token, refresh_token, user: rawUser } = response.data || {};
 
-      if (access_token && rawUser) {
-        // normalize role → ensure it's a string
-              const normalizedUser = {
-                ...rawUser,
-                role: typeof rawUser.role === "object"
-                  ? rawUser.role
-                  : { name: rawUser.role, permissions: [] }, // fallback
-              };
-             localStorage.setItem("labflow_token", access_token);
-            // localStorage.setItem("labflow_user", JSON.stringify(normalizedUser));
-             setUser(normalizedUser); // now role is always a string
+      if (access_token && refresh_token && rawUser) {
+        const normalizedUser = {
+          ...rawUser,
+          role: typeof rawUser.role === "object"
+            ? rawUser.role
+            : { name: rawUser.role, permissions: [] }, // fallback
+        };
+        localStorage.setItem("labflow_token", access_token);
+        localStorage.setItem("refresh_token", refresh_token);
+        setUser(normalizedUser);
         setToken(access_token);
-
 
         toast({
           title: "Login successful",
           description: `Welcome ${rawUser.name}!`,
         });
 
-        navigate("/dashboard"); // ✅ only runs if both token & user exist
+        navigate("/dashboard");
       } else {
         toast({
           variant: "destructive",

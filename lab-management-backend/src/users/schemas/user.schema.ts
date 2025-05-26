@@ -48,6 +48,9 @@ export class User {
     @Prop()
     resetPasswordOtpExpiry?: Date;
 
+    @Prop()
+    refreshToken?: string;
+
 
 }
 
