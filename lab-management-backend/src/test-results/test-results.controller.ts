@@ -2,7 +2,7 @@ import { Controller, Post, Body, UseGuards, Req, Get, Param, Patch } from '@nest
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TestResultsService } from './test-results.service';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
-import { UpdateDoctorRemarksDto } from './dto/update-doctor-remarks.dto';
+import { UpdateTestResultDto } from './dto/update-test-result.dto';
 
 @Controller('test-results')
 @UseGuards(JwtAuthGuard)
@@ -14,7 +14,7 @@ export class TestResultsController {
     @Body() dto: CreateTestResultDto,
     @Req() req: any
   ) {
-        console.log("🚀 Incoming TestResult Payload:", dto);
+        //console.log("🚀 Incoming TestResult Payload:", dto);
 
     const user = req.user;
     return this.testResultsService.create(dto, user);
@@ -27,18 +27,15 @@ export class TestResultsController {
   }
 
 
-
-
-
-  @Patch(':patientTestId')
+     @Patch(':id')
     @UseGuards(JwtAuthGuard)
-    async updateDoctorRemarks(
-      @Param('patientTestId') patientTestId: string,
-      @Body() remarksDto: UpdateDoctorRemarksDto,
-      @Req() req: any
+    async updateTestResult(
+      @Param('id') id: string,
+      @Body() dto: UpdateTestResultDto,
+      @Req() req: any  // ya apka @CurrentUser() custom decorator, dono chalega
     ) {
-
-      return this.testResultsService.updateDoctorRemarks(patientTestId, remarksDto, req.user);
+         console.log("HIT PATCH /test-results/", id);
+      return this.testResultsService.updateTestResult(id, dto, req.user);
     }
 
 
@@ -47,6 +44,7 @@ export class TestResultsController {
     @UseGuards(JwtAuthGuard)
     async getSingleReport(@Param('id') id: string, @Req() req) {
       const labId = req.user.labId;
+
       return this.testResultsService.getReportById(id, labId);
     }
 
@@ -55,6 +53,15 @@ export class TestResultsController {
     async getAllReports(@Req() req) {
       return this.testResultsService.getReportablePatientTests(req.user.labId);
     }
+
+    // Get all reports for a single patient
+    @Get('by-patient/:patientId')
+    @UseGuards(JwtAuthGuard)
+    async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
+      const labId = req.user.labId;
+      return this.testResultsService.getReportsByPatient(patientId, labId);
+    }
+
 
 
 

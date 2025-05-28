@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -19,23 +19,29 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  // Get email from state or localStorage (persist across reloads)
+  const [email, setEmail] = useState(() => state?.email || localStorage.getItem("pendingVerifyEmail") || "");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const email = state?.email;
+  // (Optional: If state?.email arrives after mount, sync it)
+  useEffect(() => {
+    if (state?.email && email !== state.email) {
+      setEmail(state.email);
+      localStorage.setItem("pendingVerifyEmail", state.email);
+    }
+  }, [state, email]);
 
   const handleVerify = async () => {
+    setLoading(true);
     try {
-
-      const res = await apiClient.post("/users/verify-otp", {
-        email,
-        otp,
-      });
-
+      await apiClient.post("/users/verify-otp", { email, otp });
       toast({ title: "✅ Email verified. You may now login." });
 
-      // Redirect to login after delay
+      // Remove pending email after success
+      localStorage.removeItem("pendingVerifyEmail");
+
       setTimeout(() => {
         navigate("/login");
       }, 2000);
@@ -44,16 +50,18 @@ export default function VerifyEmail() {
         title: "Invalid or expired OTP",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
-
   const handleResend = async () => {
-    if (!email) return;
-
+    if (!email) {
+      toast({ title: "Missing email!", variant: "destructive" });
+      return;
+    }
+    setResending(true);
     try {
-      setResending(true);
-
       await apiClient.post("/users/send-otp", { email });
       toast({ title: "📩 OTP resent to your email" });
     } catch (err: any) {
@@ -73,7 +81,7 @@ export default function VerifyEmail() {
         <CardHeader className="text-center">
           <CardTitle>Email Verification</CardTitle>
           <CardDescription>
-            Please enter the 6-digit OTP sent to <strong>{email}</strong>
+            Please enter the 6-digit OTP sent to <strong>{email || "your email"}</strong>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -106,3 +114,4 @@ export default function VerifyEmail() {
     </div>
   );
 }
+

@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
 import { PatientTest, PatientTestDocument } from '../patient-test/schemas/patient-test.schema';
-import { UpdateDoctorRemarksDto } from './dto/update-doctor-remarks.dto';
+import { UpdateTestResultDto } from './dto/update-test-result.dto';
 
 @Injectable()
 export class TestResultsService {
@@ -59,77 +59,81 @@ export class TestResultsService {
 
  }
 
+    async updateTestResult(testResultId: string, dto: UpdateTestResultDto, user: any) {
+      // Build update object from allowed fields
+      const update: any = {};
+      if (dto.parameters !== undefined) update.parameters = dto.parameters;
+      if (dto.attachments !== undefined) update.attachments = dto.attachments;
+      if (dto.doctorRemarks !== undefined) update.doctorRemarks = dto.doctorRemarks;
+      if (dto.findings !== undefined) update.findings = dto.findings;
+      // Always set reportedBy as current user (for audit trail)
+      update.reportedBy = user._id;
 
-  async updateDoctorRemarks(patientTestId: string, dto: UpdateDoctorRemarksDto, user: any) {
-    const result = await this.resultModel.findOneAndUpdate(
-      { patientTest: patientTestId, lab: user.labId },
-      {
-        doctorRemarks: dto.doctorRemarks,
-        reportedBy: user._id,
-      },
-      { new: true }
-    )
-    .populate({
-      path: 'reportedBy',
-      select: 'name email role',
-      populate: {
-        path: 'role',
-        select: 'name',
-      },
-    });
-
-    if (!result) {
-      throw new NotFoundException('Test result not found.');
+      const result = await this.resultModel.findOneAndUpdate(
+        { _id: testResultId, lab: user.labId },
+        update,
+        { new: true }
+      );
+      if (!result) throw new NotFoundException("Test result not found.");
+      return result;
     }
 
-    return result;
-  }
 
 
-  async getReportablePatientTests(labId: string) {
-    const patientTests = await this.patientTestModel
-      .find({ lab: labId })
-      .populate('patient')
-      .populate('test')
-      .lean();
 
-    const results = await this.resultModel
-      .find({ lab: labId })
-      .populate({
-        path: 'reportedBy',
-        select: 'name email role',
-        populate: {
-          path: 'role',
-          select: 'name', // This will give you: result.reportedBy.role.name === 'doctor'
-        },
-      })
+  // reportable-patient-tests logic to include radiology
+    async getReportablePatientTests(labId: string) {
+      const patientTests = await this.patientTestModel
+        .find({ lab: labId })
+        .populate('patient')
+        .populate('test')
+        .lean();
 
-      //.lean();
-      .exec();
+      const results = await this.resultModel
+        .find({ lab: labId })
+        .populate({
+          path: 'reportedBy',
+          select: 'name email role',
+          populate: {
+            path: 'role',
+            select: 'name',
+          },
+        })
+        .exec();
 
-     const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
+      const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
 
+      return patientTests.map(pt => {
+        const result = resultMap.get(pt._id.toString());
+       const test = pt && (pt as any).test;
+       const testType = typeof test === "object" && test !== null && "testType" in test
+           ? (test as any).testType
+           : "Pathology";
 
-    return patientTests.map(pt => {
-      const result = resultMap.get(pt._id.toString());
+        let status = "pending";
 
-      const hasParams = (result?.parameters || []).length > 0;
-      const hasRemarks = !!result?.doctorRemarks;
+        if (testType === "Radiology") {
+          if (result?.findings) status = "completed";
+          else if (result) status = "in-progress";
+          else status = "pending";
+        } else {
+          const hasParams = (result?.parameters || []).length > 0;
+          const hasRemarks = !!result?.doctorRemarks;
+          if (hasParams && hasRemarks) status = "approved";
+          else if (hasParams) status = "completed";
+          else if (result) status = "in-progress";
+          else status = "pending";
+        }
 
-      let status = "pending";
-      if (hasParams && hasRemarks) status = "approved";
-      else if (hasParams) status = "completed";
-      else if (result) status = "in-progress";
-
-      return {
-        _id: result?._id || pt._id,
-        patientTest: pt,
-        createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
-        reportedBy: result?.reportedBy || null, // ✅ consistent key
-        status,
-      };
-    });
-  }
+        return {
+          _id: result?._id || pt._id,
+          patientTest: pt,
+          createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
+          reportedBy: result?.reportedBy || null,
+          status,
+        };
+      });
+    }
 
   async getReportById(id: string, labId: string) {
     return this.resultModel
@@ -149,36 +153,98 @@ export class TestResultsService {
           select: 'name', // This will give you: result.reportedBy.role.name === 'doctor'
         },
       })
- // ✅ updated
+        // ✅ updated
       .exec();
   }
 
   async getAllReportsLegacy(labId: string) {
-    const results = await this.resultModel
-      .find({ lab: labId })
-      .populate({
-        path: 'patientTest',
-        populate: [
-          { path: 'patient', select: 'fullName patientId' },
-          { path: 'test', select: 'testName testType testCategory' },
-        ],
+      const results = await this.resultModel
+        .find({ lab: labId })
+        .populate({
+          path: 'patientTest',
+          populate: [
+            { path: 'patient', select: 'fullName patientId' },
+            { path: 'test', select: 'testName testType testCategory' },
+          ],
+        })
+        .populate('reportedBy', 'name role email')
+        .lean();
+
+      return results.map((report) => {
+        const test = report.patientTest && (report.patientTest as any).test;
+        const testType =typeof test === "object" && test !== null && "testType" in test
+            ? (test as any).testType
+            : "Pathology";
+
+        let computedStatus = "pending";
+
+        // Radiology: status by findings, not parameters
+        if (testType === "Radiology") {
+          if (report.findings) computedStatus = "completed";
+          else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+          else computedStatus = "in-progress"; // Allow start even with no params
+        } else {
+          // Pathology (old logic)
+          const hasTestResult = (report.parameters || []).length > 0;
+          const hasRemarks = !!report.doctorRemarks;
+          if (hasTestResult && hasRemarks) computedStatus = "approved";
+          else if (hasTestResult) computedStatus = "completed";
+          else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+          else computedStatus = "pending";
+        }
+
+        return {
+          ...report,
+          status: computedStatus,
+        };
+      });
+    }
+
+  // Get all reports for a single patient
+  async getReportsByPatient(patientId: string, labId: string) {
+      const results = await this.resultModel.find({
+        patient: patientId,
+        lab: labId,
       })
-      .populate('reportedBy', 'name role email') // ✅ updated
-      .lean();
+        .populate({
+          path: 'patientTest',
+          populate: [
+            { path: 'patient' },
+            { path: 'test' }
+          ]
+        })
+        .populate('reportedBy')
+        .populate('createdBy')
+        .sort({ createdAt: -1 })
+        .lean();
 
-    return results.map((report) => {
-      const hasTestResult = (report.parameters || []).length > 0;
-      const hasRemarks = !!report.doctorRemarks;
+      return results.map((report) => {
+       const test = report.patientTest && (report.patientTest as any).test;
+       const testType =typeof test === "object" && test !== null && "testType" in test
+           ? (test as any).testType
+           : "Pathology";
 
-      let computedStatus = "pending";
-      if (hasTestResult && hasRemarks) computedStatus = "approved";
-      else if (hasTestResult) computedStatus = "completed";
-      else computedStatus = "in-progress";
+        let computedStatus = "pending";
 
-      return {
-        ...report,
-        status: computedStatus,
-      };
-    });
-  }
+        if (testType === "Radiology") {
+          if (report.findings) computedStatus = "completed";
+          else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+          else computedStatus = "in-progress";
+        } else {
+          const hasTestResult = (report.parameters || []).length > 0;
+          const hasRemarks = !!report.doctorRemarks;
+          if (hasTestResult && hasRemarks) computedStatus = "approved";
+          else if (hasTestResult) computedStatus = "completed";
+          else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+          else computedStatus = "pending";
+        }
+
+        return {
+          ...report,
+          status: computedStatus,
+        };
+      });
+    }
+
+
 }

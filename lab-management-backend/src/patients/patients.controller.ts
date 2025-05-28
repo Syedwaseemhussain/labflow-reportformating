@@ -14,8 +14,6 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
 {
   const { labId, labShortCode } = user;
 
-
-
     if (!labId) {
       throw new Error('Missing labId from JWT!');
     }
@@ -28,8 +26,6 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
       }
     }
 
-
-
     const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
 
     const finalPayload = {
@@ -40,7 +36,7 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
 
     console.log('✅ Final Payload Sent to DB:', finalPayload);
 
-    return this.patientService.create(finalPayload);
+    return this.patientService.create(finalPayload, labId);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -58,10 +54,10 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
   suggestPatients(@Query('q') query: string, @Req() req) {
     return this.patientService.suggestPatients(query, req.user.labId);
   }
-
+    @UseGuards(JwtAuthGuard)
    @Get('by-patient-id/:id')
-     async findByPatientId(@Param('id') id: string) {
-       const patient = await this.patientService.findByPatientId(id);
+     async findByPatientId(@Param('id') id: string, @Req() req) {
+       const patient = await this.patientService.findByPatientId(id, req.user.labId);
 
        if (!patient) {
          throw new NotFoundException("Patient not found");

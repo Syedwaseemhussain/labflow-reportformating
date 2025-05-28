@@ -1,6 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 
+@Schema({ _id: false }) // <-- prevent _id on each attachment
+class Attachment {
+  @Prop({ required: true })
+  url: string;
+
+  @Prop({ required: true, enum: ['image', 'pdf'] })
+  type: 'image' | 'pdf';
+}
+
 @Schema({ timestamps: true })
 export class TestResult {
   @Prop({ type: Types.ObjectId, ref: 'LabTest', required: true })
@@ -16,20 +25,21 @@ export class TestResult {
   lab: Types.ObjectId;
 
   @Prop()
-  doctorRemarks?: string
+  doctorRemarks?: string;
 
   @Prop({ type: Types.ObjectId, ref: 'User' })
   reportedBy: Types.ObjectId;
 
-
   @Prop({ type: String, enum: ["pending", "in-process", "completed", "approved"], default: "pending" })
   status: string;
 
+  /** For radiology: plain text findings/report */
+  @Prop()
+  findings?: string;
 
-
-
-
-
+  /** For radiology: attached files (images, PDFs, etc) */
+  @Prop({ type: [Attachment], default: [] }) // <-- THIS LINE IS THE FIX!
+  attachments?: { url: string; type: 'image' | 'pdf' }[];
 
   @Prop([
     {

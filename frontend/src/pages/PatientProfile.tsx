@@ -31,6 +31,8 @@ import PatientTestSummary from "./PatientTestSummary";
 import { apiClient } from "@/lib/api";
 import { useErrorToast } from "@/components/ui/use-toast";
 import { calculateAge } from "@/lib/utils";
+import { ReportItem } from "@/components/reports/ReportItem";
+import { useReportActions } from "@/hooks/useReportActions";
 
 interface Patient {
   _id: string;
@@ -50,12 +52,15 @@ interface Patient {
 }
 
 export default function PatientProfile() {
+
   const { patientId } = useParams<{ patientId: string }>();
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [testReports, setTestReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isTestDialogOpen, setIsTestDialogOpen] = useState(false);
   const navigate = useNavigate();
   const { showError } = useErrorToast();
+  const { handleReportAction } = useReportActions();
 
   const fetchPatient = async () => {
     try {
@@ -78,11 +83,34 @@ export default function PatientProfile() {
     }
   };
 
+  const fetchPatientReports = async () => {
+    try {
+      const res = await apiClient.get(`/test-results/by-patient/${patient._id}`);
+      const patientReports = res.data;
+      setTestReports(patientReports);
+          } catch (err) {
+      showError("Error loading reports", err);
+    }
+  };
+
+
+
   useEffect(() => {
     if (patientId) {
       fetchPatient();
-    }
+      }
   }, [patientId]);
+
+
+  useEffect(() => {
+    if (patient && patient._id) {
+      fetchPatientReports(patient._id); // always use _id
+    }
+  }, [patient]);
+
+
+
+
 
   const getInitials = (name: string) =>
     name
@@ -153,9 +181,14 @@ export default function PatientProfile() {
               <h2 className="text-xl font-bold">{patient.fullName}</h2>
               <p className="text-sm text-muted-foreground">Patient ID: {patient.patientId}</p>
               <div className="flex items-center mt-2">
-                <Badge variant="outline">{patient.gender}</Badge>
+                <Badge variant="outline">
+                {patient?.gender
+                                  ? patient.gender.charAt(0).toUpperCase() +
+                                    patient.gender.slice(1)
+                                  : "-"}
+                </Badge>
                 <Separator orientation="vertical" className="mx-2 h-4" />
-                <Badge variant="outline">{calculateAge(patient.dateOfBirth)} years</Badge>
+                <Badge variant="outline">{calculateAge(patient.dateOfBirth)} </Badge>
                 <Separator orientation="vertical" className="mx-2 h-4" />
                 <Badge variant="secondary">{patient.bloodGroup || "N/A"}</Badge>
               </div>
@@ -236,22 +269,18 @@ export default function PatientProfile() {
                   <CardDescription>View test reports and status.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {patient.allTests?.length > 0 ? (
+                  {testReports.length > 0 ? (
                     <div className="space-y-4">
-                      {patient.allTests.map((test, index) => (
-                        <div key={index} className="border rounded-md p-3 flex justify-between">
-                          <div>
-                            <p className="font-medium">{test.name}</p>
-                            <p className="text-sm text-muted-foreground">{test.date}</p>
-                          </div>
-                          <div className="flex gap-2 items-center">
-                            <Badge className={getStatusColor(test.status)}>{test.status}</Badge>
-                            <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient._id}`)}>
-                              <FileText className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
-                          </div>
-                        </div>
+                      {testReports.map((report, idx) => (
+                        <ReportItem
+                          key={report._id}
+                          report={report}
+                          isSelected={false} // or use selection if you add that later
+                          onToggleSelection={() => {}} // no-op or implement selection logic if you need
+                          onAction={handleReportAction}
+                          index={idx}
+                          getStatusColor={getStatusColor}
+                        />
                       ))}
                     </div>
                   ) : (
@@ -260,23 +289,27 @@ export default function PatientProfile() {
                       <p className="mt-2 text-muted-foreground">No test reports yet.</p>
                     </div>
                   )}
+
+
                 </CardContent>
               </Card>
 
-              {/* Test Dialog */}
+              {/* Test Dialog as before */}
               <Dialog open={isTestDialogOpen} onOpenChange={setIsTestDialogOpen}>
                 <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                   <PatientTestSummary
                     patient={patient}
                     onBack={() => setIsTestDialogOpen(false)}
                     onSuccess={() => {
-                      fetchPatient(); // refresh data
+                      fetchPatient();      // refresh profile data
+                      fetchPatientReports(); // refresh reports!
                       setIsTestDialogOpen(false);
                     }}
                   />
                 </DialogContent>
               </Dialog>
             </TabsContent>
+
 
             {/* More Tabs ... history & referrals remain the same */}
           </Tabs>

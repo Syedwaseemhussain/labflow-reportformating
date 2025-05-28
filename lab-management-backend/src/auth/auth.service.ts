@@ -38,8 +38,13 @@ export class AuthService {
 
     // ✅ Email verification check
       if (!user.emailVerified) {
-        throw new UnauthorizedException("Please verify your email to login.");
+        throw new UnauthorizedException({
+          message: "Email not verified, Please verify it First.",
+          isEmailVerified: false,
+          email: user.email,
+        });
       }
+
 
     // ✅ Return user if valid
     return user;

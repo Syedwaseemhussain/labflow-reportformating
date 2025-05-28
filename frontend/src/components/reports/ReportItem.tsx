@@ -200,7 +200,7 @@ export const ReportItem: React.FC<ReportItemProps> = ({
       </div>
 
       {/* Date, Status, Actions */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3 mt-3 md:mt-0 min-w-[min-content]">
+      <div className="flex flex-col sm:flex-row flex-wrap items-center gap-2 mt-3 sm:mt-0 w-full sm:w-auto">
         <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
           <CalendarRange className="mr-1.5 h-4 w-4" />
           {formatDate(report.createdAt)}
@@ -215,8 +215,8 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           {report.status}
         </Badge>
 
-        <div className="flex items-center">
-          {isMobile ? actionDropdown : actionButtons}
+        <div className="flex flex-wrap items-center gap-1">
+            {actionButtons}
         </div>
       </div>
     </div>

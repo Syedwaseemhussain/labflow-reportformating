@@ -15,11 +15,12 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import { useFilteredData } from "@/hooks/useFilteredData";
+import { useAuth } from "@/contexts/AuthContext";
 
 
 export function OwnerDashboard() {
   const { formatCurrency } = useLabFormat();
-
+   const {user} = useAuth();
     // 🔁 Centralized Date Filter State
     const [rangeOption, setRangeOption] = useState("7days");
     const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
@@ -47,7 +48,7 @@ export function OwnerDashboard() {
   return (
     <div className="animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
-        <h1 className="font-bold text-3xl">Owner Dashboard</h1>
+        <h1 className="font-bold text-3xl"> Welcome{user?.name ? `, ${user.name}` : ""}!</h1>
         <div className="flex gap-2 mt-2 sm:mt-0">
           <div className="mt-3"> {/* ✅ Nudges the filter downward slightly */}
                         <DateRangeFilterBar

@@ -1,17 +1,22 @@
-import { Injectable, BadRequestException, Query } from '@nestjs/common';
+import { Injectable, BadRequestException, Query, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
 import { Doctor, DoctorDocument } from '@/doctors/schemas/doctor.schema';
+import { TestResult, TestResultDocument } from '@/test-results/schemas/test-result.schema';
 
 @Injectable()
 export class PatientTestService {
   constructor(
     @InjectModel(PatientTest.name)
-    private readonly testModel: Model<PatientTestDocument>,
+     private readonly testModel: Model<PatientTestDocument>,
 
-    @InjectModel(Doctor.name) private readonly doctorModel: Model<DoctorDocument>,
+    @InjectModel(TestResult.name)
+        private readonly resultModel: Model<TestResultDocument>,
+
+    @InjectModel(Doctor.name)
+        private readonly doctorModel: Model<DoctorDocument>,
   ) {}
 
   private calculateCommission(price: number, commissionRate: number = 15): number {
@@ -102,12 +107,45 @@ export class PatientTestService {
 
 
   async updateStatus(id: string, status: string, labId: string) {
+    // Get patient test + test type
+    const pt = await this.testModel.findOne({ _id: id, lab: labId }).populate('test');
+    if (!pt) throw new NotFoundException('Patient test not found');
+
+    const testType = (pt.test as any)?.testType?.toLowerCase() || "pathology";
+
+    // Pathology: check parameters
+    if (
+      testType === "pathology" &&
+      (status === "completed" || status === "approved")
+    ) {
+      const testResult = await this.resultModel.findOne({ patientTest: id, lab: labId });
+      const hasFilledParams = (testResult?.parameters || []).some(
+        (p: any) => p.value !== undefined && String(p.value).trim() !== ""
+      );
+      if (!hasFilledParams) {
+        throw new BadRequestException("At least one parameter value required before completing the test.");
+      }
+    }
+
+    // Radiology: check attachments
+    if (
+      testType === "radiology" &&
+      (status === "completed" || status === "approved")
+    ) {
+      const testResult = await this.resultModel.findOne({ patientTest: id, lab: labId });
+      if (!testResult?.attachments?.length) {
+        throw new BadRequestException("At least one scan/image required before completing the radiology test.");
+      }
+    }
+
+    // Status update
     return this.testModel.findOneAndUpdate(
       { _id: id, lab: labId },
       { $set: { status } },
       { new: true }
     );
   }
+
 
 
 

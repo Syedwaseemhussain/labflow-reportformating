@@ -24,8 +24,9 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+       // Only fetch if token and labId are available and non-empty
+            if (!user?.labId || !token) return;
     const fetchBranding = async () => {
-      if (!user?.labId || !token) return;
       setLoading(true);
       try {
         const res = await apiClient.get("/lab/profile", {

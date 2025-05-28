@@ -64,6 +64,19 @@ export default function Login() {
         });
       }
     } catch (err: any) {
+        // Check for email not verified error from backend
+         const isUnverified = err?.response?.data?.isEmailVerified === false
+            || err?.response?.data?.message?.toLowerCase()?.includes('not verified');
+          if (isUnverified) {
+            localStorage.setItem("pendingVerifyEmail", email);
+            toast({
+              title: "Verify your email",
+              description: "Please check your email and enter the OTP to verify your account.",
+              variant: "default",
+            });
+            navigate("/verify-email");
+            return;
+          }
          toast({
              variant: "destructive",
              title: "Login failed",

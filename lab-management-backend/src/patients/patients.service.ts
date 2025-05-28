@@ -17,7 +17,7 @@ export class PatientService {
     return name.trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
-  async create(data: CreatePatientDto) {
+  async create(data: CreatePatientDto, labId: string) {
     // ✅ Apply normalized name before any check
     data.normalizedFullName = this.normalizeName(data.fullName);
 
@@ -27,7 +27,7 @@ export class PatientService {
 
       // 🔍 Check for duplicate child
       const childExists = await this.patientModel.findOne({
-        labId: data.labId,
+        labId: labId,
         parentCnic: data.parentCnic,
         normalizedFullName: data.normalizedFullName,
       });
@@ -48,7 +48,7 @@ export class PatientService {
 
       if (queryConditions.length > 0) {
         const existing = await this.patientModel.findOne({
-          labId: data.labId,
+          labId: labId,
           $or: queryConditions,
         });
 
@@ -60,7 +60,7 @@ export class PatientService {
       }
     }
 
-    return this.patientModel.create(data);
+    return this.patientModel.create({ ...data, labId });
   }
 
   async getByLabId(labId: string) {
@@ -103,8 +103,8 @@ export class PatientService {
       .exec();
   }
 
-async findByPatientId(patientId: string) {
-  return this.patientModel.findOne({ patientId }); // make sure field is patientId in DB
+async findByPatientId(patientId: string, labId: string) {
+  return this.patientModel.findOne({ patientId, labId }); // make sure field is patientId in DB
 }
 
 

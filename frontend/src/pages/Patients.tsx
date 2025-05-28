@@ -355,12 +355,12 @@ export default function Patients() {
                             <TableCell>{patient.patientId}</TableCell>
                             <TableCell>{patient.fullName}</TableCell>
                             <TableCell>{new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()}</TableCell>
-                            <TableCell>{patient.gender}</TableCell>
+                            <TableCell>{patient?.gender? patient.gender.charAt(0).toUpperCase()+patient.gender.slice(1): "-"}</TableCell>
                             <TableCell>{patient.contactNumber}</TableCell>
                             <TableCell>{formatDate(patient.createdAt)}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
+                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient._id}`)}>View</Button>
                                 <Button
                                   size="sm"
                                   variant="outline"

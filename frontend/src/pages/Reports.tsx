@@ -31,6 +31,7 @@ import { TestResultPDF } from "@/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { ReportItem } from "@/components/reports/ReportItem";
+import { useReportActions } from "@/hooks/useReportActions";
 
 interface Report {
   _id: string;
@@ -68,6 +69,7 @@ export default function Reports() {
   const [isLoading, setIsLoading] = useState(true);
   const { branding } = useLabBranding();
   const { formatDate } = useLabFormat();
+  const { handleReportAction } = useReportActions();
 
   useEffect(() => {
     const fetchReports = async () => {
@@ -88,94 +90,7 @@ export default function Reports() {
     }
   }, [token, toast]);
 
-  const fetchFullReportById = async (patientTestId: string) => {
-    try {
-      const res = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      return res.data;
-    } catch (err) {
-      toast({ title: "Error fetching report", description: "Could not load full test result data.", variant: "destructive" });
-      return null;
-    }
-  };
-
-  const generateAndDownloadPDF = async (result: any, fileName: string) => {
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
-    saveAs(blob, fileName);
-  };
-
-  const generateAndOpenPDF = async (result: any) => {
-      if (typeof window === "undefined") return; // prevent SSR error
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank");
-  };
-
-  const generateAndSharePDF = async (result: any) => {
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
-    const file = new File([blob], "report.pdf", { type: "application/pdf" });
-    if (navigator.share && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ title: "Lab Report", files: [file] });
-      } catch (error) {
-        console.error("Share failed:", error);
-        toast({ title: "Sharing cancelled or failed", variant: "default" });
-      }
-    } else {
-      toast({ title: "Sharing not supported", description: "Your device or browser does not support PDF sharing.", variant: "destructive" });
-    }
-  };
-
-  const handleReportAction = async (action: string, report: Report) => {
-    const patientTestId = report?.patientTest?._id;
-    if (!patientTestId) {
-      toast({ title: "Invalid report", description: "Missing patient test info.", variant: "destructive" });
-      return;
-    }
-
-    if (report.status === "pending") {
-      toast({
-        title: "Report not ready",
-        description: "This report is still pending and not available for this action.",
-        variant: "default",
-      });
-      return;
-    }
-
-    const fullReportData = await fetchFullReportById(patientTestId);
-    if (!fullReportData) return;
-
-    let computedStatus: Report["status"] = fullReportData.status || "pending";
-    const hasTestResult = (fullReportData.parameters || []).length > 0;
-    const hasRemarks = !!fullReportData.doctorRemarks;
-
-    if (hasTestResult && hasRemarks) computedStatus = "approved";
-    else if (hasTestResult && !hasRemarks) computedStatus = "completed";
-    else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
-    else if (!hasTestResult && !hasRemarks && fullReportData.status !== 'pending') {
-      computedStatus = "in-progress";
-    } else {
-      computedStatus = fullReportData.status || "pending";
-    }
-
-    const finalReportPayload = { ...fullReportData, status: computedStatus };
-
-    switch (action) {
-      case "download":
-        await generateAndDownloadPDF(finalReportPayload, `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`);
-        break;
-      case "print":
-      case "view":
-        await generateAndOpenPDF(finalReportPayload);
-        break;
-      case "share":
-        await generateAndSharePDF(finalReportPayload);
-        break;
-    }
-  };
-
-  const filteredReports = reports.filter((report) => {
+    const filteredReports = reports.filter((report) => {
     const q = searchQuery.toLowerCase();
     const fullName = report.patientTest?.patient?.fullName?.toLowerCase() || "";
     const patientId = report.patientTest?.patient?.patientId?.toLowerCase() || "";
@@ -221,10 +136,14 @@ export default function Reports() {
     }
   };
 
-  const getBulkActionHandler = (action: string) => {
+  const getBulkActionHandler = (action: "print" | "download" | "share") => {
     return async () => {
       if (selectedReports.length === 0) {
-        toast({ title: "No reports selected", description: `Please select reports to ${action.toLowerCase()}.`, variant: "default"});
+        toast({
+          title: "No reports selected",
+          description: `Please select reports to ${action}.`,
+          variant: "default"
+        });
         return;
       }
 
@@ -233,22 +152,25 @@ export default function Reports() {
         description: "Please wait while we prepare your documents."
       });
 
-      for (const reportId of selectedReports) {
-        const report = reports.find(r => r._id === reportId);
-        if (report) {
-          // await handleReportAction(action.toLowerCase(), report);
-        }
-      }
+      // For best UX, use Promise.all with all selected reports
+      await Promise.all(
+        selectedReports.map(async (reportId) => {
+          const report = reports.find(r => r._id === reportId);
+          if (report) {
+            await handleReportAction(action, report);
+          }
+        })
+      );
 
-      setTimeout(() => {
-        toast({
-          title: `${action} request sent`,
-          description: `Successfully initiated ${action.toLowerCase()} for ${selectedReports.length} report(s).`
-        });
-        setSelectedReports([]); // Clear selection after action
-      }, 1500);
+      toast({
+        title: `Bulk ${action.charAt(0).toUpperCase() + action.slice(1)} Complete`,
+        description: `Successfully processed ${selectedReports.length} report(s).`
+      });
+
+      setSelectedReports([]); // Clear selection after action
     };
   };
+
 
   const TABS: Report["status"][] = ["pending", "in-progress", "completed", "approved"];
 
@@ -284,28 +206,29 @@ export default function Reports() {
           ))}
         </div>
 
+                {/*Bulk Report Button */}
 
+        <div className="flex flex-row flex-wrap gap-2 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
 
-        {/*}
-        <div className="flex flex-col xs:flex-row gap-2 sm:gap-3 mt-4 lg:mt-0 w-full lg:w-auto justify-start lg:justify-end">
           <Button
             variant="outline"
-            onClick={getBulkActionHandler("Print")}
+            onClick={getBulkActionHandler("print")}
             disabled={selectedReports.length === 0}
-            className="bg-white hover:bg-gray-50 border-gray-200 shadow-sm text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 w-full xs:w-auto"
+            className="bg-white hover:bg-gray-50 border-gray-200 shadow-sm text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2"
           >
             <Printer className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Print Selected
           </Button>
           <Button
-            onClick={getBulkActionHandler("Download")}
+            onClick={getBulkActionHandler("download")}
             disabled={selectedReports.length === 0}
-            className="bg-gradient-to-r from-lab-blue to-lab-teal hover:opacity-90 transition-opacity text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2 w-full xs:w-auto"
+            className="bg-gradient-to-r from-lab-blue to-lab-teal hover:opacity-90 transition-opacity text-xs sm:text-sm px-2 sm:px-3 py-1 sm:py-2"
           >
             <ArrowDownToLine className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Download Selected
           </Button>
-        </div>*/}
+
+        </div>
       </div>
 
      <Tabs

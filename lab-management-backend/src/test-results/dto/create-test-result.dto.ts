@@ -4,15 +4,25 @@ import {
   IsOptional,
   IsString,
   ValidateNested,
+  IsEnum,         // ← Make sure this is here!
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+export class AttachmentDto {
+  @IsString()
+  url: string;
+
+  @IsEnum(['image', 'pdf'])
+  type: 'image' | 'pdf';
+}
 
 class ParameterEntryDto {
   @IsString()
   name: string;
 
+   @IsOptional()
   @IsString()
-  value: string;
+  value?: string;
 
   @IsOptional()
   @IsString()
@@ -25,8 +35,6 @@ class ParameterEntryDto {
   @IsOptional()
   @IsString()
   remarks?: string;
-
-
 }
 
 export class CreateTestResultDto {
@@ -39,16 +47,23 @@ export class CreateTestResultDto {
   @IsMongoId()
   patient: string;
 
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ParameterEntryDto)
-  parameters: ParameterEntryDto[];
+  parameters?: ParameterEntryDto[];
 
   @IsOptional()
   @IsString()
   status?: string;
 
+  @IsOptional()
+  @IsString()
+  findings?: string;
 
-
-
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AttachmentDto)
+  attachments?: AttachmentDto[];
 }

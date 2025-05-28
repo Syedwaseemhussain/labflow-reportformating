@@ -45,7 +45,9 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
           <div>
             <h3 className="font-semibold text-lg">{patient.name}</h3>
             <p className="text-sm text-muted-foreground">
-              {patient.age} years • {patient.gender} • {patient.id}
+              {patient.age} years •
+              {patient?.gender? patient.gender.charAt(0).toUpperCase()+patient.gender.slice(1): "-"}
+              • {patient.id}
             </p>
             <p className="text-sm">{patient.contact}</p>
           </div>
