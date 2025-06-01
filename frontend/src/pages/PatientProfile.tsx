@@ -26,7 +26,6 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-
 import PatientTestSummary from "./PatientTestSummary";
 import { apiClient } from "@/lib/api";
 import { useErrorToast } from "@/components/ui/use-toast";
@@ -311,7 +310,6 @@ export default function PatientProfile() {
             </TabsContent>
 
 
-            {/* More Tabs ... history & referrals remain the same */}
           </Tabs>
         </div>
       </div>

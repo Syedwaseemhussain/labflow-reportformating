@@ -13,7 +13,7 @@ dist-ssr
 *.local
 
 # Ignore environment variables
-.env
+lab-management-backend/.env
 
 
 # Editor directories and files

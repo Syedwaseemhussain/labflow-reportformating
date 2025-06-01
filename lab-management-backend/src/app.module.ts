@@ -23,16 +23,22 @@ import { RolesService } from './roles/roles.service';
 import { RolesModule } from './roles/roles.module';
 import { MailerService } from './mailer/mailer.service';
 import { MailerModule } from './mailer/mailer.module';
-import { ConfigModule } from '@nestjs/config'; // ✅ Add this
+import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+
+
 
 @Module({
   imports: [
+
+    ThrottlerModule.forRoot(),
+
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env.production', // or just `.env` if you're running locally
     }),
     MongooseModule.forRoot(process.env.MONGODB_URI || "mongodb://localhost:27017/labflow"),
-
 
 
     UsersModule,
@@ -54,6 +60,13 @@ import { ConfigModule } from '@nestjs/config'; // ✅ Add this
     MailerModule,
   ],
   controllers: [UploadController, OwnerDashboardController],
-  providers: [OwnerDashboardService],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    OwnerDashboardService,
+  ],
+
 })
 export class AppModule {}

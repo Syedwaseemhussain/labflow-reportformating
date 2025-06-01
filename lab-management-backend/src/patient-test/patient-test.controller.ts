@@ -10,24 +10,29 @@ export class PatientTestController {
   constructor(private readonly testService: PatientTestService) {}
 
   @Post()
-  async create(@Body() test: CreatePatientTestDto): Promise<PatientTest> {
-    console.log('💡 Incoming PatientTest Payload:', test);
-    return this.testService.create(test);
+  @UseGuards(JwtAuthGuard)
+  async create(@Body() test: CreatePatientTestDto, @Req() req): Promise<PatientTest> {
+    return this.testService.create(test, req.user);
   }
+
 
   @Get('by-patient/:patientId')
-  async getByPatient(@Param('patientId') patientId: string) {
-    return this.testService.getTestsByPatient(patientId);
+  @UseGuards(JwtAuthGuard)
+  async getByPatient(@Param('patientId') patientId: string, @Req() req) {
+    return this.testService.getTestsByPatient(patientId, req.user.labId);
   }
 
+
   @Get("/by-lab")
+  @UseGuards(JwtAuthGuard)
   async getTestsByLab(
-    @Query('labId') labId: string,
+    @Req() req,
     @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Query('endDate') endDate?: string,
   ) {
-    return this.testService.getTestsByLab(labId, startDate, endDate);
+    return this.testService.getTestsByLab(req.user.labId, startDate, endDate);
   }
+
 
 
   @Patch(':id/status')

@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
 import { PatientTest, PatientTestDocument } from '../patient-test/schemas/patient-test.schema';
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
+import { CreateTestResultDto } from './dto/create-test-result.dto';
 
 @Injectable()
 export class TestResultsService {
@@ -15,73 +16,69 @@ export class TestResultsService {
     private readonly patientTestModel: Model<PatientTestDocument>,
   ) {}
 
-  async create(data: any, user: any): Promise<TestResult> {
+  async create(dto: CreateTestResultDto, user: any): Promise<TestResult> {
     const result = new this.resultModel({
-      ...data,
+      ...dto,
       lab: user.labId,
       createdBy: user._id,
-      status: data.status || "pending",
+      status: dto.status || "pending",
     });
     return result.save();
   }
 
- async getByPatientTest(patientTestId: string, labId: string) {
-   const result= await this.resultModel
-     .findOne({ patientTest: patientTestId, lab: labId })
-     .populate({
-       path: 'patientTest',
-       populate: [
-         { path: 'patient', select: 'fullName gender dateOfBirth  patientId' },
-         { path: 'test', select: 'testName testType domain testCategory' },
-       ],
-     })
-     .populate({
-       path: 'reportedBy',
-       model: 'User', // ✅ ensure correct model
-       select: 'name email role',
-       populate: {
-         path: 'role',
-         model: 'Role', // ✅ ensure correct model
-         select: 'name',
-       },
-     })
-     .lean();
-     const populatedResult = result as any;
+  async getByPatientTest(patientTestId: string, labId: string) {
+    const result = await this.resultModel
+      .findOne({ patientTest: patientTestId, lab: labId })
+      .populate({
+        path: 'patientTest',
+        populate: [
+          { path: 'patient', select: 'fullName gender dateOfBirth patientId' },
+          { path: 'test', select: 'testName testType domain testCategory' },
+        ],
+      })
+      .populate({
+        path: 'reportedBy',
+        model: 'User',
+        select: 'name email role',
+        populate: {
+          path: 'role',
+          model: 'Role',
+          select: 'name',
+        },
+      })
+      .lean();
 
-       if (
-         populatedResult?.patientTest?.patient?.dateOfBirth &&
-         !populatedResult.patientTest.patient.dob
-       ) {
-         populatedResult.patientTest.patient.dob = populatedResult.patientTest.patient.dateOfBirth;
-       }
+    const populatedResult = result as any;
 
-       return populatedResult;
-
- }
-
-    async updateTestResult(testResultId: string, dto: UpdateTestResultDto, user: any) {
-      // Build update object from allowed fields
-      const update: any = {};
-      if (dto.parameters !== undefined) update.parameters = dto.parameters;
-      if (dto.attachments !== undefined) update.attachments = dto.attachments;
-      if (dto.doctorRemarks !== undefined) update.doctorRemarks = dto.doctorRemarks;
-      if (dto.findings !== undefined) update.findings = dto.findings;
-      // Always set reportedBy as current user (for audit trail)
-      update.reportedBy = user._id;
-
-      const result = await this.resultModel.findOneAndUpdate(
-        { _id: testResultId, lab: user.labId },
-        update,
-        { new: true }
-      );
-      if (!result) throw new NotFoundException("Test result not found.");
-      return result;
+    if (
+      populatedResult?.patientTest?.patient?.dateOfBirth &&
+      !populatedResult.patientTest.patient.dob
+    ) {
+      populatedResult.patientTest.patient.dob = populatedResult.patientTest.patient.dateOfBirth;
     }
 
+    return populatedResult;
+  }
 
+  async updateTestResult(testResultId: string, dto: UpdateTestResultDto, user: any) {
+    const update: any = {};
+    if (dto.parameters !== undefined) update.parameters = dto.parameters;
+    if (dto.attachments !== undefined) update.attachments = dto.attachments;
+    if (dto.doctorRemarks !== undefined) update.doctorRemarks = dto.doctorRemarks;
+    if (dto.findings !== undefined) update.findings = dto.findings;
 
+    update.reportedBy = user._id;
 
-  // reportable-patient-tests logic to include radiology
+    const result = await this.resultModel.findOneAndUpdate(
+      { _id: testResultId, lab: user.labId },
+      update,
+      { new: true }
+    );
+    if (!result) throw new NotFoundException("Test result not found.");
+    return result;
+  }
+
+   // reportable-patient-tests logic to include radiology
     async getReportablePatientTests(labId: string) {
       const patientTests = await this.patientTestModel
         .find({ lab: labId })

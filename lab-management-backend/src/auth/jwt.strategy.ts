@@ -20,7 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: any) {
       // Fetch fresh lab data to ensure we have latest shortCode
-        const user = await this.userModel.findById(payload._id).populate('lab');
+        const user = await this.userModel.findById(payload._id).populate('lab').populate('role');;
 
         if (!user) {
           throw new UnauthorizedException('User not found');

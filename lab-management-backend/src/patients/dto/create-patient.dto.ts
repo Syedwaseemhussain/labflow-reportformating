@@ -13,9 +13,6 @@ import { Type } from 'class-transformer';
 
 
 export class CreatePatientDto {
-  @IsOptional()
-  @IsString()
-  labId?: string;
 
   @IsOptional()
   @IsString()

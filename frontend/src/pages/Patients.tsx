@@ -5,7 +5,7 @@ import PatientTestSummary from "./PatientTestSummary"; // step 2 UI form compone
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PatientSearch } from "@/components/patients/PatientSearch";
-import { UserPlus, Filter, CalendarIcon, List, Grid, Plus, X } from "lucide-react";
+import { UserPlus, Filter, CalendarIcon, List, Grid, Plus, X , Pencil} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PatientCard } from "@/components/patients/PatientCard";
 import { z } from "zod";
@@ -15,8 +15,7 @@ import { format } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import {useLabFormat} from "@/hooks/useLabFormat";
-
-
+import { calculateAge } from "@/lib/utils";
 import {
   Form,
   FormControl,
@@ -64,6 +63,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { TestOrderForm } from "@/components/tests/TestOrderForm";
 import { useAuth } from "@/contexts/AuthContext"; // if you have a user context
 import {apiClient} from "@/lib/api";
+import { PatientEditDialog } from "@/components/patients/PatientEditDialog";
 
 
 
@@ -77,7 +77,6 @@ type TestAssignment = {
 
 
 // Define the form schema with validations
-
 const formSchema = z.object({
   fullName: z.string().min(2, { message: "Name must be at least 2 characters" }),
   dateOfBirth: z.date({
@@ -106,11 +105,13 @@ export default function Patients() {
   const [step, setStep] = useState<1 | 2>(1);
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
   const { formatDate } = useLabFormat();
-
   const { toast } = useToast();
   const { user, token } = useAuth();
   const labId = user?._id;
   const [loadingPatients, setLoadingPatients] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState(null);
+
 
 
   useEffect(() => {
@@ -209,6 +210,7 @@ export default function Patients() {
     if (loadingPatients) return <LoadingScreen/>;
 
   return (
+   <>
     <div className="p-6 animate-fade-in">
       <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
         <h1 className="font-bold text-3xl">Patient Management</h1>
@@ -320,14 +322,20 @@ export default function Patients() {
                                  name: patient.fullName,
                                  gender: patient.gender,
                                  contact: patient.contactNumber,
-                                  age: new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear(),
+
+                                 age: calculateAge(patient.dateOfBirth),
                                  registrationDate: new Date(patient.createdAt).toLocaleDateString(),
                             }}
                             onNewTest={(p) => {
                                 setRegisteredPatient(patient);
                                 setStep(2); // jump directly to test summary
                                 setIsAddDialogOpen(true);
-                              }}
+                            }}
+                            onEdit={(p) => {
+                               // console.log("🧪 Edit clicked, patient object:", patient);
+                                setSelectedPatient(patient); // Use the original patient data from state
+                                setIsEditDialogOpen(true);
+                            }}
                       />
                     ))
                   ) : (
@@ -354,13 +362,14 @@ export default function Patients() {
                           <TableRow key={patient._id}>
                             <TableCell>{patient.patientId}</TableCell>
                             <TableCell>{patient.fullName}</TableCell>
-                            <TableCell>{new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()}</TableCell>
+                       {/*  <TableCell>{new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()}year</TableCell> */}
+                            <TableCell>{calculateAge(patient.dateOfBirth)}</TableCell>
                             <TableCell>{patient?.gender? patient.gender.charAt(0).toUpperCase()+patient.gender.slice(1): "-"}</TableCell>
                             <TableCell>{patient.contactNumber}</TableCell>
                             <TableCell>{formatDate(patient.createdAt)}</TableCell>
                             <TableCell>
                               <div className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient._id}`)}>View</Button>
+                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -372,8 +381,18 @@ export default function Patients() {
                                 >
                                   New Test
                                 </Button>
-
-                              </div>
+                              <Button
+                                 variant="outline"
+                                 size="sm"
+                                 onClick={() => {
+                                 console.log("🧪 Edit clicked, patient object:", patient);
+                                     setSelectedPatient(patient);
+                                     setIsEditDialogOpen(true);
+                                   }}
+                              >
+                              <Pencil className="h-4 w-4 mr-1" />
+                             </Button>
+                            </div>
                             </TableCell>
                           </TableRow>
                         ))
@@ -393,5 +412,18 @@ export default function Patients() {
         </TabsContent>
       </Tabs>
     </div>
+
+    <PatientEditDialog
+            open={isEditDialogOpen}
+            onClose={() => setIsEditDialogOpen(false)}
+            patient={selectedPatient}
+              // Fix the onSave handler:
+              onSave={(updated) => {
+                setPatients(prev => prev.map(p => p._id === updated._id ? updated : p));
+                setFilteredPatients(prev => prev.map(p => p._id === updated._id ? updated : p));
+                setIsEditDialogOpen(false);
+              }}
+          />
+  </>
   );
 }

@@ -47,9 +47,11 @@ export class LabTestController {
   }
 
   @Get('short-names/suggest')
-  async suggestShortNames(@Query('search') search: string) {
+  async suggestShortNames(@Req() req, @Query('search') search: string) {
+    const labId = req.user.labId;
     const regex = new RegExp(search, 'i');
     const tests = await this.labTestModel.find({
+      labId,
       $or: [
         { testName: regex },
         { shortNames: regex },
@@ -65,16 +67,18 @@ export class LabTestController {
   }
 
   @Get('aliases')
-  async searchAliases(@Query('search') search: string) {
+  async searchAliases(@Req() req, @Query('search') search: string) {
+    const labId = req.user.labId;
     const regex = new RegExp(search, 'i');
     const tests = await this.labTestModel.find({
+      labId,
       $or: [
         { aliases: regex },
         { shortNames: regex },
         { testName: regex },
       ],
     }).limit(10);
-    console.log("🔍 Found matches:", tests);
+    //console.log("🔍 Found matches:", tests);
 
 
     const aliases = [
@@ -112,7 +116,8 @@ export class LabTestController {
   }
 
   @Get(':id')
-  async getLabTestById(@Param('id') id: string) {
-    return this.labTestService.getLabTestById(id);
+  async getLabTestById(@Req() req, @Param('id') id: string) {
+    const labId = req.user.labId;
+      return this.labTestService.getLabTestById(id, labId);
   }
 }

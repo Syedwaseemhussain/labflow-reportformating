@@ -86,7 +86,7 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
     const payload = {
       name: values.name.trim(),
       permissions,
-      lab: user?.labId,
+      //lab: user?.labId,
     };
 
     if (!payload.name) {

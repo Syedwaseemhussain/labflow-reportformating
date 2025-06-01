@@ -32,6 +32,7 @@ import { useLabBranding } from "@/hooks/useLabBranding";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { ReportItem } from "@/components/reports/ReportItem";
 import { useReportActions } from "@/hooks/useReportActions";
+import { PrintModeDialog } from "@/components/PrintModeDialog";
 
 interface Report {
   _id: string;
@@ -70,6 +71,8 @@ export default function Reports() {
   const { branding } = useLabBranding();
   const { formatDate } = useLabFormat();
   const { handleReportAction } = useReportActions();
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [selectedReport, setSelectedReport] = useState(null);
 
   useEffect(() => {
     const fetchReports = async () => {
@@ -89,6 +92,30 @@ export default function Reports() {
       fetchReports();
     }
   }, [token, toast]);
+
+  // This function is called when print icon or dropdown item is clicked
+    const handlePrintClick = (report) => {
+      setSelectedReport(report);
+      setPrintDialogOpen(true);
+    };
+
+    // This is called when the user picks a print mode in the dialog
+    const handlePrintModeSelect = async (mode) => {
+      if (selectedReport) {
+        await handleReportAction("print", selectedReport, mode);
+      }
+      setPrintDialogOpen(false);
+      setSelectedReport(null);
+        };
+
+    const handleActionWithPrintDialog = (action, report) => {
+      if (action === "print") {
+        handlePrintClick(report);
+      } else {
+        handleReportAction(action, report);
+      }
+    };
+
 
     const filteredReports = reports.filter((report) => {
     const q = searchQuery.toLowerCase();
@@ -170,6 +197,7 @@ export default function Reports() {
       setSelectedReports([]); // Clear selection after action
     };
   };
+
 
 
   const TABS: Report["status"][] = ["pending", "in-progress", "completed", "approved"];
@@ -317,6 +345,7 @@ export default function Reports() {
                     </p>
                   </div>
                 ) : (
+                    <>
                   <div className="divide-y dark:divide-gray-700">
                     {filteredReports.map((report, index) => (
                       <ReportItem
@@ -324,12 +353,19 @@ export default function Reports() {
                         report={report}
                         isSelected={selectedReports.includes(report._id)}
                         onToggleSelection={toggleReportSelection}
-                        onAction={handleReportAction}
+                        onAction={handleActionWithPrintDialog}
                         index={index}
                         getStatusColor={getStatusColor}
                       />
                     ))}
                   </div>
+                  {/* Add PrintModeDialog */}
+                    <PrintModeDialog
+                      open={printDialogOpen}
+                      onClose={() => setPrintDialogOpen(false)}
+                      onSelect={handlePrintModeSelect}
+                    />
+                  </>
                 )}
               </CardContent>
             </Card>

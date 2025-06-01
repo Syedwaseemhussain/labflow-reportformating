@@ -30,18 +30,24 @@ export class TestsService {
     });
   }
 
-  async findAll(): Promise<Test[]> {
-    return this.testModel.find().exec();
+  async findAll(user: AuthenticatedUser): Promise<Test[]> {
+    return this.testModel.find({ labId: user.labId }).exec(); // ✅ Scoped by lab
   }
+
 
   async findAllByLab(labId: string): Promise<Test[]> {
     return this.testModel.find({ labId }).sort({ createdAt: -1 }).exec();
 
   }
 
-  async findOne(id: string): Promise<Test | null> {
-    return this.testModel.findById(id).exec();
+  async findOne(id: string, user: AuthenticatedUser): Promise<Test | null> {
+    const test = await this.testModel.findById(id).exec();
+    if (!test || test.labId !== user.labId) {
+      throw new ForbiddenException('Access denied.');
+    }
+    return test;
   }
+
 
   async update(id: string, updateTestDto: UpdateTestDto, user: AuthenticatedUser): Promise<Test | null> {
 

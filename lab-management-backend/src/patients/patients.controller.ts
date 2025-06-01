@@ -1,7 +1,9 @@
-import { Body, Controller, Post, Get, UseGuards, Req, BadRequestException, Query, Param, NotFoundException } from '@nestjs/common';
+import { Body, Controller, Post, Patch, Get, UseGuards, Req, BadRequestException, Query, Param, NotFoundException } from '@nestjs/common';
 import { PatientService } from './patients.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreatePatientDto } from './dto/create-patient.dto';
+import { UpdatePatientDto } from './dto/update-patient.dto';
+
 import { generateSmartShortCode } from '../common/utils/generateShortCode';
 import { CurrentUser } from '../auth/current-user.decorator';
 @Controller('patients')
@@ -27,14 +29,15 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
     }
 
     const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const { patientId: _patientId, ...safeBody } = body;
 
     const finalPayload = {
       ...body,
-      labId,               // ✅ labId injected
+      lab:user.labId,               // ✅ labId injected
       patientId, // ✅ generated ID
     };
 
-    console.log('✅ Final Payload Sent to DB:', finalPayload);
+    //console.log('✅ Final Payload Sent to DB:', finalPayload);
 
     return this.patientService.create(finalPayload, labId);
   }
@@ -65,5 +68,17 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
 
        return patient;
      }
+
+    @Patch(':id')
+    @UseGuards(JwtAuthGuard)
+    async updatePatient(
+      @Param('id') id: string,
+      @Body() updatePatientDto: UpdatePatientDto,
+      @Req() req,
+    ) {
+      return this.patientService.updatePatient(id, updatePatientDto, req.user.labId);
+    }
+
+
 
 }

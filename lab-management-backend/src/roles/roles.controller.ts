@@ -22,43 +22,27 @@ export class RolesController {
 
   @Post()
   async create(@Body() dto: CreateRoleDto, @Req() req: any) {
-    const labId = req.user.labId;
-    return this.rolesService.create({ ...dto, lab: labId });
+    return this.rolesService.create(dto, req.user.labId);
   }
+
 
   @Get()
   async findAll(@Req() req: any) {
-    const labId = req.user.labId;
-    return this.rolesService.findAll(labId);
+    return this.rolesService.findAll(req.user.labId);
   }
 
   @Get(':id')
   async findOne(@Param('id') id: string, @Req() req: any) {
-    const labId = req.user.labId;
-    const role = await this.rolesService.findById(id);
-    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
-      throw new ForbiddenException("You can't access this role");
-    }
-    return role;
+    return this.rolesService.findById(id, req.user.labId); // ✅ already scoped
   }
 
   @Patch(':id')
   async update(@Param('id') id: string, @Body() dto: UpdateRoleDto, @Req() req: any) {
-    const labId = req.user.labId;
-    const role = await this.rolesService.findById(id);
-    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
-      throw new ForbiddenException("You can't update this role");
-    }
-    return this.rolesService.update(id, dto);
+    return this.rolesService.update(id, dto, req.user.labId); // ✅ already scoped + protected
   }
 
   @Delete(':id')
   async remove(@Param('id') id: string, @Req() req: any) {
-    const labId = req.user.labId;
-    const role = await this.rolesService.findById(id);
-    if (role.lab?.toString() !== labId?.toString() && role.lab !== null) {
-      throw new ForbiddenException("You can't delete this role");
-    }
-    return this.rolesService.remove(id);
+    return this.rolesService.remove(id, req.user.labId); // ✅ already scoped + protected
   }
 }

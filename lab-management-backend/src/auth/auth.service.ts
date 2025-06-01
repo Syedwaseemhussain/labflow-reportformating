@@ -10,6 +10,7 @@ import { LabsModule } from '../lab/labs.module';
 import { User, UserDocument } from "../users/schemas/user.schema"; // Adjust path if needed
 
 
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -24,7 +25,6 @@ export class AuthService {
   async validateUser(email: string, password: string) {
     // ✅ Find user by email
     const user = await this.usersService.findByEmail(email) as UserDocument;
-
     // ❌ No user found? Invalid credentials
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
@@ -44,6 +44,10 @@ export class AuthService {
           email: user.email,
         });
       }
+        // ✅ User status verification check
+        if (user.status !== 'active') {
+              throw new UnauthorizedException('User account is inactive');
+            }
 
 
     // ✅ Return user if valid
@@ -54,22 +58,14 @@ export class AuthService {
   async login(email: string, password: string) {
     // ✅ Validate and get populated user
     const user = await this.validateUser(email, password) as UserDocument;
-
     // ✅ Extract lab info from populated reference
     const lab = (user.lab as unknown) as LabDocument; // ✅ FIXED cast
-
-    // const shortCode = await generateSmartShortCode(lab.name, labModel);
-    // 🔍 Debug: log full lab info
-    console.log('🏥 Populated lab info:', lab);
-
-    // ❌ Make sure lab details exist
-    if (!lab) {
+    let shortCode = lab.shortCode;
+       // ❌ Make sure lab details exist
+    if (!lab|| !lab.shortCode) {
       throw new UnauthorizedException('Lab info incomplete or shortCode missing.');
     }
-
-    let shortCode = lab.shortCode;
-
-    /// ✅ Create token payload with embedded lab info
+        /// ✅ Create token payload with embedded lab info
     const role = user.role as any;
     const payload = {
       _id: String(user._id),              // ✅ FIXED
@@ -82,11 +78,11 @@ export class AuthService {
     };
 
     // Short-lived access token
-    const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+    const accessToken = this.jwtService.sign(payload, { expiresIn: process.env.JWT_ACCESS_EXPIRES || '1h' });
     // Long-lived refresh token
     const refreshToken = this.jwtService.sign(payload, {
       secret: process.env.JWT_REFRESH_SECRET,
-      expiresIn: '7d',
+      expiresIn:process.env.JWT_REFRESH_EXPIRES || '7d',
     });
 
     // Store hashed refresh token
@@ -118,29 +114,64 @@ export class AuthService {
          secret: process.env.JWT_REFRESH_SECRET,
        });
 
-       const user = await this.userModel.findById(payload._id || payload.sub);
+       const user = await this.userModel.findOne({
+           _id: payload._id || payload.sub,
+           lab: payload.labId,
+            //lab: Types.ObjectId.isValid(payload.labId) ? new Types.ObjectId(payload.labId) : payload.labId,
+           });
+
        if (!user?.refreshToken) throw new UnauthorizedException("No refresh token");
 
-       // Validate existing refreshToken (hashed compare)
+       // ✅ Populate lab and role before accessing their fields
+       await user.populate(['role', 'lab']);
+       const role = user.role as any;
+       const lab = user.lab as any;
+
+       // Validate refresh token (bcrypt compare)
        const isValid = await bcrypt.compare(refreshToken, user.refreshToken);
+
        if (!isValid) throw new UnauthorizedException("Refresh token mismatch");
 
-       // **Rotate**: create new refresh token & hash it
+       // ✅ New refresh token
        const newRefreshToken = this.jwtService.sign(
-         { _id: user._id, labId: user.lab, role: user.role, email: user.email },
-         { secret: process.env.JWT_REFRESH_SECRET, expiresIn: '7d' }
+         {
+           _id: String(user._id),
+           email: user.email,
+           role: role?.name,
+           permissions: role?.permissions,
+           labId: String(lab?._id),
+           labName: lab?.name,
+           labShortCode: lab?.shortCode,
+           type: 'refresh',
+         },
+         { secret: process.env.JWT_REFRESH_SECRET, expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
        );
        user.refreshToken = await bcrypt.hash(newRefreshToken, 10);
        await user.save();
 
-       // Always also create new access token
+       // ✅ New access token
        const newAccessToken = this.jwtService.sign(
-         { _id: String(user._id), labId: String(user.lab), role: user.role, email: user.email },
-         { expiresIn: '15m' }
+         {
+           _id: String(user._id),
+           email: user.email,
+           role: role?.name,
+           permissions: role?.permissions,
+           labId: String(lab?._id),
+           labName: lab?.name,
+           labShortCode: lab?.shortCode,
+           type: 'access',
+         },
+         { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' }
        );
-       return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+
+       return {
+         accessToken: newAccessToken,
+         refreshToken: newRefreshToken,
+       };
      } catch (e) {
+       console.log("CATCH BLOCK:", e);
        throw new UnauthorizedException("Invalid or expired refresh token");
      }
    }
+
 }

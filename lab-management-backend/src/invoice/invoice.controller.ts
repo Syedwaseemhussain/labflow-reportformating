@@ -68,6 +68,7 @@ export class InvoiceController {
       paidAmount: body.paidAmount,
       paymentMethod: body.paymentMethod,
       bankName: body.bankName,
+      labId: req.user.labId,
     });
   }
 

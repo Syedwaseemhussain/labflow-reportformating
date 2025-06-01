@@ -1,3 +1,5 @@
+// src/components/test-results/TestResultPDF.tsx
+
 import {
   Document,
   Page,
@@ -10,12 +12,10 @@ import {
 import { calculateAge } from "@/lib/utils";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
-// Optional: custom font or branding
+// Font registration for headings
 Font.register({
   family: "Helvetica-Bold",
-  fonts: [
-    { src: "https://fonts.gstatic.com/s/helvetica/v6/84f122f2b289c124.ttf" },
-  ],
+  fonts: [{ src: "https://fonts.gstatic.com/s/helvetica/v6/84f122f2b289c124.ttf" }],
 });
 
 const styles = StyleSheet.create({
@@ -24,101 +24,151 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: "Helvetica",
     position: "relative",
+    backgroundColor: "#fff",
   },
+     plainTopSpacer: {
+       height: 120,
+
+     },
   header: {
     textAlign: "center",
-    marginBottom: 20,
-    borderBottom: "1 solid #ccc",
-    paddingBottom: 6,
+    marginBottom: 22,
+    borderBottom: "1 solid #eee",
+    paddingBottom: 10,
   },
   logo: {
-    width: 50,
-    height: 50,
-    marginBottom: 6,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: "bold",
-    marginBottom: 6,
-    borderBottom: "1 solid #ccc",
-    paddingBottom: 4,
+    width: 54,
+    height: 54,
+    marginBottom: 4,
+    alignSelf: "center",
   },
   labName: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "bold",
-    marginBottom: 4,
+    marginBottom: 2,
+    color: "#1e295b",
+    letterSpacing: 0.8,
   },
   tagline: {
     fontSize: 12,
     fontStyle: "italic",
-    marginBottom: 4,
+    color: "#497ca9",
+    marginBottom: 2,
   },
-  horizontalBlock: {
-    marginBottom: 12,
-    padding: 6,
-    border: "1 solid #ddd",
-    borderRadius: 4,
+  address: {
+    fontSize: 10,
+    color: "#777",
+    marginBottom: 1,
   },
-  row: {
+  contact: {
+    fontSize: 10,
+    color: "#777",
+    marginBottom: 1,
+  },
+  section: {
+    marginBottom: 18,
+    padding: 12,
+    border: "1 solid #e3e8ef",
+    borderRadius: 6,
+    backgroundColor: "#f9fbfd",
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "bold",
+    marginBottom: 7,
+    color: "#223366",
+    letterSpacing: 1,
+    borderBottom: "1 solid #e2e2e2",
+    paddingBottom: 3,
+  },
+  patientGrid: {
+    display: "flex",
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-    gap: 10,
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 2,
   },
-  item: {
+  patientItem: {
     flex: 1,
+    minWidth: "44%",
+    marginBottom: 2,
   },
   label: {
     fontWeight: "bold",
-    marginRight: 4,
+    color: "#374151",
+    fontSize: 11,
+  },
+  value: {
+    fontSize: 11,
+    color: "#1a222e",
+    marginLeft: 3,
   },
   table: {
-    marginTop: 12,
+    marginTop: 14,
     border: "1 solid #ccc",
+    borderRadius: 4,
+    overflow: "hidden",
   },
   tableRow: {
     flexDirection: "row",
-    borderBottom: "1 solid #ccc",
-    padding: 4,
+    borderBottom: "1 solid #e0e0e0",
+    padding: 5,
+    alignItems: "center",
   },
   tableHeader: {
     fontWeight: "bold",
-    backgroundColor: "#f0f0f0",
+    backgroundColor: "#f5f7fb",
+    color: "#223366",
+    borderBottom: "2 solid #e0e6ed",
   },
   cell: {
-    width: "25%",
+    width: "33%",
+    fontSize: 11,
+    paddingRight: 3,
   },
-  remarks: {
-    marginTop: 20,
+  remarksBlock: {
+    marginTop: 22,
     fontSize: 12,
-    lineHeight: 1.5,
+    lineHeight: 1.7,
+    backgroundColor: "#f5f7fb",
+    border: "1 solid #e2e2e2",
+    borderRadius: 4,
+    padding: 10,
+  },
+  remarksTitle: {
+    fontWeight: "bold",
+    fontSize: 12,
+    color: "#41558B",
+    marginBottom: 6,
+    textDecoration: "underline",
   },
   footer: {
     position: "absolute",
-    bottom: 20,
+    bottom: 22,
     left: 30,
     right: 30,
     textAlign: "center",
     fontSize: 10,
     color: "#666",
-    borderTop: "1 solid #ccc",
-    paddingTop: 4,
+    borderTop: "1 solid #eee",
+    paddingTop: 6,
   },
   pageNumber: {
     position: "absolute",
     fontSize: 10,
-    bottom: 10,
+    bottom: 12,
     right: 30,
+    color: "#AAA",
   },
   watermark: {
     position: "absolute",
     top: "50%",
     left: "50%",
     transform: "translate(-50%, -50%) rotate(-30deg)",
-    fontSize: 42,
-    opacity: 0.1,
+    fontSize: 44,
+    opacity: 0.10,
     fontWeight: "extrabold",
-    color: "#000",
+    color: "#222",
     textTransform: "uppercase",
   },
 });
@@ -126,6 +176,7 @@ const styles = StyleSheet.create({
 export const TestResultPDF = ({
   result,
   branding,
+  plainMode = false,
 }: {
   result: any;
   branding: {
@@ -134,156 +185,171 @@ export const TestResultPDF = ({
     logoUrl?: string;
     address?: string;
     contact?: string;
-    footerNote: string;
-    poweredBy: string;
+    footerNote?: string;
+    poweredBy?: string;
   };
+  plainMode?: boolean;
 }) => {
-  // Defensive check: Prevent crash if branding is missing
-  if (!branding) {
-    return (
-      <Document>
-        <Page style={styles.page}>
-          <Text>Lab Info data missing. Please reload/contact admin.</Text>
-        </Page>
-      </Document>
-    );
-  }
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
   const { formatDate } = useLabFormat();
+
+  // Decide which remark to show and its label
+  const mainRemark =
+    result?.doctorRemarks || result?.findings || result?.remarks || "";
+  const remarksLabel =
+    !!result?.doctorRemarks
+      ? "Doctor's Remarks"
+      : !!result?.findings
+      ? "Findings"
+      : !!result?.remarks
+      ? "Remarks"
+      : "";
+
   const reporter =
     result?.reportedBy?.role?.name === "doctor" && result?.reportedBy?.name
       ? `Dr. ${result?.reportedBy?.name}`
       : result?.reportedBy?.name || result?.reportedBy?.email || "Unknown";
 
-  // -- THE PATCH: Always wrap in <Text>, never double render tagline, skip if empty
   return (
     <Document>
       <Page style={styles.page}>
-        {/* Branding Header */}
-        <View style={styles.header}>
-          {branding.logoUrl && (
-            <Image src={branding.logoUrl} style={styles.logo} />
-          )}
-          <Text style={styles.labName}>{branding.name || "Lab Name"}</Text>
-          {!!branding.tagline && branding.tagline.trim() !== "" && (
-            <Text style={styles.tagline}>{branding.tagline}</Text>
-          )}
-          {!!branding.address && branding.address.trim() !== "" && (
-            <Text>{branding.address}</Text>
-          )}
-          {!!branding.contact && branding.contact.trim() !== "" && (
-            <Text>Contact: {branding.contact}</Text>
-          )}
-        </View>
+            {/* --- Plain mode: reserve top space --- */}
+       {plainMode && <View style={styles.plainTopSpacer} />}
+        {/* Letterhead (header/footer) */}
+        {!plainMode && (
+          <View style={styles.header}>
+            {branding.logoUrl && (
+              <Image src={branding.logoUrl} style={styles.logo} />
+            )}
+            <Text style={styles.labName}>{branding.name || "Lab Name"}</Text>
+            {!!branding.tagline && (
+              <Text style={styles.tagline}>{branding.tagline}</Text>
+            )}
+            {!!branding.address && (
+              <Text style={styles.address}>{branding.address}</Text>
+            )}
+            {!!branding.contact && (
+              <Text style={styles.contact}>Contact: {branding.contact}</Text>
+            )}
+          </View>
+        )}
 
-        {/* Patient Info */}
-        <View style={styles.horizontalBlock}>
+        {/* Patient Information */}
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Patient Information</Text>
-          <View style={styles.row}>
-            <View style={styles.item}>
+          <View style={styles.patientGrid}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Patient ID:</Text>{" "}
-                {patient?.patientId || "-"}
+                <Text style={styles.label}>Patient ID:</Text>
+                <Text style={styles.value}>{patient?.patientId || "-"}</Text>
               </Text>
             </View>
-            <View style={styles.item}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Name:</Text>{" "}
-                {patient?.fullName || "-"}
+                <Text style={styles.label}>Name:</Text>
+                <Text style={styles.value}>{patient?.fullName || "-"}</Text>
               </Text>
             </View>
-            <View style={styles.item}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Gender:</Text>{" "}
-                {patient?.gender
-                  ? patient.gender.charAt(0).toUpperCase() +
-                    patient.gender.slice(1)
-                  : "-"}
+                <Text style={styles.label}>Gender:</Text>
+                <Text style={styles.value}>
+                  {patient?.gender
+                    ? patient.gender.charAt(0).toUpperCase() +
+                      patient.gender.slice(1)
+                    : "-"}
+                </Text>
               </Text>
             </View>
-          </View>
-          <View style={styles.row}>
-            <View style={styles.item}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Age:</Text>{" "}
-                {calculateAge(patient?.dob)}
+                <Text style={styles.label}>Age:</Text>
+                <Text style={styles.value}>{calculateAge(patient?.dob)}</Text>
               </Text>
             </View>
-            <View style={styles.item}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Visit Date:</Text>{" "}
-                {result?.createdAt ? formatDate(result.createdAt) : "-"}
+                <Text style={styles.label}>Visit Date:</Text>
+                <Text style={styles.value}>
+                  {result?.createdAt ? formatDate(result.createdAt) : "-"}
+                </Text>
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Test Info */}
-        <View style={styles.horizontalBlock}>
+        {/* Test Information */}
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Test Information</Text>
-          <View style={styles.row}>
-            <View style={styles.item}>
+          <View style={styles.patientGrid}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Test Name:</Text>{" "}
-                {test?.testName || "-"}
+                <Text style={styles.label}>Test Name:</Text>
+                <Text style={styles.value}>{test?.testName || "-"}</Text>
               </Text>
             </View>
-            <View style={styles.item}>
+            <View style={styles.patientItem}>
               <Text>
-                <Text style={styles.label}>Test Type:</Text>{" "}
-                {test?.domain || test?.testType || "-"}
+                <Text style={styles.label}>Test Type:</Text>
+                <Text style={styles.value}>
+                  {test?.domain || test?.testType || "-"}
+                </Text>
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Parameters Table */}
-        <View style={styles.table}>
-          <View style={[styles.tableRow, styles.tableHeader]}>
-            <Text style={styles.cell}>Parameter</Text>
-            <Text style={styles.cell}>Result</Text>
-            <Text style={styles.cell}>Normal Range</Text>
-          </View>
-          {result?.parameters?.map((p: any, i: number) => (
-            <View style={styles.tableRow} key={i}>
-              <Text style={styles.cell}>{p.name}</Text>
-              <Text style={styles.cell}>
-                {p.value} {p.unit}
-              </Text>
-              <Text style={styles.cell}>{p.normalRange}</Text>
+        {/* Test Parameters Table */}
+        {Array.isArray(result?.parameters) && result?.parameters.length > 0 && (
+          <View style={styles.table}>
+            <View style={[styles.tableRow, styles.tableHeader]}>
+              <Text style={styles.cell}>Parameter</Text>
+              <Text style={styles.cell}>Result</Text>
+              <Text style={styles.cell}>Normal Range</Text>
             </View>
-          ))}
-        </View>
+            {result.parameters.map((p: any, i: number) => (
+              <View style={styles.tableRow} key={i}>
+                <Text style={styles.cell}>{p.name}</Text>
+                <Text style={styles.cell}>
+                  {p.value} {p.unit}
+                </Text>
+                <Text style={styles.cell}>{p.normalRange}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
+        {/* Doctor Remarks / Findings / Remarks */}
+        {mainRemark && (
+          <View style={styles.remarksBlock}>
+            <Text style={styles.remarksTitle}>{remarksLabel}</Text>
+            <Text>{(mainRemark || "").replace(/<[^>]*>?/gm, "")}</Text>
+          </View>
+        )}
+
+        {/* Watermark if unverified */}
         {result?.status === "completed" && !result?.doctorRemarks && (
           <Text style={styles.watermark} fixed>
             UNVERIFIED
           </Text>
         )}
 
-        {/* Doctor Remarks */}
-        {result?.doctorRemarks && (
-          <View style={styles.remarks}>
-            <Text style={styles.sectionTitle}>Doctor's Remarks</Text>
-            <Text>
-              {(result.doctorRemarks || "").replace(/<[^>]*>?/gm, "")}
-            </Text>
-          </View>
-        )}
-
         {/* Reported By */}
-        <View style={{ marginTop: 12 }}>
+        <View style={{ marginTop: 16 }}>
           <Text>
-            <Text style={styles.label}>Reported By:</Text> {reporter}
+            <Text style={styles.label}>Reported By:</Text>{" "}
+            <Text style={styles.value}>{reporter}</Text>
           </Text>
         </View>
 
-        {/* Footer Branding */}
-        <View style={styles.footer}>
-          <Text>{branding.footerNote || ""}</Text>
-          <Text>{branding.poweredBy || ""}</Text>
-        </View>
+        {/* Letterhead Footer */}
+        {!plainMode && (
+          <View style={styles.footer}>
+            <Text>{branding.footerNote || ""}</Text>
+            <Text>{branding.poweredBy || ""}</Text>
+          </View>
+        )}
 
         {/* Page Number */}
         <View style={styles.pageNumber} fixed>

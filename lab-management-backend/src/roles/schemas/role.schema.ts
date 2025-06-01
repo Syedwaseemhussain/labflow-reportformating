@@ -22,7 +22,8 @@ export class Role {
 export const RoleSchema = SchemaFactory.createForClass(Role);
 
 // ✅ Define index properly here
-RoleSchema.index({ lab: 1 });
+RoleSchema.index({ name: 1, lab: 1 }, { unique: true });
+
 
 
 

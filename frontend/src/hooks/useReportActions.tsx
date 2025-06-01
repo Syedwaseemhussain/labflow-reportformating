@@ -1,5 +1,3 @@
-// src/hooks/useReportActions.tsx
-
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { pdf } from "@react-pdf/renderer";
@@ -25,22 +23,55 @@ export function useReportActions() {
     }
   };
 
-  const generateAndDownloadPDF = async (result: any, fileName: string) => {
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+  // --- FIX: Accept printMode argument here ---
+  const generateAndDownloadPDF = async (result: any, fileName: string, printMode?: "plain" | "letterhead") => {
+    const blob = await pdf(
+      <TestResultPDF
+        result={result}
+        branding={branding}
+        plainMode={printMode === "plain"}
+      />
+    ).toBlob();
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any) => {
-    if (typeof window === "undefined") return; // prevent SSR error
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+  // --- FIX: Accept printMode argument here ---
+  const generateAndOpenPDF = async (result, printMode) => {
+    if (typeof window === "undefined") return;
+    // Step 1: Open the tab immediately
+    const pdfWindow = window.open("", "_blank");
+
+    if (!pdfWindow) {
+      toast({ title: "Popup blocked", description: "Please enable popups.", variant: "destructive" });
+      return;
+    }
+    pdfWindow.document.write("<p style='font-family:sans-serif;text-align:center;margin-top:2rem;'>Generating PDF...<br>Please wait.</p>");
+
+    // Step 2: Generate PDF
+    const blob = await pdf(
+      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+    ).toBlob();
+
+    // Step 3: Redirect to blob
     const url = URL.createObjectURL(blob);
-    window.open(url, "_blank");
+    pdfWindow.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-  const generateAndSharePDF = async (result: any) => {
-    const blob = await pdf(<TestResultPDF result={result} branding={branding} />).toBlob();
+
+  // --- FIX: Accept printMode argument here ---
+  const generateAndSharePDF = async (result: any, printMode?: "plain" | "letterhead") => {
+    const blob = await pdf(
+      <TestResultPDF
+        result={result}
+        branding={branding}
+        plainMode={printMode === "plain"}
+      />
+    ).toBlob();
     const file = new File([blob], "report.pdf", { type: "application/pdf" });
-    if (navigator.share && navigator.canShare({ files: [file] })) {
+    if (navigator.share &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ title: "Lab Report", files: [file] });
       } catch (error) {
@@ -54,7 +85,8 @@ export function useReportActions() {
   // Main action handler (to be used in both screens)
   const handleReportAction = async (
     action: "download" | "print" | "view" | "share",
-    report: any
+    report: any,
+    printMode?: "plain" | "letterhead"
   ) => {
     const patientTestId = report?.patientTest?._id;
     if (!patientTestId) {
@@ -92,14 +124,14 @@ export function useReportActions() {
 
     switch (action) {
       case "download":
-        await generateAndDownloadPDF(finalReportPayload, `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`);
+        await generateAndDownloadPDF(finalReportPayload, `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`, printMode);
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(finalReportPayload);
+        await generateAndOpenPDF(finalReportPayload, printMode);
         break;
       case "share":
-        await generateAndSharePDF(finalReportPayload);
+        await generateAndSharePDF(finalReportPayload, printMode);
         break;
     }
   };

@@ -1,7 +1,11 @@
+import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Pencil, FileText, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { PatientEditDialog } from "./PatientEditDialog";
+import { calculateAge } from "@/lib/utils";
+
 
 interface PatientTest {
   id: string;
@@ -20,10 +24,12 @@ interface PatientCardProps {
     recentTests: PatientTest[];
   };
   onNewTest?: (patient: PatientCardProps["patient"]) => void;
+   onEdit?: (patient: PatientCardProps["patient"]) => void;
 }
 
-export function PatientCard({ patient, onNewTest }: PatientCardProps) {
+export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
   const navigate = useNavigate();
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   const getStatusClass = (status: string) => {
     switch (status) {
@@ -39,13 +45,14 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
   };
 
   return (
+   <>
     <Card className="hover:shadow-md transition-shadow">
       <CardContent className="p-5">
         <div className="flex justify-between items-start">
           <div>
             <h3 className="font-semibold text-lg">{patient.name}</h3>
             <p className="text-sm text-muted-foreground">
-              {patient.age} years •
+              {patient.age} •
               {patient?.gender? patient.gender.charAt(0).toUpperCase()+patient.gender.slice(1): "-"}
               • {patient.id}
             </p>
@@ -74,7 +81,7 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
               variant="outline"
               size="sm"
               className="h-8"
-              onClick={() => navigate(`/patients/edit/${patient.id}`)}
+              onClick={() => onEdit?.(patient)}
             >
               <Pencil className="h-4 w-4" />
             </Button>
@@ -106,5 +113,7 @@ export function PatientCard({ patient, onNewTest }: PatientCardProps) {
         )}
       </CardContent>
     </Card>
+
+    </>
   );
 }

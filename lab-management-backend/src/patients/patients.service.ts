@@ -3,6 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Patient, PatientDocument } from './schemas/patient.schema';
 import { Model } from 'mongoose';
 import { CreatePatientDto } from './dto/create-patient.dto';
+import { UpdatePatientDto } from './dto/update-patient.dto';
+
+
 
 
 @Injectable()
@@ -105,6 +108,15 @@ export class PatientService {
 
 async findByPatientId(patientId: string, labId: string) {
   return this.patientModel.findOne({ patientId, labId }); // make sure field is patientId in DB
+}
+async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
+  const updated = await this.patientModel.findOneAndUpdate(
+    { _id: id, labId }, // multi-tenant safety
+    { $set: dto },
+    { new: true }
+  );
+  if (!updated) throw new NotFoundException("Patient not found or not your lab");
+  return updated;
 }
 
 

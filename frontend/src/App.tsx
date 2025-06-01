@@ -53,23 +53,17 @@ import ForgetPassword from "@/pages/ForgetPassword";
 const queryClient = new QueryClient();
 
 const App = () => {
-     const { ready, user, needsOnboarding } = useAppReady();
+     const { ready,  needsOnboarding} = useAppReady();
+     //const { ready, user, needsOnboarding, hydrated } = useAppReady();
+    const {user, hydrated} =useAuth();
+        if (!hydrated) return <LoadingScreen />;
 
-
-
-
-    // ✅ Wait until both user and settings hydration complete
-    if (!ready)
-    {
-        return <LoadingScreen/>;
-    }
 
     // 1. No user: show login/signup
     if (!user) {
         return (
           <BrowserRouter>
-           <>
-            <Toaster />
+           <Toaster />
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
@@ -77,11 +71,9 @@ const App = () => {
               <Route path="/forgot-password" element={<ForgetPassword />}/>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
-           </>
           </BrowserRouter>
         );
       }
-
 
     // 2. User present but settings are missing/null or settingsCompleted is false
     if (needsOnboarding) {

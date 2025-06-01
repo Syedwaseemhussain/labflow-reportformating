@@ -39,9 +39,10 @@ export class LabTestService {
     return this.labTestModel.find({ labId });
   }
 
-  async getLabTestById(id: string) {
-    return this.labTestModel.findById(id).lean();
+  async getLabTestById(id: string, labId: string) {
+    return this.labTestModel.findOne({ _id: id, labId }).lean();
   }
+
 
   async getImportedGlobalTestIds(labId: string): Promise<string[]> {
     const importedTests = await this.labTestModel
@@ -141,15 +142,13 @@ export class LabTestService {
     return { message: "Test imported successfully!" };
   }
 
-  async suggestShortNames(search: string) {
+  async suggestShortNames(search: string, labId: string) {
     const regex = new RegExp(search, 'i');
     const tests = await this.labTestModel.find({
-      $or: [
-        { testName: regex },
-        { shortNames: regex },
-        { aliases: regex },
-      ],
+      labId,
+      $or: [ { testName: regex }, { shortNames: regex }, { aliases: regex } ],
     }).limit(10);
+
 
     const names = [
       ...tests.map(t => t.testName),

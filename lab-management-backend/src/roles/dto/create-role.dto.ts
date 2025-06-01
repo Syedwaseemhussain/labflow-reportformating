@@ -11,10 +11,6 @@ export class CreateRoleDto {
   @IsString({ each: true })
   permissions: string[];
 
-   @IsOptional()
-    @IsMongoId()
-    lab?: string; // ✅ Optional labId to scope to specific lab
-
     @IsOptional()
     isSystem?: boolean; // ✅ Optional flag (used only for initial seeding)
 }

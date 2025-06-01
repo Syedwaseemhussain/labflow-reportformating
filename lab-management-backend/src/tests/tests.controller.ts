@@ -32,10 +32,11 @@ export class TestsController
 
 
   @Get(':id')
-      @UseGuards(JwtAuthGuard)
-      async findOne(@Param('id') id: string) {
-        return this.testsService.findOne(id);
-      }
+  @UseGuards(JwtAuthGuard)
+  async findOne(@Param('id') id: string, @Req() req) {
+    return this.testsService.findOne(id, req.user); // ✅ Correct lab isolation
+  }
+
 
   @Get()
     @UseGuards(JwtAuthGuard)

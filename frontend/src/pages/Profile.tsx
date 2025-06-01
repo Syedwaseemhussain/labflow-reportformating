@@ -18,7 +18,7 @@ import {
 import { apiClient } from "@/lib/api";
 
 export default function Profile() {
-  const { user } = useAuth();
+  const { user, hydrated } = useAuth();
   const { toast } = useToast();
   const { setTheme } = useTheme();
   const { refresh } = useLabFormat();
@@ -32,7 +32,23 @@ export default function Profile() {
     themePreference: "system",
   });
 
-  useEffect(() => {
+
+   {/*useEffect(() => {
+       if (user) {
+        setFormData({
+          name: user.name || "",
+          email: user.email || "",
+          mobile: user.mobile || "",
+          jobTitle: user.jobTitle || "",
+          department: user.department || "",
+          themePreference: user.themePreference || "system",
+        });
+      }
+    }, [user]);*/}
+
+
+
+    useEffect(() => {
     const fetchProfile = async () => {
       try {
         const token = localStorage.getItem("labflow_token"); // or use from useAuth()
@@ -42,8 +58,6 @@ export default function Profile() {
             Authorization: `Bearer ${token}`,
           },
         });
-
-
         const data = res.data;
         setFormData({
           name: data.name || "",
@@ -62,6 +76,9 @@ export default function Profile() {
     fetchProfile();
   }, []);
 
+  if (!hydrated) return <div>Loading...</div>;
+      if (!user) return <div>Not logged in.</div>;
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -73,14 +90,14 @@ export default function Profile() {
       await apiClient.patch("/users/me", {
         name: formData.name,
         mobile: formData.mobile,
-        jobTitle: formData.jobTitle,
-        department: formData.department,
+        //jobTitle: formData.jobTitle,
+        //department: formData.department,
         themePreference: formData.themePreference,
       });
       toast({ title: "Profile updated", description: "Changes saved." });
       refresh();
     } catch (err) {
-      toast({ title: "Update failed", description: "Unable to save changes." });
+      toast({ title: "Update failed", variant: "destructive", description: "Unable to save changes." });
     }
   };
 

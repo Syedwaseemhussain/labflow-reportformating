@@ -1,4 +1,14 @@
-import { IsEmail, IsEnum, IsOptional, MinLength, Matches  } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, MinLength, Matches } from 'class-validator';
+
+export enum UserStatus {
+  ACTIVE = 'active',
+  INACTIVE = 'inactive'
+}
+export enum ThemePreference {
+  LIGHT = 'light',
+  DARK = 'dark',
+  SYSTEM = 'system'
+}
 
 export class UpdateUserDto {
   @IsOptional()
@@ -20,11 +30,17 @@ export class UpdateUserDto {
   role?: string;
 
   @IsOptional()
-    @IsEnum(['active', 'inactive'])
-    status?: 'active' | 'inactive';
+  jobTitle?: string;
 
   @IsOptional()
-  @IsEnum(['light', 'dark', 'system'])
-  themePreference?: string;
+  department?: string;
 
+
+  @IsOptional()
+  @IsEnum(UserStatus, { message: "Status must be active or inactive" })
+  status?: UserStatus;
+
+  @IsOptional()
+  @IsEnum(ThemePreference, { message: "Theme must be light, dark, or system" })
+  themePreference?: ThemePreference;
 }

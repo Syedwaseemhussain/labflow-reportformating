@@ -20,8 +20,8 @@ async function bootstrap() {
     origin: [
         'http://localhost:8080',
         'http://192.168.1.12:8080',
-        //'https://labflow.onrender.com',       // ✅ your frontend domain
-        //'https://www.labflow.onrender.com',
+        'https://labflow.onrender.com',       // ✅ your frontend domain
+        'https://www.labflow.onrender.com',
       ],
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

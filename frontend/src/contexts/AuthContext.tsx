@@ -6,7 +6,7 @@ import React, {
   ReactNode,
 } from "react";
 import { apiClient } from "@/lib/api";
-
+import {Navigate } from "react-router-dom";
 interface User {
   _id: string;
   name: string;
@@ -40,9 +40,12 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+
+
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+    //const navigate = useNavigate();
 
   useEffect(() => {
     const savedToken = localStorage.getItem("labflow_token");
@@ -68,6 +71,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           _id: raw._id ?? "",
           name: raw.name ?? "Unnamed",
           email: raw.email ?? "unknown@example.com",
+          mobile: raw.mobile ?? "",
           labId: typeof raw.lab === "object" ? raw.lab._id : raw.lab || "",
           themePreference: raw.themePreference ?? "light",
           role:
@@ -88,6 +92,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setToken(null);
         setHydrated(true);
+
         return;
       }
 
@@ -124,6 +129,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           if (newRefresh) localStorage.setItem("refresh_token", newRefresh);
 
           await hydrateWithToken(accessToken);
+
         } catch (e) {
           // ✅ Refresh failed → logout and redirect
           console.warn("🔒 Refresh token failed, redirecting to login");
@@ -131,7 +137,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           localStorage.removeItem("refresh_token");
           setUser(null);
           setToken(null);
-          window.location.href = "/login"; // ✅ Auto-redirect
+          setHydrated(true);
+          logout();
+
+           // <Navigate to="/login" replace />
+         window.location.href = "/login"; // ✅ Auto-redirect
           return;
         }
       }
@@ -147,6 +157,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem("refresh_token");
     setUser(null);
     setToken(null);
+    setHydrated(true);
+      window.location.href = "/login";
   };
 
   return (

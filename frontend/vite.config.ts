@@ -8,8 +8,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
-    // ✅ THIS FIXES THE 404 ON REFRESH
-        historyApiFallback: true,
+
   },
   plugins: [
     react(),

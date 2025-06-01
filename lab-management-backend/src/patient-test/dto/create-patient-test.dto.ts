@@ -1,9 +1,6 @@
 import { IsNotEmpty, IsOptional, IsIn, IsString, IsEnum, IsNumber, IsBoolean, IsMongoId } from 'class-validator';
 
 export class CreatePatientTestDto {
-  @IsNotEmpty()
-  @IsString()
-  lab: string;
 
   @IsNotEmpty()
   @IsString()

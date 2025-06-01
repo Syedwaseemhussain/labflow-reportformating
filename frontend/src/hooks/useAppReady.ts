@@ -6,6 +6,7 @@ export const useAppReady = () => {
   const { user, hydrated: authHydrated } = useAuth();
   const { settings, hydrated: settingsHydrated } = useLabFormat();
 
+  //const ready = !user ? authHydrated : (authHydrated && settingsHydrated);
   const ready = authHydrated && settingsHydrated;
 
   const needsOnboarding =

@@ -51,7 +51,7 @@ export class InvoiceService
         $lte: end,
       };
 
-      console.log("📅 Date range:", start.toISOString(), end.toISOString());
+      //console.log("📅 Date range:", start.toISOString(), end.toISOString());
     }
 
     // 🔁 Fetch filtered invoices with populated patient & user info
@@ -117,7 +117,7 @@ export class InvoiceService
  // ✅ After insertion, update doctor referrals
  for (const test of insertedTests) {
    if (test.referredDoctorId) {
-     const doctor = await this.doctorModel.findById(test.referredDoctorId);
+     const doctor = await this.doctorModel.findById({ _id: test.referredDoctorId, lab: user.labId });
      if (doctor) {
        const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
 
@@ -217,8 +217,10 @@ export class InvoiceService
     paidAmount: number;
     paymentMethod: string;
     bankName?: string;
+    labId: string;
   }) {
-    const invoice = await this.invoiceModel.findById(id);
+
+    const invoice = await this.invoiceModel.findOne({ _id: id, labId: dto.labId });
     if (!invoice) throw new BadRequestException("Invoice not found");
 
     const { paidAmount, paymentMethod, bankName } = dto;

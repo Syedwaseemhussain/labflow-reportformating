@@ -38,19 +38,20 @@ apiClient.interceptors.response.use(
   async err => {
     const status = err.response?.status;
     const originalRequest = err.config;
+    const refreshToken = localStorage.getItem("refresh_token");
+    const isOnLoginPage = window.location.pathname === "/login";
 
     // Check if refresh_token is available and not already trying
     if (
       status === 401 &&
       !originalRequest._retry && // prevent infinite loop
-      localStorage.getItem("refresh_token") &&
-      window.location.pathname !== "/login"
+      refreshToken && !isOnLoginPage
     ) {
       if (!isRefreshing) {
         isRefreshing = true;
         try {
           const { data } = await apiClient.post("/auth/refresh-token", {
-            refreshToken: localStorage.getItem("refresh_token"),
+            refreshToken,
           });
           localStorage.setItem("labflow_token", data.accessToken);
           localStorage.setItem("refresh_token", data.refreshToken || localStorage.getItem("refresh_token")); // support rotation
@@ -64,29 +65,42 @@ apiClient.interceptors.response.use(
           return Promise.reject(err);
         }
       }
-      // Queue the failed request and retry after refresh
       return new Promise((resolve, reject) => {
-        addRefreshSubscriber(token => {
-          originalRequest.headers["Authorization"] = "Bearer " + token;
-          originalRequest._retry = true;
-          resolve(apiClient(originalRequest));
-        });
-      });
-    }
+              addRefreshSubscriber(token => {
+                originalRequest.headers["Authorization"] = "Bearer " + token;
+                originalRequest._retry = true;
+                resolve(apiClient(originalRequest));
+              });
+            });
+          }
 
-    const message =
-      err?.response?.data?.message ||
-      err?.response?.data?.error ||
-      err?.message ||
-      "Something went wrong";
+          // 2. If 401 but NO refresh token, force logout and redirect
+          if (
+            status === 401 &&
+            !refreshToken && // no refresh token
+            !isOnLoginPage
+          ) {
+            localStorage.removeItem("labflow_token");
+            localStorage.removeItem("refresh_token");
+            window.location.replace("/login");
+            return Promise.reject(err);
+          }
 
-    toast({
-      variant: "destructive",
-      title: "Error",
-      description: Array.isArray(message) ? message.join(", ") : message,
-    });
+          // 3. Generic error toast (hardened for all types)
+          let message =
+            err?.response?.data?.message ||
+            err?.response?.data?.error ||
+            err?.message ||
+            "Something went wrong";
+          if (Array.isArray(message)) message = message.join(", ");
+          if (typeof message === "object") message = JSON.stringify(message);
 
-    return Promise.reject(err);
-  }
-);
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: message,
+          });
 
+          return Promise.reject(err);
+        }
+      );

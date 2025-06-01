@@ -16,7 +16,7 @@ export class GlobalTestsService {
 
   async findAll() {
     const data = await this.globalTestModel.find();
-    console.log('Fetched Global Tests:', data);
+    //console.log('Fetched Global Tests:', data);
     return data;
   }
 

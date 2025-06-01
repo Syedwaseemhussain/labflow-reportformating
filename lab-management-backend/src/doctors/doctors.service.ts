@@ -6,7 +6,6 @@ import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { PatientTest, PatientTestDocument } from '@/patient-test/schemas/patient-test.schema';
 import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
 import * as mongoose from 'mongoose';
-import { FinancialOverviewDto } from './dto/financial-overview.dto';
 
 @Injectable()
 export class DoctorsService {
@@ -14,9 +13,8 @@ export class DoctorsService {
     @InjectModel(Doctor.name)
     private readonly doctorModel: Model<DoctorDocument>,
 
-     @InjectModel(PatientTest.name)  // 👈 ADD THIS
-      private readonly patientTestModel: Model<PatientTestDocument>,
-
+    @InjectModel(PatientTest.name)
+    private readonly patientTestModel: Model<PatientTestDocument>,
   ) {}
 
   private normalizeName(name: string): string {
@@ -26,12 +24,6 @@ export class DoctorsService {
   async create(createDoctorDto: CreateDoctorDto, user: any): Promise<Doctor> {
     createDoctorDto.normalizedFullName = this.normalizeName(createDoctorDto.doctorName);
 
-   // const { mobile_number } = createDoctorDto;
-    //const { labId, labShortCode } = user;
-    console.log("LabId:", user.labId);
-    console.log("LabCode:", user.labShortCode);
-
-    // Check duplicate doctor
     const doctorExists = await this.doctorModel.findOne({
       labId: user.labId,
       mobile_number: createDoctorDto.mobile_number,
@@ -39,16 +31,12 @@ export class DoctorsService {
     });
 
     if (doctorExists) {
-      throw new BadRequestException(
-        'A doctor with the same name and contact already exists.'
-      );
+      throw new BadRequestException('A doctor with the same name and contact already exists.');
     }
 
-    // Generate doctorId like GDC-DR-003
     const count = await this.doctorModel.countDocuments({ labId: user.labId });
     const padded = (count + 1).toString().padStart(3, '0');
     const doctorId = `${user.labShortCode}-DR-${padded}`;
-
 
     return this.doctorModel.create({
       ...createDoctorDto,
@@ -62,39 +50,42 @@ export class DoctorsService {
     });
   }
 
+  async findAll(user: any) {
+    const doctors = await this.doctorModel.find({ labId: user.labId }).lean();
 
- async findAll(labId: string) {
-   const doctors = await this.doctorModel.find({ labId }).lean();
+    return await Promise.all(doctors.map(async (doc) => {
+      const referredTests = await this.patientTestModel.find({
+        referredDoctorId: doc._id.toString(),
+        lab: user.labId,
+      });
 
-   return await Promise.all(doctors.map(async (doc) => {
-     const referredTests = await this.patientTestModel.find({
-       referredDoctorId: doc._id.toString(),
-     });
+      const totalReferrals = referredTests.length;
+      const totalCommissionEarned = referredTests.reduce((sum, test) => {
+        return sum + (test.price * (doc.commission || 0)) / 100;
+      }, 0);
 
-     const totalReferrals = referredTests.length;
-     const totalCommissionEarned = referredTests.reduce((sum, test) => {
-       return sum + (test.price * (doc.commission || 0)) / 100;
-     }, 0);
+      const totalCommissionPaid = doc.totalCommissionPaid ?? 0;
+      const pendingAmount = Math.max(0, totalCommissionEarned - totalCommissionPaid);
 
-     const totalCommissionPaid = doc.totalCommissionPaid ?? 0;
-     const pendingAmount = Math.max(0, totalCommissionEarned - totalCommissionPaid);
+      return {
+        ...doc,
+        totalReferrals,
+        totalCommissionEarned,
+        totalCommissionPaid,
+        pendingAmount,
+      };
+    }));
+  }
 
-     return {
-       ...doc,
-       totalReferrals,
-       totalCommissionEarned,
-       totalCommissionPaid,
-       pendingAmount,
-     };
-   }));
- }
-
-
-  async findOne(id: string, startDate?: string, endDate?: string) {
-    const doctor = await this.doctorModel.findOne({ doctorId: id }).lean();
+  async findOne(id: string, user: any, startDate?: string, endDate?: string) {
+    const doctor = await this.doctorModel.findOne({ doctorId: id, labId: user.labId }).lean();
     if (!doctor) return null;
 
-    const match: any = { referredDoctorId: doctor._id.toString() };
+    const match: any = {
+      referredDoctorId: doctor._id.toString(),
+      lab: user.labId,
+    };
+
     if (startDate && endDate) {
       match.visitDate = {
         $gte: new Date(startDate),
@@ -133,59 +124,46 @@ export class DoctorsService {
     };
   }
 
-
-
-
-
-
-
-
-
-  async deleteById(id: string): Promise<{ message: string }> {
-    const result = await this.doctorModel.findByIdAndDelete(id);
+  async deleteById(id: string, user: any): Promise<{ message: string }> {
+    const result = await this.doctorModel.findOneAndDelete({ _id: id, labId: user.labId });
     if (!result) throw new NotFoundException('Doctor not found');
     return { message: 'Doctor deleted successfully' };
   }
 
-  async update(id: string, updateDoctorDto: Partial<CreateDoctorDto>): Promise<Doctor> {
+  async update(id: string, updateDoctorDto: Partial<CreateDoctorDto>, user: any): Promise<Doctor> {
     if (updateDoctorDto.doctorName) {
       updateDoctorDto.normalizedFullName = this.normalizeName(updateDoctorDto.doctorName);
     }
 
-    const updated = await this.doctorModel.findByIdAndUpdate(id, updateDoctorDto, {
-      new: true,
-    });
+    const updated = await this.doctorModel.findOneAndUpdate(
+      { _id: id, labId: user.labId },
+      updateDoctorDto,
+      { new: true },
+    );
 
     if (!updated) throw new NotFoundException('Doctor not found');
 
     return updated;
   }
 
-
-
-  //Dr Commission Payment
-
-  async addPayment(paymentDto: AddDoctorPaymentDto) {
+  async addPayment(paymentDto: AddDoctorPaymentDto, user: any) {
     const { doctorId, amount, paymentMethod, notes } = paymentDto;
 
-    const doctor = await this.doctorModel.findOne({ doctorId });
+    const doctor = await this.doctorModel.findOne({ doctorId, labId: user.labId });
     if (!doctor) {
       throw new NotFoundException('Doctor not found');
     }
 
     const payment = {
-      paymentId: new mongoose.Types.ObjectId().toString(), // Unique Payment ID
-      testName : "Commission Payment",
-      date: new Date().toISOString(), // Store current timestamp
+      paymentId: new mongoose.Types.ObjectId().toString(),
+      testName: "Commission Payment",
+      date: new Date().toISOString(),
       amount,
       paymentMethod,
       notes,
     };
 
-    // Push to payments array
     doctor.payments.push(payment);
-
-    // Update totalCommissionPaid
     doctor.totalCommissionPaid = (doctor.totalCommissionPaid || 0) + amount;
 
     await doctor.save();
@@ -193,13 +171,13 @@ export class DoctorsService {
     return { message: 'Payment added successfully' };
   }
 
-
-  async getDoctorReferrals(labId: string) {
-    const doctors = await this.doctorModel.find({ labId }).lean();
+  async getDoctorReferrals(user: any) {
+    const doctors = await this.doctorModel.find({ labId: user.labId }).lean();
 
     return await Promise.all(doctors.map(async (doc) => {
       const referredTests = await this.patientTestModel.find({
         referredDoctorId: doc._id.toString(),
+        lab: user.labId,
       });
 
       const totalReferrals = referredTests.length;
@@ -220,9 +198,4 @@ export class DoctorsService {
       };
     }));
   }
-
-
-
-
-
 }
