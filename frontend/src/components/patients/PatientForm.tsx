@@ -8,10 +8,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { calculateAge } from "@/lib/utils"; // Utility function for runtime age
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { CalendarIcon } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+
 
 const formSchema = z.object({
   fullName: z.string().min(2, { message: "Name must be at least 2 characters" }),
-  dob: z.string({ required_error: "DOB is required" }),
+  dob: z.string()
+    .refine((val) => {
+      if (!val) return false;
+      // Today tak allow
+      const inputDate = new Date(val);
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      return inputDate <= today;
+    }, { message: "Date of birth cannot be in the future." }),
+
   gender: z.string({ required_error: "Please select a gender" }),
   contact: z.string().regex(/^03\d{2}-?\d{7}$/, { message: "Mobile must be in 03XX-XXXXXXX format" }),
   cnic: z.string().regex(/^\d{5}-\d{7}-\d{1}$/, { message: "CNIC must be in 12345-1234567-1 format" }).optional() .or(z.literal("")),
@@ -118,7 +132,7 @@ export function PatientForm({
               </FormItem>
             )}
           />
-          {/* DOB (Date of Birth) */}
+          {/* DOB (Date of Birth)*/}
           <FormField
             control={form.control}
             name="dob"
@@ -126,12 +140,17 @@ export function PatientForm({
               <FormItem>
                 <FormLabel>Date of Birth *</FormLabel>
                 <FormControl>
-                  <Input type="date" {...field} />
+                  <Input type="date" max={new Date().toISOString().slice(0, 10)} {...field} />
                 </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+               {field.value && (
+                            <span className="text-sm text-muted-foreground mt-1">
+                              Age: {calculateAge(field.value)}
+                            </span>
+                          )}
+                          <FormMessage />
+                      </FormItem>
+            )} />
+
           {/* Gender */}
           <FormField
             control={form.control}
@@ -194,14 +213,11 @@ export function PatientForm({
 
           {/* CNIC (adults only) */}
           {!form.watch("isChild") && (
-            <FormField
-              control={form.control}
-              name="cnic"
-              render={({ field }) => (
+              <FormField control={form.control} name="cnic" render={({ field }) => (
                 <FormItem>
                   <FormLabel>CNIC *</FormLabel>
                   <FormControl>
-                    <Input placeholder="12345-1234567-1" {...field} />
+                    <Input placeholder="12345-1234567-1"value={field.value} onChange={(e) => field.onChange(formatCnic(e.target.value))} maxLength={15} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -217,7 +233,7 @@ export function PatientForm({
                 <FormItem>
                   <FormLabel>Parent CNIC *</FormLabel>
                   <FormControl>
-                    <Input placeholder="12345-1234567-1" {...field} />
+                    <Input placeholder="12345-1234567-1" value={field.value} onChange={(e) => field.onChange(formatCnic(e.target.value))} maxLength={15}{...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

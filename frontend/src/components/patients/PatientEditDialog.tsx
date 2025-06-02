@@ -44,7 +44,7 @@ export function PatientEditDialog({ open, onClose, patient, onSave }) {
   };
 
   const handleSave = async (formData) => {
-      //console.log("🧪 handleSave called with:", formData);
+     // console.log("🧪 handleSave called with:", formData);
     setIsSubmitting(true);
     try {
       const payload = {

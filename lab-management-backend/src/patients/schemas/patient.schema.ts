@@ -51,7 +51,10 @@ export const PatientSchema = SchemaFactory.createForClass(Patient);
 PatientSchema.index({ labId: 1, cnic: 1 }, { unique: true, sparse: true });
 
 // ✅ Prevent same-name child under same parent
+// Children (if using parentCnic + dob + gender)
 PatientSchema.index(
-  { labId: 1, parentCnic: 1, normalizedFullName: 1 },
+  { labId: 1, parentCnic: 1, dateOfBirth: 1, gender: 1 },
   { unique: true, sparse: true }
 );
+
+

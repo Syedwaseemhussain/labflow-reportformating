@@ -56,13 +56,13 @@ const App = () => {
      const { ready,  needsOnboarding} = useAppReady();
      //const { ready, user, needsOnboarding, hydrated } = useAppReady();
     const {user, hydrated} =useAuth();
-        if (!hydrated) return <LoadingScreen />;
-
-
+    //console.log("APP: hydrated", hydrated, "user", user);
+       if (!hydrated) return <LoadingScreen />;
+        //if (hydrated && !user) return <Navigate to="/login" replace />;
     // 1. No user: show login/signup
     if (!user) {
         return (
-          <BrowserRouter>
+          <>
            <Toaster />
             <Routes>
               <Route path="/login" element={<Login />} />
@@ -71,14 +71,14 @@ const App = () => {
               <Route path="/forgot-password" element={<ForgetPassword />}/>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
-          </BrowserRouter>
+          </>
         );
       }
 
     // 2. User present but settings are missing/null or settingsCompleted is false
     if (needsOnboarding) {
       return (
-          <BrowserRouter>
+         // <BrowserRouter>
             <QueryClientProvider client={queryClient}>
               <TooltipProvider>
                 <UserProvider>
@@ -89,7 +89,7 @@ const App = () => {
                 </UserProvider>
               </TooltipProvider>
             </QueryClientProvider>
-          </BrowserRouter>
+          //</BrowserRouter>
         );
       }
 
@@ -97,7 +97,7 @@ const App = () => {
 
 
     return(
-        <BrowserRouter>
+        //<BrowserRouter>
      <QueryClientProvider client={queryClient}>
        <TooltipProvider>
         <UserProvider>
@@ -291,7 +291,7 @@ const App = () => {
 
       </TooltipProvider>
      </QueryClientProvider>
-     </BrowserRouter>
+     //</BrowserRouter>
   );
 
 }

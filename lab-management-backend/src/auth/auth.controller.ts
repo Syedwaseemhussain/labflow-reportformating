@@ -14,7 +14,7 @@ export class AuthController {
 
   @Post('refresh-token')
   async refreshToken(@Body('refreshToken') refreshToken: string) {
-      console.log("refresh-token endpoint called", refreshToken);
+      console.log("refreshToken in controller", refreshToken);
     return await this.authService.refreshToken(refreshToken);
   }
 

@@ -9,7 +9,8 @@ export const apiClient = axios.create({
     "Content-Type": "application/json",
   },
 });
-// ✅ Attach Authorization token to every request
+
+// ✅ Token handling
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("labflow_token");
@@ -21,86 +22,107 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// 🔄 Refresh token handling
 let isRefreshing = false;
-let refreshSubscribers = [];
+let refreshSubscribers: ((token: string) => void)[] = [];
 
-function onRefreshed(token) {
-  refreshSubscribers.forEach(cb => cb(token));
+function onRefreshed(token: string) {
+  refreshSubscribers.forEach((cb) => cb(token));
   refreshSubscribers = [];
 }
 
-function addRefreshSubscriber(cb) {
+function addRefreshSubscriber(cb: (token: string) => void) {
   refreshSubscribers.push(cb);
 }
 
 apiClient.interceptors.response.use(
-  res => res,
-  async err => {
+  (res) => res,
+  async (err) => {
     const status = err.response?.status;
     const originalRequest = err.config;
     const refreshToken = localStorage.getItem("refresh_token");
     const isOnLoginPage = window.location.pathname === "/login";
+    const isRefreshRequest = originalRequest.url?.includes("/auth/refresh-token");
 
-    // Check if refresh_token is available and not already trying
+    // 1. Handle refresh token failure
+    if (isRefreshRequest && status === 401) {
+      localStorage.removeItem("labflow_token");
+      localStorage.removeItem("refresh_token");
+      if (!isOnLoginPage) {
+        window.location.replace("/login");
+      }
+      return Promise.reject(err);
+    }
+
+    // 2. Handle expired access token
     if (
       status === 401 &&
-      !originalRequest._retry && // prevent infinite loop
-      refreshToken && !isOnLoginPage
+      !originalRequest._retry &&
+      refreshToken &&
+      !isOnLoginPage
     ) {
+      originalRequest._retry = true;
+
       if (!isRefreshing) {
         isRefreshing = true;
         try {
-          const { data } = await apiClient.post("/auth/refresh-token", {
-            refreshToken,
-          });
+          const { data } = await axios.post(
+            `${import.meta.env.VITE_API_URL || API_BASE_URL}/auth/refresh-token`,
+            { refreshToken }
+          );
+
           localStorage.setItem("labflow_token", data.accessToken);
-          localStorage.setItem("refresh_token", data.refreshToken || localStorage.getItem("refresh_token")); // support rotation
+          if (data.refreshToken) {
+            localStorage.setItem("refresh_token", data.refreshToken);
+          }
+
+          apiClient.defaults.headers.common["Authorization"] = `Bearer ${data.accessToken}`;
           isRefreshing = false;
           onRefreshed(data.accessToken);
-        } catch (e) {
+        } catch (refreshError) {
           isRefreshing = false;
           localStorage.removeItem("labflow_token");
           localStorage.removeItem("refresh_token");
-          window.location.replace("/login");
-          return Promise.reject(err);
+          if (!isOnLoginPage) {
+            window.location.replace("/login");
+          }
+          return Promise.reject(refreshError);
         }
       }
-      return new Promise((resolve, reject) => {
-              addRefreshSubscriber(token => {
-                originalRequest.headers["Authorization"] = "Bearer " + token;
-                originalRequest._retry = true;
-                resolve(apiClient(originalRequest));
-              });
-            });
-          }
 
-          // 2. If 401 but NO refresh token, force logout and redirect
-          if (
-            status === 401 &&
-            !refreshToken && // no refresh token
-            !isOnLoginPage
-          ) {
-            localStorage.removeItem("labflow_token");
-            localStorage.removeItem("refresh_token");
-            window.location.replace("/login");
-            return Promise.reject(err);
-          }
+      return new Promise((resolve) => {
+        addRefreshSubscriber((newToken) => {
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          resolve(apiClient(originalRequest));
+        });
+      });
+    }
 
-          // 3. Generic error toast (hardened for all types)
-          let message =
-            err?.response?.data?.message ||
-            err?.response?.data?.error ||
-            err?.message ||
-            "Something went wrong";
-          if (Array.isArray(message)) message = message.join(", ");
-          if (typeof message === "object") message = JSON.stringify(message);
+    // 3. Handle other 401 errors
+    if (status === 401 && !refreshToken && !isOnLoginPage) {
+      localStorage.removeItem("labflow_token");
+      localStorage.removeItem("refresh_token");
+      window.location.replace("/login");
+      return Promise.reject(err);
+    }
 
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: message,
-          });
+    // 4. Show error toasts for non-401 errors
+    if (status && status >= 400 && status !== 401) {
+      let message = err.response?.data?.message ||
+                    err.response?.data?.error ||
+                    err.message ||
+                    "Something went wrong";
 
-          return Promise.reject(err);
-        }
-      );
+      if (Array.isArray(message)) message = message.join(", ");
+      if (typeof message === "object") message = JSON.stringify(message);
+
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: message,
+      });
+    }
+
+    return Promise.reject(err);
+  }
+);

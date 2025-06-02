@@ -118,7 +118,7 @@ export class AuthService {
            _id: payload._id || payload.sub,
            lab: payload.labId,
             //lab: Types.ObjectId.isValid(payload.labId) ? new Types.ObjectId(payload.labId) : payload.labId,
-           });
+           }).exec();
 
        if (!user?.refreshToken) throw new UnauthorizedException("No refresh token");
 
@@ -169,7 +169,7 @@ export class AuthService {
          refreshToken: newRefreshToken,
        };
      } catch (e) {
-       console.log("CATCH BLOCK:", e);
+       console.log("CATCH BLOCK:", e.message);
        throw new UnauthorizedException("Invalid or expired refresh token");
      }
    }

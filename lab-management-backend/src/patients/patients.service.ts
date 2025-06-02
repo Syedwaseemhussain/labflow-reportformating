@@ -110,14 +110,58 @@ async findByPatientId(patientId: string, labId: string) {
   return this.patientModel.findOne({ patientId, labId }); // make sure field is patientId in DB
 }
 async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
+  // Normalize name every time
+  if (dto.fullName) {
+    dto.normalizedFullName = this.normalizeName(dto.fullName);
+  }
+
+
+  // Handle CNIC/parentCnic logic for child/adult
+  if (dto.isChild) {
+    dto.cnic = null;
+    if (dto.parentCnic) dto.parentCnic = dto.parentCnic.trim();
+
+    // (Optional duplicate check: If fullName or parentCnic changes)
+    const duplicate = await this.patientModel.findOne({
+      _id: { $ne: id }, // exclude current patient
+      labId,
+      parentCnic: dto.parentCnic,
+      normalizedFullName: dto.normalizedFullName,
+    });
+    if (duplicate) {
+      throw new BadRequestException(
+        'A child with the same name already exists under this parent.'
+      );
+    }
+  } else {
+    dto.parentCnic = null;
+    if (dto.cnic) dto.cnic = dto.cnic.trim();
+
+    // (Optional duplicate check: If CNIC changes)
+    if (dto.cnic) {
+      const duplicate = await this.patientModel.findOne({
+        _id: { $ne: id }, // exclude current patient
+        labId,
+        cnic: dto.cnic,
+      });
+      if (duplicate) {
+        throw new BadRequestException(
+          'Patient with this CNIC already exists.'
+        );
+      }
+    }
+  }
+
+  // Update operation
   const updated = await this.patientModel.findOneAndUpdate(
-    { _id: id, labId }, // multi-tenant safety
+    { _id: id, labId },
     { $set: dto },
     { new: true }
   );
   if (!updated) throw new NotFoundException("Patient not found or not your lab");
   return updated;
 }
+
 
 
 }

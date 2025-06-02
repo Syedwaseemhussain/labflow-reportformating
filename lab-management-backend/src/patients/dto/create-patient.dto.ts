@@ -30,7 +30,7 @@ export class CreatePatientDto {
   @Matches(/^\d{5}-\d{7}-\d{1}$/, {
     message: 'CNIC must follow the pattern 12345-1234567-1',
   })
-  cnic?: string;
+  cnic?: string | null;
 
   // ✅ Only for child patients
   @ValidateIf((o) => o.isChild)
@@ -39,7 +39,7 @@ export class CreatePatientDto {
   @Matches(/^\d{5}-\d{7}-\d{1}$/, {
     message: 'Parent CNIC must follow the pattern 12345-1234567-1',
   })
-  parentCnic?: string;
+  parentCnic?: string | null;
 
   @IsNotEmpty()
   @Type(() => Date)

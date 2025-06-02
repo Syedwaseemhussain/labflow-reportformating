@@ -47,108 +47,118 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [hydrated, setHydrated] = useState(false);
     //const navigate = useNavigate();
 
-  useEffect(() => {
-    const savedToken = localStorage.getItem("labflow_token");
-    const savedRefresh = localStorage.getItem("refresh_token");
 
-    const hydrateWithToken = async (newToken: string) => {
-      apiClient.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
-      try {
-        const res = await apiClient.get("/users/me");
-        const raw = res.data;
 
-        let resolvedRole = raw.role;
-        if (typeof raw.role === "string") {
-          try {
-            const roleRes = await apiClient.get(`/roles/${raw.role}`);
-            resolvedRole = roleRes.data;
-          } catch (err) {
-            console.warn("⚠️ Failed to fetch role details", err);
-          }
-        }
+ useEffect(() => {
+   const savedToken = localStorage.getItem("labflow_token");
+   const savedRefresh = localStorage.getItem("refresh_token");
 
-        const normalizedUser: User = {
-          _id: raw._id ?? "",
-          name: raw.name ?? "Unnamed",
-          email: raw.email ?? "unknown@example.com",
-          mobile: raw.mobile ?? "",
-          labId: typeof raw.lab === "object" ? raw.lab._id : raw.lab || "",
-          themePreference: raw.themePreference ?? "light",
-          role:
-            typeof resolvedRole === "object" && resolvedRole?.name
-              ? resolvedRole
-              : { name: "guest", permissions: [] },
-        };
+   const hydrateWithToken = async (newToken: string) => {
+     apiClient.defaults.headers.common["Authorization"] = `Bearer ${newToken}`;
+     try {
+       const res = await apiClient.get("/users/me");
+       const raw = res.data;
+       let resolvedRole = raw.role;
+       if (typeof raw.role === "string") {
+         try {
+           //const roleRes = await apiClient.get(`/roles/${raw.role}`);
+           resolvedRole = roleRes.data;
+         } catch (err) {
+           console.warn("⚠️ Failed to fetch role details", err);
+         }
+       }
+       const normalizedUser = {
+         _id: raw._id ?? "",
+         name: raw.name ?? "Unnamed",
+         email: raw.email ?? "unknown@example.com",
+         mobile: raw.mobile ?? "",
+         labId: typeof raw.lab === "object" ? raw.lab._id : raw.lab || "",
+         themePreference: raw.themePreference ?? "light",
+         role:
+           typeof resolvedRole === "object" && resolvedRole?.name
+             ? resolvedRole
+             : { name: "guest", permissions: [] },
+       };
+       setUser(normalizedUser);
+       setToken(newToken);
+       //console.log("hydrateWithToken: user SET, hydrated TRUE");
+       return true;
+     } catch (err: any) {
+       console.warn("hydrateWithToken failed", err);
+       return false;
+     }
+   };
 
-        setUser(normalizedUser);
-        setToken(newToken);
-      } catch (err: any) {
-        throw err;
-      }
-    };
+   (async () => {
+     // CASE 1: No tokens at all
+     if (!savedToken && !savedRefresh) {
+       setUser(null);
+       setToken(null);
+       setHydrated(true);
+      // console.log("SET hydrated true: [NO TOKENS]");
+       return;
+     }
 
-    (async () => {
-      if (!savedToken && !savedRefresh) {
-        setUser(null);
-        setToken(null);
-        setHydrated(true);
+     // CASE 2: Access token exists
+     if (savedToken) {
+       const success = await hydrateWithToken(savedToken);
+       if (success) {
+         setHydrated(true);
+        // console.log("SET hydrated true: [ACCESS TOKEN VALID]");
+         return;
+       }
+       // No return: Will try refresh below
+     }
 
-        return;
-      }
+     // CASE 3: Refresh token exists
+     if (savedRefresh) {
+       try {
+         const res = await apiClient.post("/auth/refresh-token", {
+           refreshToken: savedRefresh,
+         });
+         const { accessToken, refreshToken: newRefresh } = res.data;
+         if (!accessToken) throw new Error("No access token returned");
+         localStorage.setItem("labflow_token", accessToken);
+         if (newRefresh) localStorage.setItem("refresh_token", newRefresh);
+         const refreshed = await hydrateWithToken(accessToken);
+         setHydrated(true);
+         if (refreshed) {
+           //console.log("EXIT: Refresh token worked, hydrated TRUE");
+           return;
+         } else {
+           //console.log("EXIT: Refresh token failed, user fetch error");
+           setUser(null);
+           setToken(null);
+           window.location.replace("/login");
+                 return;
+         }
 
-      if (savedToken) {
-        try {
-          await hydrateWithToken(savedToken);
-          setHydrated(true);
-          return;
-        } catch (err: any) {
-          if (err?.response?.status !== 401) {
-            // Hard failure, don't try refresh
-            console.warn("❌ Token invalid or server error:", err);
-            localStorage.removeItem("labflow_token");
-            setUser(null);
-            setToken(null);
-            setHydrated(true);
-            return;
-          }
-          // Else try refresh below
-        }
-      }
+       } catch (e) {
+         localStorage.removeItem("labflow_token");
+         localStorage.removeItem("refresh_token");
+         setUser(null);
+         setToken(null);
+         setHydrated(true);
+         //console.log("EXIT: Refresh token request failed, hydrated TRUE, user NULL");
+         setTimeout(() => {
+           window.location.replace("/login");
+         }, 200);
+         return;
+       }
+     }
 
-      // Access token failed or not present, try refresh
-      if (savedRefresh) {
-        try {
-          const res = await apiClient.post("/auth/refresh-token", {
-            refreshToken: savedRefresh,
-          });
-          const { accessToken, refreshToken: newRefresh } = res.data;
+     // CASE 4: Final fallback — hydrated true, no user, force login
+     setUser(null);
+     setToken(null);
+     setHydrated(true);
+    // console.log("EXIT: End of effect, hydrated TRUE, user NULL (fallback)");
+     setTimeout(() => {
+       window.location.replace("/login");
+     }, 200);
+   })();
+ }, []);
 
-          if (!accessToken) throw new Error("No access token returned");
 
-          localStorage.setItem("labflow_token", accessToken);
-          if (newRefresh) localStorage.setItem("refresh_token", newRefresh);
-
-          await hydrateWithToken(accessToken);
-
-        } catch (e) {
-          // ✅ Refresh failed → logout and redirect
-          console.warn("🔒 Refresh token failed, redirecting to login");
-          localStorage.removeItem("labflow_token");
-          localStorage.removeItem("refresh_token");
-          setUser(null);
-          setToken(null);
-          setHydrated(true);
-          logout();
-
-           // <Navigate to="/login" replace />
-         window.location.href = "/login"; // ✅ Auto-redirect
-          return;
-        }
-      }
-
-      setHydrated(true);
-    })();
-  }, []);
 
 
   // --- Use this for manual logout (always clear both tokens) ---
@@ -158,8 +168,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(null);
     setToken(null);
     setHydrated(true);
-      window.location.href = "/login";
+    console.log("LOGOUT: hydrated TRUE, user NULL");
+    setTimeout(() => {
+     window.location.replace("/login");
+    }, 0);
   };
+
 
   return (
     <AuthContext.Provider
