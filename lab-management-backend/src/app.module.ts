@@ -1,63 +1,68 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { UsersModule } from './users/users.module';
-import { AuthModule } from './auth/auth.module'; // ✅ Import this
-import { TestsModule } from './tests/tests.module';
-import { PatientsModule } from './patients/patients.module';
-import { PatientTestModule } from './patient-test/patient-test.module';
-import { InvoiceModule } from './invoice/invoice.module';
-import { ExpenseModule } from './expense/expense.module';
-import { DoctorsModule } from './doctors/doctors.module';
-import { GlobalTestsModule } from './global-tests/global-tests.module';
-import { LabTestsModule } from './lab-tests/lab-tests.module';
-import { TestResultsModule } from './test-results/test-results.module';
-import { UploadController } from './upload/upload.controller';
-import { UploadModule } from './upload/upload.module';
-import { LabSettingsModule } from './lab-settings/lab-settings.module';
-import { OwnerDashboardController } from './owner_dashboard/owner_dashboard.controller';
-import { OwnerDashboardService } from './owner_dashboard/owner_dashboard.service';
-import { OwnerDashboardModule } from './owner_dashboard/owner_dashboard.module';
-import { FinancialOverviewModule } from './financial-overview/financial-overview.module';
-import { RolesController } from './roles/roles.controller';
-import { RolesService } from './roles/roles.service';
-import { RolesModule } from './roles/roles.module';
-import { MailerService } from './mailer/mailer.service';
-import { MailerModule } from './mailer/mailer.module';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
+// 🌐 Global Modules
+import { UsersModule } from '@modules/user-management/users/users.module';
+import { RolesModule } from '@modules/user-management/roles/roles.module';
+import { AuthModule } from '@modules/authentication/auth/auth.module';
+import { MailerModule } from '@modules/notifications/mailer/mailer.module'; // ✅ Rename folder for clarity
 
+// 🧪 Laboratory Modules
+import { PatientsModule } from '@modules/patients/patients.module'; // ✅ Suggested move to /clinic
+import { DoctorsModule } from '@modules/doctors/doctors.module';
+import { PatientTestModule } from '@modules/laboratories/patient-tests/patient-test.module';
+import { GlobalTestsModule } from '@modules/laboratories/global-tests/global-tests.module';
+import { LabTestsModule } from '@modules/laboratories/lab-tests/lab-tests.module';
+import { TestResultsModule } from '@modules/laboratories/test-results/test-results.module';
+import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settings.module';
+
+// 💳 Finance Modules
+import { InvoiceModule } from '@modules/finances/invoices/invoice.module';
+import { ExpenseModule } from '@modules/finances/expense/expense.module';
+import { FinancialOverviewModule } from '@modules/finances/financial-overview/financial-overview.module';
+
+// 📂 Uploads / Files
+import { UploadModule } from '@modules/file-management/upload/upload.module';
+import { UploadController } from '@modules/file-management/upload/upload.controller';
+
+// 📊 Dashboard
+import { OwnerDashboardModule } from '@modules/dashboards/owner_dashboard/owner_dashboard.module';
+import { OwnerDashboardController } from '@modules/dashboards/owner_dashboard/owner_dashboard.controller';
+import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner_dashboard.service';
 
 @Module({
   imports: [
-
+    // Global config
     ThrottlerModule.forRoot(),
-
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '.env.production', // or just `.env` if you're running locally
+      envFilePath: '.env.production', // ✅ Change to .env.dev for local
     }),
-    MongooseModule.forRoot(process.env.MONGODB_URI || "mongodb://localhost:27017/labflow"),
+    MongooseModule.forRoot(process.env.MONGODB_URI || 'mongodb://localhost:27017/labflow'),
 
-
+    // Feature Modules
     UsersModule,
+    RolesModule,
     AuthModule,
-    TestsModule,
+    MailerModule,
+
     PatientsModule,
-    PatientTestModule,
-    InvoiceModule,
-    ExpenseModule,
     DoctorsModule,
+    PatientTestModule,
     GlobalTestsModule,
     LabTestsModule,
     TestResultsModule,
-    UploadModule,
     LabSettingsModule,
-    OwnerDashboardModule,
+
+    InvoiceModule,
+    ExpenseModule,
     FinancialOverviewModule,
-    RolesModule,
-    MailerModule,
+
+    UploadModule,
+    OwnerDashboardModule,
   ],
   controllers: [UploadController, OwnerDashboardController],
   providers: [
@@ -67,6 +72,5 @@ import { APP_GUARD } from '@nestjs/core';
     },
     OwnerDashboardService,
   ],
-
 })
 export class AppModule {}

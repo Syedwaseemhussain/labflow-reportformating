@@ -16,6 +16,10 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@labs": path.resolve(__dirname, "./src/modules/labs"),
+      "@patients": path.resolve(__dirname, "./src/modules/patients"),
+      "@finances": path.resolve(__dirname, "./src/modules/finances"),
+      "@doctor-referrals": path.resolve(__dirname, "./src/modules/staff/referal-doctors"),
     },
   },
 }));

@@ -1,0 +1,38 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+
+import { InvoiceController } from './invoice.controller';
+import { InvoiceService } from './invoice.service';
+
+import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
+import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
+import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
+
+
+// 💳 Payment Method
+import { PaymentMethod, PaymentMethodSchema } from './payment-method/schemas/payment-method.schema';
+import { PaymentMethodController } from './payment-method/payment-method.controller';
+import { PaymentMethodService } from './payment-method/payment-method.service';
+
+// 🏦 Bank Card
+import { BankCard, BankCardSchema } from './bank-card/schemas/bank-card.schema';
+import { BankCardController } from './bank-card/bank-card.controller';
+import { BankCardService } from './bank-card/bank-card.service'; // ❌ previously '../../' — now ✅ '../'
+
+
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Invoice.name, schema: InvoiceSchema },
+      { name: PatientTest.name, schema: PatientTestSchema },
+      { name: PaymentMethod.name, schema: PaymentMethodSchema },
+      { name: BankCard.name, schema: BankCardSchema },
+      { name: Doctor.name, schema: DoctorSchema },
+    ]),
+  ],
+  controllers: [InvoiceController, PaymentMethodController, BankCardController],
+  providers: [InvoiceService, PaymentMethodService, BankCardService],
+  exports: [InvoiceService, PaymentMethodService, BankCardService,  MongooseModule],
+})
+export class InvoiceModule {}

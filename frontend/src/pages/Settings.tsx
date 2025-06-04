@@ -10,8 +10,8 @@ import { apiClient } from "@/lib/api";
 import LoadingScreen from "@/components/LoadingScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import SystemSettings from "@/components/settings/SystemSettings";
-import PaymentMethodsView from "@/components/finance/PaymentMethodsView";
-import { BankCardManagement } from "@/components/finance/BankCardManagement";
+import PaymentMethodsView from "@finances/components/PaymentMethodsView";
+import { BankCardManagement } from "@finances/components/BankCardManagement";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabProfile } from "@/hooks/useLabProfile"; // ✅ custom hook

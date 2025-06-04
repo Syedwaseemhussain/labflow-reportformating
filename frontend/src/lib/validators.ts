@@ -4,9 +4,16 @@ export const validateMobile = (number: string) => {
   return /^03[0-9]{9}$/.test(number);
 };
 
-export const formatCnic = (cnic: string) => {
-  return cnic
-    .replace(/\D/g, "")
-    .replace(/^(\d{5})(\d{7})(\d{1})$/, "$1-$2-$3")
-    .slice(0, 15);
-};
+export function formatCnic(value: string) {
+  // Only allow digits and limit length
+  let digits = value.replace(/\D/g, '').slice(0, 13);
+  // Format as 12345-1234567-1
+  if (digits.length > 5 && digits.length <= 12)
+    return `${digits.slice(0,5)}-${digits.slice(5,12)}${digits.length > 12 ? '-' + digits.slice(12) : ''}`;
+  if (digits.length > 12)
+    return `${digits.slice(0,5)}-${digits.slice(5,12)}-${digits.slice(12)}`;
+  if (digits.length > 5)
+    return `${digits.slice(0,5)}-${digits.slice(5)}`;
+  return digits;
+}
+
