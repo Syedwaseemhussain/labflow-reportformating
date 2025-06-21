@@ -26,3 +26,15 @@ lab-management-backend/.env
 *.njsproj
 *.sln
 *.sw?
+
+# 🔒 Firebase service account (never push this!)
+labflow-serviceAccountKey.json
+**/labflow-serviceAccountKey.json
+
+# 🔧 Local admin tools (CORS setup etc.)
+tools/firebase/
+*.cors.json
+setFirebaseCors.js
+
+# 🔒 Production environment
+.env.production
