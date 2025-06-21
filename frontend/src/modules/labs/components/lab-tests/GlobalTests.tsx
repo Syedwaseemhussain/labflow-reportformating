@@ -135,7 +135,7 @@ export default function GlobalTests() {
                 ) : (
                   <Button
                     onClick={() => handleImport(test)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                    className="bg-sky-500 hover:bg-sky-600 text-white"
                     size="sm"
                   >
                     Import

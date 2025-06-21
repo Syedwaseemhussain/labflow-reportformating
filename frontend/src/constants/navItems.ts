@@ -1,6 +1,6 @@
 import {
   Home, Users, FlaskConical, FileText, Settings, DollarSign,
-  UserPlus, TestTube, Bell, Stethoscope, ClipboardList, Microscope
+  UserPlus, TestTube, Bell, Stethoscope, ClipboardList, Microscope, Banknote
 } from "lucide-react";
 
 
@@ -11,8 +11,10 @@ export const navItems = [
  // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
   { label: "Tests Management", path: "/tests", icon: Microscope, permission: "view_tests" },
   { label: "Reports", path: "/reports", icon: FileText, permission: "view_reports" },
-  { label: "Finance", path: "/finance", icon: DollarSign, permission: "view_finance" },
+  { label: "Finance", path: "/finance", icon: Banknote , permission: "view_finance" },
   { label: "Doctor Referrals", path: "/doctor-referrals", icon: Stethoscope, permission: "view_referrals" },
   { label: "User Management", path: "/user-management", icon: Users, permission: "manage_users" },
   { label: "Settings", path: "/settings", icon: Settings, permission: "access_settings" },
+ // { label: "Clinic Dashboard",path: "/clinic/dashboard",icon: Stethoscope,roles: ["manager", "owner"],  }
+
 ];

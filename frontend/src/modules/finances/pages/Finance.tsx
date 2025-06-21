@@ -16,7 +16,7 @@ import { useFilteredData } from "@/hooks/useFilteredData";
 import {
   TrendingUp,
   TrendingDown,
-  DollarSign,
+  DollarSign, Banknote ,
 } from "lucide-react";
 import { ExpenseForm } from "@finances/components/ExpenseForm";
 import { fetchExpenses } from "@/lib/api/expenses";
@@ -174,7 +174,7 @@ export default function Finance() {
     return Object.entries(dataMap).map(([date, val]) => ({ date, ...val }));
   }, [invoices, filteredExpenses]);
 
-  if (loading) return <LoadingScreen />;
+    if (loading) return <LoadingScreen />;
 
   return (
     <div className="animate-fade-in px-2 sm:px-4 md:px-6 lg:px-8">
@@ -210,7 +210,7 @@ export default function Finance() {
         </Card>
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
-            <div className="p-2 rounded-full bg-blue-100"><DollarSign className="text-blue-600" /></div>
+            <div className="p-2 rounded-full bg-blue-100"><Banknote  className="text-blue-600" /></div>
             <div>
               <p>Net Balance</p>
               <h2 className="text-2xl font-bold">{formatCurrency(totalIncome - totalExpenses)}</h2>
@@ -265,7 +265,7 @@ export default function Finance() {
         </TabsContent>
 
         <TabsContent value="commission">
-          <DoctorShareView />
+           <DoctorShareView startDate={startDate} endDate={endDate} />
         </TabsContent>
       </Tabs>
 

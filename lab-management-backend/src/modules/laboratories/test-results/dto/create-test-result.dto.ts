@@ -4,7 +4,8 @@ import {
   IsOptional,
   IsString,
   ValidateNested,
-  IsEnum,         // ← Make sure this is here!
+  IsEnum,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -66,4 +67,8 @@ export class CreateTestResultDto {
   @ValidateNested({ each: true })
   @Type(() => AttachmentDto)
   attachments?: AttachmentDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  printedOnly?: boolean;
 }

@@ -10,13 +10,15 @@ import {
   Req,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
+import { Express } from 'express'; // Added import
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
-import { renameSync, existsSync, mkdirSync } from 'fs';
 import { Request } from 'express';
+import * as admin from 'firebase-admin';
+import { v4 as uuidv4 } from 'uuid';
+import { extname } from 'path';
+import { initializeFirebaseAdmin } from '@/shared/common/utils/firebaseAdmin';
 
-// ✅ Custom request interface to access req.user.labId
+// Custom request interface
 interface RequestWithUser extends Request {
   user: {
     _id: string;
@@ -26,27 +28,47 @@ interface RequestWithUser extends Request {
   };
 }
 
+@UseGuards(JwtAuthGuard)
 @Controller('upload')
-export class UploadController
-{
+export class UploadController {
+  private storage: admin.storage.Storage;
+
   constructor() {
-    const logoPath = join(__dirname, '..', '..', 'uploads', 'logos');
-    if (!existsSync(logoPath)) {
-      mkdirSync(logoPath, { recursive: true });
-    }
+    const admin = initializeFirebaseAdmin();
+    this.storage = admin.storage();
+  }
+
+  private sanitizeFileName(name: string): string {
+    return name.replace(/[^\w\d\-.]/g, '_').substring(0, 100);
+  }
+
+  private async uploadToFirebase(
+    buffer: Buffer,
+    destinationPath: string,
+    metadata: {
+        contentType?: string;
+        metadata?: { [key: string]: string };
+      } = {}
+  ): Promise<string> {
+    const bucket = this.storage.bucket();
+    const file = bucket.file(destinationPath);
+
+    await file.save(buffer, {
+      metadata: {
+        ...metadata,
+        cacheControl: 'public, max-age=31536000',
+      },
+    });
+
+    // Make the file publicly readable
+    await file.makePublic();
+
+    return `https://storage.googleapis.com/${bucket.name}/${destinationPath}`;
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('logo')
   @UseInterceptors(FileInterceptor('file', {
-    storage: diskStorage({
-      destination: './uploads/logos',
-      filename: (req: RequestWithUser, file, cb) => {
-        const labId = req.user.labId;
-        const ext = extname(file.originalname).toLowerCase();
-        cb(null, `${labId}${ext}`);
-      },
-    }),
     limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
     fileFilter: (req, file, cb) => {
       const allowedTypes = ['image/png', 'image/jpg', 'image/jpeg'];
@@ -57,81 +79,104 @@ export class UploadController
       }
     },
   }))
-  async uploadLogo(@UploadedFile() file: Express.Multer.File, @Req() req: RequestWithUser) {
+  async uploadLogo(
+    @UploadedFile() file: Express.Multer.File, // Fixed type
+    @Req() req: RequestWithUser
+  ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
 
     const labId = req.user.labId;
     const ext = extname(file.originalname).toLowerCase();
-    const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const url = `${baseUrl}/uploads/logos/${labId}${ext}`;
+    const sanitizedLabId = this.sanitizeFileName(labId);
+    const timestamp = new Date().toISOString().split("T")[0];
+    const sanitizedFileName = this.sanitizeFileName(file.originalname.split('.')[0]);
+    const destinationPath = `logos/${sanitizedLabId}/${timestamp}_${sanitizedFileName}${ext}`;
 
-    return { url };
+
+    try {
+      const url = await this.uploadToFirebase(
+        file.buffer,
+        destinationPath,
+        { contentType: file.mimetype }
+      );
+
+      return { url };
+    } catch (error) {
+      console.error('Firebase upload error:', error);
+      throw new BadRequestException('Failed to upload logo');
+    }
   }
 
-   // ✅ Radiology imagery upload
-    @UseGuards(JwtAuthGuard)
-    @Post('radiology-imagery')
-    @UseInterceptors(
-      FilesInterceptor('attachments', 10, {
-        storage: diskStorage({
-          destination: (req, file, cb) => {
-            // Save to temp folder first
-            const dir = join(__dirname, '..', '..', 'uploads', 'radiology', 'tmp');
-            if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-            cb(null, dir);
-          },
-          filename: (req, file, cb) => {
-            const ext = extname(file.originalname).toLowerCase();
-            const base = file.originalname.split(".")[0].replace(/[^\w\d\- ]/g, "_");
-            cb(null, `${base}-${Date.now()}${ext}`);
-          }
-        }),
-        limits: { fileSize: 15 * 1024 * 1024 },
-        fileFilter: (req, file, cb) => {
-          const allowedTypes = ['image/png', 'image/jpg', 'image/jpeg', 'application/pdf'];
-          if (!allowedTypes.includes(file.mimetype)) {
-            cb(new BadRequestException('Only image or pdf files allowed'), false);
-          } else {
-            cb(null, true);
-          }
-        }
-      })
-    )
-    async uploadRadiologyImagery(
-      @UploadedFiles() files: Express.Multer.File[],
-      @Req() req: RequestWithUser,
-    ) {
-      if (!files?.length) throw new BadRequestException('No attachments uploaded');
-      const { patientId, testName } = req.body;
-      const labId = req.user.labId;
-
-      if (!patientId || !testName || !labId) {
-        throw new BadRequestException('Missing labId, patientId, or testName');
+  @UseGuards(JwtAuthGuard)
+  @Post('radiology-imagery')
+  @UseInterceptors(FilesInterceptor('attachments', 10, {
+    limits: { fileSize: 15 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+      const allowedTypes = [
+        'image/png', 'image/jpg', 'image/jpeg',
+        'application/pdf', 'image/webp', 'image/gif'
+      ];
+      if (!allowedTypes.includes(file.mimetype)) {
+        cb(new BadRequestException('Only image or PDF files allowed'), false);
+      } else {
+        cb(null, true);
       }
+    }
+  }))
+  async uploadRadiologyImagery(
+    @UploadedFiles() files: Express.Multer.File[], // Fixed type
+    @Req() req: RequestWithUser,
+    @Body() body: { patientId: string; testName: string }
+  ) {
+    if (!files?.length) throw new BadRequestException('No attachments uploaded');
 
-      // Build final path
-      const safeTest = String(testName).replace(/[^\w\d\- ]/g, "_");
-      const destDir = join(__dirname, '..', '..', 'uploads', 'radiology', labId, patientId, safeTest);
-      if (!existsSync(destDir)) mkdirSync(destDir, { recursive: true });
+    const { patientId, testName } = body;
+    const labId = req.user.labId;
 
-      // Move each file from tmp to final dir
-      const baseUrl = ('http://localhost:3000').replace(/\/$/, '');
+    if (!patientId || !testName || !labId) {
+      throw new BadRequestException('Missing labId, patientId, or testName');
+    }
 
-      const attachments = files.map(file => {
-        const destPath = join(destDir, file.filename);
-        renameSync(file.path, destPath); // Move file
-        const ext = extname(file.originalname).toLowerCase();
-        const isImage = ['.png', '.jpg', '.jpeg'].includes(ext);
-        const relPath = `uploads/radiology/${labId}/${patientId}/${safeTest}/${file.filename}`;
-        return {
-          url: `${baseUrl}/${relPath}`,
-          type: isImage ? "image" : "pdf",
-          name: file.originalname
-        };
-      });
+    const sanitizedLabId = this.sanitizeFileName(labId);
+    const sanitizedPatientId = this.sanitizeFileName(patientId);
+    const sanitizedTestName = this.sanitizeFileName(testName);
+
+    try {
+      const attachments = await Promise.all(
+        files.map(async (file) => {
+          const fileExtension = extname(file.originalname).toLowerCase();
+          const uniqueFileName = `${uuidv4()}${fileExtension}`;
+          const destinationPath = `radiology/${sanitizedLabId}/${sanitizedPatientId}/${sanitizedTestName}/${uniqueFileName}`;
+
+          const url = await this.uploadToFirebase(
+            file.buffer,
+            destinationPath,
+            {
+              contentType: file.mimetype,
+              metadata: {
+                originalName: file.originalname,
+                uploadedBy: req.user._id,
+                labId: sanitizedLabId,
+                patientId: sanitizedPatientId,
+                testName: sanitizedTestName,
+              }
+            }
+          );
+
+          return {
+            url,
+            type: file.mimetype.startsWith('image/') ? 'image' : 'pdf',
+            name: file.originalname
+          };
+        })
+      );
 
       return { attachments };
+    } catch (error) {
+      console.error('Firebase upload error:', error);
+      throw new BadRequestException('Failed to upload radiology files');
     }
+  }
 }

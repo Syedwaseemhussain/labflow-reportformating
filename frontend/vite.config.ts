@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => ({
       "@patients": path.resolve(__dirname, "./src/modules/patients"),
       "@finances": path.resolve(__dirname, "./src/modules/finances"),
       "@doctor-referrals": path.resolve(__dirname, "./src/modules/staff/referal-doctors"),
+      "@clinic": path.resolve(__dirname, "./src/modules/clinic"),
+      "@superadmin": path.resolve(__dirname, "./src/modules/superadmin"),
+
+
+
     },
   },
 }));

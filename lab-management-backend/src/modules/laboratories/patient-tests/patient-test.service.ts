@@ -1,6 +1,6 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model , Types} from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
@@ -109,10 +109,6 @@ export class PatientTestService {
           };
         }
       }
-
-
-
-
       return this.testModel
         .find(query)
         .populate('test')
@@ -127,7 +123,7 @@ export class PatientTestService {
   /**
    * ✅ Update test status securely under current lab
    */
-  async updateStatus(id: string, status: string, labId: string) {
+  async updateStatus(id: string, status: string, labId: string, printedOnly?: boolean) {
     const pt = await this.testModel.findOne({ _id: id, lab: labId }).populate('test');
     if (!pt) throw new NotFoundException('Patient test not found');
 
@@ -152,7 +148,9 @@ export class PatientTestService {
     // 🖼 Radiology: check for attachments
     if (
       testType === 'radiology' &&
-      (status === 'completed' || status === 'approved')
+      (status === 'completed' || status === 'approved') &&
+      !printedOnly // ✅ allow bypass if printed copy was handed over
+
     ) {
       const testResult = await this.resultModel.findOne({ patientTest: id, lab: labId });
       if (!testResult?.attachments?.length) {
@@ -169,4 +167,62 @@ export class PatientTestService {
       { new: true }
     );
   }
+
+  async getPaginatedTestsByLab(
+    labId: string,
+    filters: { startDate, endDate, status, search },
+    page, limit,
+  ) {
+    const query: any = {
+      lab: new Types.ObjectId(labId),
+    };
+
+     if (filters.startDate && filters.endDate) {
+        // Create start of day in local time
+        const start = new Date(filters.startDate);
+        start.setHours(0, 0, 0, 0);
+
+        // Create end of day in local time
+        const end = new Date(filters.endDate);
+        end.setHours(23, 59, 59, 999);
+
+        query.visitDate = {
+          $gte: start,
+          $lte: end,
+        };
+      }
+
+    if (filters.status && filters.status !== "all") {
+      query.status = filters.status;
+    }
+
+    // Optional: implement search
+    if (filters.search) {
+      query.$or = [
+        { "patient.fullName": { $regex: filters.search, $options: "i" } },
+        { "test.testName": { $regex: filters.search, $options: "i" } },
+      ];
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.testModel
+        .find(query)
+        .populate("test")
+        .populate("patient")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      this.testModel.countDocuments(query),
+    ]);
+
+    return {
+      data,
+      total,
+      page,
+      pageSize: limit,
+    };
+  }
+
 }

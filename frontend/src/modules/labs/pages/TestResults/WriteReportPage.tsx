@@ -15,6 +15,16 @@ import { Loader2, Save, FileText, User, CalendarDays, Activity, UploadCloud, Eye
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 
+
+function extractCleanFilename(url: string): string {
+  const decoded = decodeURIComponent(url);
+  const filenameWithExt = decoded.split("/").pop()?.split("?")[0] || "";
+  return filenameWithExt.replace(/^\d+-/, ""); // remove leading timestamp
+}
+
+
+
+
 export default function WriteReportPage() {
   const { user } = useAuth();
   const { patientTestId } = useParams();
@@ -31,6 +41,8 @@ export default function WriteReportPage() {
   const { formatDate } = useLabFormat();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [printedOnly, setPrintedOnly] = useState(false); // 🔄 Track this if you allow toggle
+
 
   useEffect(() => {
     const fetchReportData = async () => {
@@ -39,6 +51,8 @@ export default function WriteReportPage() {
         const resultRes = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`);
         const result = resultRes.data;
         const patientTest = result?.patientTest;
+        const testType = (patientTest?.test?.testType || patientTest?.test?.domain || "").toLowerCase();
+        const isRadiology = testType === "radiology";
 
         setPatientInfo(patientTest?.patient || null);
         setParameters(result?.parameters || []);
@@ -51,6 +65,9 @@ export default function WriteReportPage() {
           name: patientTest?.test?.testName || "-",
           type: patientTest?.test?.testType || patientTest?.test?.domain || "-"
         });
+        setRemarks(
+          isRadiology ? result?.findings || "" : result?.doctorRemarks || ""
+        );
       } catch (err: any) {
         if (err?.response?.status === 404) {
           // Create default for new
@@ -94,11 +111,24 @@ export default function WriteReportPage() {
   const canSavePathology = !isRadiology && hasFilledParameters && remarks.trim().length > 0;
 
   // Radiology save conditions
-  const canSaveRadiology = isRadiology && attachments.length > 0 && remarks.trim().length > 0;
+  const canSaveRadiology = isRadiology && remarks.trim().length > 0 &&  (attachments.length > 0 || printedOnly === true);
   const canSave = isRadiology ? canSaveRadiology : canSavePathology;
   // Add this at the top, after isRadiology:
   const isDoctor = user?.role?.name?.toLowerCase() === "doctor"; // Adjust according to your role logic
   const readOnlyAttachments = isRadiology && isDoctor; // Only doctor can't upload/remove
+
+  useEffect(() => {
+        if (
+          isRadiology &&
+          !readOnlyAttachments && // means it's not a doctor
+          remarks.trim().length > 0 &&
+          attachments.length === 0 &&
+          !printedOnly
+        ) {
+          setPrintedOnly(true); // ✅ Auto check the box
+        }
+      }, [remarks, attachments, printedOnly, isRadiology, readOnlyAttachments]);
+
 
 
   // --- Attachment logic (Radiology only) ---
@@ -150,11 +180,15 @@ export default function WriteReportPage() {
             doctorRemarks: !isRadiology ? remarks : undefined,
             reportedBy: user?._id,
             attachments: isRadiology ? attachments : undefined,
+            printedOnly: isRadiology ? printedOnly : undefined,
           });
 
       // Mark test as "approved"
       await apiClient.patch(`/patient-test/${patientTestId}/status`, {
-        status: "approved",
+
+          status: "approved",
+          printedOnly: Boolean(printedOnly),
+
       });
 
       toast({
@@ -170,6 +204,8 @@ export default function WriteReportPage() {
     } finally {
       setIsSaving(false);
     }
+
+
   };
 
   return (
@@ -317,11 +353,19 @@ export default function WriteReportPage() {
                             asChild
                             title="View PDF"
                           >
-                            <a href={a.url} target="_blank" rel="noopener noreferrer">
+                            <a href={a.url} target="_blank" rel="noopener noreferrer" >
                               <Eye className="h-5 w-5 text-blue-600" />
                             </a>
                           </Button>
-                          <span className="text-xs">{a.name || a.url.split("/").pop()}</span>
+                          <span
+                            className="text-xs max-w-[240px] truncate cursor-help"
+                            title={extractCleanFilename(a.url)}
+                          >
+                            {extractCleanFilename(a.url)}
+                          </span>
+
+
+
                         </>
                       ) : (
                         <>
@@ -340,7 +384,14 @@ export default function WriteReportPage() {
                               />
                             </a>
                           </Button>
-                          <span className="text-xs">{a.name || a.url.split("/").pop()}</span>
+                          <span
+                            className="text-xs max-w-[240px] truncate cursor-help"
+                            title={extractCleanFilename(a.url)}
+                          >
+                            {extractCleanFilename(a.url)}
+                          </span>
+
+
                         </>
                       )}
 
@@ -348,6 +399,16 @@ export default function WriteReportPage() {
                   ))}
                 </div>
               )}
+
+            {/* Printed form */}
+
+            {isRadiology && remarks.trim().length > 0 && attachments.length === 0 && !readOnlyAttachments && (
+              <div className="text-sm text-yellow-600 mt-2">
+                No scans uploaded. Scans provided in "Printed Form".
+              </div>
+            )}
+
+
               {/* If doctor, show a message */}
               {readOnlyAttachments && (
                 <div className="text-xs text-muted-foreground mt-2 italic">

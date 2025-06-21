@@ -41,6 +41,10 @@ export class TestResult {
   @Prop({ type: [Attachment], default: [] }) // <-- THIS LINE IS THE FIX!
   attachments?: { url: string; type: 'image' | 'pdf' }[];
 
+  @Prop({ type: Boolean, default: false })
+  printedOnly?: boolean;
+
+
   @Prop([
     {
       name: { type: String },

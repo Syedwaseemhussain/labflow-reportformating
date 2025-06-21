@@ -1,5 +1,5 @@
 // update-test-result.dto.ts
-import { IsString, IsOptional, IsMongoId, IsArray, ValidateNested, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsMongoId, IsArray, ValidateNested, IsEnum, IsBoolean } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ParameterEntryDto {
@@ -55,4 +55,8 @@ export class UpdateTestResultDto {
   @IsOptional()
   @IsMongoId()
   reportedBy?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  printedOnly?: boolean;
 }

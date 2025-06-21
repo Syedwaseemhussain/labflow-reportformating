@@ -1,8 +1,5 @@
 // PatientTestSummary.tsx
-// This component displays the test assignment and invoice summary for a patient after registration.
-// It handles test selection, pricing, payment summary, and final invoice generation.
-
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,36 +18,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Search } from "lucide-react";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useBankCards } from "@finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
-import { PaymentMethodDropdown } from "@finances/components/PaymentMethodDropdown";
 import { useNavigate } from "react-router-dom";
 import PaymentMethodsView from "@finances/components/PaymentMethodsView";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-
-
 
 const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { user, token } = useAuth();
   const { toast } = useToast();
   const { showError } = useErrorToast();
   const { testTypes, testCategories, testNames, testDetailsMap } = useTestOptions();
-   const { cards } = useBankCards();
-//console.log("🧪 Dynamic Departments:", testTypes);
-//console.log("🪪 Token:", token);
-///console.log("💳 Bank Cards:", cards);
-
+  const { cards } = useBankCards();
 
   const [selectedTests, setSelectedTests] = useState([
     { type: "", category: "", name: "", price: 0, timeRequired: "" },
   ]);
   const [discount, setDiscount] = useState(0);
-  const { methods, loading, fetchMethods, } = usePaymentMethods(); // ✅ Central source se fetch hoga
+  const { methods, loading, fetchMethods } = usePaymentMethods();
   const [paymentMethod, setPaymentMethod] = useState("");
   const [bankName, setBankName] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(""); // Empty by default
   const [paidAmount, setPaidAmount] = useState(0);
   const [showInvoice, setShowInvoice] = useState(false);
   const [generatedInvoice, setGeneratedInvoice] = useState(null);
@@ -61,33 +51,74 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
   const [searchDoctor, setSearchDoctor] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [duplicateTestError, setDuplicateTestError] = useState("");
+  const [testSearchQuery, setTestSearchQuery] = useState(""); // For test search
+  const [filteredTests, setFilteredTests] = useState([]); // Combined test list for search
+
+  // Create a combined list of all tests for search
+  useEffect(() => {
+    const allTests = [];
+    testTypes.forEach(type => {
+      (testNames[type] || []).forEach(test => {
+        allTests.push({
+          ...test,
+          type,
+          displayName: `${test.testName} (${type})`,
+        });
+      });
+    });
+    setFilteredTests(allTests);
+  }, [testTypes, testNames]);
+
+  // Filter tests based on search query
+  const filteredTestOptions = useMemo(() => {
+    if (!testSearchQuery) return filteredTests;
+    const query = testSearchQuery.toLowerCase();
+    return filteredTests.filter(test =>
+      test.displayName.toLowerCase().includes(query) ||
+      test.testName.toLowerCase().includes(query) ||
+      test.type.toLowerCase().includes(query)
+    );
+  }, [testSearchQuery, filteredTests]);
 
   React.useEffect(() => {
     if (selectedDoctorId) setShowSuggestions(false);
   }, [selectedDoctorId]);
 
-
-
   const filteredDoctors = doctors.filter((doctor) =>
     doctor.doctorName.toLowerCase().includes(searchDoctor.toLowerCase())
   );
 
-
   const handleTestChange = (index, field, value) => {
     const updated = [...selectedTests];
 
-    if (field === "type") {
-      const defaultCategory = testCategories?.[value]?.[0] || "";
-      updated[index] = {
-        ...updated[index],
-        type: value,
-        category: defaultCategory, // ✅ store category silently
-        name: "",
-        price: 0,
-        timeRequired: "",
-      };
+    if (field === "test") {
+      // Handle when a test is selected from the combined dropdown
+      const selectedTest = filteredTestOptions.find(t => t._id === value);
+      if (selectedTest) {
+        updated[index] = {
+          ...updated[index],
+          type: selectedTest.type,
+          name: selectedTest.testName,
+          price: selectedTest.price || 0,
+          timeRequired: selectedTest.timeRequired || "N/A",
+          _id: selectedTest._id,
+        };
+      }
+      setDuplicateTestError("");
     } else if (field === "name" && value) {
       const details = testDetailsMap[value];
+
+      // Check for duplicate test
+      const isDuplicate = updated.some((t, i) =>
+        i !== index && t.name === value
+      );
+
+      if (isDuplicate) {
+        setDuplicateTestError("Cannot add the same test multiple times");
+        return;
+      }
+
       updated[index] = {
         ...updated[index],
         name: value,
@@ -95,6 +126,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
         timeRequired: details?.timeRequired || "N/A",
         _id: details?._id || null,
       };
+      setDuplicateTestError("");
     } else {
       updated[index][field] = value;
     }
@@ -102,15 +134,17 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     setSelectedTests(updated);
   };
 
-
   const handleAddTest = () => {
     setSelectedTests([...selectedTests, { type: "", category: "", name: "", price: 0, timeRequired: "" }]);
+    setDuplicateTestError("");
+    setTestSearchQuery("");
   };
 
   const handleRemoveTest = (index) => {
     const updated = [...selectedTests];
     updated.splice(index, 1);
     setSelectedTests(updated);
+    setDuplicateTestError("");
   };
 
   const subtotal = useMemo(
@@ -126,71 +160,70 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     [subtotal, discountAmount]
   );
 
-
   const handleSubmitToBackend = async () => {
+    // Validate payment status
+    if (!status) {
+      toast({
+        title: "Payment Status Required",
+        description: "Please select a payment status before proceeding.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if any test is selected
+    if (!selectedTests.some(t => t._id)) {
+      toast({
+        title: "No Tests Selected",
+        description: "Please add at least one test to proceed.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check for duplicate tests
+    const testIds = selectedTests.filter(t => t._id).map(t => t._id);
+    const uniqueTestIds = new Set(testIds);
+
+    if (testIds.length !== uniqueTestIds.size) {
+      toast({
+        title: "Duplicate Tests Detected",
+        description: "Please remove duplicate tests before proceeding.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (status === "Partially Paid" && (!paidAmount || isNaN(paidAmount) || paidAmount <= 0)) {
+      toast({
+        title: "Invalid Paid Amount",
+        description: "Please enter a valid amount for partial payment.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
-      if (
-        status === "Partially Paid" &&
-        (!paidAmount || isNaN(paidAmount) || paidAmount <= 0)
-      ) {
-        toast({
-          title: "Invalid Paid Amount",
-          description: "Please enter a valid amount for partial payment.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-
- // Apply discount per test at runtime
-    const discountValue = discount || 0; // This comes from your state, set by UI or card select etc.
-    const discountedTests = selectedTests.map(test => {
-      if (test.price && test._id) {
-        // Calculate discounted price
-        const discountedPrice = Math.round(test.price * (1 - discountValue / 100));
-        return {
-          ...test,
-          price: discountedPrice,
-          originalPrice: test.price, // Optional, for reporting
-        };
-      }
-      // For unselected tests, just keep as is
-      return { ...test, originalPrice: test.price || 0 };
-    });
-
-    const testPayloads = discountedTests
-      .filter((test) => test._id && test.price)
-      .map((test) => ({
-        test: test._id,
-        testName: test.name,
-        price: test.price,               // Discounted price (MAIN)
-        originalPrice: test.originalPrice, // Gross price (OPTIONAL)
-        visitDate: new Date().toDateString(),
-        referredDoctorId: selectedDoctorId || undefined,
-      }));
-
-      if (!testPayloads.length) {
-        toast({
-          title: "No Tests Selected",
-          description: "Please add at least one test to proceed.",
-          variant: "destructive",
-        });
-        return;
-      }
+      const testPayloads = selectedTests
+        .filter((test) => test._id && test.price)
+        .map((test) => ({
+          test: test._id,
+          testName: test.name,
+          price: test.price,
+          visitDate: new Date().toDateString(),
+          referredDoctorId: selectedDoctorId || undefined,
+        }));
 
       const response = await apiClient.post(
         "/invoices/create",
         {
-
           patientId: patient._id,
           tests: testPayloads,
-               //visitDate: new Date().toDateString(),
           discount,
           paymentStatus: status,
           paymentMethod,
           bankName,
           paidAmount: Number(paidAmount),
-          //referredDoctorId: selectedDoctorId || undefined,  // ✅ ADD THIS LINE
         },
         {
           headers: { Authorization: `Bearer ${token}` },
@@ -207,23 +240,18 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
       setShowInvoice(true);
     } catch (error: any) {
-        const msg = error?.response?.data?.message || "";
+      const msg = error?.response?.data?.message || "";
 
-        if (
-          msg.includes("E11000 duplicate key error") ||
-          msg.includes("already assigned")
-        ) {
-          toast({
-            title: "Duplicate Test Detected",
-            description: "One or more tests have already been assigned today.",
-            variant: "destructive",
-          });
-        } else {
-          showError("Test Registration Failed", error);
-        }
+      if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
+        toast({
+          title: "Duplicate Test Detected",
+          description: "One or more tests have already been assigned today.",
+          variant: "destructive",
+        });
+      } else {
+        showError("Test Registration Failed", error);
       }
-
-
+    }
   };
 
   const handleInvoiceClose = () => {
@@ -240,12 +268,6 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     await handleSubmitToBackend();
   };
 
-  const handleAddPaymentMethod = async (newMethodData) => {
-    await addMethod(newMethodData);
-    await fetchMethods(); // ✅ Refresh payment methods list
-    setIsPaymentMethodDialogOpen(false); // ✅ Close dialog after adding
-  };
-
   const normalizedPatient = {
     fullName: patient?.fullName || patient?.name || "N/A",
     contactNumber: patient?.contactNumber || patient?.contact || "N/A",
@@ -258,7 +280,6 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
   return (
     <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
-
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">Patient Test Summary</h2>
         <Button variant="outline" onClick={onBack}>Back</Button>
@@ -276,70 +297,88 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
           </div>
         </CardContent>
 
-    <CardHeader><CardTitle>Assign Tests</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
-      {selectedTests.map((test, index) => (
-        <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-3 rounded-md">
-          <div>
-            <Label>Test Type</Label>
-            <Select
-              value={test.type}
-              onValueChange={(val) => handleTestChange(index, "type", val)}
-            >
-              <SelectTrigger><SelectValue placeholder="Select Type" /></SelectTrigger>
-              <SelectContent>
-                {testTypes.map((type) => (
-                  <SelectItem key={type} value={type}>{type}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <CardHeader>
+          <CardTitle>Assign Tests</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
 
-          <div>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="flex-1">
-                <Label>Test Name</Label>
-                <Select
-                  value={test.name}
-                  onValueChange={(val) => handleTestChange(index, "name", val)}
-                  disabled={!test.type}
-                >
-                  <SelectTrigger><SelectValue placeholder="Select Test" /></SelectTrigger>
 
-                  <SelectContent>
-                    {testNames[test.type]?.map((testItem) => (
-                      <SelectItem
-                        key={testItem._id}
-                        value={testItem.testName}
-                        disabled={selectedTests.some(t => t.name === testItem.testName && t._id !== testItem._id)}
-                      >
-                        {testItem.testName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          {selectedTests.map((test, index) => (
+            <div key={index} className="grid grid-cols-1 gap-4 border p-3 rounded-md">
+              <div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="flex-1">
+                    <Label>Test</Label>
+                    <Select
+                      value={test._id}
+                      onValueChange={(val) => handleTestChange(index, "test", val)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Test" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60 overflow-y-auto">
+                        {/* Search within dropdown */}
+                        <div className="px-3 py-2 border-b">
+                          <div className="relative">
+                            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              placeholder="Search tests..."
+                              className="pl-8"
+                              value={testSearchQuery}
+                              onChange={(e) => setTestSearchQuery(e.target.value)}
+                            />
+                          </div>
+                        </div>
 
-              <div className="flex gap-1 pb-1">
-                <Button type="button" size="icon" variant="ghost" onClick={handleAddTest}>
-                  <Plus className="w-4 h-4 text-primary" />
-                </Button>
-                {selectedTests.length > 1 && (
-                  <Button type="button" size="icon" variant="ghost" onClick={() => handleRemoveTest(index)}>
-                    <X className="w-4 h-4 text-destructive" />
-                  </Button>
-                )}
+                        {filteredTestOptions.map((testItem) => (
+                          <SelectItem
+                            key={testItem._id}
+                            value={testItem._id}
+                            disabled={selectedTests.some((t, i) =>
+                              i !== index && t._id === testItem._id
+                            )}
+                          >
+                            <div className="flex flex-col">
+                              <span>{testItem.testName}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+
+                        {filteredTestOptions.length === 0 && (
+                          <div className="py-3 text-center text-sm text-muted-foreground">
+                            No tests found
+                          </div>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex gap-1 pb-1">
+                    <Button type="button" size="icon" variant="ghost" onClick={handleAddTest}>
+                      <Plus className="w-4 h-4 text-primary" />
+                    </Button>
+                    {selectedTests.length > 1 && (
+                      <Button type="button" size="icon" variant="ghost" onClick={() => handleRemoveTest(index)}>
+                        <X className="w-4 h-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+
               </div>
             </div>
+          ))}
 
-            <div className="text-sm text-muted-foreground mt-1">
-              <span>Price: Rs. {test.price || 0}</span> | <span>Time: {test.timeRequired || "-"}</span>
+          {duplicateTestError && (
+            <div className="text-red-500 text-sm mt-2">
+              {duplicateTestError}
             </div>
-          </div>
-        </div>
-      ))}
-    </CardContent>
-
+          )}
+        </CardContent>
 
         <CardHeader><CardTitle>Billing & Payment</CardTitle></CardHeader>
         <CardContent className="space-y-4">
@@ -356,12 +395,13 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Paid" id="paid" />
-                  <label htmlFor="paid">Paid</label>
+                   <label htmlFor="paid">Paid</label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Unpaid" id="unpaid" />
                   <label htmlFor="unpaid">Unpaid</label>
                 </div>
+
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Partially Paid" id="partially" />
                   <label htmlFor="partially">Partially Paid</label>
@@ -383,75 +423,64 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
               {showPaymentMethod && (
                 <>
-                 <div>
+                  <div>
                     <Label className="block mb-1 font-medium">Payment Method</Label>
-                  {methods.filter((m) => m.isActive).length === 0 ? (
-
-                   // ⚡ If NO active methods
-                    <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">No Payment Methods found.</p>
-                      <button
-                       className="text-blue-600 underline text-sm"
-                       onClick={() => setIsPaymentMethodDialogOpen(true)}
-                      >
-                       ➕ Add Payment Method
-                     </button>
-                    </div>
+                    {methods.filter((m) => m.isActive).length === 0 ? (
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">No Payment Methods found.</p>
+                        <button
+                          className="text-blue-600 underline text-sm"
+                          onClick={() => setIsPaymentMethodDialogOpen(true)}
+                        >
+                          ➕ Add Payment Method
+                        </button>
+                      </div>
                     ) : (
-                   // ✅ If methods available
-
-                    <select
-                      className="w-full border px-3 py-2 rounded-md radix-select-content"
-                      value={paymentMethod}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setPaymentMethod(val);
-                        if (val !== "Card/Bank") setBankName("");
-                      }}>
-                      <option value="">Select method</option>
-                      {methods.filter((m) => m.isActive).map((m) => (
-                        <option key={m._id} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                   )}
-
+                      <select
+                        className="w-full border px-3 py-2 rounded-md radix-select-content"
+                        value={paymentMethod}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setPaymentMethod(val);
+                          if (val !== "Card/Bank") setBankName("");
+                        }}
+                      >
+                        <option value="">Select method</option>
+                        {methods.filter((m) => m.isActive).map((m) => (
+                          <option key={m._id} value={m.name}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
 
-
-              {paymentMethod === "Bank" && cards.some((c) => c.isActive) && (
-
-
-                <div>
-                  <Label className="block mb-2 font-medium">Bank Name</Label>
-
-                  {cards.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Loading bank cards...</p>
-                  ) : (
-                    <select
-                      className="w-full border px-3 py-2 rounded-md radix-select-content"
-                      value={bankName}
-                      onChange={(e) => {
-                        const selected = e.target.value;
-                        setBankName(selected);
-                        const matched = cards.find((c) => c.bankName === selected && c.isActive);
-                        setDiscount(matched?.discountPercentage || 0);
-                      }}
-                    >
-                      <option value="">Select bank</option>
-                      {cards.filter((c) => c.isActive).map((card) => (
-                        <option key={card._id} value={card.bankName}>
-                          {card.bankName} ({card.discountPercentage}%)
-                        </option>
-                      ))}
-                    </select>
+                  {paymentMethod === "Bank" && cards.some((c) => c.isActive) && (
+                    <div>
+                      <Label className="block mb-2 font-medium">Bank Name</Label>
+                      {cards.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Loading bank cards...</p>
+                      ) : (
+                        <select
+                          className="w-full border px-3 py-2 rounded-md radix-select-content"
+                          value={bankName}
+                          onChange={(e) => {
+                            const selected = e.target.value;
+                            setBankName(selected);
+                            const matched = cards.find((c) => c.bankName === selected && c.isActive);
+                            setDiscount(matched?.discountPercentage || 0);
+                          }}
+                        >
+                          <option value="">Select bank</option>
+                          {cards.filter((c) => c.isActive).map((card) => (
+                            <option key={card._id} value={card.bankName}>
+                              {card.bankName} ({card.discountPercentage}%)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-
-
-
                 </>
               )}
             </div>
@@ -463,15 +492,10 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                 </DialogHeader>
                 <PaymentMethodsView
                   mode="dialog-only"
-                  onSuccess={async() => {
-                    await fetchMethods(); // ✅ Refetch global methods
-                    setIsPaymentMethodDialogOpen(false);
-
-                  }}
+                  onSuccess={fetchMethods}
                 />
               </DialogContent>
             </Dialog>
-
 
             <div className="space-y-4 pt-1 flex flex-col justify-end h-full">
               <div>
@@ -492,12 +516,11 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   value={searchDoctor}
                   onChange={(e) => {
                     setSearchDoctor(e.target.value);
-                    setShowSuggestions(true);  // show dropdown when typing
-                    setSelectedDoctorId("");  // Clear selection if typing
+                    setShowSuggestions(true);
+                    setSelectedDoctorId("");
                   }}
                 />
 
-                {/* Suggestion Dropdown */}
                 {searchDoctor && filteredDoctors.length > 0 && showSuggestions && selectedDoctorId === "" && (
                   <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto radix-select-content">
                     {filteredDoctors.map((doctor) => (
@@ -507,7 +530,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                         onClick={() => {
                           setSelectedDoctorId(doctor._id);
                           setSearchDoctor(doctor.doctorName);
-                           setShowSuggestions(false);  // ✅ close dropdown after select
+                          setShowSuggestions(false);
                         }}
                       >
                         {doctor.doctorName} ({doctor.specialization})
@@ -516,8 +539,6 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   </div>
                 )}
               </div>
-
-
 
               <div className="pt-10 space-y-3">
                 <div className="text-xl font-bold text-primary">

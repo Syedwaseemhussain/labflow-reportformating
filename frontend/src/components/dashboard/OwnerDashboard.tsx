@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, Users, DollarSign, TrendingUp } from "lucide-react";
+import { Activity, Users, DollarSign, TrendingUp,Banknote  } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -80,7 +80,7 @@ export function OwnerDashboard() {
             ? "Today"
             : `${data.revenue.trend}% growth this ${selectedPeriod}`}
           trend={{ value: data.revenue.trend, isPositive: true }}
-          icon={DollarSign}
+          icon={Banknote }
           iconColor="text-green-500"
         />
         <StatCard

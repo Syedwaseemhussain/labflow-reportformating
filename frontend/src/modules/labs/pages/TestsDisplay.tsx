@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -11,13 +11,11 @@ import { AddResultDialog } from "@labs/components/test-results/AddResultDialog";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Loader2, FileText, Activity, FlaskConical,
-  FilePlus2, Eye, ClipboardList,
-} from "lucide-react";
+import { Loader2, Activity } from "lucide-react";
 import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import { useFilteredData } from "@/hooks/useFilteredData";
+import Pagination from "@/components/Pagination";
 
 export default function TestsDisplay() {
   const { toast } = useToast();
@@ -28,20 +26,27 @@ export default function TestsDisplay() {
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [localTests, setLocalTests] = useState<any[]>([]);
-
   const [rangeOption, setRangeOption] = useState("7days");
-  const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
+  const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const { data: testsRaw, loading } = useFilteredData("/patient-test/by-lab", {
+  const { data: testsRaw, total, loading } = useFilteredData("/patient-test/by-lab", {
     labId: user?.labId,
     startDate,
     endDate,
+    page,
+    pageSize,
+     limit: pageSize,
   });
 
-  useEffect(() => {
-    if (testsRaw) {
-      const mapped = (testsRaw || []).map((t: any) => ({
+  // Memoize test transformation to prevent unnecessary recalculations
+  const mappedTests = useMemo(() => {
+    if (!Array.isArray(testsRaw)) return [];
+
+    return testsRaw
+      .map((t: any) => ({
         _id: t._id,
         testId: t.test?._id,
         testType: (t.test?.testType || t.test?.domain) ?? "pathology",
@@ -51,46 +56,33 @@ export default function TestsDisplay() {
         patientId: t.patient?._id || "",
         visitDate: t.visitDate,
         status: t.status || "pending",
-        gender: t.patient?.gender || "male"
-      })).sort((a, b) => {
+        gender: t.patient?.gender || "male",
+      }))
+      .sort((a, b) => {
         const timeA = new Date(parseInt(a._id.substring(0, 8), 16) * 1000);
         const timeB = new Date(parseInt(b._id.substring(0, 8), 16) * 1000);
         return timeB.getTime() - timeA.getTime();
       });
-      setLocalTests(mapped);
-    }
   }, [testsRaw]);
 
+  // Sync mapped tests to local state only when they change
+  useEffect(() => {
+    setLocalTests(mappedTests);
+  }, [mappedTests]);
+
+  // Update test status in local state
   const updateTestStatus = (id: string, newStatus: string) => {
-    setLocalTests(prev => prev.map(t => t._id === id ? { ...t, status: newStatus } : t));
+    setLocalTests((prev) => prev.map((t) => (t._id === id ? { ...t, status: newStatus } : t)));
   };
 
-  const handleRadiologyReport = async (test: any) => {
-    try {
-      await apiClient.patch(`/patient-test/${test._id}/status`, {
-        status: "completed"
-      }, { headers: { Authorization: `Bearer ${token}` } });
-
-      await apiClient.post(`/test-results`, {
-        test: test.testId,
-        patient: test.patientId,
-        patientTest: test._id,
-        parameters: []
-      }, { headers: { Authorization: `Bearer ${token}` } });
-
-      updateTestStatus(test._id, "completed");
-      navigate(`/test-results/report/${test._id}`);
-    } catch (err) {
-      toast({ title: "Radiology report setup failed", variant: "destructive" });
-    }
-  };
-
+  // Mark test as in-progress
   const handleStartProcessing = async (testId: string) => {
     try {
-      await apiClient.patch(`/patient-test/${testId}/status`, { status: "in-progress" }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
+      await apiClient.patch(
+        `/patient-test/${testId}/status`,
+        { status: "in-progress" },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       updateTestStatus(testId, "in-progress");
       toast({ title: "Marked as In-Progress" });
     } catch (err) {
@@ -98,40 +90,35 @@ export default function TestsDisplay() {
     }
   };
 
-  const handleCompleteProcessing = (test: any) => {
-    // Do NOT mark as completed yet!
-    setSelectedTest(test);
-    setDialogOpen(true);
-    // Status will be updated after saving in dialog's onSave!
-  };
-
-
+  // Handle saving test results (both pathology and radiology)
   const handleSaveResult = async (rawParameters: any[], attachments: any[] = []) => {
-    // Pathology: parameters check
+    // Validate pathology parameters
     if (selectedTest?.testType?.toLowerCase() !== "radiology") {
-      if (!rawParameters.some(p => p.value && String(p.value).trim() !== "")) {
+      if (!rawParameters.some((p) => p.value && String(p.value).trim() !== "")) {
         toast({ title: "At least one parameter value is required.", variant: "destructive" });
         return;
       }
     }
 
-    // Radiology: attachments check
+    // Validate radiology attachments
     if (selectedTest?.testType?.toLowerCase() === "radiology") {
       if (!attachments || attachments.length === 0) {
         toast({ title: "At least one image or PDF is required.", variant: "destructive" });
         return;
       }
     }
-    // For radiology, format attachments before sending
-      let formattedAttachments = [];
-      if (selectedTest?.testType?.toLowerCase() === "radiology") {
-        formattedAttachments = attachments.map(f => ({
-          url: f.url,
-          type: f.type === 'application/pdf' || f.type === 'pdf' ? 'pdf' : 'image'
-        }));
-      }
+
+    // Format radiology attachments
+    let formattedAttachments = [];
+    if (selectedTest?.testType?.toLowerCase() === "radiology") {
+      formattedAttachments = attachments.map((f) => ({
+        url: f.url,
+        type: f.type === "application/pdf" || f.type === "pdf" ? "pdf" : "image",
+      }));
+    }
 
     try {
+      // Prepare payload based on test type
       const payload = {
         test: selectedTest?.testId,
         patientTest: selectedTest?._id,
@@ -144,20 +131,22 @@ export default function TestsDisplay() {
                 value: String(p.value).trim(),
                 unit: p.unit || "",
                 normalRange: p.normalRange || "",
-                remarks: p.remarks || ""
-              }))
-            }
-        )
+                remarks: p.remarks || "",
+              })),
+            }),
       };
-        console.log("Payload before POST:", payload.attachments);
-        console.log("Sending payload:", payload);
+
+      // Save results to API
       await apiClient.post("/test-results", payload, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
 
-      await apiClient.patch(`/patient-test/${selectedTest._id}/status`, { status: "completed" }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      // Update test status to completed
+      await apiClient.patch(
+        `/patient-test/${selectedTest._id}/status`,
+        { status: "completed" },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       updateTestStatus(selectedTest?._id, "completed");
 
       toast({ title: "Result Saved" });
@@ -167,19 +156,21 @@ export default function TestsDisplay() {
     }
   };
 
-
-
+  // Get badge styles based on test status
   const getBadgeStyles = (status: string) => {
     switch (status) {
-
-      case "approved": return "bg-purple-100 text-purple-800 border-purple-200";
-      case "completed": return "bg-green-100 text-green-800 border-green-200";
-      case "in-progress": return "bg-blue-100 text-blue-800 border-blue-200";
-      default: return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      case "approved":
+        return "bg-purple-100 text-purple-800 border-purple-200";
+      case "completed":
+        return "bg-green-100 text-green-800 border-green-200";
+      case "in-progress":
+        return "bg-blue-100 text-blue-800 border-blue-200";
+      default:
+        return "bg-yellow-100 text-yellow-800 border-yellow-200";
     }
   };
 
-
+  // Loading state
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[80vh]">
@@ -191,7 +182,7 @@ export default function TestsDisplay() {
 
   return (
     <div className="p-6 space-y-8 animate-fade-in">
-      {/* Header */}
+      {/* Header Section */}
       <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold">Test Management</h1>
@@ -200,7 +191,7 @@ export default function TestsDisplay() {
 
         <div className="flex items-center gap-4">
           <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
-            {localTests.length} Tests
+            {total} Tests
           </Badge>
           <DateRangeFilterBar
             rangeOption={rangeOption}
@@ -213,7 +204,7 @@ export default function TestsDisplay() {
         </div>
       </div>
 
-      {/* Table */}
+      {/* Test Results Table */}
       <Card className="overflow-hidden border-0 shadow-md">
         <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-white">
           <h2 className="text-xl font-medium flex items-center gap-2">
@@ -246,24 +237,19 @@ export default function TestsDisplay() {
                     <TableCell>{test.patientName}</TableCell>
                     <TableCell>{formatDate(test.visitDate)}</TableCell>
                     <TableCell className="min-w-[160px]">
-                      <div className="flex flex-wrap gap-2">
                       <Badge variant="outline" className={getBadgeStyles(test.status)}>
                         {test.status}
                       </Badge>
-                      </div>
                     </TableCell>
-
-
                     <TableCell>
-                      {/* PENDING: Show Start for both Pathology & Radiology */}
-                      {test.status === "pending" ? (
+                      {/* Action buttons based on test status */}
+                      {test.status === "pending" && (
                         <Button size="sm" onClick={() => handleStartProcessing(test._id)}>
                           Start
                         </Button>
-                      ) : null}
+                      )}
 
-                      {/* IN-PROGRESS: Show Complete for both, open dialog for entry */}
-                      {test.status === "in-progress" ? (
+                      {test.status === "in-progress" && (
                         <Button
                           size="sm"
                           onClick={() => {
@@ -273,10 +259,9 @@ export default function TestsDisplay() {
                         >
                           Complete
                         </Button>
-                      ) : null}
+                      )}
 
-                      {/* COMPLETED/APPROVED: Show View (dialog) & Write/View Report (page) */}
-                      {["completed", "approved"].includes(test.status) ? (
+                      {["completed", "approved"].includes(test.status) && (
                         <div className="flex gap-2">
                           <Button
                             size="sm"
@@ -294,11 +279,8 @@ export default function TestsDisplay() {
                             {test.status === "approved" ? "View Report" : "Write Report"}
                           </Button>
                         </div>
-                      ) : null}
+                      )}
                     </TableCell>
-
-
-
                   </TableRow>
                 ))}
               </TableBody>
@@ -307,22 +289,39 @@ export default function TestsDisplay() {
         )}
       </Card>
 
+
+
+      {/* Add Result Dialog */}
       <AddResultDialog
-        test={selectedTest ? {
-          id: selectedTest._id,
-          labTestId: selectedTest.testId,
-          patientId: selectedTest.patientId,
-          patientName: selectedTest.patientName,
-          testName: selectedTest.name,
-          visitDate: selectedTest.visitDate,
-          status: selectedTest.status,
-          patientGender: selectedTest.gender,
-          testType: selectedTest.testType
-        } : null}
+        test={
+          selectedTest
+            ? {
+                id: selectedTest._id,
+                labTestId: selectedTest.testId,
+                patientId: selectedTest.patientId,
+                patientName: selectedTest.patientName,
+                testName: selectedTest.name,
+                visitDate: selectedTest.visitDate,
+                status: selectedTest.status,
+                patientGender: selectedTest.gender,
+                testType: selectedTest.testType,
+              }
+            : null
+        }
         open={isDialogOpen}
         onOpenChange={setDialogOpen}
         onSave={handleSaveResult}
       />
+
+
+      {/* Pagination Controls */}
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
     </div>
   );
 }

@@ -15,22 +15,25 @@ export class PatientTestController {
     return this.testService.create(test, req.user);
   }
 
-
-  @Get('by-patient/:patientId')
-  @UseGuards(JwtAuthGuard)
-  async getByPatient(@Param('patientId') patientId: string, @Req() req) {
-    return this.testService.getTestsByPatient(patientId, req.user.labId);
-  }
-
-
-  @Get("/by-lab")
+  @Get("by-lab")
   @UseGuards(JwtAuthGuard)
   async getTestsByLab(
     @Req() req,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
+    @Query("page") page: number = 1,
+    @Query("limit") limit: number = 20,
+    @Query("startDate") startDate?: string,
+    @Query("endDate") endDate?: string,
+    @Query("status") status?: string,
+    @Query("search") search?: string,
+
   ) {
-    return this.testService.getTestsByLab(req.user.labId, startDate, endDate);
+      return this.testService.getPaginatedTestsByLab(
+      req.user.labId,
+       { startDate, endDate, status, search },
+        page,
+        limit
+      );
+
   }
 
 
@@ -42,9 +45,13 @@ export class PatientTestController {
     @Body() dto: UpdateStatusDto,
     @Req() req
   ) {
-    return this.testService.updateStatus(id, dto.status, req.user.labId);
+    return this.testService.updateStatus(id, dto.status, req.user.labId, dto.printedOnly);
   }
 
-
+  @Get('by-patient/:patientId')
+  @UseGuards(JwtAuthGuard)
+  async getByPatient(@Param('patientId') patientId: string, @Req() req) {
+       return this.testService.getTestsByPatient(patientId, req.user.labId);
+  }
 
 }

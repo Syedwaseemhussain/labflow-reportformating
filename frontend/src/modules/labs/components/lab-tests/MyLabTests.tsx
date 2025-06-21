@@ -18,6 +18,10 @@ import ReferenceRangeEditor from "@/components/lab-tests/ReferenceRangeEditor";
 import { getLabId } from "@/lib/getLabId";
 import { apiClient } from "@/lib/api";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+
+
 
 interface Test {
   _id: string;
@@ -47,6 +51,7 @@ export default function MyLabTests() {
   const [labDepartments, setLabDepartments] = useState<string[]>([]);
   const [selectedDepartment, setSelectedDepartment] = useState<string>("");
   const { formatCurrency } = useLabFormat();
+
 
   const fetchTests = async () => {
     try {
@@ -145,8 +150,18 @@ export default function MyLabTests() {
 
   return (
     <div className="w-full animate-fade-in max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8">
-      <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
-        <h1 className="text-2xl font-bold">My Lab Tests</h1>
+     <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
+       <div className="flex items-center gap-3 flex-wrap">
+          <h1 className="text-2xl font-bold">My Lab Tests</h1>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-muted-foreground">Total Tests</span>
+            <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
+              {tests.length}
+            </Badge>
+          </div>
+       </div>
+
         <Button
           onClick={() => {
             setEditingTest(null); // ✅ clear edit mode
@@ -158,7 +173,7 @@ export default function MyLabTests() {
           <Plus className="mr-2 h-4 w-4" />
           Add New Test
         </Button>
-      </div>
+     </div>
 
       <div className="relative w-full sm:w-64 mb-4">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -199,18 +214,19 @@ export default function MyLabTests() {
                   </TableCell>
                   <TableCell>{test.timeRequired ?? "-"}</TableCell>
                   <TableCell>
-                    <Button
-                      size="sm"
-                      onClick={() => handleToggleStatus(test)}
-                      disabled={!test.isActive && (!test.price || !test.timeRequired)}
-                      className={
-                        test.isActive
-                          ? "bg-blue-600 hover:bg-blue-700 text-white"
-                          : "border border-gray-300 text-gray-700 bg-white"
-                      }
-                    >
-                      {test.isActive ? "Active" : "Inactive"}
-                    </Button>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">
+                        {test.isActive ? "Active" : "Inactive"}
+                      </span>
+                      <Switch
+                        checked={test.isActive}
+                        onCheckedChange={() => handleToggleStatus(test)}
+                        disabled={!test.isActive && (!test.price || !test.timeRequired)}
+                        className="data-[state=checked]:bg-sky-500"
+                      />
+                    </div>
+
 
                   </TableCell>
                   <TableCell className="text-right space-x-2">

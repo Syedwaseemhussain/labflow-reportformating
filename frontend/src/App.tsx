@@ -46,6 +46,14 @@ import  { useLabFormat } from "@/hooks/useLabFormat";
 import Profile from "./pages/Profile";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgetPassword from "@/pages/ForgetPassword";
+// Clinic Module Imports
+import DoctorDashboard from "@clinic/pages/DoctorDashboard";
+import OPDVisitPage from "@clinic/pages/OPDVisitPage";
+
+//SuperAdmin
+import SuperAdminDashboard from "@superadmin/pages/SuperAdminDashboard";
+import SuperAdminLabManagement from "@superadmin/pages/SuperAdminLabManagement";
+import SuperAdminReferralManagement from "@superadmin/pages/SuperAdminReferralManagement";
 
 
 
@@ -280,11 +288,33 @@ const App = () => {
               }
             />
 
+             {/* Clinic Module Routes */}
+                      <Route path="/clinic/dashboard" element={
+                        <ProtectedRoute permission="view_clinic_dashboard">
+                          <DashboardLayout>
+                            <DoctorDashboard />
+                          </DashboardLayout>
+                        </ProtectedRoute>
+                      } />
+
+                      <Route path="/clinic/opd-visit/:patientId" element={
+                        <ProtectedRoute permission="write_opd_notes">
+                          <DashboardLayout>
+                            <OPDVisitPage />
+                          </DashboardLayout>
+                        </ProtectedRoute>
+                      } />
+
+                  {/* Super Admin Routes */}
+                    <Route path="/super-admin/dashboard" element={<SuperAdminDashboard />} />
+                    <Route path="/super-admin/labs" element={<SuperAdminLabManagement />} />
+                    <Route path="/super-admin/referrals" element={<SuperAdminReferralManagement />} />
+
+
 
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />
          </Routes>
-
 
 
        </UserProvider>

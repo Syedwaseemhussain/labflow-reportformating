@@ -72,7 +72,12 @@ export class UsersService {
       });
 
     // ✅ Lookup 'owner' role ID
-    const ownerRole = await this.roleModel.findOne({ name: 'owner', lab: lab._id });
+    const ownerRole = await this.roleModel.findOne({
+      name: new RegExp('^Owner$', 'i'),
+      $or: [{ lab: lab._id }, { lab: null }],
+    });
+
+
     if (!ownerRole) throw new NotFoundException("Owner role not found");
 
     // 4. Create User

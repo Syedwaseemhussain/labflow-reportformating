@@ -4,7 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DollarSign, Calendar, Users, Clock, Plus } from "lucide-react";
+import { DollarSign, Banknote ,Calendar, Users, Clock, Plus } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
@@ -148,8 +148,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
             {[
               { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
               { title: "Commission Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Commission", value: formatCurrency(totalCommissionEarned), icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <DollarSign className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Commission", value: formatCurrency(totalCommissionEarned), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
               { title: "Pending Amount", value: formatCurrency(pendingAmount), icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
             ].map((metric, idx) => (
               <Card key={idx}>

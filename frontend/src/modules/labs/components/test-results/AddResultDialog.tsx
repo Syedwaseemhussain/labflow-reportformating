@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api";
 import { Loader2, FileText, Image as ImageIcon, UploadCloud } from "lucide-react";
-import { uploadRadiologyAttachments } from "@/lib/api/uploads";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -44,6 +43,13 @@ interface AddResultDialogProps {
   onSave: (data: ParameterEntry[], attachments?: any[]) => Promise<void>;
 }
 
+function extractCleanFilename(url: string): string {
+  const decoded = decodeURIComponent(url);
+  const filenameWithExt = decoded.split("/").pop()?.split("?")[0] || "";
+  return filenameWithExt.replace(/^\d+-/, ""); // remove leading timestamp
+}
+
+
 export function AddResultDialog({
   test,
   open,
@@ -55,11 +61,18 @@ export function AddResultDialog({
   const [testResultId, setTestResultId] = useState<string | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
+  const labId = user?.labId;
+
 
   // For Radiology
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [attachments, setAttachments] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  //const [submissionMode, setSubmissionMode] = useState<"upload" | "print">("upload");
+  const [submissionMode, setSubmissionMode] = useState<{ [testId: string]: string }>({});
+  const currentMode = test?.id ? submissionMode[test.id] || "print" : "print";
+
+
 
   // Load test parameters (for Pathology) or previous attachments (Radiology)
   useEffect(() => {
@@ -75,6 +88,11 @@ export function AddResultDialog({
         const savedResult = resultRes.data;
         const gender = test.patientGender || "male";
         setTestResultId(savedResult?._id || null);
+        if (savedResult && test.id) {
+          const mode = savedResult.printedOnly ? "print" : "upload";
+          setSubmissionMode((prev) => ({ ...prev, [test.id]: mode }));
+        }
+
 
         // Pathology parameters
         if (test.testType?.toLowerCase() !== "radiology") {
@@ -128,34 +146,43 @@ export function AddResultDialog({
 
   // --- Radiology Handlers ---
   const handlePendingFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) setPendingFiles(Array.from(e.target.files));
+    if (e.target.files) {
+      const selectedFiles = Array.from(e.target.files);
+      //console.log("📂 Selected files:", selectedFiles);
+      setPendingFiles(selectedFiles);
+    }
   };
 
   const handleUploadAttachments = async () => {
+    if (!test?.patientId || !test?.id || !labId) return;
     setUploading(true);
+
     try {
-        console.log("Radiology Attach Upload Test obj:", test);
       const formData = new FormData();
-      pendingFiles.forEach((file) => formData.append("attachments", file));
-       formData.append("patientId", test?.patientId || "");
-      formData.append("testName", test?.testName || "");
+      pendingFiles.forEach(file => formData.append("attachments", file));
+      formData.append("patientId", test.patientId);
+      formData.append("testName", test.testName);
+      formData.append("labId", labId);
 
       const { data } = await apiClient.post(
         "/upload/radiology-imagery",
         formData,
         { headers: { "Content-Type": "multipart/form-data" } }
       );
-      setAttachments((prev: any[]) => [...prev, ...(data.attachments || [])]);
-      setPendingFiles([]);
-      console.log("Attach Upload Test:", test);
 
-    } catch (e) {
+      setAttachments(prev => [...prev, ...(data.attachments || [])]);
+      setPendingFiles([]);
+      toast({
+        title: "Upload Complete",
+        description: `${data.attachments.length} file(s) uploaded`,
+      });
+    } catch (error) {
+      console.error("Upload failed:", error);
       toast({
         title: "Upload Failed",
-        description: "Upload failed.",
+        description: error.response?.data?.message || "Upload failed",
         variant: "destructive",
       });
-
     } finally {
       setUploading(false);
     }
@@ -231,51 +258,65 @@ export function AddResultDialog({
 
  // --- Radiology Save Handler ---
  const handleRadiologySave = async () => {
-   if (!attachments.length) {
+   if (currentMode  === "upload" && attachments.length === 0) {
      toast({
        title: "Save Failed",
        description: "At least one scan/image is required.",
-       variant: "destructive"
+       variant: "destructive",
      });
      return;
    }
+
    setIsSaving(true);
    try {
      const payload = {
-       attachments: attachments.map(a => ({ url: a.url, type: a.type })),
-
        test: test?.labTestId,
        patientTest: test?.id,
        patient: (test as any)?.patientId,
        parameters: [],
+       printedOnly: currentMode === "print", // <-- NEW FIELD
+       attachments:
+         currentMode  === "upload"
+           ? attachments.map((a) => ({ url: a.url, type: a.type }))
+           : [],
      };
+    console.log("📤 Submitting radiology payload:", payload);
+
      if (!testResultId) {
        // CREATE if not exists
        await apiClient.post(`/test-results`, payload);
      } else {
        // UPDATE if exists
        await apiClient.patch(`/test-results/${testResultId}`, {
-           attachments: payload.attachments,
-                     // reportedBy: payload.reportedBy,
-           findings: payload.findings,
-
-         });
+         attachments: payload.attachments,
+         findings: payload.findings,
+         printedOnly: payload.printedOnly,
+       });
      }
+
      // OPTIONAL: Mark patient-test as completed
-     await apiClient.patch(`/patient-test/${test?.id}/status`, { status: "completed" });
+     await apiClient.patch(`/patient-test/${test?.id}/status`, {
+       status: "completed",
+       printedOnly: true,
+     });
 
      setAttachments([]);
      onOpenChange(false);
    } catch (error) {
      toast({
        title: "Save Failed",
-       description: JSON.stringify(error?.response?.data?.message || error?.message || "Failed to save result"),
+       description: JSON.stringify(
+         error?.response?.data?.message ||
+           error?.message ||
+           "Failed to save result"
+       ),
        variant: "destructive",
      });
    } finally {
      setIsSaving(false);
    }
  };
+
 
 
   // ----------- MAIN DIALOG -----------
@@ -296,99 +337,146 @@ export function AddResultDialog({
               </p>
             </div>
 
-            <div>
-              <label className="block font-semibold mb-2">
-                Attach Scan Images (JPG, PNG, PDF)
-              </label>
-              <div className="flex gap-3 items-center">
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  multiple
-                  onChange={handlePendingFilesChange}
-                  disabled={uploading || isSaving}
-                  className="border p-1 rounded"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleUploadAttachments}
-                  disabled={uploading || pendingFiles.length === 0}
-                  variant="secondary"
-                >
-                  {uploading ? (
-                    <>
-                      <span className="animate-spin mr-1">⏳</span>Uploading...
-                    </>
-                  ) : (
-                    <>Upload</>
-                  )}
-                </Button>
+            {/* Upload or Printed Option */}
+            <div className="flex flex-col gap-2">
+              <Label className="font-semibold text-sm">
+                How is the scan being submitted?
+              </Label>
+
+              <div className="flex gap-6 items-center">
+                <label className="flex items-center gap-2">
+                  <Input
+                    type="radio"
+                    name="resultMode"
+                    value="print"
+                    checked={currentMode === "print"}
+                    onChange={() =>
+                      setSubmissionMode((prev) => ({
+                        ...prev,
+                        [test.id]: "print",
+                      }))
+                    }
+                  />
+                  <span className="text-sm"> Printed Form </span>
+                </label>
+
+                <label className="flex items-center gap-2">
+                  <Input
+                    type="radio"
+                    name="resultMode"
+                    value="upload"
+                    checked={currentMode === "upload"}
+                    onChange={() =>
+                      setSubmissionMode((prev) => ({
+                        ...prev,
+                        [test.id]: "upload",
+                      }))
+                    }
+                  />
+                  <span className="text-sm">  Uploaded to system </span>
+                </label>
               </div>
-
-              {/* Pending files (before upload) */}
-              {pendingFiles.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {pendingFiles.map((file, idx) => (
-                    <span
-                      key={idx}
-                      className="text-xs bg-blue-100 px-2 py-1 rounded border border-blue-300"
-                    >
-                      {file.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Uploaded previews */}
-              {attachments.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-4">
-                  {attachments.map((a: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded"
-                    >
-                      {a.type === "pdf" ? (
-                        <a
-                          href={a.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-xs underline text-blue-600"
-                        >
-                          <span className="inline-block w-4 h-4">📄</span>
-                          {a.name || a.url.split("/").pop()}
-                        </a>
-                      ) : (
-                        <a
-                          href={a.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1"
-                        >
-                          <img
-                            src={a.url}
-                            alt={a.name || "img"}
-                            className="h-8 w-8 object-cover rounded border"
-                          />
-                          <span className="text-xs">{a.name || a.url.split("/").pop()}</span>
-                        </a>
-                      )}
-                        {/* Show only if not readOnly */}
-                         {/*{!readOnly && (*/}
-                            <button
-                                    type="button"
-                                    className="ml-1 text-red-600 font-bold text-lg px-1 hover:text-red-800"
-                                    title="Remove attachment"
-                                    onClick={() => setAttachments((prev: any[]) => prev.filter((_, i) => i !== idx))}
-                                  >
-                                    ×
-                            </button>
-                         {/*)}*/}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
+
+
+
+            {currentMode === "upload" && (
+              <>
+                <label className="block font-semibold mb-2">
+                  Attach Scan Images (JPG, PNG, PDF)
+                </label>
+                <div className="flex gap-3 items-center">
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    multiple
+                    onChange={handlePendingFilesChange}
+                    disabled={uploading || isSaving}
+                    className="border p-1 rounded"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleUploadAttachments}
+                    disabled={uploading || pendingFiles.length === 0}
+                    variant="secondary"
+                  >
+                    {uploading ? (
+                      <>
+                        <span className="animate-spin mr-1">⏳</span>Uploading...
+                      </>
+                    ) : (
+                      <>Upload</>
+                    )}
+                  </Button>
+                </div>
+
+                {/* Pending files */}
+                {pendingFiles.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {pendingFiles.map((file, idx) => (
+                      <span
+                        key={idx}
+                        className="text-xs bg-blue-100 px-2 py-1 rounded border border-blue-300"
+                      >
+                        {file.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Uploaded previews */}
+                {attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {attachments.map((a: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded"
+                      >
+                        {a.type === "pdf" ? (
+                          <a
+                            href={a.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-xs underline text-blue-600"
+                          >
+                            <span className="inline-block w-4 h-4">📄</span>
+                            {a.name || extractCleanFilename(a.url)}
+                          </a>
+                        ) : (
+                          <a
+                            href={a.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1"
+                          >
+                            <img
+                              src={a.url}
+                              alt={a.name || "img"}
+                              className="h-8 w-8 object-cover rounded border"
+                            />
+                            <span className="text-xs">
+                              {a.name || extractCleanFilename(a.url)}
+                            </span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="ml-1 text-red-600 font-bold text-lg px-1 hover:text-red-800"
+                          title="Remove attachment"
+                          onClick={() =>
+                            setAttachments((prev: any[]) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
 
             <DialogFooter className="pt-4">
               <Button
@@ -401,7 +489,7 @@ export function AddResultDialog({
               </Button>
               <Button
                 type="button"
-                disabled={isSaving || attachments.length === 0}
+                disabled={isSaving || (currentMode  === "upload" && attachments.length === 0)}
                 onClick={handleRadiologySave}
               >
                 {isSaving ? (

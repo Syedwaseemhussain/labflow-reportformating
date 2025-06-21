@@ -10,6 +10,33 @@ import { GlobalTest, GlobalTestDocument } from '@modules/laboratories/global-tes
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
 
+
+
+function buildNormalRange(param: any): string {
+  if (param.isGenderSpecific) {
+    const male =
+      param.maleMin !== undefined && param.maleMax !== undefined
+        ? `Male: ${param.maleMin}-${param.maleMax}`
+        : '';
+    const female =
+      param.femaleMin !== undefined && param.femaleMax !== undefined
+        ? `Female: ${param.femaleMin}-${param.femaleMax}`
+        : '';
+    if (male && female) return `${male}, ${female}`;
+    if (male) return male;
+    if (female) return female;
+    return ''; // fallback if both missing
+  } else {
+    if (param.min !== undefined && param.max !== undefined) {
+      return `${param.min}-${param.max}`;
+    }
+    if (param.min !== undefined) return `${param.min}-`;
+    if (param.max !== undefined) return `-${param.max}`;
+    return ''; // fallback if both missing
+  }
+}
+
+
 @Injectable()
 export class LabTestService {
   constructor(
@@ -90,13 +117,14 @@ export class LabTestService {
   }
 
   async updateLabTest(labId: string, testId: string, updateData: UpdateLabTestDto) {
-    if (updateData.isActive === true) {
-      const existing = await this.labTestModel.findOne({
-        _id: testId,
-        labId: new Types.ObjectId(labId),
-      });
-      if (!existing) throw new NotFoundException("Test not found");
+    const existing = await this.labTestModel.findOne({
+      _id: testId,
+      labId: new Types.ObjectId(labId),
+    });
 
+    if (!existing) throw new NotFoundException("Test not found");
+
+    if (updateData.isActive === true) {
       const priceToCheck = updateData.price ?? existing.price;
       const timeToCheck = updateData.timeRequired ?? existing.timeRequired;
 
@@ -105,12 +133,37 @@ export class LabTestService {
       }
     }
 
+    // ✅ Preserve & merge parameters
+    if (Array.isArray(updateData.parameters)) {
+      const existingParams = existing.parameters || [];
+
+      updateData.parameters = updateData.parameters.map((newParam) => {
+        const old = existingParams.find((p: any) =>
+          p._id?.toString() === (newParam as any)._id?.toString() ||
+          p.name === newParam.name
+        );
+
+        return {
+          ...newParam,
+          normalRange: newParam.normalRange?.trim()
+            ? newParam.normalRange
+            : old?.normalRange?.trim()
+            ? old.normalRange
+            : buildNormalRange(newParam),
+        };
+      });
+    } else {
+      delete updateData.parameters;
+    }
+
+
     return this.labTestModel.findOneAndUpdate(
       { _id: testId, labId: new Types.ObjectId(labId) },
       updateData,
-      { new: true }
+      { new: true, omitUndefined: true }
     );
   }
+
 
   async deleteLabTest(labId: string, testId: string) {
     return this.labTestModel.findOneAndDelete({ _id: testId, labId });

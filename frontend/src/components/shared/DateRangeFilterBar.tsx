@@ -1,8 +1,11 @@
-
-// src/components/shared/DateRangeFilterBar
-
 import { useEffect } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -23,56 +26,60 @@ export const DateRangeFilterBar = ({
   endDate,
   setEndDate,
 }: Props) => {
-  const formatInput = (d: Date) => d.toISOString().split("T")[0];
+  const formatStartOfDay = (d: Date) => {
+    const start = new Date(d);
+    start.setHours(0, 0, 0, 0);
+    return start.toISOString();
+  };
 
   const formatEndOfDay = (d: Date) => {
     const end = new Date(d);
     end.setHours(23, 59, 59, 999);
-    return formatInput(end);
+    return end.toISOString();
   };
 
   useEffect(() => {
     const today = new Date();
 
     switch (rangeOption) {
-      case "today":
-        setStartDate(formatInput(today));
+      case "today": {
+        setStartDate(formatStartOfDay(today));
         setEndDate(formatEndOfDay(today));
         break;
-
-      case "yesterday":
+      }
+      case "yesterday": {
         const yest = new Date(today);
-        yest.setDate(yest.getDate() - 1);
-        setStartDate(formatInput(yest));
+        yest.setDate(today.getDate() - 1);
+        setStartDate(formatStartOfDay(yest));
         setEndDate(formatEndOfDay(yest));
         break;
-
-      case "7days":
+      }
+      case "7days": {
         const start7 = new Date(today);
-        start7.setDate(today.getDate() - 6);
-        setStartDate(formatInput(start7));
+        start7.setDate(today.getDate() - 6); // inclusive of today
+        setStartDate(formatStartOfDay(start7));
         setEndDate(formatEndOfDay(today));
         break;
-
-      case "thisMonth":
-        const startMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-        setStartDate(formatInput(startMonth));
+      }
+      case "thisMonth": {
+        const start = new Date(today.getFullYear(), today.getMonth(), 1);
+        setStartDate(formatStartOfDay(start));
         setEndDate(formatEndOfDay(today));
         break;
-
-      case "lastMonth":
-        const startLast = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const endLast = new Date(today.getFullYear(), today.getMonth(), 0);
-        setStartDate(formatInput(startLast));
-        setEndDate(formatEndOfDay(endLast));
+      }
+      case "lastMonth": {
+        const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const end = new Date(today.getFullYear(), today.getMonth(), 0);
+        setStartDate(formatStartOfDay(start));
+        setEndDate(formatEndOfDay(end));
         break;
+      }
     }
   }, [rangeOption]);
 
   return (
     <div className="mb-4 flex flex-col md:flex-row justify-between gap-4">
       <div className="flex flex-col">
-        {/*<Label className="text-sm font-medium">Date Range</Label>*/}
         <Select value={rangeOption} onValueChange={setRangeOption}>
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Select Range" />
@@ -80,7 +87,7 @@ export const DateRangeFilterBar = ({
           <SelectContent>
             <SelectItem value="today">Today</SelectItem>
             <SelectItem value="yesterday">Yesterday</SelectItem>
-            <SelectItem value="7days">Last 7 Days</SelectItem>
+            <SelectItem value="7days">7 Days</SelectItem>
             <SelectItem value="thisMonth">This Month</SelectItem>
             <SelectItem value="lastMonth">Last Month</SelectItem>
             <SelectItem value="custom">Custom Range</SelectItem>
@@ -92,11 +99,25 @@ export const DateRangeFilterBar = ({
         <div className="flex items-end gap-3">
           <div className="flex flex-col">
             <Label className="text-xs">Start</Label>
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input
+              type="date"
+              value={startDate.split("T")[0]}
+              onChange={(e) => {
+                const selected = new Date(e.target.value);
+                setStartDate(formatStartOfDay(selected));
+              }}
+            />
           </div>
           <div className="flex flex-col">
             <Label className="text-xs">End</Label>
-            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <Input
+              type="date"
+              value={endDate.split("T")[0]}
+              onChange={(e) => {
+                const selected = new Date(e.target.value);
+                setEndDate(formatEndOfDay(selected));
+              }}
+            />
           </div>
         </div>
       )}

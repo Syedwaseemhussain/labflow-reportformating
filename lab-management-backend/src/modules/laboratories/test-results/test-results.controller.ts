@@ -25,9 +25,30 @@ export class TestResultsController {
     return this.testResultsService.create(dto, user);
   }
 
+  @Get('/reports')
+    async getPaginatedReports(
+      @Req() req,
+      @Query('page') page: number = 1,
+      @Query('limit') limit: number = 20,
+      @Query('status') status?: string,
+      @Query('search') search?: string,
+      @Query('startDate') startDate?: string,
+      @Query('endDate') endDate?: string,
+    ) {
+      return this.testResultsService.getReportsPaginated(
+        req.user.labId,
+        { page, limit, status, search, startDate, endDate }
+      );
+    }
+
   @Get('by-patient-test/:id')
   async getResultsByPatientTest(@Param('id') id: string, @Req() req) {
     return this.testResultsService.getByPatientTest(id, req.user.labId);
+  }
+
+  @Get('by-patient/:patientId')
+    async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
+      return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
   }
 
   @Patch(':id')
@@ -44,13 +65,8 @@ export class TestResultsController {
     return this.testResultsService.getReportById(id, req.user.labId);
   }
 
-  @Get('/reports/all')
-  async getAllReports(@Req() req) {
-    return this.testResultsService.getReportablePatientTests(req.user.labId);
-  }
 
-  @Get('by-patient/:patientId')
-  async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
-    return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
-  }
+
+
+
 }

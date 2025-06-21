@@ -90,18 +90,20 @@ export default function Settings({ isOnboarding = false }) {
         },
       });
 
-      const logoUrl = res.data.url;
-      setLab((prev) => ({ ...prev!, logoUrl }));
+      const { url } = res.data;
+      setLab((prev) => ({ ...prev!, logoUrl: url }));
 
-      await apiClient.patch("/lab/profile", { logoUrl }, {
+      await apiClient.patch("/lab/profile", { logoUrl: url }, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       toast({ title: "Logo uploaded successfully" });
-    } catch {
+    } catch (err) {
+      console.error("Upload failed:", err);
       toast({ title: "Failed to upload logo", variant: "destructive" });
     }
   };
+
 
   const handleSystemSaved = () => {
     setUnlockedTabIndex(2);       // unlock Payments tab

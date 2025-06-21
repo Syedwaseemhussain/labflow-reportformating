@@ -38,4 +38,8 @@ export class UpdateStatusDto {
   @IsString()
   @IsIn(['pending', 'in-progress', 'completed', 'approved'])
   status: string;
+
+  @IsOptional()
+  @IsBoolean()
+  printedOnly?: boolean;
 }

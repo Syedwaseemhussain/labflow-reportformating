@@ -4,8 +4,8 @@ import { useDoctorShares } from "@doctor-referrals/hooks/useDoctorShares";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Users } from "lucide-react";  // 👈 Import icon
 
-export function DoctorShareView() {
-  const { doctorShares, loading } = useDoctorShares();
+export function DoctorShareView({ startDate, endDate }: { startDate: string; endDate: string }) {
+  const { doctorShares, loading } = useDoctorShares(startDate, endDate);
   const { formatCurrency } = useLabFormat();
 
   const totalShares = doctorShares.reduce((sum, doc) => sum + (doc.totalCommissionEarned ?? 0), 0);

@@ -66,6 +66,8 @@ export class TestResultsService {
     if (dto.attachments !== undefined) update.attachments = dto.attachments;
     if (dto.doctorRemarks !== undefined) update.doctorRemarks = dto.doctorRemarks;
     if (dto.findings !== undefined) update.findings = dto.findings;
+    if (dto.printedOnly !== undefined) update.printedOnly = dto.printedOnly;
+
 
     update.reportedBy = user._id;
 
@@ -241,6 +243,104 @@ export class TestResultsService {
           status: computedStatus,
         };
       });
+    }
+
+    async getReportsPaginated(
+      labId: string,
+      { page = 1, limit = 20, status, search, startDate, endDate }
+    ) {
+      const filter: any = { lab: labId };
+
+      // ✅ Date filtering
+      if (startDate && !isNaN(Date.parse(startDate))) {
+        filter.createdAt = { ...filter.createdAt, $gte: new Date(startDate) };
+      }
+      if (endDate && !isNaN(Date.parse(endDate))) {
+        filter.createdAt = { ...filter.createdAt, $lte: new Date(endDate) };
+      }
+
+      // ✅ Fetch reports
+      const results = await this.resultModel
+        .find(filter)
+        .populate({
+          path: "patientTest",
+          populate: [
+            { path: "patient", select: "fullName patientId" },
+            { path: "test", select: "testName testType testCategory" },
+          ],
+        })
+        .populate({
+          path: "reportedBy",
+          select: "name email role",
+          populate: { path: "role", select: "name" },
+        })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      // ✅ Status logic
+      const computedResults = results.map((r) => {
+        const report = r as any;
+        const test = report.patientTest?.test;
+        const testType = typeof test === "object" && test?.testType ? test.testType : "Pathology";
+
+        let computedStatus = "pending";
+
+        // Radiology: status by findings, not parameters
+                if (testType === "Radiology") {
+                  if (report.findings) computedStatus = "completed";
+                  else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+                  else computedStatus = "in-progress"; // Allow start even with no params
+                } else {
+                  // Pathology (old logic)
+                  const hasTestResult = (report.parameters || []).length > 0;
+                  const hasRemarks = !!report.doctorRemarks;
+                  if (hasTestResult && hasRemarks) computedStatus = "approved";
+                  else if (hasTestResult) computedStatus = "completed";
+                  else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
+                  else computedStatus = "pending";
+                }
+
+
+        return { ...report, status: computedStatus.toLowerCase() };
+      });
+    //console.log("Result Statuses →", computedResults.map(r => r.status));
+      // ✅ Status counts from ALL results (not search-filtered)
+      const statusCounts = computedResults.reduce((acc, r) => {
+        const s = r.status || "pending";
+        acc[s] = (acc[s] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      // ✅ Search filter
+      const searchedResults = search
+        ? computedResults.filter((r) => {
+            const q = search.toLowerCase();
+            return (
+              r.patientTest?.patient?.fullName?.toLowerCase().includes(q) ||
+              r.patientTest?.patient?.patientId?.toLowerCase().includes(q) ||
+              r.patientTest?.test?.testName?.toLowerCase().includes(q) ||
+              r.patientTest?.test?.testType?.toLowerCase().includes(q)
+            );
+          })
+        : computedResults;
+
+      // ✅ Tab status filter
+      const normalizedStatus = status?.toLowerCase();
+      const filtered = normalizedStatus && normalizedStatus !== "all"
+        ? searchedResults.filter((r) => r.status === normalizedStatus)
+        : searchedResults;
+
+      // ✅ Final paginate
+      const totalCount = filtered.length;
+      const paginated = filtered.slice((page - 1) * limit, page * limit);
+
+      return {
+        data: paginated,
+        totalCount,
+        statusCounts,
+        page,
+        totalPages: Math.ceil(totalCount / limit),
+      };
     }
 
 

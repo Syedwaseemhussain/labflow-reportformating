@@ -98,9 +98,18 @@ export class DoctorsController {
   /**
    * ✅ Get summary of all doctor referrals and commissions for the lab
    */
-  @Get('referrals')
+  /**
+   * ✅ Get doctor referrals summary with optional date filtering
+   * Used for dashboard/analytics summaries
+   */
+  @Get('referrals/summary')
   @UseGuards(JwtAuthGuard)
-  async getDoctorReferrals(@Req() req) {
-    return this.doctorsService.getDoctorReferrals(req.user);
+  async getReferralSummary(
+    @Req() req,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.doctorsService.getDoctorReferrals(req.user, startDate, endDate);
   }
+
 }

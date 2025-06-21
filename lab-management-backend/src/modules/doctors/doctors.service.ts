@@ -171,14 +171,23 @@ export class DoctorsService {
     return { message: 'Payment added successfully' };
   }
 
-  async getDoctorReferrals(user: any) {
+  async getDoctorReferrals(user: any, startDate?: string, endDate?: string) {
     const doctors = await this.doctorModel.find({ labId: user.labId }).lean();
 
     return await Promise.all(doctors.map(async (doc) => {
-      const referredTests = await this.patientTestModel.find({
+      const match: any = {
         referredDoctorId: doc._id.toString(),
         lab: user.labId,
-      });
+      };
+
+      if (startDate && endDate) {
+        match.visitDate = {
+          $gte: new Date(startDate),
+          $lte: new Date(endDate),
+        };
+      }
+
+      const referredTests = await this.patientTestModel.find(match);
 
       const totalReferrals = referredTests.length;
       const totalCommissionEarned = referredTests.reduce((sum, test) => {
@@ -198,4 +207,5 @@ export class DoctorsService {
       };
     }));
   }
+
 }

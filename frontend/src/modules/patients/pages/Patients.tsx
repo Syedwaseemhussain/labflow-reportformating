@@ -98,8 +98,11 @@ import {
   Grid,
   Plus,
   X,
+  Search,
   Pencil,
+  Loader2,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 // 🌀 System
 import LoadingScreen from "@/components/LoadingScreen";
@@ -136,9 +139,10 @@ const formSchema = z.object({
 type PatientFormValues = z.infer<typeof formSchema>;
 
 
+// ... (existing imports remain the same)
+
 export default function Patients() {
   const navigate = useNavigate();
-  const [filteredPatients, setFilteredPatients] = useState([]);
   const [patients, setPatients] = useState([]);
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -152,318 +156,279 @@ export default function Patients() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
 
-
+  // Search state management
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchActive, setIsSearchActive] = useState(false);
 
   useEffect(() => {
     if (!labId) return;
     const fetchPatients = async () => {
-       setLoadingPatients(true);
+      setLoadingPatients(true);
       try {
         const res = await apiClient.get(`/patients/by-lab/${labId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
-             // console.log("🧪 Patients from API:", res.data); // ✅ Log it here
-
-         const sortedPatients = res.data.sort((a, b) =>
-              a.fullName.localeCompare(b.fullName)
-            );
-
-
+        const sortedPatients = res.data.sort((a, b) =>
+          a.fullName.localeCompare(b.fullName)
+        );
         setPatients(sortedPatients);
-        setFilteredPatients(sortedPatients);
       } catch (err) {
-       toast({ title: "Failed to load patients", variant: "destructive" });
-           } finally {
-             setLoadingPatients(false);
-           }
+        toast({ title: "Failed to load patients", variant: "destructive" });
+      } finally {
+        setLoadingPatients(false);
+      }
     };
     fetchPatients();
-  }, [labId]);
+  }, [labId, token, toast]);
 
-  const handleSearch = async (term: string) =>
-  {
-    if (!term) {
+  // Fixed search handler - frontend filtering
+  const handleSearch = (term: string) => {
+    setSearchTerm(term);
+    setIsSearchActive(!!term.trim());
 
-      // Return all patients in alphabetical order
-          setFilteredPatients([...patients].sort((a, b) =>
-            a.fullName.localeCompare(b.fullName, 'en', { sensitivity: 'base' })
-          ));
-          return;
-    }
-
-    const base = `apiClient/patients/search`;
-
-    let url = "";
-    if (/^\d{5}-\d{7}-\d$/.test(term)) {
-      // CNIC format
-      url = `${base}?cnic=${term}`;
-    } else if (/^([A-Z]{2,4}-\d{3,5})$/i.test(term)) {
-      // Patient ID like SL-1234
-      url = `${base}?patientId=${term}`;
-    } else if (/^03\d{9}$/.test(term)) {
-      // Mobile number
-      url = `${base}?contact=${term}`;
-    } else {
-      toast({
-        title: "Invalid search",
-        description: "Enter CNIC, Mobile, or Patient ID",
-        variant: "destructive",
-      });
+    if (!term.trim()) {
+      setSearchResults([]);
       return;
     }
 
-    try {
-      const res = await apiClient.get(url, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+    const lowerTerm = term.toLowerCase();
 
-      // Sort results alphabetically by name (case-insensitive)
-        const sortedResults = (Array.isArray(res.data) ? res.data : [res.data])
-        .sort((a, b) => a.fullName.localeCompare(b.fullName, 'en', { sensitivity: 'base' }));
+    // Filter patients based on search term
+    const results = patients.filter(patient => {
+      return (
+        patient.fullName?.toLowerCase().includes(lowerTerm) ||
+        patient.patientId?.toLowerCase().includes(lowerTerm) ||
+        patient.contactNumber?.toLowerCase().includes(lowerTerm) ||
+        (patient.cnic && patient.cnic.toLowerCase().includes(lowerTerm)) ||
+        (patient.email && patient.email.toLowerCase().includes(lowerTerm))
+      );
+    });
 
-        setFilteredPatients(sortedResults);
-    } catch (error) {
-      //console.error("❌ Search error", error);
-      toast({
-        title: "Not found",
-        description: "No matching patient found",
-        variant: "destructive",
-      });
-    }
+    setSearchResults(results);
   };
-  const handleAddNewPatient = (searchTerm: string) => {
+
+  const handleAddNewPatient = () => {
     setIsAddDialogOpen(true);
     setStep(1);
-
     setRegisteredPatient({
       fullName: '',
-      contactNumber: searchTerm.match(/^03\d{9}$/) ? searchTerm : '',
-      cnic: searchTerm.match(/^\d{5}-\d{7}-\d$/) ? searchTerm : '',
-      patientId: '', // generated later
+      contactNumber: '',
+      cnic: '',
+      patientId: '',
     });
   };
 
-    if (loadingPatients) return <LoadingScreen/>;
+  const displayPatients = isSearchActive ? searchResults : patients;
+
+  if (loadingPatients) return <LoadingScreen/>;
 
   return (
-   <>
-    <div className="p-6 animate-fade-in">
-      <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
-        <h1 className="font-bold text-3xl">Patient Management</h1>
+    <>
+      <div className="p-6 animate-fade-in">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
+        <div className=" mb-6">
+          <h1 className="font-bold text-3xl">Patient Management</h1>
 
-        {/* Patient Registration Dialog */}
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => { setStep(1); setIsAddDialogOpen(true); }} className="text-sm sm:text-base px-3 sm:px-4 py-2">
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Patient
-            </Button>
-          </DialogTrigger>
-          <Dialog
-            open={isAddDialogOpen}
-            onOpenChange={(isOpen) => {
-              setIsAddDialogOpen(isOpen);
+          <div className="flex items-center gap-2 mt-1">
+          <span className="text-sm font-medium text-muted-foreground ">Total Patients</span>
+            <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
+              {patients.length}
+            </Badge>
+          </div>
+        </div>
 
-              // 🧼 Reset states when dialog is closed
-              if (!isOpen) {
-                setStep(1);
-                setRegisteredPatient(null);
-              }
-            }}
-          >
-
-           <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-             {step === 1 || !registeredPatient ? (
-              <PatientRegistrationForm
-                onSubmitSuccess={(patient) => {
-                  setRegisteredPatient(patient);
-                  // ✅ Add only if not already present
-                    setPatients(prev => {
-                            if (prev.some(p => p._id === patient._id)) return prev;
-                            return [patient, ...prev];
-                    });
-
-                    setFilteredPatients(prev => {
-                            if (prev.some(p => p._id === patient._id)) return prev;
-                            return [patient, ...prev];
-                    });
-                  setStep(2);
-                }}
+          {/* Patient Registration Dialog */}
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
+                <Plus className="mr-2 h-4 w-4" />
+                Add New Patient
+              </Button>
+            </DialogTrigger>
+            <Dialog
+              open={isAddDialogOpen}
+              onOpenChange={(isOpen) => {
+                setIsAddDialogOpen(isOpen);
+                if (!isOpen) {
+                  setStep(1);
+                  setRegisteredPatient(null);
+                }
+              }}
+            >
+              <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                {step === 1 || !registeredPatient ? (
+                  <PatientRegistrationForm
+                    onSubmitSuccess={(patient) => {
+                      setRegisteredPatient(patient);
+                      setPatients(prev => {
+                        if (prev.some(p => p._id === patient._id)) return prev;
+                        return [patient, ...prev];
+                      });
+                      setStep(2);
+                    }}
                     defaultValues={registeredPatient || undefined}
-              />
-            ) : (
-              <PatientTestSummary
-                patient={registeredPatient}
-                onBack={() => setStep(1)} // ✅ go back with existing data
-                onSuccess={() => {
-                    setStep(1); // Reset step
-                    setIsAddDialogOpen(false); // ✅ THIS closes the dialog after invoice
-                  }}
-              />
-            )}
-          </DialogContent>
+                  />
+                ) : (
+                  <PatientTestSummary
+                    patient={registeredPatient}
+                    onBack={() => setStep(1)}
+                    onSuccess={() => {
+                      setStep(1);
+                      setIsAddDialogOpen(false);
+                    }}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
           </Dialog>
-        </Dialog>
-      </div>
+        </div>
 
-      {/* Patients Tab View */}
-      <Tabs defaultValue="view-patients" className="w-full">
-        <TabsContent value="view-patients">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <div className="w-full sm:w-[300px]">
-                    <PatientSearch
-                      onSearch={handleSearch}
-                      onSelectPatient={(patient) => {
-                        setRegisteredPatient(patient);
-                        setIsAddDialogOpen(true);
-                        setStep(2);
-                      }}
-                      onAddNewPatient={(term) => {
-                        setRegisteredPatient(null); // clear previous
-                        setIsAddDialogOpen(true);
-                        setStep(1); // go to registration step
-                      }}
-                    />
-
-
+        {/* Patients Tab View */}
+        <Tabs defaultValue="view-patients" className="w-full">
+          <TabsContent value="view-patients">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                  <div className="flex items-center gap-3 w-full sm:w-auto">
+                    {/* Search Input */}
+                    <div className="w-full sm:w-[300px] relative">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          placeholder="Search patients by name, ID, or contact..."
+                          className="pl-9 text-xs sm:text-sm w-full"
+                          value={searchTerm}
+                          onChange={(e) => handleSearch(e.target.value)}
+                        />
+                      </div>
+                    </div>
                   </div>
-                {/*  <Button variant="outline" size="sm">
-                    <Filter className="h-4 w-4 mr-2" />
-                    Filter
-                  </Button> */}
-
+                  <div className="flex gap-2 mt-4 sm:mt-0">
+                    <Button variant={viewMode === "card" ? "default" : "outline"} size="sm" onClick={() => setViewMode("card")}>
+                      <Grid className="h-4 w-4" />
+                    </Button>
+                    <Button variant={viewMode === "table" ? "default" : "outline"} size="sm" onClick={() => setViewMode("table")}>
+                      <List className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-2 mt-4 sm:mt-0">
-                  <Button variant={viewMode === "card" ? "default" : "outline"} size="sm" onClick={() => setViewMode("card")}>
-                    <Grid className="h-4 w-4" />
-                  </Button>
-                  <Button variant={viewMode === "table" ? "default" : "outline"} size="sm" onClick={() => setViewMode("table")}>
-                    <List className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
+              </CardHeader>
 
-            <CardContent>
-              {viewMode === "card" ? (
-                <div className="space-y-4">
-                  {filteredPatients.length > 0 ? (
-                    filteredPatients.map((patient) => (
-                      <PatientCard key={patient._id}
-                            patient={{
-                                 id: patient.patientId,
-                                 name: patient.fullName,
-                                 gender: patient.gender,
-                                 contact: patient.contactNumber,
-
-                                 age: calculateAge(patient.dateOfBirth),
-                                 registrationDate: new Date(patient.createdAt).toLocaleDateString(),
-                            }}
-                            onNewTest={(p) => {
-                                setRegisteredPatient(patient);
-                                setStep(2); // jump directly to test summary
-                                setIsAddDialogOpen(true);
-                            }}
-                            onEdit={(p) => {
-                               // console.log("🧪 Edit clicked, patient object:", patient);
-                                setSelectedPatient(patient); // Use the original patient data from state
-                                setIsEditDialogOpen(true);
-                            }}
-                      />
-                    ))
-                  ) : (
-                    <p className="text-center py-8 text-muted-foreground">No patients found.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-md border overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Patient ID</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Age</TableHead>
-                        <TableHead>Gender</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Registration Date</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredPatients.length > 0 ? (
-                        filteredPatients.map((patient) => (
-                          <TableRow key={patient._id}>
-                            <TableCell>{patient.patientId}</TableCell>
-                            <TableCell>{patient.fullName}</TableCell>
-                       {/*  <TableCell>{new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear()}year</TableCell> */}
-                            <TableCell>{calculateAge(patient.dateOfBirth)}</TableCell>
-                            <TableCell>{patient?.gender? patient.gender.charAt(0).toUpperCase()+patient.gender.slice(1): "-"}</TableCell>
-                            <TableCell>{patient.contactNumber}</TableCell>
-                            <TableCell>{formatDate(patient.createdAt)}</TableCell>
-                            <TableCell>
-                              <div className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setRegisteredPatient(patient);
-                                    setStep(2);
-                                    setIsAddDialogOpen(true);
-                                  }}
-                                >
-                                  New Test
-                                </Button>
-                              <Button
-                                 variant="outline"
-                                 size="sm"
-                                 onClick={() => {
-                                 console.log("🧪 Edit clicked, patient object:", patient);
-                                     setSelectedPatient(patient);
-                                     setIsEditDialogOpen(true);
-                                   }}
-                              >
-                              <Pencil className="h-4 w-4 mr-1" />
-                             </Button>
-                            </div>
+              <CardContent>
+                {viewMode === "card" ? (
+                  <div className="space-y-4">
+                    {displayPatients.length > 0 ? (
+                      displayPatients.map((patient) => (
+                        <PatientCard
+                          key={patient._id}
+                          patient={{
+                            id: patient.patientId,
+                            name: patient.fullName,
+                            gender: patient.gender,
+                            contact: patient.contactNumber,
+                            age: calculateAge(patient.dateOfBirth),
+                            registrationDate: new Date(patient.createdAt).toLocaleDateString(),
+                          }}
+                          onNewTest={() => {
+                            setRegisteredPatient(patient);
+                            setStep(2);
+                            setIsAddDialogOpen(true);
+                          }}
+                          onEdit={() => {
+                            setSelectedPatient(patient);
+                            setIsEditDialogOpen(true);
+                          }}
+                        />
+                      ))
+                    ) : (
+                      <p className="text-center py-8 text-muted-foreground">
+                        {isSearchActive
+                          ? "No patients match your search"
+                          : "No patients found. Add your first patient!"}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-md border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Patient ID</TableHead>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Age</TableHead>
+                          <TableHead>Gender</TableHead>
+                          <TableHead>Contact</TableHead>
+                          <TableHead>Registration Date</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {displayPatients.length > 0 ? (
+                          displayPatients.map((patient) => (
+                            <TableRow key={patient._id}>
+                              <TableCell>{patient.patientId}</TableCell>
+                              <TableCell>{patient.fullName}</TableCell>
+                              <TableCell>{calculateAge(patient.dateOfBirth)}</TableCell>
+                              <TableCell>{patient?.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"}</TableCell>
+                              <TableCell>{patient.contactNumber}</TableCell>
+                              <TableCell>{formatDate(patient.createdAt)}</TableCell>
+                              <TableCell>
+                                <div className="flex gap-2">
+                                  <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setRegisteredPatient(patient);
+                                      setStep(2);
+                                      setIsAddDialogOpen(true);
+                                    }}
+                                  >
+                                    New Test
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedPatient(patient);
+                                      setIsEditDialogOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="h-4 w-4 mr-1" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                              {isSearchActive
+                                ? "No patients match your search"
+                                : "No patients found. Add your first patient!"}
                             </TableCell>
                           </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
-                            No patients found.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
 
-    <PatientEditDialog
-            open={isEditDialogOpen}
-            onClose={() => setIsEditDialogOpen(false)}
-            patient={selectedPatient}
-              // Fix the onSave handler:
-              onSave={(updated) => {
-                setPatients(prev => prev.map(p => p._id === updated._id ? updated : p));
-                setFilteredPatients(prev => prev.map(p => p._id === updated._id ? updated : p));
-                setIsEditDialogOpen(false);
-              }}
-          />
-  </>
+      <PatientEditDialog
+        open={isEditDialogOpen}
+        onClose={() => setIsEditDialogOpen(false)}
+        patient={selectedPatient}
+        onSave={(updated) => {
+          setPatients(prev => prev.map(p => p._id === updated._id ? updated : p));
+          setIsEditDialogOpen(false);
+        }}
+      />
+    </>
   );
 }
