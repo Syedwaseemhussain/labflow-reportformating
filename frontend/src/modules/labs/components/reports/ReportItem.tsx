@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 interface Report {
   _id: string;
@@ -67,6 +68,7 @@ export const ReportItem: React.FC<ReportItemProps> = ({
 
   const actionButtons = (
     <>
+    <IfHasPermission permission="view_reports">
       <Button
         variant="ghost"
         size="icon"
@@ -77,6 +79,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
       >
         <Eye className="h-4 w-4" />
       </Button>
+      </IfHasPermission>
+
+      <IfHasPermission permission="download_report">
       <Button
         variant="ghost"
         size="icon"
@@ -87,6 +92,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
       >
         <ArrowDownToLine className="h-4 w-4" />
       </Button>
+      </IfHasPermission>
+
+      <IfHasPermission permission="generate_report">
       <Button
         variant="ghost"
         size="icon"
@@ -97,6 +105,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
       >
         <Printer className="h-4 w-4" />
       </Button>
+      </IfHasPermission>
+
+      <IfHasPermission permission="share_report">
       <Button
         variant="ghost"
         size="icon"
@@ -107,6 +118,7 @@ export const ReportItem: React.FC<ReportItemProps> = ({
       >
         <Share2 className="h-4 w-4" />
       </Button>
+     </IfHasPermission>
     </>
   );
 

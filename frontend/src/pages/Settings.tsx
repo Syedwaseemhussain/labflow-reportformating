@@ -15,6 +15,8 @@ import { BankCardManagement } from "@finances/components/BankCardManagement";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabProfile } from "@/hooks/useLabProfile"; // ✅ custom hook
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "payments"];
 
@@ -173,15 +175,23 @@ export default function Settings({ isOnboarding = false }) {
       <h1 className="font-bold text-3xl mb-6">Settings</h1>
       <Tabs {...onboardingTabProps} className="space-y-4">
         <TabsList>
+         <IfHasPermission permission="edit_lab_details">
           <TabsTrigger value="profile" disabled={isOnboarding && unlockedTabIndex < 0}>
             Lab Profile
           </TabsTrigger>
+         </IfHasPermission>
+
+         <IfHasPermission permission="manage_system_preferences">
           <TabsTrigger value="system" disabled={isOnboarding && unlockedTabIndex < 1}>
             System
           </TabsTrigger>
+         </IfHasPermission>
+
+         <IfHasPermission permission="payments_methods">
           <TabsTrigger value="payments" disabled={isOnboarding && unlockedTabIndex < 2}>
             Payments & Cards
           </TabsTrigger>
+         </IfHasPermission>
         </TabsList>
 
         {/* === PROFILE TAB === */}

@@ -16,6 +16,8 @@ import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import { useFilteredData } from "@/hooks/useFilteredData";
 import Pagination from "@/components/Pagination";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 export default function TestsDisplay() {
   const { toast } = useToast();
@@ -181,6 +183,7 @@ export default function TestsDisplay() {
   }
 
   return (
+   <IfHasPermission permission="view_tests_results">
     <div className="p-6 space-y-8 animate-fade-in">
       {/* Header Section */}
       <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
@@ -244,12 +247,15 @@ export default function TestsDisplay() {
                     <TableCell>
                       {/* Action buttons based on test status */}
                       {test.status === "pending" && (
+                        <IfHasPermission permission="process_test">
                         <Button size="sm" onClick={() => handleStartProcessing(test._id)}>
                           Start
                         </Button>
+                        </IfHasPermission>
                       )}
 
                       {test.status === "in-progress" && (
+                        <IfHasPermission permission="complete_test">
                         <Button
                           size="sm"
                           onClick={() => {
@@ -259,10 +265,12 @@ export default function TestsDisplay() {
                         >
                           Complete
                         </Button>
+                       </IfHasPermission>
                       )}
 
                       {["completed", "approved"].includes(test.status) && (
                         <div className="flex gap-2">
+
                           <Button
                             size="sm"
                             onClick={() => {
@@ -272,12 +280,15 @@ export default function TestsDisplay() {
                           >
                             View
                           </Button>
+                          <IfHasPermission permission="write_report">
                           <Button
+
                             size="sm"
                             onClick={() => navigate(`/test-results/report/${test._id}`)}
                           >
                             {test.status === "approved" ? "View Report" : "Write Report"}
                           </Button>
+                          </IfHasPermission>
                         </div>
                       )}
                     </TableCell>
@@ -323,5 +334,6 @@ export default function TestsDisplay() {
               onPageSizeChange={setPageSize}
             />
     </div>
+   </IfHasPermission>
   );
 }

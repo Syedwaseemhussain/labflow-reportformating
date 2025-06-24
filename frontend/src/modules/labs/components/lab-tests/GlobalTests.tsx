@@ -79,7 +79,7 @@ export default function GlobalTests() {
         //parameters: test.parameters, // ✅ full parameter list also sent
       });
       const refreshed = await apiClient.get("/lab-tests/imported-global-ids");
-       console.log("🔄 Refreshed Imported IDs:", refreshed.data);
+       //console.log("🔄 Refreshed Imported IDs:", refreshed.data);
       toast({ title: "Test imported successfully!" });
       setImportedIds([...importedIds, test._id]); // ✅ mark as imported
     } catch (error) {

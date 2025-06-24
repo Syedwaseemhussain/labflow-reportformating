@@ -5,6 +5,7 @@ import { Pencil, FileText, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PatientEditDialog } from "./PatientEditDialog";
 import { calculateAge } from "@/lib/utils";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 interface PatientTest {
@@ -59,6 +60,7 @@ export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
             <p className="text-sm">{patient.contact}</p>
           </div>
           <div className="flex flex-wrap gap-2 justify-start sm:justify-end">
+           <IfHasPermission permission="profile_patient">
             <Button
               variant="outline"
               size="sm"
@@ -68,6 +70,7 @@ export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
               <User className="h-4 w-4 mr-1" />
               Profile
             </Button>
+           </IfHasPermission>
             <Button
               variant="outline"
               size="sm"
@@ -77,6 +80,8 @@ export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
               <FileText className="h-4 w-4 mr-1" />
               New Test
             </Button>
+
+          <IfHasPermission permission="edit_patient">
             <Button
               variant="outline"
               size="sm"
@@ -85,6 +90,8 @@ export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
             >
               <Pencil className="h-4 w-4" />
             </Button>
+          </IfHasPermission>
+
           </div>
         </div>
 

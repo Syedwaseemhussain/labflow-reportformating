@@ -26,8 +26,10 @@ import { useToast } from "@/components/ui/use-toast";
 import { Check, Plus, Edit, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/lib/api";
-import { RoleForm } from "@/components/RoleForm";
+import { RoleForm } from "@usermanagement/components/RoleForm";
 import { ALL_PERMISSIONS } from "@/constants/permissions";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 export default function RolesTab() {
   const { user } = useAuth(); // ✅ get labId
@@ -70,6 +72,7 @@ export default function RolesTab() {
   };
 
   return (
+   <IfHasPermission permission="view_roles">
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -78,8 +81,11 @@ export default function RolesTab() {
           <DialogTrigger asChild>
             <Button><Plus className="mr-2" />Add Role</Button>
           </DialogTrigger>
+
+         <IfHasPermission permission="create_role">
           <DialogContent>
             <DialogHeader>
+
               <DialogTitle>Add New Role</DialogTitle>
               <DialogDescription>Select permissions for this role.</DialogDescription>
             </DialogHeader>
@@ -90,6 +96,7 @@ export default function RolesTab() {
               }}
             />
           </DialogContent>
+         </IfHasPermission>
         </Dialog>
       </div>
 
@@ -136,17 +143,23 @@ export default function RolesTab() {
                         </DropdownMenuItem>
                       ) : (
                         <>
+                        <IfHasPermission permission="update_role">
                           <DropdownMenuItem
                             onClick={() => {
                               setCurrent(r);
                               setEditOpen(true);
                             }}
                           >
+
                             <Edit className="mr-2 h-4 w-4" /> Edit
                           </DropdownMenuItem>
+                        </IfHasPermission>
+
+                        <IfHasPermission permission="delete_role">
                           <DropdownMenuItem onClick={() => handleDelete(r._id)}>
                             <Trash2 className="mr-2 h-4 w-4 text-red-600" /> Delete
                           </DropdownMenuItem>
+                        </IfHasPermission>
                         </>
                       )}
                     </DropdownMenuContent>
@@ -179,5 +192,6 @@ export default function RolesTab() {
         </DialogContent>
       </Dialog>
     </div>
+   </IfHasPermission>
   );
 }

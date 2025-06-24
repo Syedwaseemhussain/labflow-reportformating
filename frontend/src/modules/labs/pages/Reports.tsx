@@ -21,6 +21,8 @@ import { PrintModeDialog } from "@labs/components/PrintModeDialog";
 import Pagination from "@/components/Pagination";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import dayjs from "dayjs";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 interface Report {
   _id: string;
@@ -175,6 +177,16 @@ export default function Reports() {
         return;
       }
 
+        try {
+               // Permission check
+               if (action === "print") checkPermission("generate_report");
+               if (action === "share") checkPermission("share_report");
+               if (action === "download") checkPermission("download_report");
+             } catch (err: any) {
+               toast({ title: "Permission denied", description: err.message, variant: "destructive" });
+               return;
+             }
+
       const processingToast = toast({
         title: `Processing ${selectedReports.length} report(s)`,
         description: "Please wait while we prepare your documents."
@@ -200,6 +212,7 @@ export default function Reports() {
   const TABS: Report["status"][] = ["in-progress", "completed", "approved"];
 
   return (
+   <IfHasPermission permission="view_reports">
     <div className="animate-fade-in p-0 sm:p-4 md:p-6">
       <div className="mb-6 sm:mb-8 pb-4 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex-1 bg-gradient-to-r from-lab-blue to-lab-teal bg-clip-text text-transparent">
@@ -245,6 +258,7 @@ export default function Reports() {
         </div>
 
         <div className="flex flex-row flex-wrap gap-2 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
+         <IfHasPermission permission="generate_report">
           <Button
             variant="outline"
             onClick={getBulkActionHandler("print")}
@@ -254,6 +268,9 @@ export default function Reports() {
             <Printer className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Print Selected
           </Button>
+         </IfHasPermission>
+
+         <IfHasPermission permission="download_report">
           <Button
             onClick={getBulkActionHandler("download")}
             disabled={selectedReports.length === 0}
@@ -262,8 +279,10 @@ export default function Reports() {
             <ArrowDownToLine className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
             Download Selected
           </Button>
+        </IfHasPermission>
         </div>
       </div>
+
 
       <Tabs
         value={currentTab}
@@ -393,5 +412,6 @@ export default function Reports() {
         }}
       />
     </div>
+  </IfHasPermission>
   );
 }

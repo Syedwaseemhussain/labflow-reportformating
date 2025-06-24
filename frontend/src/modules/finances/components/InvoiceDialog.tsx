@@ -30,6 +30,8 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { NurisLogoBase64 } from "@/constants/NurisLogo";
+
 
 interface InvoiceDialogProps {
   open: boolean;
@@ -95,6 +97,13 @@ const styles = StyleSheet.create({
       marginBottom: 6,
       alignSelf: "center",
     },
+watermarkLogo: {
+      position: "absolute",
+      right: 32,
+      bottom: 45,   // Place above footer
+      width: 50,    // Adjust size as needed
+      opacity: 0.85,
+    },
 });
 
 const InvoicePDF = ({
@@ -106,10 +115,12 @@ const InvoicePDF = ({
   formatCurrency,
   formatDate,
   layout,
+  logoBase64,
 }: InvoiceDialogProps & {
   formatCurrency: (amount: number) => string;
   formatDate: (date: Date | string) => string;
   layout: "A5" | "receipt";
+  logoBase64?: string | null;
 }) => {
   const { branding } = useLabBranding();
   const total = tests.reduce((sum, t) => sum + (t.price || 0), 0);
@@ -210,6 +221,8 @@ const InvoicePDF = ({
             )}
           </View>
         </View>
+        <Image src={NurisLogoBase64} style={styles.watermarkLogo} />
+
       </Page>
     </Document>
   );

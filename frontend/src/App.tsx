@@ -32,7 +32,7 @@ import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import Unauthorized from "./pages/Unauthorized";
 import Index from "./pages/Index";
-import UserManagement from "./pages/Usermanagement";
+import UserManagement from "@usermanagement/pages/Usermanagement";
 import AddUserScreen from "./pages/AddUserScreen";
 import TestCreation from "@labs/pages/TestCreation";
 import Inventory from "./pages/Inventory";
@@ -46,6 +46,7 @@ import  { useLabFormat } from "@/hooks/useLabFormat";
 import Profile from "./pages/Profile";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgetPassword from "@/pages/ForgetPassword";
+import RolesTab from "@usermanagement/pages/RolesTab";
 // Clinic Module Imports
 import DoctorDashboard from "@clinic/pages/DoctorDashboard";
 import OPDVisitPage from "@clinic/pages/OPDVisitPage";
@@ -123,7 +124,7 @@ const App = () => {
 
             {/* Tests Display → Only users with view_tests permission */}
             <Route path="/tests" element={
-              <ProtectedRoute permission="view_tests">
+              <ProtectedRoute permission="view_tests_results">
                 <DashboardLayout>
                   <TestsDisplay />
                 </DashboardLayout>
@@ -141,7 +142,7 @@ const App = () => {
 
             {/* Test Creation → Users with create_test can define new test types */}
             <Route path="/test-creation" element={
-              <ProtectedRoute permission="create_test">
+              <ProtectedRoute permission="view_tests_catalog">
                 <DashboardLayout>
                   <TestCreation />
                 </DashboardLayout>
@@ -253,12 +254,21 @@ const App = () => {
 
             {/* User Management → Only for manage_users access */}
             <Route path="/user-management" element={
-              <ProtectedRoute permission="manage_users">
+              <ProtectedRoute permission="view_users">
                 <DashboardLayout>
                   <UserManagement />
                 </DashboardLayout>
               </ProtectedRoute>
             } />
+
+            {/* User Management → Only for manage_users access */}
+              <Route path="/user-management/roles" element={
+                <ProtectedRoute permission="view_roles">
+                  <DashboardLayout>
+                         <RolesTab />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              } />
 
             {/* Add User Screen → For role assignment users only */}
             <Route path="/add-user" element={
@@ -271,7 +281,7 @@ const App = () => {
 
             {/* Settings → Restricted to users with access_settings permission */}
             <Route path="/settings" element={
-              <ProtectedRoute permission="access_settings">
+              <ProtectedRoute permission="view_settings">
                 <DashboardLayout>
                   <Settings />
                 </DashboardLayout>

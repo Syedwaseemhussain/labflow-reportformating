@@ -10,6 +10,11 @@ export const rolePermissions = {
     "dashboard",
     "tests",
   ],
+  doctor: [
+      "dashboard",
+      "reports",
+      "patients",
+  ],
   manager: [
     "dashboard",
     "tests",

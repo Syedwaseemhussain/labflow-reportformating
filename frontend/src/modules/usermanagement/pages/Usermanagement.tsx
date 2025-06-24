@@ -34,10 +34,11 @@ import { useToast } from "@/components/ui/use-toast";
 import { Search, Filter, Plus, Edit, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import LoadingScreen from "@/components/LoadingScreen";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 import RolesTab from "./RolesTab";
-import UserForm from "@/components/UserForm";
+import UserForm from "@usermanagement/components/UserForm";
 
 type Role = { _id: string; name: string };
 type User = {
@@ -67,7 +68,9 @@ export default function UserManagement() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <IfHasPermission permission="view_roles">
           <TabsTrigger value="roles">Roles</TabsTrigger>
+          </IfHasPermission>
         </TabsList>
         <TabsContent value="users">
           <UsersTab />
@@ -187,10 +190,12 @@ function UsersTab() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        <IfHasPermission permission="create_user">
         <Button onClick={() => setDialogOpen(true)}>
           <Plus className="mr-2" />
           Add User
         </Button>
+        </IfHasPermission>
       </div>
 
       {/* Users Table */}
@@ -226,6 +231,7 @@ function UsersTab() {
                       <Button variant="ghost" size="icon">•••</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                     <IfHasPermission permission="update_user">
                       <DropdownMenuItem
                         onClick={() => {
 
@@ -236,6 +242,10 @@ function UsersTab() {
                         <Edit className="mr-2 h-4 w-4" />
                         Edit
                       </DropdownMenuItem>
+                    </IfHasPermission>
+
+
+                     <IfHasPermission permission="delete_user">
                       <DropdownMenuItem
                         disabled={user.role?.name?.toLowerCase() === "owner"}
                         onClick={() => {
@@ -247,6 +257,7 @@ function UsersTab() {
                         <Trash2 className="mr-2 h-4 w-4 text-red-600" />
                         {user.role?.name?.toLowerCase() === "owner" ? "Protected" : "Delete"}
                       </DropdownMenuItem>
+                     </IfHasPermission>
 
 
                     </DropdownMenuContent>

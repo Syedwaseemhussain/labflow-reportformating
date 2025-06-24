@@ -21,22 +21,27 @@ import { useAuth } from "@/contexts/AuthContext";
 const VIEW_PERMISSIONS = [
   "view_dashboard",
   "view_patients",
-  "view_tests",
+  "view_tests_catalog",
+  "view_tests_results",
   "view_reports",
   "view_finance",
   "view_settings",
   "view_users",
   "view_referrals",
+  "view_roles",
 ];
 
 const ACTION_GROUPS: Record<string, string[]> = {
-  view_patients: ["add_patient", "edit_patient", "delete_patient"],
-  view_tests: ["add_test", "edit_test_catalog", "process_test", "approve_result"],
-  view_reports: ["generate_report", "share_report"],
-  view_finance: ["edit_invoice", "view_transactions", "manage_pricing"],
-  view_settings: ["edit_lab_details", "manage_integrations"],
+  view_patients: ["add_patient", "edit_patient", "profile_patient"],
+  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status" ],
+  view_tests_results: [ "process_test", "complete_test","write_report"  ],
+  view_reports: ["view_reports", "share_report", "download_report"],
+  view_finance: [ "view_income", "view_expenses", "view_commissions","view_unpaid"],
+  view_referrals: ["add_referral", "edit_referral", "view_profile"],
+  view_settings: ["edit_lab_details", "manage_system_preferences","payments_methods"],
   view_users: ["create_user", "update_user", "delete_user", "assign_roles"],
-  view_referrals: ["add_referral", "edit_referral", "delete_referral"],
+  view_roles: ["create_role", "update_role", "delete_role"],
+
 };
 
 const formatPermissionName = (perm: string): string => {
@@ -54,33 +59,41 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
     defaultValues: { name: defaultValues?.name || "" },
   });
 
-  useEffect(() => {
-    if (defaultValues) {
-      setValue("name", defaultValues.name || "");
-      setPermissions(defaultValues.permissions || []);
-    }
-  }, [defaultValues, setValue]);
+ const togglePermission = (perm: string) => {
+   setPermissions((prev) => {
+     const isParent = VIEW_PERMISSIONS.includes(perm);
+     const isChecked = prev.includes(perm);
 
-  const togglePermission = (perm: string) => {
-    setPermissions((prev) => {
-      const newPermissions = prev.includes(perm)
-        ? prev.filter((p) => p !== perm)
-        : [...prev, perm];
+     if (isParent) {
+       // Only toggle the parent permission itself
+       if (isChecked) {
+         // Remove parent and all its children
+         const childPerms = ACTION_GROUPS[perm] || [];
+         return prev.filter(p => p !== perm && !childPerms.includes(p));
+       } else {
+         // Add only the parent
+         return [...prev, perm];
+       }
+     }
 
-      if (VIEW_PERMISSIONS.includes(perm) && !newPermissions.includes(perm)) {
-        const actionsToUncheck = ACTION_GROUPS[perm] || [];
-        return newPermissions.filter((p) => !actionsToUncheck.includes(p));
-      }
+     // For child permissions
+     if (isChecked) {
+       // Remove only this child
+       return prev.filter(p => p !== perm);
+     } else {
+       // Add child and ensure parent exists
+       const parent = Object.keys(ACTION_GROUPS).find((key) =>
+         ACTION_GROUPS[key].includes(perm)
+       );
+       const newPerms = [...prev, perm];
+       if (parent && !prev.includes(parent)) {
+         newPerms.push(parent);
+       }
+       return newPerms;
+     }
+   });
+ };
 
-      if (!VIEW_PERMISSIONS.includes(perm) && newPermissions.includes(perm)) {
-        const parentViewPerm = Object.keys(ACTION_GROUPS).find((viewPerm) => ACTION_GROUPS[viewPerm]?.includes(perm));
-        if (parentViewPerm && !newPermissions.includes(parentViewPerm)) {
-          newPermissions.push(parentViewPerm);
-        }
-      }
-      return newPermissions;
-    });
-  };
 
   const onSubmitHandler = async (values: { name: string }) => {
     const payload = {
@@ -167,6 +180,7 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
                                   id={action}
                                   checked={permissions.includes(action)}
                                   onCheckedChange={() => togglePermission(action)}
+                                  disabled={!permissions.includes(permGroup)}
                                   className="data-[state=checked]:bg-secondary data-[state=checked]:border-secondary"
                                 />
                                 <Label htmlFor={action} className="text-sm text-foreground cursor-pointer">

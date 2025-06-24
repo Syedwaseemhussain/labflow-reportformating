@@ -20,6 +20,7 @@ import { apiClient } from "@/lib/api";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 
@@ -161,7 +162,7 @@ export default function MyLabTests() {
             </Badge>
           </div>
        </div>
-
+    <IfHasPermission permission="add_test">
         <Button
           onClick={() => {
             setEditingTest(null); // ✅ clear edit mode
@@ -173,6 +174,7 @@ export default function MyLabTests() {
           <Plus className="mr-2 h-4 w-4" />
           Add New Test
         </Button>
+      </IfHasPermission>
      </div>
 
       <div className="relative w-full sm:w-64 mb-4">
@@ -216,6 +218,7 @@ export default function MyLabTests() {
                   <TableCell>
 
                     <div className="flex items-center gap-2">
+                    <IfHasPermission permission="toggle_test_status">
                       <span className="text-sm text-muted-foreground">
                         {test.isActive ? "Active" : "Inactive"}
                       </span>
@@ -225,11 +228,13 @@ export default function MyLabTests() {
                         disabled={!test.isActive && (!test.price || !test.timeRequired)}
                         className="data-[state=checked]:bg-sky-500"
                       />
+                    </IfHasPermission>
                     </div>
 
 
                   </TableCell>
                   <TableCell className="text-right space-x-2">
+                   <IfHasPermission permission="edit_test">
                     <Button
                       size="icon"
                       variant="ghost"
@@ -237,6 +242,9 @@ export default function MyLabTests() {
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
+                    </IfHasPermission>
+
+                    <IfHasPermission permission="delete_test">
                     <Button
                       size="icon"
                       variant="ghost"
@@ -244,6 +252,7 @@ export default function MyLabTests() {
                     >
                       <Trash className="h-4 w-4 text-destructive" />
                     </Button>
+                    </IfHasPermission>
                   </TableCell>
                 </TableRow>
               ))}

@@ -106,6 +106,7 @@ import { Badge } from "@/components/ui/badge";
 
 // 🌀 System
 import LoadingScreen from "@/components/LoadingScreen";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 
@@ -160,7 +161,6 @@ export default function Patients() {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [isSearchActive, setIsSearchActive] = useState(false);
-
   useEffect(() => {
     if (!labId) return;
     const fetchPatients = async () => {
@@ -241,10 +241,13 @@ export default function Patients() {
           {/* Patient Registration Dialog */}
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
-                <Plus className="mr-2 h-4 w-4" />
-                Add New Patient
-              </Button>
+              <IfHasPermission permission="add_patient">
+                <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add New Patient
+                </Button>
+              </IfHasPermission>
+
             </DialogTrigger>
             <Dialog
               open={isAddDialogOpen}
@@ -375,7 +378,13 @@ export default function Patients() {
                               <TableCell>{formatDate(patient.createdAt)}</TableCell>
                               <TableCell>
                                 <div className="flex gap-2">
-                                  <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>View</Button>
+
+                                  <IfHasPermission permission="profile_patient">
+                                    <Button size="sm" variant="outline" onClick={() => navigate(`/patients/${patient.patientId}`)}>
+                                      View
+                                    </Button>
+                                  </IfHasPermission>
+
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -387,16 +396,19 @@ export default function Patients() {
                                   >
                                     New Test
                                   </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                      setSelectedPatient(patient);
-                                      setIsEditDialogOpen(true);
-                                    }}
-                                  >
-                                    <Pencil className="h-4 w-4 mr-1" />
-                                  </Button>
+                                  <IfHasPermission permission="edit_patient">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        setSelectedPatient(patient);
+                                        setIsEditDialogOpen(true);
+                                      }}
+                                    >
+                                      <Pencil className="h-4 w-4 mr-1" />
+                                    </Button>
+                                  </IfHasPermission>
+
                                 </div>
                               </TableCell>
                             </TableRow>

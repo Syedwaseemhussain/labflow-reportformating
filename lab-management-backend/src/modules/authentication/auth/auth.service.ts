@@ -75,6 +75,7 @@ export class AuthService {
       labId: String(lab._id),             // ✅ FIXED
       labName: lab.name,
       labShortCode: lab.shortCode,
+
     };
 
     // Short-lived access token

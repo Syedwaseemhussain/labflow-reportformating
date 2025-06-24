@@ -20,6 +20,7 @@ import { Role, RoleDocument } from 'src/modules/user-management/roles/schemas/ro
 import { LabSettings, LabSettingsDocument } from 'src/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { MailerService } from '@modules/notifications/mailer/mailer.service';
 import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailHtml';
+import { RolesService } from 'src/modules/user-management/roles/roles.service';
 
 
 interface AuthenticatedUser extends UserDocument {
@@ -34,6 +35,7 @@ export class UsersService {
     @InjectLabModel(Lab.name) private labModel: Model<LabDocument>,
     @InjectModel(LabSettings.name) private labSettingsModel: Model<LabSettingsDocument>,
     private readonly mailerService: MailerService,
+     private readonly rolesService: RolesService,
 
   ) {}
 
@@ -72,13 +74,8 @@ export class UsersService {
       });
 
     // ✅ Lookup 'owner' role ID
-    const ownerRole = await this.roleModel.findOne({
-      name: new RegExp('^Owner$', 'i'),
-      $or: [{ lab: lab._id }, { lab: null }],
-    });
+    const ownerRole = await this.rolesService.createDefaultOwnerRole(lab.id);
 
-
-    if (!ownerRole) throw new NotFoundException("Owner role not found");
 
     // 4. Create User
     const createdUser = new this.userModel({

@@ -12,7 +12,9 @@
       "@patients/*": ["src/modules/patients/*"],
       "@finances/*": ["src/modules/finances/*"],
       "@clinic/*": ["src/modules/clinic/*"],
-      "@superadmin/*" : ["\"src/modules/superadmin/*"]
+      "@superadmin/*" : ["\"src/modules/superadmin/*"],
+      "@usermanagement/*" : ["\"src/modules/usermanagement/*"]
+
     },
     "noImplicitAny": false,
     "noUnusedParameters": false,

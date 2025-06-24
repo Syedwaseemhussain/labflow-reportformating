@@ -33,6 +33,7 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 // Extend dayjs
 dayjs.extend(utc);
@@ -177,6 +178,7 @@ export default function Finance() {
     if (loading) return <LoadingScreen />;
 
   return (
+   <IfHasPermission permission="view_finance">
     <div className="animate-fade-in px-2 sm:px-4 md:px-6 lg:px-8">
       <DateRangeFilterBar
         rangeOption={rangeOption}
@@ -188,6 +190,8 @@ export default function Finance() {
       />
 
       <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+
+        <IfHasPermission permission="view_income">
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
             <div className="p-2 rounded-full bg-green-100"><TrendingUp className="text-green-600" /></div>
@@ -198,6 +202,9 @@ export default function Finance() {
             </div>
           </CardContent>
         </Card>
+        </IfHasPermission>
+
+        <IfHasPermission permission="view_expenses">
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
             <div className="p-2 rounded-full bg-red-100"><TrendingDown className="text-red-600" /></div>
@@ -208,6 +215,9 @@ export default function Finance() {
             </div>
           </CardContent>
         </Card>
+        </IfHasPermission>
+
+        <IfHasPermission permission="view_income">
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
             <div className="p-2 rounded-full bg-blue-100"><Banknote  className="text-blue-600" /></div>
@@ -218,6 +228,7 @@ export default function Finance() {
             </div>
           </CardContent>
         </Card>
+        </IfHasPermission>
       </div>
 
       <FinancialOverviewChart data={chartData} />
@@ -225,10 +236,22 @@ export default function Finance() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
         <TabsList className="flex flex-wrap gap-2 overflow-x-auto">
           <TabsTrigger value="all">All</TabsTrigger>
+
+          <IfHasPermission permission="view_income">
           <TabsTrigger value="income">Income</TabsTrigger>
+          </IfHasPermission>
+
+          <IfHasPermission permission="view_expenses">
           <TabsTrigger value="expense">Expenses</TabsTrigger>
+          </IfHasPermission>
+         <IfHasPermission permission="view_commissions">
           <TabsTrigger value="commission">Dr Commission</TabsTrigger>
+          </IfHasPermission>
+
+          <IfHasPermission permission="view_unpaid">
           <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
+          </IfHasPermission>
+
         </TabsList>
 
         <TabsContent value="all">
@@ -236,7 +259,9 @@ export default function Finance() {
         </TabsContent>
 
         <TabsContent value="income">
+        <IfHasPermission permission="view_income">
           <TransactionTable title="Income Transactions" data={incomeOnly} />
+        </IfHasPermission>
         </TabsContent>
 
         <TabsContent value="unpaid-income">
@@ -254,6 +279,7 @@ export default function Finance() {
         </TabsContent>
 
         <TabsContent value="expense">
+
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">Expense Transactions</h2>
           </div>
@@ -262,6 +288,7 @@ export default function Finance() {
             data={filteredExpenses}
             onSuccess={() => setRefreshVersion(v => v + 1)}
           />
+
         </TabsContent>
 
         <TabsContent value="commission">
@@ -282,5 +309,6 @@ export default function Finance() {
         />
       )}
     </div>
+   </IfHasPermission>
   );
 }

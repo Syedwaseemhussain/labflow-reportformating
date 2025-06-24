@@ -41,6 +41,7 @@ interface AddResultDialogProps {
   onOpenChange: (open: boolean) => void;
   // Now also accepts attachments for radiology!
   onSave: (data: ParameterEntry[], attachments?: any[]) => Promise<void>;
+  updateStatus?: (testId: string, newStatus: string) => void;
 }
 
 function extractCleanFilename(url: string): string {
@@ -55,6 +56,7 @@ export function AddResultDialog({
   open,
   onOpenChange,
   onSave,
+  updateStatus,
 }: AddResultDialogProps) {
   const [parameters, setParameters] = useState<ParameterEntry[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -240,6 +242,8 @@ export function AddResultDialog({
      }
      // OPTIONAL: Mark patient-test as completed
      await apiClient.patch(`/patient-test/${test?.id}/status`, { status: "completed" });
+     // ✅ Update UI state locally
+         updateStatus?.(test.id, "completed");
 
      setParameters([]);
      setAttachments([]);
@@ -280,7 +284,7 @@ export function AddResultDialog({
            ? attachments.map((a) => ({ url: a.url, type: a.type }))
            : [],
      };
-    console.log("📤 Submitting radiology payload:", payload);
+    //console.log("📤 Submitting radiology payload:", payload);
 
      if (!testResultId) {
        // CREATE if not exists
@@ -299,6 +303,8 @@ export function AddResultDialog({
        status: "completed",
        printedOnly: true,
      });
+        //✅ Update UI state locally
+            updateStatus?.(test.id, "completed");
 
      setAttachments([]);
      onOpenChange(false);

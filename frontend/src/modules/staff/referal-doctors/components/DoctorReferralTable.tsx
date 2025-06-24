@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { DoctorProfileView } from "./DoctorProfileView";
 import { DoctorReferral } from "@/types/doctor"; // make sure this is correctly imported
 import { useLabFormat } from "@/hooks/useLabFormat";
-
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 interface DoctorReferralTableProps {
@@ -65,12 +65,17 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
                 </TableCell>
               <TableCell>
                 <div className="flex gap-2">
+                <IfHasPermission permission="view_profile">
                   <Button size="sm" variant="outline" onClick={() => setSelectedDoctor(doctor)}>
                     <Eye className="h-4 w-4 mr-1" /> View
                   </Button>
+                </IfHasPermission>
+
+                  <IfHasPermission permission="edit_referral">
                   <Button size="sm" onClick={() => onEdit?.(doctor)}>
                     <Edit className="h-4 w-4 mr-1" /> Edit
                   </Button>
+                  </IfHasPermission>
                 </div>
               </TableCell>
             </TableRow>

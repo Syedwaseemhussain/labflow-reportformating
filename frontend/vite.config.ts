@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => ({
       "@doctor-referrals": path.resolve(__dirname, "./src/modules/staff/referal-doctors"),
       "@clinic": path.resolve(__dirname, "./src/modules/clinic"),
       "@superadmin": path.resolve(__dirname, "./src/modules/superadmin"),
+      "@usermanagement": path.resolve(__dirname, "./src/modules/usermanagement"),
+
 
 
 

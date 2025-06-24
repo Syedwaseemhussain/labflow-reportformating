@@ -9,6 +9,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
 import { DoctorReferral } from "@/types/doctor"; // ✅ make sure this type is imported
 import LoadingScreen from "@/components/LoadingScreen";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 
@@ -37,14 +38,16 @@ export default function DoctorReferrals() {
   if (loading) return <LoadingScreen/>;
 
   return (
-
+    <IfHasPermission permission="view_referrals">
       <div className="animate-fade-in">
         <div className="flex justify-between items-center mb-6">
           <h1 className="font-bold text-3xl flex items-center gap-2">Doctor Referrals</h1>
+         <IfHasPermission permission="add_referral">
           <Button onClick={() => setIsAddDialogOpen(true)}>
             <UserPlus className="mr-2 h-4 w-4" />
             Add Doctor
           </Button>
+         </IfHasPermission>
         </div>
 
         <Card>
@@ -67,6 +70,7 @@ export default function DoctorReferrals() {
           initialData={editingDoctor}
         />
       </div>
+     </IfHasPermission>
 
   );
 }

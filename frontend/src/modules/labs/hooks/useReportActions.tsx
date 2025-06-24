@@ -5,11 +5,14 @@ import { saveAs } from "file-saver";
 import { TestResultPDF } from "@labs/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermission } from "@/hooks/usePermission"; // ✅ added
 
 export function useReportActions() {
   const { toast } = useToast();
   const { branding } = useLabBranding();
   const { token } = useAuth();
+  const { hasPermission } = usePermission();
+
 
   const fetchFullReportById = async (patientTestId: string) => {
     try {
@@ -18,79 +21,98 @@ export function useReportActions() {
       });
       return res.data;
     } catch (err) {
-      toast({ title: "Error fetching report", description: "Could not load full test result data.", variant: "destructive" });
+      toast({
+        title: "Error fetching report",
+        description: "Could not load full test result data.",
+        variant: "destructive",
+      });
       return null;
     }
   };
 
-  // --- FIX: Accept printMode argument here ---
   const generateAndDownloadPDF = async (result: any, fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        branding={branding}
-        plainMode={printMode === "plain"}
-      />
+      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
     ).toBlob();
     saveAs(blob, fileName);
   };
 
-  // --- FIX: Accept printMode argument here ---
-  const generateAndOpenPDF = async (result, printMode) => {
+  const generateAndOpenPDF = async (result: any, printMode?: "plain" | "letterhead") => {
     if (typeof window === "undefined") return;
-    // Step 1: Open the tab immediately
-    const pdfWindow = window.open("", "_blank");
 
+    const pdfWindow = window.open("", "_blank");
     if (!pdfWindow) {
-      toast({ title: "Popup blocked", description: "Please enable popups.", variant: "destructive" });
+      toast({
+        title: "Popup blocked",
+        description: "Please enable popups.",
+        variant: "destructive",
+      });
       return;
     }
-    pdfWindow.document.write("<p style='font-family:sans-serif;text-align:center;margin-top:2rem;'>Generating PDF...<br>Please wait.</p>");
 
-    // Step 2: Generate PDF
+    pdfWindow.document.write(
+      "<p style='font-family:sans-serif;text-align:center;margin-top:2rem;'>Generating PDF...<br>Please wait.</p>"
+    );
+
     const blob = await pdf(
       <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
     ).toBlob();
 
-    // Step 3: Redirect to blob
     const url = URL.createObjectURL(blob);
     pdfWindow.location.href = url;
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-
-  // --- FIX: Accept printMode argument here ---
   const generateAndSharePDF = async (result: any, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        branding={branding}
-        plainMode={printMode === "plain"}
-      />
+      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
     ).toBlob();
+
     const file = new File([blob], "report.pdf", { type: "application/pdf" });
-    if (navigator.share &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] })) {
+    if (
+      navigator.share &&
+      navigator.canShare &&
+      navigator.canShare({ files: [file] })
+    ) {
       try {
         await navigator.share({ title: "Lab Report", files: [file] });
       } catch (error) {
         toast({ title: "Sharing cancelled or failed", variant: "default" });
       }
     } else {
-      toast({ title: "Sharing not supported", description: "Your device or browser does not support PDF sharing.", variant: "destructive" });
+      toast({
+        title: "Sharing not supported",
+        description: "Your device or browser does not support PDF sharing.",
+        variant: "destructive",
+      });
     }
   };
 
-  // Main action handler (to be used in both screens)
   const handleReportAction = async (
     action: "download" | "print" | "view" | "share",
     report: any,
     printMode?: "plain" | "letterhead"
   ) => {
+    try {
+      if (action === "download") hasPermission("download_report");
+      if (action === "share") hasPermission("share_report");
+      if (action === "print" || action === "view") hasPermission("generate_report");
+    } catch (err: any) {
+      toast({
+        title: "Permission Denied",
+        description: err.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
     const patientTestId = report?.patientTest?._id;
     if (!patientTestId) {
-      toast({ title: "Invalid report", description: "Missing patient test info.", variant: "destructive" });
+      toast({
+        title: "Invalid report",
+        description: "Missing patient test info.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -106,7 +128,6 @@ export function useReportActions() {
     const fullReportData = await fetchFullReportById(patientTestId);
     if (!fullReportData) return;
 
-    // Optional: consistent status calculation if needed
     let computedStatus: string = fullReportData.status || "pending";
     const hasTestResult = (fullReportData.parameters || []).length > 0;
     const hasRemarks = !!fullReportData.doctorRemarks;
@@ -114,7 +135,7 @@ export function useReportActions() {
     if (hasTestResult && hasRemarks) computedStatus = "approved";
     else if (hasTestResult && !hasRemarks) computedStatus = "completed";
     else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
-    else if (!hasTestResult && !hasRemarks && fullReportData.status !== 'pending') {
+    else if (!hasTestResult && !hasRemarks && fullReportData.status !== "pending") {
       computedStatus = "in-progress";
     } else {
       computedStatus = fullReportData.status || "pending";
@@ -124,7 +145,11 @@ export function useReportActions() {
 
     switch (action) {
       case "download":
-        await generateAndDownloadPDF(finalReportPayload, `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`, printMode);
+        await generateAndDownloadPDF(
+          finalReportPayload,
+          `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`,
+          printMode
+        );
         break;
       case "print":
       case "view":
