@@ -1,24 +1,19 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 
-// https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   server: {
     host: "::",
     port: 8080,
     fs: { allow: [".."] },
-        watch: {
-          ignored: ["**/node_modules/**"],
-        },
-        // 👇 ensure fallback routing works
-        historyApiFallback: true,
-
+    watch: {
+      ignored: ["**/node_modules/**"],
+    },
   },
   plugins: [
     react(),
-  ].filter(Boolean),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -30,10 +25,18 @@ export default defineConfig(({ mode }) => ({
       "@clinic": path.resolve(__dirname, "./src/modules/clinic"),
       "@superadmin": path.resolve(__dirname, "./src/modules/superadmin"),
       "@usermanagement": path.resolve(__dirname, "./src/modules/usermanagement"),
-
-
-
-
     },
   },
-}));
+  // Add these for production routing
+  base: "/", // Ensure base path is set correctly
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+  },
+  preview: {
+    host: "::",
+    port: 8080,
+    historyApiFallback: true, // This is crucial for production routing
+  },
+
+});
