@@ -134,7 +134,7 @@ const InvoicePDF = ({
   const pageSize = layout === "A5" ? "A5" : { width: 226.77, height: 600 };
 
     const API_BASE_URL =" http://localhost:8080";
-    const baseUrl = import.meta.env.VITE_APP_BASE_URL || API_BASE_URL;
+    const baseUrl = import.meta.env.VITE_APP_URL || API_BASE_URL;
 
     // Link Print
     const accessLink = `${baseUrl}/patient-login`;
