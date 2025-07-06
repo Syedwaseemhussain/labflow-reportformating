@@ -19,7 +19,7 @@ export class LabSettingsService {
 
   async updateSettings(labId: string, dto: UpdateSettingsDto) {
     return this.settingsModel.findOneAndUpdate(
-      { labId },
+      { labId: new Types.ObjectId(labId) },
       { $set: dto },
       { upsert: true, new: true },
     );
@@ -27,7 +27,7 @@ export class LabSettingsService {
 
   async updateOperationalCategories(labId: string, operationalCategories: string[]) {
     return this.settingsModel.findOneAndUpdate(
-      { labId },
+      { labId: new Types.ObjectId(labId) },
       { $set: { operationalCategories } },
       { upsert: true, new: true },
     );
