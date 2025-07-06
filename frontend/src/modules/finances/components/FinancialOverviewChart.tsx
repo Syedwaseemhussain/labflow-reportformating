@@ -21,9 +21,13 @@ interface ChartDataPoint {
   paidCommission: number;
 }
 
-interface Props {}
+interface Props {
+  data: ChartDataPoint[];  // Use the pre-processed data
+  startDate?: string;      // Make these optional if not used
+  endDate?: string;
+}
 
-export const FinancialOverviewChart: React.FC<Props> = () => {
+export const FinancialOverviewChart: React.FC<Props> = ({ startDate, endDate }) => {
   const { formatCurrency } = useLabFormat();
   const { user, token } = useAuth();
   const [data, setData] = useState<ChartDataPoint[]>([]);
@@ -33,7 +37,11 @@ export const FinancialOverviewChart: React.FC<Props> = () => {
     const fetchData = async () => {
       try {
         const res = await apiClient.get("/finance/overview", {
-          params: { labId: user?.labId },
+          params: {
+            labId: user?.labId,
+            startDate,
+            endDate,
+          },
           headers: { Authorization: `Bearer ${token}` },
         });
         setData(res.data);
@@ -45,7 +53,7 @@ export const FinancialOverviewChart: React.FC<Props> = () => {
     };
 
     if (user?.labId && token) fetchData();
-  }, [user?.labId, token]);
+  }, [user?.labId, token, startDate, endDate]);
 
   if (loading) {
     return <div className="p-4 text-center text-muted-foreground">Loading financial data...</div>;

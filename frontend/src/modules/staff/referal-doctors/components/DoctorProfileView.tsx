@@ -17,6 +17,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
+import { getLabDayRange } from "@/lib/dateUtils";
 
 dayjs.extend(isBetween);
 
@@ -41,9 +42,11 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
   const [loading, setLoading] = useState(true);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
-  const [rangeOption, setRangeOption] = useState("7days");
-  const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
-  const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const LAB_TIMEZONE = "Asia/Karachi";
+  const [rangeOption, setRangeOption] = useState("today");
+  const { start: initialStart, end: initialEnd } = getLabDayRange(new Date(), LAB_TIMEZONE);
+  const [startDate, setStartDate] = useState(initialStart);
+  const [endDate, setEndDate] = useState(initialEnd);
 
   const { formatCurrency, formatDate } = useLabFormat();
 
@@ -60,6 +63,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
       });
 
       setFullDoctor(res.data);
+     // console.log("fullDoctor raw:", res.data);
+
     } catch (error) {
       toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
     } finally {
@@ -98,6 +103,14 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
     }
   };
 
+  /*console.log(
+    "Patient count:", fullDoctor?.patients?.length,
+    "Payment count:", fullDoctor?.payments?.length,
+    "Sample Patient:", fullDoctor?.patients?.[0],
+    "Sample Payment:", fullDoctor?.payments?.[0]
+  );*/
+
+
   return (
     <div className="space-y-6">
       {/* Doctor Info */}
@@ -135,6 +148,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
               setStartDate={setStartDate}
               endDate={endDate}
               setEndDate={setEndDate}
+              labTimezone={LAB_TIMEZONE}
             />
           </div>
         </div>
@@ -152,6 +166,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
               { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
               { title: "Pending Amount", value: formatCurrency(pendingAmount), icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
             ].map((metric, idx) => (
+
               <Card key={idx}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">{metric.title}</CardTitle>
@@ -184,11 +199,18 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+
                   {fullDoctor?.patients?.length > 0 ? (
                     [...fullDoctor.patients]
                       .filter(entry =>
-                        dayjs(entry.visitDate).isBetween(startDate, endDate, null, '[]')
+                        dayjs(entry.visitDate).utc().isBetween(
+                          dayjs(startDate).utc(),
+                          dayjs(endDate).utc(),
+                          null,
+                          '[]'
+                        )
                       )
+
                       .sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
                       .map((entry, idx) => (
                         <TableRow key={idx}>
@@ -232,8 +254,14 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                 <TableBody>
                   {fullDoctor.payments
                     ?.filter(payment =>
-                      dayjs(payment.date).isBetween(startDate, endDate, null, '[]')
-                    )
+                       payment.date &&
+                       dayjs(payment.date).utc().isBetween(
+                         dayjs(startDate).utc(),
+                         dayjs(endDate).utc(),
+                         null,
+                         '[]'
+                       )
+                     )
                     .map((payment, index) => (
                       <TableRow key={index}>
                         <TableCell>{"PAY-" + payment.paymentId.slice(-6).toUpperCase()}</TableCell>

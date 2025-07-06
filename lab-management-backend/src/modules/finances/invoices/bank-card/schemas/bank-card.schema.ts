@@ -1,12 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 @Schema({ timestamps: true })
 export class BankCard extends Document {
   @Prop({ required: true })
   bankName: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, min: 0, max: 100 })
   discountPercentage: number;
 
   @Prop({ required: true })
@@ -18,8 +18,8 @@ export class BankCard extends Document {
   @Prop({ default: true })
   isActive: boolean;
 
-  @Prop({ required: true })
-  labId: string;
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+    labId: Types.ObjectId;
 }
 
 export const BankCardSchema = SchemaFactory.createForClass(BankCard);

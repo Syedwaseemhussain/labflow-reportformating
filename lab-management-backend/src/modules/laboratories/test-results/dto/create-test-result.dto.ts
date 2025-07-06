@@ -6,6 +6,7 @@ import {
   ValidateNested,
   IsEnum,
   IsBoolean,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -36,6 +37,10 @@ class ParameterEntryDto {
   @IsOptional()
   @IsString()
   remarks?: string;
+
+  @IsOptional()
+  @IsIn(['text', 'number'])
+  valueType?: 'text' | 'number';
 }
 
 export class CreateTestResultDto {

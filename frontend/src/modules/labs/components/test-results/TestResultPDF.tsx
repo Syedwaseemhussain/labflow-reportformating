@@ -12,7 +12,14 @@ import {
 import { calculateAge } from "@/lib/utils";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { NurisLogoBase64 } from "@/constants/NurisLogo";
+import { getResultIndicator } from "@/modules/labs/utils/result-utils";
+import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 
+
+Font.register({
+  family: "DejaVu",
+  src: DejaVuSans,
+});
 
 
 
@@ -320,15 +327,27 @@ export const TestResultPDF = ({
               <Text style={styles.cell}>Result</Text>
               <Text style={styles.cell}>Normal Range</Text>
             </View>
-            {result.parameters.map((p: any, i: number) => (
-              <View style={styles.tableRow} key={i}>
-                <Text style={styles.cell}>{p.name}</Text>
-                <Text style={styles.cell}>
-                  {p.value} {p.unit}
-                </Text>
-                <Text style={styles.cell}>{p.normalRange}</Text>
-              </View>
-            ))}
+            {result.parameters.map((p: any, i: number) => {
+              const { arrow, isOutOfRange } = getResultIndicator(p.value, p.normalRange);
+              return (
+                <View style={styles.tableRow} key={i}>
+                  <Text style={styles.cell}>{p.name}</Text>
+                  <Text
+                    style={[
+                      styles.cell,
+                      isOutOfRange && { fontFamily: "DejaVu", fontWeight: "bold", color: "#b91c1c" },
+                    ]}
+                  >
+                    {arrow ? `${arrow} ` : ""}
+                    {p.value} {p.unit}
+                  </Text>
+
+
+                  <Text style={styles.cell}>{p.normalRange}</Text>
+                </View>
+              );
+            })}
+
           </View>
         )}
 

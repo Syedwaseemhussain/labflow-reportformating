@@ -9,9 +9,15 @@ export class FinanceController {
 
   @UseGuards(AuthGuard('jwt'))
   @Get('overview')
-  async getOverview( @Req() req): Promise<FinancialOverviewDto[]> {
-    // ✅ Optionally: if labId comes from token instead of query
-    const resolvedLabId =  req.user.labId;
-    return this.financeService.getFinancialOverview(resolvedLabId);
+  async getFinancialOverview(
+      @Query('labId') labId: string,
+      @Query('startDate') startDate?: string,
+      @Query('endDate') endDate?: string
+  ) {
+      return this.financeService.getFinancialOverview(
+          labId,
+          startDate ? new Date(startDate) : undefined,
+          endDate ? new Date(endDate) : undefined
+      );
   }
 }

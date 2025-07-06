@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Role, RoleDocument } from './schemas/role.schema';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -131,14 +131,14 @@ export class RolesService {
 
       // Prevent multiple owners
       if (dto.name.toLowerCase() === 'owner') {
-        const exists = await this.roleModel.findOne({ name: /owner/i, lab: labId });
+        const exists = await this.roleModel.findOne({ name: /owner/i, lab: new Types.ObjectId(labId) });
         if (exists) {
           throw new BadRequestException('Each lab can only have one "Owner" role');
         }
       }
 
       try {
-        const role = new this.roleModel({ ...dto, lab: labId });
+        const role = new this.roleModel({ ...dto, lab: new Types.ObjectId(labId) });
         return await role.save();
       } catch (error) {
         if (error.code === 11000) {
@@ -151,14 +151,14 @@ export class RolesService {
   // ✅ 2. Only return roles for current lab or global (lab: null)
   async findAll(labId: string): Promise<Role[]> {
     return this.roleModel
-      .find({ lab: labId })
+      .find({ lab: new Types.ObjectId(labId) })
       .lean()
       .exec();
   }
 
   // ✅ 3. By ID (used in update/delete guards)
   async findById(id: string, labId: string): Promise<Role> {
-    const role = await this.roleModel.findOne({ _id: id, lab: labId }).lean().exec();
+    const role = await this.roleModel.findOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) }).lean().exec();
     if (!role) throw new NotFoundException('Role not found or access unauthorized');
     return role;
   }
@@ -187,8 +187,8 @@ export class RolesService {
     if (dto.name.toLowerCase() === 'owner') {
       const exists = await this.roleModel.findOne({
         name: /owner/i,
-        lab: labId,
-        _id: { $ne: id },
+        lab: new Types.ObjectId(labId),
+        _id: { $ne: new Types.ObjectId(id) },
       });
       if (exists) {
         throw new BadRequestException('Each lab can only have one "Owner" role');
@@ -196,7 +196,7 @@ export class RolesService {
     }
 
     const updated = await this.roleModel.findOneAndUpdate(
-      { _id: id, lab: labId },
+      { _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) },
       dto,
       { new: true },
     ).exec();
@@ -213,7 +213,8 @@ export class RolesService {
       throw new BadRequestException('System role cannot be deleted');
     }
 
-    await this.roleModel.deleteOne({ _id: id, lab: labId });
+    await this.roleModel.deleteOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
+
   }
 
   // By Default ownerRole
@@ -222,13 +223,13 @@ export class RolesService {
     const name = 'Owner';
     const permissions = Array.from(this.VALID_PERMISSIONS);
 
-    const existing = await this.roleModel.findOne({ name: /owner/i, lab: labId });
+    const existing = await this.roleModel.findOne({ name: /owner/i, lab: new Types.ObjectId(labId) });
     if (existing) return existing;
 
     const role = new this.roleModel({
       name,
       permissions,
-      lab: labId,
+      lab: new Types.ObjectId(labId),
       isSystem: true,
     });
 

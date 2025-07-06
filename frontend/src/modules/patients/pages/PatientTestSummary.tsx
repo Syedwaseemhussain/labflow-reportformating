@@ -25,6 +25,8 @@ import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
 import { useNavigate } from "react-router-dom";
 import PaymentMethodsView from "@finances/components/PaymentMethodsView";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getLabDayRange } from "@/lib/dateUtils";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { user, token } = useAuth();
@@ -32,6 +34,9 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const { showError } = useErrorToast();
   const { testTypes, testCategories, testNames, testDetailsMap } = useTestOptions();
   const { cards } = useBankCards();
+  const { settings } = useLabFormat();
+  const labTimezone = settings?.timeZone || "Asia/Karachi";
+  const todayLabRange = getLabDayRange(new Date(), labTimezone);
 
   const [selectedTests, setSelectedTests] = useState([
     { type: "", category: "", name: "", price: 0, timeRequired: "" },
@@ -210,7 +215,7 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
           test: test._id,
           testName: test.name,
           price: test.price,
-          visitDate: new Date().toDateString(),
+          visitDate: todayLabRange.start,
           referredDoctorId: selectedDoctorId || undefined,
         }));
 
@@ -230,8 +235,9 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
         }
       );
 
-      const invoice = response.data.invoice;
-      setGeneratedInvoice(invoice);
+      const { invoice, accessPin } = response.data;
+      setGeneratedInvoice({ ...invoice, accessPin });
+
 
       toast({
         title: "Invoice Registered",

@@ -33,6 +33,11 @@ import { OwnerDashboardModule } from '@modules/dashboards/owner_dashboard/owner_
 import { OwnerDashboardController } from '@modules/dashboards/owner_dashboard/owner_dashboard.controller';
 import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner_dashboard.service';
 
+import { AccessController } from '@modules/access/access.controller';
+import { AccessModule } from '@modules/access/access.module';
+import { PatientAccessModule } from '@modules/patient-access/patient-access.module';
+
+
 @Module({
   imports: [
     // Global config
@@ -63,8 +68,10 @@ import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner
 
     UploadModule,
     OwnerDashboardModule,
+    AccessModule,
+    PatientAccessModule,
   ],
-  controllers: [UploadController, OwnerDashboardController],
+  controllers: [UploadController, OwnerDashboardController, AccessController],
   providers: [
     {
       provide: APP_GUARD,

@@ -1,12 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type PatientDocument = Patient & Document;
 
 @Schema({ timestamps: true })
 export class Patient {
-  @Prop({ required: true })
-  labId: string;
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+    labId: Types.ObjectId;
 
   @Prop({ required: true, unique: true })
   patientId: string; // e.g., AL-1234
@@ -43,6 +43,9 @@ export class Patient {
 
   @Prop({ default: false })
   isChild?: boolean;
+
+
+
 }
 
 export const PatientSchema = SchemaFactory.createForClass(Patient);

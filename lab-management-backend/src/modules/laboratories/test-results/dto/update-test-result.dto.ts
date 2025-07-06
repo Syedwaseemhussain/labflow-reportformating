@@ -1,5 +1,5 @@
 // update-test-result.dto.ts
-import { IsString, IsOptional, IsMongoId, IsArray, ValidateNested, IsEnum, IsBoolean } from 'class-validator';
+import { IsString, IsOptional, IsMongoId, IsArray, ValidateNested, IsEnum, IsBoolean, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ParameterEntryDto {
@@ -21,6 +21,10 @@ export class ParameterEntryDto {
   @IsOptional()
   @IsString()
   remarks?: string;
+
+  @IsOptional()
+  @IsIn(['text', 'number'])
+  valueType?: 'text' | 'number';
 }
 
 export class AttachmentDto {

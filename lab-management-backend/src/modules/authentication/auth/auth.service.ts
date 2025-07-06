@@ -79,7 +79,10 @@ export class AuthService {
     };
 
     // Short-lived access token
-    const accessToken = this.jwtService.sign(payload, { expiresIn: process.env.JWT_ACCESS_EXPIRES || '1h' });
+    const accessToken = this.jwtService.sign(payload, {
+
+        secret: process.env.JWT_SECRET,
+        expiresIn: process.env.JWT_ACCESS_EXPIRES || '1h' });
     // Long-lived refresh token
     const refreshToken = this.jwtService.sign(payload, {
       secret: process.env.JWT_REFRESH_SECRET,
@@ -92,8 +95,8 @@ export class AuthService {
 
     // ✅ Return signed token + public profile
     return {
-      access_token: accessToken,
-      refresh_token: refreshToken,
+      accessToken,
+      refreshToken,
 
       user: {
         _id: String(user._id),          // ✅ FIXED
@@ -110,18 +113,25 @@ export class AuthService {
     //Refresh Token
 
    async refreshToken(refreshToken: string) {
+     //console.log("Refresh Token Payload:", refreshToken);
      try {
        const payload = this.jwtService.verify(refreshToken, {
          secret: process.env.JWT_REFRESH_SECRET,
        });
+     //console.log("Decoded JWT Payload:", payload);
 
        const user = await this.userModel.findOne({
            _id: payload._id || payload.sub,
-           lab: payload.labId,
+           //lab: payload.labId,
+           lab: new Types.ObjectId(payload.labId),
             //lab: Types.ObjectId.isValid(payload.labId) ? new Types.ObjectId(payload.labId) : payload.labId,
            }).exec();
-
-       if (!user?.refreshToken) throw new UnauthorizedException("No refresh token");
+     //  console.log("Fetched User:", user);
+       if (!user?.refreshToken)
+        {
+              //console.log("User has NO refreshToken in DB!", user?._id);
+            throw new UnauthorizedException("No refresh token");
+        }
 
        // ✅ Populate lab and role before accessing their fields
        await user.populate(['role', 'lab']);

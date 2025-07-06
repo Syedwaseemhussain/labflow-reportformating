@@ -8,6 +8,14 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  getTodayLabRange,
+  getYesterdayLabRange,
+  getLastNDaysLabRange,
+  getLabDayRange,
+  getThisMonthLabRange,
+  getLastMonthLabRange,
+} from "@/lib/dateUtils";
 
 interface Props {
   rangeOption: string;
@@ -16,6 +24,7 @@ interface Props {
   setStartDate: (val: string) => void;
   endDate: string;
   setEndDate: (val: string) => void;
+  labTimezone: string;
 }
 
 export const DateRangeFilterBar = ({
@@ -25,57 +34,54 @@ export const DateRangeFilterBar = ({
   setStartDate,
   endDate,
   setEndDate,
+  labTimezone,
 }: Props) => {
-  const formatStartOfDay = (d: Date) => {
-    const start = new Date(d);
-    start.setHours(0, 0, 0, 0);
-    return start.toISOString();
-  };
-
-  const formatEndOfDay = (d: Date) => {
-    const end = new Date(d);
-    end.setHours(23, 59, 59, 999);
-    return end.toISOString();
-  };
-
   useEffect(() => {
-    const today = new Date();
-
     switch (rangeOption) {
       case "today": {
-        setStartDate(formatStartOfDay(today));
-        setEndDate(formatEndOfDay(today));
+        const { start, end } = getTodayLabRange(labTimezone);
+        setStartDate(start);
+        setEndDate(end);
         break;
       }
       case "yesterday": {
-        const yest = new Date(today);
-        yest.setDate(today.getDate() - 1);
-        setStartDate(formatStartOfDay(yest));
-        setEndDate(formatEndOfDay(yest));
+        const { start, end } = getYesterdayLabRange(labTimezone);
+        setStartDate(start);
+        setEndDate(end);
         break;
       }
       case "7days": {
-        const start7 = new Date(today);
-        start7.setDate(today.getDate() - 6); // inclusive of today
-        setStartDate(formatStartOfDay(start7));
-        setEndDate(formatEndOfDay(today));
+        const { start, end } = getLastNDaysLabRange(7, labTimezone);
+        setStartDate(start);
+        setEndDate(end);
         break;
       }
       case "thisMonth": {
-        const start = new Date(today.getFullYear(), today.getMonth(), 1);
-        setStartDate(formatStartOfDay(start));
-        setEndDate(formatEndOfDay(today));
+        const { start, end } = getThisMonthLabRange(labTimezone);
+        setStartDate(start);
+        setEndDate(end);
         break;
       }
       case "lastMonth": {
-        const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const end = new Date(today.getFullYear(), today.getMonth(), 0);
-        setStartDate(formatStartOfDay(start));
-        setEndDate(formatEndOfDay(end));
+        const { start, end } = getLastMonthLabRange(labTimezone);
+        setStartDate(start);
+        setEndDate(end);
         break;
       }
+      default:
+        break;
     }
-  }, [rangeOption]);
+  }, [rangeOption, labTimezone]);
+
+  // Handlers for custom range
+  const handleCustomStartDate = (val: string) => {
+    const { start } = getLabDayRange(val, labTimezone);
+    setStartDate(start);
+  };
+  const handleCustomEndDate = (val: string) => {
+    const { end } = getLabDayRange(val, labTimezone);
+    setEndDate(end);
+  };
 
   return (
     <div className="mb-4 flex flex-col md:flex-row justify-between gap-4">
@@ -101,22 +107,16 @@ export const DateRangeFilterBar = ({
             <Label className="text-xs">Start</Label>
             <Input
               type="date"
-              value={startDate.split("T")[0]}
-              onChange={(e) => {
-                const selected = new Date(e.target.value);
-                setStartDate(formatStartOfDay(selected));
-              }}
+              value={startDate ? startDate.split("T")[0] : ""}
+              onChange={(e) => handleCustomStartDate(e.target.value)}
             />
           </div>
           <div className="flex flex-col">
             <Label className="text-xs">End</Label>
             <Input
               type="date"
-              value={endDate.split("T")[0]}
-              onChange={(e) => {
-                const selected = new Date(e.target.value);
-                setEndDate(formatEndOfDay(selected));
-              }}
+              value={endDate ? endDate.split("T")[0] : ""}
+              onChange={(e) => handleCustomEndDate(e.target.value)}
             />
           </div>
         </div>

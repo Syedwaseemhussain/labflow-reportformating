@@ -3,18 +3,21 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { TestResultsController } from './test-results.controller';
 import { TestResultsService } from './test-results.service';
 import { TestResult, TestResultSchema } from './schemas/test-result.schema';
-import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
-
+import { PatientTest } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
+import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.guard';
+import { SharedAuthModule } from '@/shared/common/shared-auth.module';
+import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-        { name: TestResult.name, schema: TestResultSchema },
-        { name: PatientTest.name, schema: PatientTest },
-
-        ])
+      { name: TestResult.name, schema: TestResultSchema },
+      { name: PatientTest.name, schema: PatientTest },
+      { name: Patient.name, schema: PatientSchema },
+    ]),
+     SharedAuthModule,
   ],
   controllers: [TestResultsController],
-  providers: [TestResultsService],
+  providers: [TestResultsService], // ✅ Add guard if used as provider
 })
 export class TestResultsModule {}

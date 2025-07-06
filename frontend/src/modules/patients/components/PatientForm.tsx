@@ -18,42 +18,47 @@ import { formatCnic, validateMobile } from "@/lib/validators";
 
 const formSchema = z.object({
   fullName: z.string().min(2, { message: "Name must be at least 2 characters" }),
-  dob: z.string()
-    .refine((val) => {
-      if (!val) return false;
-      // Today tak allow
-      const inputDate = new Date(val);
-      const today = new Date();
-      today.setHours(0,0,0,0);
-      return inputDate <= today;
-    }, { message: "Date of birth cannot be in the future." }),
-
+  dob: z.string().refine((val) => {
+    if (!val) return false;
+    const inputDate = new Date(val);
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    return inputDate <= today;
+  }, { message: "Date of birth cannot be in the future." }),
   gender: z.string({ required_error: "Please select a gender" }),
   contact: z.string().regex(/^03\d{2}-?\d{7}$/, { message: "Mobile must be in 03XX-XXXXXXX format" }),
-  cnic: z.string().regex(/^\d{5}-\d{7}-\d{1}$/, { message: "CNIC must be in 12345-1234567-1 format" }).optional() .or(z.literal("")),
-  parentCnic: z.string().regex(/^\d{5}-\d{7}-\d{1}$/, { message: "Parent CNIC must be in 12345-1234567-1 format" }).optional(),
+
+  // CNIC: Only required for adults (isChild: false)
+  cnic: z.string().optional().or(z.literal("")),
+
+  // Parent CNIC: Only required for child (isChild: true)
+  parentCnic: z.string().optional().or(z.literal("")),
 
   isChild: z.boolean().default(false),
   email: z.string().email({ message: "Invalid email address" }).optional().or(z.literal("")),
-  //address: z.string().min(1, { message: "Address is required" }),
- // bloodGroup: z.string().optional(),
 })
 .superRefine((data, ctx) => {
-  if (data.isChild && !data.parentCnic) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "Parent CNIC is required for child patients.",
-      path: ["parentCnic"],
-    });
-  }
-  if (!data.isChild && !data.cnic) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "CNIC is required for adults.",
-      path: ["cnic"],
-    });
+  if (data.isChild) {
+    // Child: parentCnic required and valid pattern
+    if (!data.parentCnic || !/^\d{5}-\d{7}-\d{1}$/.test(data.parentCnic)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Parent CNIC is required for child patients in 12345-1234567-1 format.",
+        path: ["parentCnic"],
+      });
+    }
+  } else {
+    // Adult: cnic required and valid pattern
+    if (!data.cnic || !/^\d{5}-\d{7}-\d{1}$/.test(data.cnic)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "CNIC is required for adults in 12345-1234567-1 format.",
+        path: ["cnic"],
+      });
+    }
   }
 });
+
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -88,7 +93,7 @@ export function PatientForm({
     },
   });
   const onSubmitForm = (data) => {
-      //console.log("🧪 SUBMIT CLICKED! Data:", data);
+      console.log("🧪 SUBMIT CLICKED! Data:", data);
       onSubmit(data);
 
     };
@@ -113,6 +118,8 @@ export function PatientForm({
   const dobValue = form.watch("dob");
   const calculatedAge = dobValue ? calculateAge(dobValue) : "";
 
+console.log("Form Errors:", form.formState.errors);
+console.log("Form Values:", form.getValues());
 
 
   return (
@@ -167,9 +174,9 @@ export function PatientForm({
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="Male">Male</SelectItem>
-                    <SelectItem value="Female">Female</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -267,7 +274,7 @@ export function PatientForm({
         </div>
 
 
-        <Button type="submit" disabled={isSubmitting} className="w-full" onClick={() => console.log("Button pressed!")}>
+    <Button type="submit" as="button" disabled={isSubmitting} className="w-full">
           {submitLabel}
        </Button>
       </form>

@@ -1,11 +1,10 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Doctor, DoctorDocument } from './schemas/doctor.schema';
 import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
-import * as mongoose from 'mongoose';
 
 @Injectable()
 export class DoctorsService {
@@ -25,7 +24,7 @@ export class DoctorsService {
     createDoctorDto.normalizedFullName = this.normalizeName(createDoctorDto.doctorName);
 
     const doctorExists = await this.doctorModel.findOne({
-      labId: user.labId,
+      labId: new Types.ObjectId(user.labId),
       mobile_number: createDoctorDto.mobile_number,
       normalizedFullName: createDoctorDto.normalizedFullName,
     });
@@ -34,14 +33,14 @@ export class DoctorsService {
       throw new BadRequestException('A doctor with the same name and contact already exists.');
     }
 
-    const count = await this.doctorModel.countDocuments({ labId: user.labId });
+    const count = await this.doctorModel.countDocuments({ labId: new Types.ObjectId(user.labId) });
     const padded = (count + 1).toString().padStart(3, '0');
     const doctorId = `${user.labShortCode}-DR-${padded}`;
 
     return this.doctorModel.create({
       ...createDoctorDto,
       doctorId,
-      labId: user.labId,
+      labId: new Types.ObjectId(user.labId),
       labShortCode: user.labShortCode,
       commission: createDoctorDto.commission || 0,
       totalReferrals: 0,
@@ -51,12 +50,12 @@ export class DoctorsService {
   }
 
   async findAll(user: any) {
-    const doctors = await this.doctorModel.find({ labId: user.labId }).lean();
+    const doctors = await this.doctorModel.find({ labId: new Types.ObjectId(user.labId) }).lean();
 
     return await Promise.all(doctors.map(async (doc) => {
       const referredTests = await this.patientTestModel.find({
-        referredDoctorId: doc._id.toString(),
-        lab: user.labId,
+        referredDoctorId: doc._id,
+        lab: new Types.ObjectId(user.labId),
       });
 
       const totalReferrals = referredTests.length;
@@ -78,12 +77,12 @@ export class DoctorsService {
   }
 
   async findOne(id: string, user: any, startDate?: string, endDate?: string) {
-    const doctor = await this.doctorModel.findOne({ doctorId: id, labId: user.labId }).lean();
+    const doctor = await this.doctorModel.findOne({ doctorId: id, labId: new Types.ObjectId(user.labId) }).lean();
     if (!doctor) return null;
 
     const match: any = {
-      referredDoctorId: doctor._id.toString(),
-      lab: user.labId,
+      referredDoctorId: doctor._id,
+      lab: new Types.ObjectId(user.labId),
     };
 
     if (startDate && endDate) {
@@ -125,7 +124,9 @@ export class DoctorsService {
   }
 
   async deleteById(id: string, user: any): Promise<{ message: string }> {
-    const result = await this.doctorModel.findOneAndDelete({ _id: id, labId: user.labId });
+    const result = await this.doctorModel.findOneAndDelete(
+         { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
+        );
     if (!result) throw new NotFoundException('Doctor not found');
     return { message: 'Doctor deleted successfully' };
   }
@@ -136,7 +137,7 @@ export class DoctorsService {
     }
 
     const updated = await this.doctorModel.findOneAndUpdate(
-      { _id: id, labId: user.labId },
+       { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
       updateDoctorDto,
       { new: true },
     );
@@ -149,15 +150,17 @@ export class DoctorsService {
   async addPayment(paymentDto: AddDoctorPaymentDto, user: any) {
     const { doctorId, amount, paymentMethod, notes } = paymentDto;
 
-    const doctor = await this.doctorModel.findOne({ doctorId, labId: user.labId });
+    const doctor = await this.doctorModel.findOne({
+        doctorId, labId: new Types.ObjectId(user.labId) }
+        );
     if (!doctor) {
       throw new NotFoundException('Doctor not found');
     }
 
     const payment = {
-      paymentId: new mongoose.Types.ObjectId().toString(),
+      paymentId: new Types.ObjectId().toString(),
       testName: "Commission Payment",
-      date: new Date().toISOString(),
+      date: new Date(),
       amount,
       paymentMethod,
       notes,
@@ -172,12 +175,12 @@ export class DoctorsService {
   }
 
   async getDoctorReferrals(user: any, startDate?: string, endDate?: string) {
-    const doctors = await this.doctorModel.find({ labId: user.labId }).lean();
+    const doctors = await this.doctorModel.find({ labId: new Types.ObjectId(user.labId), }).lean();
 
     return await Promise.all(doctors.map(async (doc) => {
       const match: any = {
-        referredDoctorId: doc._id.toString(),
-        lab: user.labId,
+        referredDoctorId: doc._id,
+        lab: new Types.ObjectId(user.labId),
       };
 
       if (startDate && endDate) {

@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Expense, ExpenseDocument } from './schemas/expense.schema';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { LabSettings, LabSettingsDocument } from '@modules/laboratories/lab-settings/schemas/lab-settings.schema';
 
@@ -31,7 +31,7 @@ export class ExpenseService {
     const datePart = dayjs().format('YYYYMMDD');
 
     const count = await this.expenseModel.countDocuments({
-      labId: dto.labId,
+     labId: new Types.ObjectId(dto.labId),
       date: {
         $gte: dayjs(dto.date).startOf('day').toDate(),
         $lte: dayjs(dto.date).endOf('day').toDate()
@@ -49,9 +49,10 @@ export class ExpenseService {
   }
 
   async getExpensesByLab(labId: string, startDate?: string, endDate?: string): Promise<Expense[]> {
-      const settings = await this.labSettingsModel.findOne({ labId: labId });
-      if (!settings) throw new Error('Lab settings not found');
-      const match: any = { labId };
+      const settings = await this.labSettingsModel.findOne({ labId: new Types.ObjectId(labId)  });
+      if (!settings) throw new NotFoundException('Lab settings not found');
+
+      const match: any = { labId: new Types.ObjectId(labId)  };
 
       // Always use timeZone from settings
       const timeZone = settings.timezone || "Asia/Karachi";
@@ -63,7 +64,7 @@ export class ExpenseService {
 
        match.date = { $gte: start, $lt: end }; // ✅ Correct range
       }
-       const results = await this.expenseModel.find(match).exec();
+       const results = await this.expenseModel.find(match).lean().exec();
       return results;
 
   }

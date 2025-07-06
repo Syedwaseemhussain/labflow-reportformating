@@ -105,14 +105,22 @@ export default function PatientRegistrationForm({ onSubmitSuccess, defaultValues
   // Submits form to backend API and returns newly created patient
   const onSubmit = async (values: any) => {
     try {
-      const res = await createPatient(values, token);
-      toast({ title: "Patient Registered", description: `${res.fullName} added.` });
-      onSubmitSuccess?.(res);
+      const res = await createPatient(values, token, user?.labName, user?._id);
+
+      const { patient, loginPassword } = res;
+
+      toast({
+        title: "Patient Registered",
+        description: `${patient.fullName} added. Password: ${loginPassword}`,
+      });
+
+      onSubmitSuccess?.(patient); // send only the patient object
     } catch (error) {
       console.error("Registration error:", error);
       showError("Registration Failed", error);
     }
   };
+
 
   return (
     <div className="animate-fade-in">

@@ -11,7 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { UserProvider } from "@/contexts/UserContext";
+//import { UserProvider } from "@/contexts/UserContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { DashboardLayout } from "./components/layout/DashboardLayout";
 import Login from "./pages/Login";
@@ -56,6 +56,11 @@ import SuperAdminDashboard from "@superadmin/pages/SuperAdminDashboard";
 import SuperAdminLabManagement from "@superadmin/pages/SuperAdminLabManagement";
 import SuperAdminReferralManagement from "@superadmin/pages/SuperAdminReferralManagement";
 
+//Patients Reports Accessible
+import PatientLogin from "@/pages/PatientLogin";
+import { PatientAuthProvider } from "@/contexts/PatientAuthContext";
+import PatientRoutes from "@/routes/PatientRoutes";
+
 
 
 
@@ -70,19 +75,43 @@ const App = () => {
         //if (hydrated && !user) return <Navigate to="/login" replace />;
     // 1. No user: show login/signup
     if (!user) {
-        return (
-          <>
-           <Toaster />
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<Signup />} />
-              <Route path="/verify-email" element={<VerifyEmail />} />
-              <Route path="/forgot-password" element={<ForgetPassword />}/>
-              <Route path="*" element={<Navigate to="/login" replace />} />
-            </Routes>
-          </>
-        );
-      }
+      return (
+        <>
+          <Toaster />
+          <Routes>
+            {/* ✅ Patient routes (even if no user is logged in) */}
+            <Route
+              path="/patient-portal/*"
+              element={
+                <PatientAuthProvider>
+                  <PatientRoutes />
+                </PatientAuthProvider>
+              }
+            />
+
+            {/* ✅ Auth routes */}
+            <Route path="/login" element={<Login />} />
+            <Route
+              path="/patient-login"
+              element={
+                <PatientAuthProvider>
+                  <PatientLogin />
+                </PatientAuthProvider>
+              }
+            />
+
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route path="/forgot-password" element={<ForgetPassword />} />
+
+
+            {/* ✅ Fallback route */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </>
+      );
+    }
+
 
     // 2. User present but settings are missing/null or settingsCompleted is false
     if (needsOnboarding) {
@@ -90,12 +119,12 @@ const App = () => {
          // <BrowserRouter>
             <QueryClientProvider client={queryClient}>
               <TooltipProvider>
-                <UserProvider>
+
                   <Toaster />
                   <DashboardLayout  forceSettings>
                     <Settings isOnboarding />
                   </DashboardLayout>
-                </UserProvider>
+
               </TooltipProvider>
             </QueryClientProvider>
           //</BrowserRouter>
@@ -109,7 +138,7 @@ const App = () => {
         //<BrowserRouter>
      <QueryClientProvider client={queryClient}>
        <TooltipProvider>
-        <UserProvider>
+
          <Toaster />
             <Routes>
 
@@ -321,13 +350,19 @@ const App = () => {
                     <Route path="/super-admin/referrals" element={<SuperAdminReferralManagement />} />
 
 
+                {/* ✅ Patient routes without staff context */}
+                <Route
+                  path="/patient/*"
+                  element={
+                    <PatientAuthProvider>
+                      <PatientRoutes />
+                    </PatientAuthProvider>
+                  }
+                />
 
             {/* Catch all */}
             <Route path="*" element={<NotFound />} />
          </Routes>
-
-
-       </UserProvider>
 
       </TooltipProvider>
      </QueryClientProvider>

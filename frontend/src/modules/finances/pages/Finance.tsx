@@ -34,6 +34,7 @@ import isBetween from 'dayjs/plugin/isBetween';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { useLabBranding } from "@/hooks/useLabBranding";
 
 // Extend dayjs
 dayjs.extend(utc);
@@ -50,6 +51,7 @@ export default function Finance() {
   const [rangeOption, setRangeOption] = useState("7days");
   const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const { timezone: labTimezone = "Asia/Karachi" } = useLabBranding();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [status, setStatus] = useState("all");
@@ -187,6 +189,7 @@ export default function Finance() {
         setStartDate={setStartDate}
         endDate={endDate}
         setEndDate={setEndDate}
+        labTimezone={labTimezone}
       />
 
       <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
@@ -231,7 +234,14 @@ export default function Finance() {
         </IfHasPermission>
       </div>
 
-      <FinancialOverviewChart data={chartData} />
+
+      {/* Financial Chart - Now using the same date range */}
+              <FinancialOverviewChart
+                data={chartData}
+                startDate={startDate}
+                endDate={endDate}
+              />
+
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
         <TabsList className="flex flex-wrap gap-2 overflow-x-auto">

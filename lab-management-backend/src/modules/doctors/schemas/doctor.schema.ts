@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Schema as MongooseSchema } from 'mongoose';
+import { Document, Types , Schema as MongooseSchema } from 'mongoose';
 import { Patient } from '@modules/patients/schemas/patient.schema';
 import { PatientTest } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 
@@ -34,8 +34,8 @@ export class Doctor {
   @Prop()
   normalizedFullName: string;
 
-  @Prop({ required: true })
-  labId: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Lab', required: true })
+    labId: Types.ObjectId;
 
   @Prop({ required: true })
   labShortCode: string;
@@ -48,7 +48,7 @@ export class Doctor {
         {
           patient: { type: MongooseSchema.Types.ObjectId, ref: 'Patient' },
           test: { type: MongooseSchema.Types.ObjectId, ref: 'Test' },
-          visitDate: { type: String },
+          visitDate: { type: Date },
           commissionEarned: { type: Number },
         }
       ],
@@ -57,7 +57,7 @@ export class Doctor {
     patients: Array<{
       patient: MongooseSchema.Types.ObjectId;
       test: MongooseSchema.Types.ObjectId;
-      visitDate: string;
+      visitDate: Date;
       commissionEarned: number;
     }>;
 
@@ -65,7 +65,7 @@ export class Doctor {
       type: [
         {
           paymentId: { type: String },
-          date: { type: String },
+          date: { type: Date },
           amount: { type: Number },
           testName: { type: String },         // ✅ Add this
          paymentMethod: { type: String },
@@ -77,7 +77,7 @@ export class Doctor {
     payments: Array<{
       paymentId: string;
       testName: string;
-      date: string;
+      date: Date;
       amount: number;
       paymentMethod: string;
       notes?: string;

@@ -1,9 +1,13 @@
 import { Injectable, BadRequestException,NotFoundException, Get, Param } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Patient, PatientDocument } from './schemas/patient.schema';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { CreatePatientDto } from './dto/create-patient.dto';
 import { UpdatePatientDto } from './dto/update-patient.dto';
+import { User, UserDocument } from '@/modules/user-management/users/schemas/user.schema';
+import { hash } from 'bcrypt';
+import { randomBytes } from 'crypto';
+
 
 
 
@@ -12,8 +16,8 @@ import { UpdatePatientDto } from './dto/update-patient.dto';
 export class PatientService {
   constructor(
     @InjectModel(Patient.name)
-    private patientModel: Model<PatientDocument>
-  ) {}
+    private patientModel: Model<PatientDocument>,
+    ) {}
 
   // ✅ normalization function inside class
   private normalizeName(name: string): string {
@@ -21,16 +25,14 @@ export class PatientService {
   }
 
   async create(data: CreatePatientDto, labId: string) {
-    // ✅ Apply normalized name before any check
     data.normalizedFullName = this.normalizeName(data.fullName);
 
-    // ✅ Clean CNIC for children
+    // ✅ Handle child: no CNIC, check duplicates by parentCnic + name
     if (data.isChild) {
       data.cnic = undefined;
 
-      // 🔍 Check for duplicate child
       const childExists = await this.patientModel.findOne({
-        labId: labId,
+        labId: new Types.ObjectId(labId),
         parentCnic: data.parentCnic,
         normalizedFullName: data.normalizedFullName,
       });
@@ -42,36 +44,44 @@ export class PatientService {
       }
     }
 
-    // ✅ Check duplicates for adult patients
+    // ✅ Handle adult: check duplicate CNIC
     if (!data.isChild) {
       const queryConditions: any[] = [];
-
       if (data.cnic) queryConditions.push({ cnic: data.cnic });
-      //if (data.contactNumber) queryConditions.push({ contactNumber: data.contactNumber });
 
       if (queryConditions.length > 0) {
         const existing = await this.patientModel.findOne({
-          labId: labId,
+          labId: new Types.ObjectId(labId),
           $or: queryConditions,
         });
 
         if (existing) {
           throw new BadRequestException(
-            'Patient with this CNIC or contact number already exists.'
+            'Patient with this CNIC already exists.'
           );
         }
       }
     }
+    // ✅ Save patient
+      const patient = await this.patientModel.create({
+        ...data,
+        labId: new Types.ObjectId(labId),
 
-    return this.patientModel.create({ ...data, labId });
+      });
+
+    // ✅ Return patient
+    return {
+      patient,
+      labId: patient.labId,
+    };
   }
 
   async getByLabId(labId: string) {
-    return this.patientModel.find({ labId });
+    return this.patientModel.find({ labId: new Types.ObjectId(labId) });
   }
 
   async findByCnicAndLab(cnic: string, labId: string) {
-    return this.patientModel.findOne({ cnic, labId });
+    return this.patientModel.findOne({ cnic, labId: new Types.ObjectId(labId) });
   }
 
   async searchPatientByAny(query: string, labId: string) {
@@ -79,7 +89,7 @@ export class PatientService {
 
     return this.patientModel
       .find({
-        labId,
+        labId: new Types.ObjectId(labId),
         $or: [
           { fullName: regex },
           { contactNumber: regex },
@@ -94,7 +104,7 @@ export class PatientService {
     const regex = new RegExp(query, 'i'); // case-insensitive partial match
     return this.patientModel
       .find({
-        labId,
+        labId: new Types.ObjectId(labId),
         $or: [
           { fullName: regex },
           { cnic: regex },
@@ -106,9 +116,18 @@ export class PatientService {
       .exec();
   }
 
-async findByPatientId(patientId: string, labId: string) {
-  return this.patientModel.findOne({ patientId, labId }); // make sure field is patientId in DB
+async findByPatientId(id: string, labId: string) {
+  if (Types.ObjectId.isValid(id)) {
+    const byObjectId = await this.patientModel.findOne({
+        _id: new Types.ObjectId(id),
+        labId: new Types.ObjectId(labId)
+    });
+    if (byObjectId) return byObjectId;
+  }
+  return this.patientModel.findOne({ patientId: id, labId: new Types.ObjectId(labId) });
 }
+
+
 async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
   // Normalize name every time
   if (dto.fullName) {
@@ -123,8 +142,8 @@ async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
 
     // (Optional duplicate check: If fullName or parentCnic changes)
     const duplicate = await this.patientModel.findOne({
-      _id: { $ne: id }, // exclude current patient
-      labId,
+      _id: { $ne: new Types.ObjectId(id) },
+       labId: new Types.ObjectId(labId),
       parentCnic: dto.parentCnic,
       normalizedFullName: dto.normalizedFullName,
     });
@@ -140,8 +159,8 @@ async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
     // (Optional duplicate check: If CNIC changes)
     if (dto.cnic) {
       const duplicate = await this.patientModel.findOne({
-        _id: { $ne: id }, // exclude current patient
-        labId,
+        _id: { $ne: new Types.ObjectId(id) },
+        labId: new Types.ObjectId(labId),
         cnic: dto.cnic,
       });
       if (duplicate) {
@@ -154,7 +173,7 @@ async updatePatient(id: string, dto: UpdatePatientDto, labId: string) {
 
   // Update operation
   const updated = await this.patientModel.findOneAndUpdate(
-    { _id: id, labId },
+    { _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) },
     { $set: dto },
     { new: true }
   );

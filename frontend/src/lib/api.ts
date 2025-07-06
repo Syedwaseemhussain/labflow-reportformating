@@ -13,7 +13,7 @@ export const apiClient = axios.create({
 // ✅ Token handling
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("labflow_token");
+    const token = localStorage.getItem("labflow_accessToken");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -66,6 +66,8 @@ apiClient.interceptors.response.use(
       if (!isRefreshing) {
         isRefreshing = true;
         try {
+            console.log("REFRESH TOKEN BODY:", refreshToken);
+
           const { data } = await axios.post(
             `${import.meta.env.VITE_API_URL || API_BASE_URL}/auth/refresh-token`,
             { refreshToken }

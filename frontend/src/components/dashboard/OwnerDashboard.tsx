@@ -16,18 +16,23 @@ import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import { useFilteredData } from "@/hooks/useFilteredData";
 import { useAuth } from "@/contexts/AuthContext";
+import { getUtcRangeForPeriod } from "@/lib/dateRanges";
+import { useLabBranding } from "@/hooks/useLabBranding";
 
 
 export function OwnerDashboard() {
   const { formatCurrency } = useLabFormat();
    const {user} = useAuth();
-    // 🔁 Centralized Date Filter State
-    const [rangeOption, setRangeOption] = useState("7days");
-    const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
-    const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+    // Centralized Date Filter State
+      const [rangeOption, setRangeOption] = useState("7days");
+      const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
+      const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+      const { timezone: labTimezone = "Asia/Karachi" } = useLabBranding();
 
-    // ✅ Must come after startDate/endDate are initialized
-    const { data, loading } = useOwnerDashboard(startDate, endDate);
+      // ALWAYS use UTC range for dashboard queries
+      const { startUTC, endUTC } = getUtcRangeForPeriod(rangeOption, startDate, endDate, labTimezone);
+      const { data, loading } = useOwnerDashboard(startUTC, endUTC);
+
 
     const selectedPeriod = {
         today: "today",
@@ -58,6 +63,7 @@ export function OwnerDashboard() {
                           setStartDate={setStartDate}
                           endDate={endDate}
                           setEndDate={setEndDate}
+                          labTimezone={labTimezone}
                         />
           </div>
         </div>
@@ -109,7 +115,12 @@ export function OwnerDashboard() {
               <CardDescription>Monthly revenue breakdown</CardDescription>
             </CardHeader>
             <CardContent>
-              <RevenueChart startDate={startDate} endDate={endDate} />
+              <RevenueChart
+                startDate={startUTC}
+                endDate={endUTC}
+                timezone={labTimezone}
+              />
+
 
             </CardContent>
           </Card>

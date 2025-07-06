@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Invoice } from '@modules/finances/invoices/schemas/invoice.schema';
 import { Expense } from '@modules/finances/expense/schemas/expense.schema';
 import { Doctor } from '@/modules/doctors/schemas/doctor.schema';
@@ -14,10 +14,34 @@ export class FinanceService {
     @InjectModel(Doctor.name) private readonly doctorModel: Model<Doctor>,
   ) {}
 
-  async getFinancialOverview(labId: string): Promise<FinancialOverviewDto[]> {
-    const invoices = await this.invoiceModel.find({ labId }).lean();
-    const expenses = await this.expenseModel.find({ labId }).lean();
-    const doctors = await this.doctorModel.find({ labId }).lean();
+  async getFinancialOverview(labId: string, startDate?: Date, endDate?: Date): Promise<FinancialOverviewDto[]> {
+      // Create date filters
+      const dateFilter = {
+          ...(startDate && endDate ? {
+              $gte: startDate,
+              $lte: endDate
+          } : {})
+      };
+
+      const invoices = await this.invoiceModel.find({
+          labId: new Types.ObjectId(labId),
+          ...(startDate && endDate ? { createdAt: dateFilter } : {})
+      }).lean();
+
+      const expenses = await this.expenseModel.find({
+          labId: new Types.ObjectId(labId),
+          ...(startDate && endDate ? { date: dateFilter } : {})
+      }).lean();
+
+      const doctors = await this.doctorModel.find({
+          labId: new Types.ObjectId(labId),
+          ...(startDate && endDate ? {
+              $or: [
+                  { 'patients.visitDate': dateFilter },
+                  { 'payments.date': dateFilter }
+              ]
+          } : {})
+      }).lean();
 
     const incomeMap: Record<string, number> = {};
     const expenseMap: Record<string, number> = {};

@@ -17,10 +17,10 @@ const clearTokens = () => {
   localStorage.removeItem('patientToken');
   localStorage.removeItem('patientRefreshToken');
 };
-
-// Create the instance
+ const API_BASE_URL = "http://localhost:3000";
+// ✅ Correct Vite style base URL
 export const patientApiClient: AxiosInstance = axios.create({
-  baseURL: process.env.REACT_APP_API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_URL || API_BASE_URL,
 });
 
 // Attach access token to every request
@@ -63,14 +63,14 @@ patientApiClient.interceptors.response.use(
           isRefreshing = true;
           try {
             const { data } = await axios.post(
-              `${process.env.REACT_APP_API_BASE_URL}/patient-access/refresh`,
+              `${import.meta.env.VITE_API_URL}/patient-access/refresh`,
               { refreshToken },
             );
             setAccessToken(data.access_token);
             onRefreshed(data.access_token);
           } catch {
             clearTokens();
-            // notify your auth context to logout & navigate
+            // Notify your auth context to logout & navigate
             window.dispatchEvent(new Event('patientSessionExpired'));
             return Promise.reject(error);
           } finally {

@@ -1,14 +1,14 @@
 // src/settings/schemas/lab-settings.schema.ts
 
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type LabSettingsDocument = LabSettings & Document;
 
 @Schema({ timestamps: true })
 export class LabSettings {
-  @Prop({ required: true })
-  labId: string;
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+  labId: Types.ObjectId;
 
   @Prop({ default: 'PKR' })
   currency: string;

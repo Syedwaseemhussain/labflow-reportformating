@@ -4,8 +4,7 @@ import { Document } from 'mongoose';
 
 export type GlobalTestDocument = GlobalTest & Document;
 
-@Schema({ timestamps: true })
-@Schema({ collection: 'global_tests' })
+@Schema({ timestamps: true, collection: 'global_tests' })
 export class GlobalTest {
   @Prop({ required: true })
   testName: string;

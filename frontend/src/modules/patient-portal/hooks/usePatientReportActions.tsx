@@ -13,9 +13,17 @@ export function usePatientReportActions() {
   const { patient } = usePatientAuth();
   const token = patient?.token;
 
-  const fetchFullReportById = async (patientTestId: string) => {
+  const fetchFullReportById = async (testResultId: string) => {
+    if (!testResultId) {
+      toast({
+        title: "Invalid report",
+        description: "Missing test result ID.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
-      const res = await patientApiClient.get(`/test-results/self/${patientTestId}`, {
+      const res = await patientApiClient.get(`/test-results/self/${testResultId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       return res.data;
@@ -28,6 +36,7 @@ export function usePatientReportActions() {
       return null;
     }
   };
+
 
   const generateAndDownloadPDF = async (result: any, fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
@@ -62,16 +71,41 @@ export function usePatientReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
+   const generateAndSharePDF = async (result: any, printMode?: "plain" | "letterhead") => {
+      const blob = await pdf(
+        <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      ).toBlob();
+
+      const file = new File([blob], "report.pdf", { type: "application/pdf" });
+      if (
+        navigator.share &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({ title: "Lab Report", files: [file] });
+        } catch (error) {
+          toast({ title: "Sharing cancelled or failed", variant: "default" });
+        }
+      } else {
+        toast({
+          title: "Sharing not supported",
+          description: "Your device or browser does not support PDF sharing.",
+          variant: "destructive",
+        });
+      }
+    };
+
   const handleReportAction = async (
-    action: "download" | "print" | "view",
+    action: "download" | "print" | "view" | "share",
     report: any,
     printMode?: "plain" | "letterhead"
   ) => {
-    const patientTestId = report?.patientTest?._id;
-    if (!patientTestId) {
+    const testResultId = report?._id; // Use TestResult._id not PatientTest._id
+    if (!testResultId) {
       toast({
         title: "Invalid report",
-        description: "Missing patient test info.",
+        description: "Missing test result ID.",
         variant: "destructive",
       });
       return;
@@ -86,7 +120,7 @@ export function usePatientReportActions() {
       return;
     }
 
-    const fullReportData = await fetchFullReportById(patientTestId);
+    const fullReportData = await fetchFullReportById(testResultId); // Pass TestResult._id
     if (!fullReportData) return;
 
     const computedStatus = fullReportData.status || "pending";
@@ -104,8 +138,12 @@ export function usePatientReportActions() {
       case "view":
         await generateAndOpenPDF(finalReportPayload, printMode);
         break;
+      case "share":
+        await generateAndSharePDF(finalReportPayload, printMode);
+        break;
     }
   };
+
 
   return { handleReportAction };
 }

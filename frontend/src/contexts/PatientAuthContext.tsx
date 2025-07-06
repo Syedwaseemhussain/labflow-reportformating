@@ -1,12 +1,18 @@
-// src/modules/patient-portal/context/PatientAuthContext.tsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { publicApiClient } from '@/lib/publicApi';
+// src/context/PatientAuthContext.tsx
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from 'react';
+import { patientApiClient } from '@/lib/patientApi';
 import { useNavigate } from 'react-router-dom';
 
 interface PatientInfo {
-  token: string;
   patientId: string;
   name: string;
+  token: string;
 }
 
 interface PatientAuthContextType {
@@ -17,36 +23,67 @@ interface PatientAuthContextType {
 
 const PatientAuthContext = createContext<PatientAuthContextType | undefined>(undefined);
 
-export const usePatientAuth = () => {
-  const context = useContext(PatientAuthContext);
-  if (!context) throw new Error('usePatientAuth must be used within PatientAuthProvider');
-  return context;
+export const usePatientAuth = (): PatientAuthContextType => {
+  const ctx = useContext(PatientAuthContext);
+  if (!ctx) throw new Error('usePatientAuth must be used within PatientAuthProvider');
+  return ctx;
 };
 
-export const PatientAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const navigate = useNavigate();
 
+  // On mount, restore from localStorage
   useEffect(() => {
-    const stored = localStorage.getItem('patient');
-    if (stored) setPatient(JSON.parse(stored));
+    const info = localStorage.getItem('patientInfo');
+    if (info) {
+      try {
+        const parsed: PatientInfo = JSON.parse(info);
+        setPatient(parsed);
+      } catch {
+        localStorage.removeItem('patientInfo');
+      }
+    }
   }, []);
 
-  const login = async (patientId: string, pin: string) => {
-    const res = await publicApiClient.post('/patient-access/login-slip', { patientId, pin });
-    const patientData = {
-      token: res.data.token,
-      patientId: res.data.patientId,
-      name: res.data.name,
+  // Listen for session‐expired events from patientApiClient
+  useEffect(() => {
+    const handleExpire = () => {
+      logout();
+      navigate('/patient-login');
     };
-    setPatient(patientData);
-    localStorage.setItem('patient', JSON.stringify(patientData));
-    navigate(`/patient-portal/profile`);
+    window.addEventListener('patientSessionExpired', handleExpire);
+    return () => window.removeEventListener('patientSessionExpired', handleExpire);
+  }, [navigate]);
+
+  const login = async (patientId: string, pin: string) => {
+    try {
+      const res = await patientApiClient.post('/patient-access/login-slip', {
+        patientId,
+        pin,
+      });
+
+      const token: string = res.data.token;
+      const info: PatientInfo = {
+        patientId: res.data.patientId,
+        name: res.data.name,
+        token: token,
+      };
+
+      // persist in localStorage
+      localStorage.setItem('patientInfo', JSON.stringify(info));
+
+      setPatient(info);
+      navigate('/patient-portal/profile');
+    } catch (err) {
+      console.error('Patient login failed', err);
+      throw err;
+    }
   };
 
   const logout = () => {
     setPatient(null);
-    localStorage.removeItem('patient');
+    localStorage.removeItem('patientInfo');
     navigate('/patient-login');
   };
 

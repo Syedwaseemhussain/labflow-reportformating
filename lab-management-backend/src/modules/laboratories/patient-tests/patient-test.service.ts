@@ -5,6 +5,14 @@ import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema'
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
 import { TestResult, TestResultDocument } from '@modules/laboratories/test-results/schemas/test-result.schema';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+
+const LAB_TIMEZONE = 'Asia/Karachi';
 
 @Injectable()
 export class PatientTestService {
@@ -29,14 +37,16 @@ export class PatientTestService {
    */
   async create(testDto: CreatePatientTestDto, user: any): Promise<PatientTest> {
     const labId = user.labId;
-    const visitDate = testDto.visitDate ? new Date(testDto.visitDate) : new Date();
-
+    const visitDate = testDto.visitDate
+      ? dayjs(testDto.visitDate).tz(LAB_TIMEZONE).startOf('day').utc().toDate()
+      : dayjs().tz(LAB_TIMEZONE).startOf('day').utc().toDate();
+    //const LAB_TIMEZONE = 'Asia/Karachi';
     // 🔒 Check for duplicate test
     const alreadyExists = await this.testModel.findOne({
-      lab: labId,
-      patient: testDto.patient,
-      testId: testDto.testId,
-      visitDate: testDto.visitDate,
+      lab: new Types.ObjectId(labId),
+      patient: new Types.ObjectId(testDto.patient),
+      test: new Types.ObjectId(testDto.testId),
+      visitDate: visitDate,
     });
 
     if (alreadyExists) {
@@ -45,17 +55,22 @@ export class PatientTestService {
 
     // ✅ Create test within lab scope
     const newTest = await this.testModel.create({
-      ...testDto,
-      lab: labId,
-      visitDate,
-      referredDoctorId: testDto.referredDoctorId || null,
+      patient: new Types.ObjectId(testDto.patient),
+        test: new Types.ObjectId(testDto.testId),
+        lab: new Types.ObjectId(labId),
+        testName: testDto.testName,
+        price: testDto.price,
+        assignedBy: testDto.assignedBy ? new Types.ObjectId(testDto.assignedBy) : undefined,
+        visitDate,
+        referredDoctorId: testDto.referredDoctorId ? new Types.ObjectId(testDto.referredDoctorId) : undefined,
+        status: testDto.status ?? "pending",
     });
 
     // 🔐 Validate doctor lab ownership before updating referrals
     if (testDto.referredDoctorId) {
       const doctor = await this.doctorModel.findOne({
-        _id: testDto.referredDoctorId,
-        labId: labId,
+        _id: new Types.ObjectId(testDto.referredDoctorId),
+        labId: new Types.ObjectId(labId),
       });
 
       if (doctor) {
@@ -68,7 +83,7 @@ export class PatientTestService {
               patients: {
                 patient: newTest.patient,
                 test: newTest.test,
-                visitDate: newTest.visitDate,
+                visitDate: visitDate,
                 commissionEarned,
               },
             },
@@ -85,7 +100,7 @@ export class PatientTestService {
    */
   async getTestsByPatient(patientId: string, labId: string): Promise<PatientTest[]> {
     return this.testModel
-      .find({ patient: patientId, lab: labId })
+      .find({ patient: new Types.ObjectId(patientId), lab: new Types.ObjectId(labId) })
       .populate({ path: 'test', model: 'LabTest' })
       .populate('patient')
       .exec();
@@ -96,11 +111,11 @@ export class PatientTestService {
    */
   async getTestsByLab(labId: string, startDate?: string, endDate?: string): Promise<PatientTest[]> {
     try {
-      const query: any = { lab: labId };
+      const query: any = { lab: new Types.ObjectId(labId)  };
 
       if (startDate && endDate) {
-        const start = new Date(startDate);
-        const end = new Date(endDate);
+        const start = dayjs(startDate).tz(LAB_TIMEZONE).startOf('day').utc().toDate();
+          const end = dayjs(endDate).tz(LAB_TIMEZONE).endOf('day').utc().toDate();
 
         if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
           query.visitDate = {
@@ -124,7 +139,7 @@ export class PatientTestService {
    * ✅ Update test status securely under current lab
    */
   async updateStatus(id: string, status: string, labId: string, printedOnly?: boolean) {
-    const pt = await this.testModel.findOne({ _id: id, lab: labId }).populate('test');
+    const pt = await this.testModel.findOne({ _id:  new Types.ObjectId(id), lab: new Types.ObjectId(labId) }).populate('test');
     if (!pt) throw new NotFoundException('Patient test not found');
 
     const testType = (pt.test as any)?.testType?.toLowerCase() || 'pathology';
@@ -134,7 +149,7 @@ export class PatientTestService {
       testType === 'pathology' &&
       (status === 'completed' || status === 'approved')
     ) {
-      const testResult = await this.resultModel.findOne({ patientTest: id, lab: labId });
+      const testResult = await this.resultModel.findOne({ patientTest: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
       const hasFilledParams = (testResult?.parameters || []).some(
        (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
       );
@@ -152,7 +167,7 @@ export class PatientTestService {
       !printedOnly // ✅ allow bypass if printed copy was handed over
 
     ) {
-      const testResult = await this.resultModel.findOne({ patientTest: id, lab: labId });
+      const testResult = await this.resultModel.findOne({ patientTest: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
       if (!testResult?.attachments?.length) {
         throw new BadRequestException(
           'At least one scan/image required before completing the radiology test.'
@@ -162,7 +177,7 @@ export class PatientTestService {
 
     // ✅ Update status
     return this.testModel.findOneAndUpdate(
-      { _id: id, lab: labId },
+      { _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) },
       { $set: { status } },
       { new: true }
     );

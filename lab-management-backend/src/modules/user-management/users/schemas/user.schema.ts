@@ -51,9 +51,20 @@ export class User {
     @Prop()
     refreshToken?: string;
 
+    @Prop()
+    patientId?: string;
+
+
+
+    @Prop({ type: Types.ObjectId, ref: 'Patient' })
+    linkedPatient?: Types.ObjectId;
+
+
 
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
 // ✅ Compound index: (email + lab must be unique together)
 UserSchema.index({ email: 1, lab: 1 }, { unique: true });
+UserSchema.index({ patientId: 1, lab: 1 }, { unique: true, sparse: true });
+

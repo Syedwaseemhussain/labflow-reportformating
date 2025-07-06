@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type ExpenseDocument = Expense & Document;
 
@@ -23,8 +23,8 @@ export class Expense {
   @Prop({ required: true })
   date: Date; // stored as yyyy-mm-dd string
 
-  @Prop({ required: true })
-  labId: string;
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+  labId: Types.ObjectId;
 
   @Prop()
   expenseNumber: string;

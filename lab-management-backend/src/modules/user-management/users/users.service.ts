@@ -23,9 +23,16 @@ import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailH
 import { RolesService } from 'src/modules/user-management/roles/roles.service';
 
 
-interface AuthenticatedUser extends UserDocument {
+interface AuthenticatedUser {
+  _id: string;
+  email: string;
+  role: string;
+  permissions: string[];
   labId: string;
+  labName?: string;
+  labShortCode: string;
 }
+
 
 @Injectable()
 export class UsersService {
@@ -161,7 +168,7 @@ export class UsersService {
     }
 
     const objectLabId = new Types.ObjectId(labId);
-    console.log("🧪 Fetching users for lab:", objectLabId);
+    //console.log("🧪 Fetching users for lab:", objectLabId);
     const users = await this.userModel
       .find({ lab: objectLabId })
       .populate('role', 'name')

@@ -32,8 +32,8 @@ export class ExpenseController {
     @Query('endDate') endDate?: string,
 
   ) {
-       console.log("💡 req.user:", req.user);
-        console.log("📅 Filters:", { startDate, endDate });
+       //console.log("💡 req.user:", req.user);
+       // console.log("📅 Filters:", { startDate, endDate });
     return this.expenseService.getExpensesByLab(
       req.user.labId,
       startDate,

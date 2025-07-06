@@ -47,7 +47,7 @@ export class LabTestService {
   async copyGlobalTestsToLab(labId: string) {
     const globalTests = await this.globalTestModel.find();
     const labTests = globalTests.map((test) => ({
-      labId,
+      labId: new Types.ObjectId(labId),
       testName: test.testName,
       testType: test.testType,
       testCategory: test.testCategory,
@@ -63,17 +63,22 @@ export class LabTestService {
   }
 
   async getLabTests(labId: string) {
-    return this.labTestModel.find({ labId });
+    return this.labTestModel.find({ labId: new Types.ObjectId(labId) });
+
   }
 
   async getLabTestById(id: string, labId: string) {
-    return this.labTestModel.findOne({ _id: id, labId }).lean();
+    return this.labTestModel.findOne({
+      _id: new Types.ObjectId(id),
+      labId: new Types.ObjectId(labId),
+    }).lean();
+
   }
 
 
   async getImportedGlobalTestIds(labId: string): Promise<string[]> {
     const importedTests = await this.labTestModel
-      .find({ labId, globalTestId: { $exists: true } })
+      .find({ labId: new Types.ObjectId(labId), globalTestId: { $exists: true } })
       .select('globalTestId')
       .lean();
 
@@ -113,12 +118,13 @@ export class LabTestService {
       }
     }
 
-    return this.labTestModel.create({ ...testData, labId });
+    return this.labTestModel.create({ ...testData, labId: new Types.ObjectId(labId) });
+
   }
 
   async updateLabTest(labId: string, testId: string, updateData: UpdateLabTestDto) {
     const existing = await this.labTestModel.findOne({
-      _id: testId,
+      _id: new Types.ObjectId(testId),
       labId: new Types.ObjectId(labId),
     });
 
@@ -158,7 +164,7 @@ export class LabTestService {
 
 
     return this.labTestModel.findOneAndUpdate(
-      { _id: testId, labId: new Types.ObjectId(labId) },
+      { _id: new Types.ObjectId(testId),  labId: new Types.ObjectId(labId) },
       updateData,
       { new: true, omitUndefined: true }
     );
@@ -166,12 +172,16 @@ export class LabTestService {
 
 
   async deleteLabTest(labId: string, testId: string) {
-    return this.labTestModel.findOneAndDelete({ _id: testId, labId });
+    return this.labTestModel.findOneAndDelete(
+        { _id: new Types.ObjectId(testId),
+            labId: new Types.ObjectId(labId),
+        }
+    );
   }
 
   async importSingleGlobalTest(globalTestId: string, labId: string) {
     const existing = await this.labTestModel.findOne({
-      labId,
+      labId: new Types.ObjectId(labId),
       globalTestId: new Types.ObjectId(globalTestId),
     });
     if (existing) throw new BadRequestException("This test has already been imported.");
@@ -180,7 +190,7 @@ export class LabTestService {
     if (!globalTest) throw new NotFoundException('Global Test not found');
 
     const newLabTest = new this.labTestModel({
-      labId,
+      labId: new Types.ObjectId(labId),
       testName: globalTest.testName,
       testType: globalTest.testType,
       testCategory: globalTest.testCategory,
@@ -198,7 +208,7 @@ export class LabTestService {
   async suggestShortNames(search: string, labId: string) {
     const regex = new RegExp(search, 'i');
     const tests = await this.labTestModel.find({
-      labId,
+      labId: new Types.ObjectId(labId),
       $or: [ { testName: regex }, { shortNames: regex }, { aliases: regex } ],
     }).limit(10);
 

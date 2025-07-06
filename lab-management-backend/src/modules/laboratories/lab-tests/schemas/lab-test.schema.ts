@@ -7,8 +7,8 @@ export type LabTestDocument = LabTest & Document;
 
 @Schema({ timestamps: true })
 export class LabTest {
-  @Prop({ required: true })
-  labId: string; // ✅ Lab ke JWT se ayega
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
+  labId: Types.ObjectId;
 
   @Prop({ required: true })
   testName: string;
@@ -29,15 +29,27 @@ export class LabTest {
   @Prop()
   timeRequired: string;
 
-  @Prop({ type: Array, default: [] })
-  parameters: Array<{
-    name: string;
-    unit: string;
-    normalRange: string;
-  }>;
+ @Prop({
+   type: [
+     {
+       name: { type: String, required: true },
+       unit: { type: String },
+       normalRange: { type: String },
+       valueType: { type: String, enum: ['number', 'text'], default: 'number' }, // ✅ ADD THIS
+     }
+   ],
+   default: [],
+ })
+ parameters: Array<{
+   name: string;
+   unit: string;
+   normalRange: string;
+   valueType: 'number' | 'text';
+ }>;
+
 
   @Prop({ type: Types.ObjectId, ref: 'GlobalTest' })
-  globalTestId?: string;
+  globalTestId?: Types.ObjectId;
 
   @Prop({ type: [String], default: [] }) // ✅ add this
     aliases: string[];

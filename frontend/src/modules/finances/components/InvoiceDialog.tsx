@@ -31,6 +31,9 @@ import { useLabBranding } from "@/hooks/useLabBranding";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { NurisLogoBase64 } from "@/constants/NurisLogo";
+import { generateBarcodeBase64, generateQRCodeBase64 } from "../utils/barcodeGenerator";
+import { apiClient } from "@/lib/api";
+
 
 
 interface InvoiceDialogProps {
@@ -108,6 +111,7 @@ watermarkLogo: {
 
 const InvoicePDF = ({
   patient,
+  accessPin,
   tests,
   discount,
   totalAmount,
@@ -117,6 +121,7 @@ const InvoicePDF = ({
   layout,
   logoBase64,
 }: InvoiceDialogProps & {
+   accessPin?: string;
   formatCurrency: (amount: number) => string;
   formatDate: (date: Date | string) => string;
   layout: "A5" | "receipt";
@@ -128,6 +133,17 @@ const InvoicePDF = ({
   const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
   const pageSize = layout === "A5" ? "A5" : { width: 226.77, height: 600 };
 
+    const API_BASE_URL =" http://localhost:8080";
+    const baseUrl = import.meta.env.VITE_APP_BASE_URL || API_BASE_URL;
+
+    // Link Print
+    const accessLink = `${baseUrl}/patient-login`;
+
+
+    // ✅ QR code for secure access
+    const qrString = `${baseUrl}/patient-login`;
+    const qrImageBase64 =  generateQRCodeBase64(qrString);
+
   return (
     <Document>
       <Page size={pageSize} style={styles.page}>
@@ -137,6 +153,7 @@ const InvoicePDF = ({
           </Text>
         )}
 
+        {/* Lab Branding */}
         <View
           style={[
             styles.section,
@@ -144,21 +161,19 @@ const InvoicePDF = ({
           ]}
         >
           {branding?.logoUrl && (
-              <Image src={branding.logoUrl} style={[styles.logo, { alignSelf: "center" }]} />
-            )}
-
+            <Image src={branding.logoUrl} style={[styles.logo, { alignSelf: "center" }]} />
+          )}
           {branding?.name && (
-              <Text style={{ fontSize: 14, fontWeight: 700 }}>{branding.name}</Text>
-            )}
-            {branding?.tagline && (
-              <Text style={{ fontStyle: "italic", color: "#555" }}>{branding.tagline}</Text>
-            )}
-            {branding?.address && <Text>{branding.address}</Text>}
-            {branding?.contact && <Text>{"Contact: " + branding.contact}</Text>}
-
+            <Text style={{ fontSize: 14, fontWeight: 700 }}>{branding.name}</Text>
+          )}
+          {branding?.tagline && (
+            <Text style={{ fontStyle: "italic", color: "#555" }}>{branding.tagline}</Text>
+          )}
+          {branding?.address && <Text>{branding.address}</Text>}
+          {branding?.contact && <Text>{"Contact: " + branding.contact}</Text>}
         </View>
 
-
+        {/* Patient Info */}
         <View style={styles.section}>
           <Text style={styles.header}>Client Info</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
@@ -177,6 +192,7 @@ const InvoicePDF = ({
           </View>
         </View>
 
+        {/* Tests Table */}
         <View style={styles.section}>
           <Text style={styles.header}>Tests</Text>
           <View style={styles.tableHeader}>
@@ -193,6 +209,7 @@ const InvoicePDF = ({
           ))}
         </View>
 
+        {/* Totals Section */}
         <View style={styles.section}>
           <View style={styles.row}>
             <Text>Total:</Text>
@@ -221,12 +238,39 @@ const InvoicePDF = ({
             )}
           </View>
         </View>
-        <Image src={NurisLogoBase64} style={styles.watermarkLogo} />
 
+
+        <Text style={{ fontSize: 9, marginTop: 4 }}>
+          Login ID: {patient.patientId}
+        </Text>
+        <Text style={{ fontSize: 9 }}>
+          Password: {accessPin}
+        </Text>
+        <Text style={{ fontSize: 9 }}>
+          Login Link: {accessLink}
+        </Text>
+
+
+
+
+
+         {/* ✅ QR Barcode */}
+        {qrImageBase64 && (
+          <View style={{ alignItems: "center", marginTop: 10 }}>
+            <Image src={qrImageBase64} style={{ width: 100, height: 100 }} />
+            <Text style={{ fontSize: 9, textAlign: "center", marginTop: 4 }}>
+              Scan to view secure report
+            </Text>
+          </View>
+        )}
+
+        {/* Watermark Logo */}
+        <Image src={NurisLogoBase64} style={styles.watermarkLogo} />
       </Page>
     </Document>
   );
 };
+
 
 const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   open,
@@ -244,6 +288,23 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [selectedLayout, setSelectedLayout] = useState<"A5" | "receipt">("receipt");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
+
+    const [accessPin, setAccessPin] = useState("");
+
+    useEffect(() => {
+      const fetchAccessPin = async () => {
+        if (!invoice?._id) return;
+        try {
+          const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
+          setAccessPin(res.data.accessPin);
+        } catch (err) {
+          console.error("Error fetching access pin", err);
+        }
+      };
+
+      fetchAccessPin();
+    }, [invoice?._id]);
+
 
     useEffect(() => {
       const fetchLogo = async () => {
@@ -294,6 +355,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 const blob = await pdf(
                   <InvoicePDF
                     patient={patient}
+                    accessPin={accessPin || ""}
                     tests={tests}
                     discount={discount}
                     totalAmount={totalAmount}
@@ -416,6 +478,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 const blob = await pdf(
                   <InvoicePDF
                     patient={patient}
+                    accessPin={accessPin || ""}
                     tests={tests}
                     discount={discount}
                     totalAmount={totalAmount}
@@ -441,6 +504,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 const blob = await pdf(
                   <InvoicePDF
                     patient={patient}
+                    accessPin={accessPin || ""}
                     tests={tests}
                     discount={discount}
                     totalAmount={totalAmount}

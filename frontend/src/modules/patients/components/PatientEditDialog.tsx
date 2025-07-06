@@ -11,7 +11,7 @@ import LoadingScreen from "@/components/LoadingScreen";
 import { calculateAge } from "@/lib/utils";
 
 export function PatientEditDialog({ open, onClose, patient, onSave }) {
-     //console.log("🧪 PatientEditDialog received patient:", patient);
+    // console.log("🧪 PatientEditDialog received patient:", patient);
   function formatDateForInput(date) {
     if (!date) return "";
     if (typeof date === "string" && date.includes("T")) {
@@ -32,9 +32,8 @@ export function PatientEditDialog({ open, onClose, patient, onSave }) {
   const initialData = {
     fullName: patient.fullName || "",
     dob: formatDateForInput(patient.dob || patient.dateOfBirth),
-            gender: patient.gender
-              ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase().trim()
-              : "",
+            gender: patient.gender? patient.gender.toLowerCase().trim() : "",
+             // ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase().trim(): "",
     contact: patient.contactNumber || patient.contact || "",
     isChild: !!patient.isChild,
       cnic: patient.cnic || "",
@@ -44,18 +43,21 @@ export function PatientEditDialog({ open, onClose, patient, onSave }) {
   };
 
   const handleSave = async (formData) => {
-     // console.log("🧪 handleSave called with:", formData);
+     //console.log("🧪 handleSave called with:", formData);
     setIsSubmitting(true);
     try {
       const payload = {
         ...formData,
         dateOfBirth: formData.dob, // backend expects dateOfBirth!
         contactNumber: formData.contact, // backend expects contactNumber!
-        lab: labId,
+        isChild: formData.isChild,
+        email: formData.email && formData.email.trim() !== "" ? formData.email : undefined,
+
       };
       delete payload.dob;
       delete payload.contact;
 
+//console.log("🔥 Payload being sent:", payload);
 
       const res = await apiClient.patch(
         `/patients/${patient._id}`,
@@ -80,7 +82,7 @@ export function PatientEditDialog({ open, onClose, patient, onSave }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Patient Information</DialogTitle>

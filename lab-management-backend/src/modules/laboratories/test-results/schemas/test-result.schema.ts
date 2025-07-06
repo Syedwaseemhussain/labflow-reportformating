@@ -51,7 +51,8 @@ export class TestResult {
       value: { type: String },
       unit: { type: String },
       normalRange: { type: String },
-      remarks: { type: String }
+      remarks: { type: String },
+      valueType: { type: String, enum: ['number', 'text'], default: 'number' }
     }
   ])
   parameters: {
@@ -60,6 +61,7 @@ export class TestResult {
     unit: string;
     normalRange: string;
     remarks?: string;
+    valueType?: 'number' | 'text';
   }[];
 
   @Prop({ type: Types.ObjectId, ref: 'User' })

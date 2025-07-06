@@ -41,7 +41,8 @@ export class Invoice {
   @Prop({ type: String })
   bankName?: string;
 
-
+  @Prop()
+  accessPin?: string;
 
 }
 

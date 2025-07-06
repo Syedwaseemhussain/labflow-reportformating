@@ -3,12 +3,25 @@ import { PatientService } from './patients.service';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { CreatePatientDto } from './dto/create-patient.dto';
 import { UpdatePatientDto } from './dto/update-patient.dto';
+import { PatientJwtAuthGuard } from '@shared/common/guards/patient-jwt-auth.guard';
 
 import { generateSmartShortCode } from '@shared/common/utils/generateShortCode';
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
+
+
 @Controller('patients')
 export class PatientController {
   constructor(private readonly patientService: PatientService) {}
+
+  // --------------- Patient Portal -------------
+        @UseGuards(PatientJwtAuthGuard)
+          @Get('self')
+          async getSelfPatientProfile(@Req() req) {
+            return this.patientService.findByPatientId(req.user.id, req.user.labId);
+          }
+
+
+
 
   @UseGuards(JwtAuthGuard)
   @Post()
@@ -61,14 +74,14 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
    @Get('by-patient-id/:id')
      async findByPatientId(@Param('id') id: string, @Req() req) {
        const patient = await this.patientService.findByPatientId(id, req.user.labId);
-
        if (!patient) {
          throw new NotFoundException("Patient not found");
        }
-
        return patient;
      }
 
+
+    // --------------- Update Patient Dialog -------------
     @Patch(':id')
     @UseGuards(JwtAuthGuard)
     async updatePatient(
@@ -76,6 +89,8 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
       @Body() updatePatientDto: UpdatePatientDto,
       @Req() req,
     ) {
+       // console.log("✅ req.user.labId:", req.user.labId);
+
       return this.patientService.updatePatient(id, updatePatientDto, req.user.labId);
     }
 

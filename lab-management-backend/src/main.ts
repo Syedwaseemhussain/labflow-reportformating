@@ -1,6 +1,9 @@
 import * as dotenv from 'dotenv';
 dotenv.config({ path: '.env.production' });
 
+//console.log('JWT_SECRET:', process.env.JWT_SECRET);
+//console.log('JWT_REFRESH_SECRET:', process.env.JWT_REFRESH_SECRET);
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
@@ -10,6 +13,8 @@ import { RolesService } from './modules/user-management/roles/roles.service';
 import { getModelToken } from '@nestjs/mongoose';
 
 async function bootstrap() {
+    console.log("🔥 LabFlow backend starting. Current working dir:", process.cwd());
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
 

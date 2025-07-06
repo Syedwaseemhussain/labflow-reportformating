@@ -3,7 +3,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { LabSettings, LabSettingsDocument } from './schemas/lab-settings.schema';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class LabSettingsService {
   ) {}
 
   async getSettings(labId: string) {
-    return this.settingsModel.findOne({ labId }).lean() || null;
+    return this.settingsModel.findOne({ labId: new Types.ObjectId(labId)  }).lean() || null;
   }
 
   async updateSettings(labId: string, dto: UpdateSettingsDto) {

@@ -12,7 +12,8 @@ interface ThemeContextProps {
 const ThemeContext = createContext<ThemeContextProps | null>(null);
 
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  const { user, setUser } = useAuth();
+  // Destructure hydrated state and logout for auth-driven operations
+  const { user, setUser, hydrated, logout } = useAuth();
   const [theme, setThemeState] = useState<ThemePreference>("system");
 
   const applyTheme = (themePref: ThemePreference) => {
@@ -35,20 +36,26 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     applyTheme(value);
 
     if (user) {
-      // ✅ Update backend
-      apiClient.patch("/users/me", { themePreference: value }).catch((err) => {
-        console.error("Failed to update theme on server:", err);
-      });
+      // Update backend, auto-logout on 401
+      apiClient
+        .patch("/users/me", { themePreference: value })
+        .catch((err) => {
+          console.error("Failed to update theme on server:", err);
+          if (err.response?.status === 401) logout();
+        });
 
-      // ✅ Update user context
+      // Update user context locally
       setUser({ ...user, themePreference: value });
     } else {
-      // ✅ For guests, persist to localStorage
+      // Persist for guests
       localStorage.setItem("themePreference", value);
     }
   };
 
   useEffect(() => {
+    // Wait for auth context to hydrate before reading saved preferences
+    if (!hydrated) return;
+
     const saved =
       user?.themePreference ||
       (localStorage.getItem("themePreference") as ThemePreference) ||
@@ -64,7 +71,7 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
 
     systemWatcher.addEventListener("change", handleSystemChange);
     return () => systemWatcher.removeEventListener("change", handleSystemChange);
-  }, [user?.themePreference]);
+  }, [hydrated, user?.themePreference]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme }}>

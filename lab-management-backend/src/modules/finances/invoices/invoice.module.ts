@@ -7,7 +7,7 @@ import { InvoiceService } from './invoice.service';
 import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
 import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
-
+import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 
 // 💳 Payment Method
 import { PaymentMethod, PaymentMethodSchema } from './payment-method/schemas/payment-method.schema';
@@ -19,7 +19,7 @@ import { BankCard, BankCardSchema } from './bank-card/schemas/bank-card.schema';
 import { BankCardController } from './bank-card/bank-card.controller';
 import { BankCardService } from './bank-card/bank-card.service'; // ❌ previously '../../' — now ✅ '../'
 
-
+import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
 
 @Module({
   imports: [
@@ -29,7 +29,9 @@ import { BankCardService } from './bank-card/bank-card.service'; // ❌ previous
       { name: PaymentMethod.name, schema: PaymentMethodSchema },
       { name: BankCard.name, schema: BankCardSchema },
       { name: Doctor.name, schema: DoctorSchema },
+      { name: Patient.name, schema: PatientSchema },
     ]),
+     PatientAccessModule,
   ],
   controllers: [InvoiceController, PaymentMethodController, BankCardController],
   providers: [InvoiceService, PaymentMethodService, BankCardService],
