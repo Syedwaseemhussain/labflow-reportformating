@@ -13,6 +13,19 @@ export function usePatientReportActions() {
   const { patient } = usePatientAuth();
   const token = patient?.token;
 
+
+  // 🟢 Helper: Fetch branding by labId
+  const fetchBrandingByLabId = async (labId: string) => {
+      if (!labId) return null;
+      try {
+        const res = await patientApiClient.get(`/lab/${labId}/profile`);
+        console.log("Lab Branding API Response:", res.data);
+        return res.data;
+        } catch (err) {
+        return null; // or show toast
+      }
+  };
+
   const fetchFullReportById = async (testResultId: string) => {
     if (!testResultId) {
       toast({
@@ -38,15 +51,16 @@ export function usePatientReportActions() {
   };
 
 
-  const generateAndDownloadPDF = async (result: any, fileName: string, printMode?: "plain" | "letterhead") => {
+  const generateAndDownloadPDF = async (result: any, fileName: string, branding: any, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
       <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
     ).toBlob();
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any, printMode?: "plain" | "letterhead") => {
+  const generateAndOpenPDF = async (result: any,branding: any, printMode?: "plain" | "letterhead") => {
     if (typeof window === "undefined") return;
+    console.log("[PatientPortal] TestResultPDF call", { result, branding });
 
     const pdfWindow = window.open("", "_blank");
     if (!pdfWindow) {
@@ -57,6 +71,8 @@ export function usePatientReportActions() {
       });
       return;
     }
+
+
 
     pdfWindow.document.write(
       "<p style='font-family:sans-serif;text-align:center;margin-top:2rem;'>Generating PDF...<br>Please wait.</p>"
@@ -71,7 +87,7 @@ export function usePatientReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-   const generateAndSharePDF = async (result: any, printMode?: "plain" | "letterhead") => {
+   const generateAndSharePDF = async (result: any,branding: any, printMode?: "plain" | "letterhead") => {
       const blob = await pdf(
         <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
       ).toBlob();
@@ -123,6 +139,22 @@ export function usePatientReportActions() {
     const fullReportData = await fetchFullReportById(testResultId); // Pass TestResult._id
     if (!fullReportData) return;
 
+    // 🟢 GET LAB BRANDING for this report
+    const labId =
+      report?.labId ||
+      fullReportData?.labId ||
+      report?.lab ||
+      fullReportData?.lab ||
+      report?.patientTest?.lab ||
+      fullReportData?.patientTest?.lab;
+
+        let branding = null;
+        if (labId) {
+          branding = await fetchBrandingByLabId(labId);
+            console.log("[PatientPortal] LAB BRANDING for PDF:", { labId, branding });
+
+        }
+
     const computedStatus = fullReportData.status || "pending";
     const finalReportPayload = { ...fullReportData, status: computedStatus };
 
@@ -130,16 +162,16 @@ export function usePatientReportActions() {
       case "download":
         await generateAndDownloadPDF(
           finalReportPayload,
-          `Report-${report._id}.pdf`,
+          `Report-${report._id}.pdf`, branding,
           printMode
         );
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(finalReportPayload, printMode);
+        await generateAndOpenPDF(finalReportPayload,branding, printMode);
         break;
       case "share":
-        await generateAndSharePDF(finalReportPayload, printMode);
+        await generateAndSharePDF(finalReportPayload,branding, printMode);
         break;
     }
   };

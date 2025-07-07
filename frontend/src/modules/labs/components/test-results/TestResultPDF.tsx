@@ -197,22 +197,43 @@ export const TestResultPDF = ({
   plainMode = false,
 }: {
   result: any;
-  branding: {
-    name: string;
+  branding?: {
+    name?: string;
     tagline?: string;
     logoUrl?: string;
     address?: string;
     contact?: string;
     footerNote?: string;
     poweredBy?: string;
-  };
+  } | null; // <-- Allow null
   plainMode?: boolean;
 }) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
   const { formatDate } = useLabFormat();
 
-  // Decide which remark to show and its label
+  // Null-safe branding fields with defaults
+  const safeBranding = {
+    name: branding?.name || "Lab Name",
+    tagline: branding?.tagline || "",
+    logoUrl: branding?.logoUrl || "",
+    address: branding?.address || "",
+    contact: branding?.contact || "",
+    footerNote: branding?.footerNote || "",
+    poweredBy: branding?.poweredBy || "",
+  };
+
+  // --- rest of your code, just replace all branding.field with safeBranding.field ---
+
+  const dob =
+    patient?.dob ||
+    patient?.dateOfBirth ||
+    patient?.dateofbirth ||
+    patient?.DOB ||
+    "";
+
+
+
   const mainRemark =
     result?.doctorRemarks || result?.findings || result?.remarks || "";
   const remarksLabel =
@@ -232,25 +253,23 @@ export const TestResultPDF = ({
   return (
     <Document>
       <Page style={styles.page}>
-            {/* --- Plain mode: reserve top space --- */}
-       {plainMode && <View style={styles.plainTopSpacer} />}
+        {plainMode && <View style={styles.plainTopSpacer} />}
         {/* Letterhead (header/footer) */}
         {!plainMode && (
           <View style={styles.header}>
-            {branding.logoUrl && (
-              <Image src={branding.logoUrl} style={styles.logo} />
+            {safeBranding.logoUrl && (
+              <Image src={safeBranding.logoUrl} style={styles.logo} />
             )}
-            <Text style={styles.labName}>{branding.name || "Lab Name"}</Text>
-            {!!branding.tagline && (
-              <Text style={styles.tagline}>{branding.tagline}</Text>
+            <Text style={styles.labName}>{safeBranding.name}</Text>
+            {!!safeBranding.tagline && (
+              <Text style={styles.tagline}>{safeBranding.tagline}</Text>
             )}
-            {!!branding.address && (
-              <Text style={styles.address}>{branding.address}</Text>
+            {!!safeBranding.address && (
+              <Text style={styles.address}>{safeBranding.address}</Text>
             )}
-            {!!branding.contact && (
-              <Text style={styles.contact}>Contact: {branding.contact}</Text>
+            {!!safeBranding.contact && (
+              <Text style={styles.contact}>Contact: {safeBranding.contact}</Text>
             )}
-
           </View>
         )}
 
@@ -284,7 +303,7 @@ export const TestResultPDF = ({
             <View style={styles.patientItem}>
               <Text>
                 <Text style={styles.label}>Age:</Text>
-                <Text style={styles.value}>{calculateAge(patient?.dob)}</Text>
+                <Text style={styles.value}>{calculateAge(dob)}</Text>
               </Text>
             </View>
             <View style={styles.patientItem}>
@@ -341,13 +360,10 @@ export const TestResultPDF = ({
                     {arrow ? `${arrow} ` : ""}
                     {p.value} {p.unit}
                   </Text>
-
-
                   <Text style={styles.cell}>{p.normalRange}</Text>
                 </View>
               );
             })}
-
           </View>
         )}
 
@@ -377,19 +393,12 @@ export const TestResultPDF = ({
         {/* Letterhead Footer */}
         {!plainMode && (
           <View style={styles.footer}>
-            <Text>{branding.footerNote || ""}</Text>
-            {/*<Text>{branding.poweredBy || ""}</Text>*/}
+            <Text>{safeBranding.footerNote}</Text>
           </View>
         )}
 
         {/* Small watermark logo, bottom right, above footer */}
-
-        <Image src = {NurisLogoBase64}
-          style={styles.watermarkLogo}
-          fixed
-        />
-
-
+        <Image src={NurisLogoBase64} style={styles.watermarkLogo} fixed />
 
         {/* Page Number */}
         <View style={styles.pageNumber} fixed>
@@ -403,3 +412,4 @@ export const TestResultPDF = ({
     </Document>
   );
 };
+
