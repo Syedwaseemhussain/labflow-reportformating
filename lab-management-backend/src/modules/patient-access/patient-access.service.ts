@@ -32,8 +32,9 @@ export class PatientAccessService {
      const plainPin = this.createRandomPin();
      //const hashed = await bcrypt.hash(plainPin, 10);
 
+    const expiryDays = parseInt(process.env.PATIENT_PIN_EXPIRY_DAYS || "30", 10);
      const expiresAt = new Date();
-     expiresAt.setDate(expiresAt.getDate() + 7); // Valid for 7 days
+     expiresAt.setDate(expiresAt.getDate() + expiryDays); // Valid for 7 days
 
      await this.accessModel.create({
        patientId: patient._id,

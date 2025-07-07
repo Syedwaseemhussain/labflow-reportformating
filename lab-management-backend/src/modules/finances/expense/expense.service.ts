@@ -43,6 +43,7 @@ export class ExpenseService {
 
     return this.expenseModel.create({
       ...dto,
+      labId: new Types.ObjectId(dto.labId),
      date: dayjs(dto.date).toDate(), // Proper date conversion
       expenseNumber,
     });

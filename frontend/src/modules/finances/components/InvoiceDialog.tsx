@@ -141,7 +141,7 @@ const InvoicePDF = ({
 
 
     // ✅ QR code for secure access
-    const qrString = `${baseUrl}/patient-login`;
+    const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
     const qrImageBase64 =  generateQRCodeBase64(qrString);
 
   return (
@@ -252,7 +252,7 @@ const InvoicePDF = ({
 
 
 
-
+// Instead of absolute, use a fixed footer block:
 
          {/* ✅ QR Barcode */}
         {qrImageBase64 && (
@@ -265,7 +265,19 @@ const InvoicePDF = ({
         )}
 
         {/* Watermark Logo */}
-        <Image src={NurisLogoBase64} style={styles.watermarkLogo} />
+        <View
+          style={{
+            position: "absolute",
+            bottom: 6,
+            right: 22,
+            width: 45,
+            opacity: 0.85,
+          }}
+        >
+          <Image src={NurisLogoBase64} style={{ width: 45}} />
+        </View>
+
+
       </Page>
     </Document>
   );
@@ -290,6 +302,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
 
     const [accessPin, setAccessPin] = useState("");
+    const API_BASE_URL = "http://localhost:8080";
+    const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
+
 
     useEffect(() => {
       const fetchAccessPin = async () => {
@@ -458,7 +473,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           <div className="flex justify-between pt-4">
             <div>
               <p className="font-medium">QR Code</p>
-              <QRCodeCanvas value={`ID:${patient.patientId}, Total:${totalAmount}`} size={80} />
+              <QRCodeCanvas value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`} size={80} />
             </div>
             <div>
               <p className="font-medium">Barcode</p>

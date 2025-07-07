@@ -16,7 +16,7 @@ import { patientApiClient } from "@/lib/patientApi";
 import { calculateAge } from "@/lib/utils";
 import { usePatientReportActions } from "@patient-portal/hooks/usePatientReportActions";
 import { PatientReportItem } from "@patient-portal/components/PatientReportItem";
-import { useLabBranding } from "@/hooks/useLabBranding";
+//import { useLabBranding } from "@/hooks/useLabBranding";
 
 interface Patient {
   _id: string;
@@ -31,17 +31,23 @@ interface Patient {
   createdAt: string;
   allergies?: string[];
 }
-
+interface LabBranding {
+  name: string;
+  logoUrl: string;
+  tagline?: string;
+}
 export default function PatientSelfProfile() {
   const { patient, logout } = usePatientAuth();
   const [profile, setProfile] = useState<Patient | null>(null);
+  const [labBranding, setLabBranding] = useState<LabBranding | null>(null);
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<any[]>([]);
   const { handleReportAction } = usePatientReportActions();
-  const { branding } = useLabBranding() || { branding: { logoUrl: "", name: "" } };
+ // const { branding } = useLabBranding() || { branding: { logoUrl: "", name: "" } };
   const navigate = useNavigate();
 
 
+//----------------------- Lab & Patient Profile-----------------------------
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -50,6 +56,11 @@ export default function PatientSelfProfile() {
           headers: { Authorization: `Bearer ${patient.token}` },
         });
         setProfile(res.data);
+        // 2. Fetch lab branding after patient profile is loaded
+            if (res.data?.labId) {
+              const labRes = await patientApiClient.get(`/lab/${res.data.labId}/profile`);
+              setLabBranding(labRes.data as LabBranding);
+            }
       } catch {
         setProfile(null);
       } finally {
@@ -58,6 +69,8 @@ export default function PatientSelfProfile() {
     };
     if (patient?.patientId && patient?.token) fetchProfile();
   }, [patient]);
+
+  //---------------------------------Reports---------------------
 
   useEffect(() => {
     const fetchReports = async () => {
@@ -73,6 +86,8 @@ export default function PatientSelfProfile() {
     };
     if (patient?.patientId && patient?.token) fetchReports();
   }, [patient]);
+
+
 
   if (loading) {
     return (
@@ -107,15 +122,15 @@ export default function PatientSelfProfile() {
       <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100">
         {/* Static Header */}
         <header className="w-full flex items-center px-4 sm:px-8 py-4 bg-white/80 shadow sticky top-0 z-20">
-          {branding?.logoUrl && (
+          {labBranding?.logoUrl && (
             <img
-              src={branding.logoUrl}
+              src={labBranding.logoUrl}
               alt="Lab Logo"
               className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded-full mr-3"
             />
           )}
           <h1 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-wide mr-2">
-            {branding?.name || "Lab Name"}
+            {labBranding?.name || "Lab Name"}
           </h1>
           {/*<span className="text-lg font-bold text-indigo-600 ml-4">Patient Portal</span> */}
           <div className="flex-1" />
