@@ -28,7 +28,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { getLabDayRange } from "@/lib/dateUtils";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
-const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
+const PatientTestSummary = ({
+  patient, onBack, onSuccess, generatedInvoice,
+  setGeneratedInvoice, showInvoice, setShowInvoice,
+  setStep, setRegisteredPatient, setIsAddDialogOpen,}) => {
   const { user, token } = useAuth();
   const { toast } = useToast();
   const { showError } = useErrorToast();
@@ -46,9 +49,10 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [bankName, setBankName] = useState("");
   const [status, setStatus] = useState(""); // Empty by default
+  const [isRegistering, setIsRegistering] = useState(false);
   const [paidAmount, setPaidAmount] = useState(0);
-  const [showInvoice, setShowInvoice] = useState(false);
-  const [generatedInvoice, setGeneratedInvoice] = useState(null);
+  //const [showInvoice, setShowInvoice] = useState(false);
+  //const [generatedInvoice, setGeneratedInvoice] = useState(null);
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
   const { referrals: doctors } = useDoctorReferrals();
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | undefined>();
@@ -219,45 +223,77 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
           referredDoctorId: selectedDoctorId || undefined,
         }));
 
-      const response = await apiClient.post(
-        "/invoices/create",
-        {
-          patientId: patient._id,
-          tests: testPayloads,
-          discount,
-          paymentStatus: status,
-          paymentMethod,
-          bankName,
-          paidAmount: Number(paidAmount),
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
+      let response;
+          if (generatedInvoice && generatedInvoice._id) {
+            // --- PATCH for update ---
+            response = await apiClient.patch(
+              `/invoices/${generatedInvoice._id}`,
+              {
+                patientId: patient._id,
+                tests: testPayloads,
+                discount,
+                paymentStatus: status,
+                paymentMethod,
+                bankName,
+                paidAmount:
+                  status === "Paid"
+                    ? totalAmount
+                    : status === "Partially Paid"
+                      ? Number(paidAmount)
+                      : 0,
+
+              },
+              {
+                headers: { Authorization: `Bearer ${token}` },
+              }
+            );
+          } else {
+            // --- POST for create ---
+            response = await apiClient.post(
+              "/invoices/create",
+              {
+                patientId: patient._id,
+                tests: testPayloads,
+                discount,
+                paymentStatus: status,
+                paymentMethod,
+                bankName,
+                paidAmount:
+                  status === "Paid"
+                    ? totalAmount
+                    : status === "Partially Paid"
+                      ? Number(paidAmount)
+                      : 0,
+
+              },
+              {
+                headers: { Authorization: `Bearer ${token}` },
+              }
+            );
+          }
+
+          const { invoice, accessPin } = response.data;
+          setGeneratedInvoice({ ...invoice, accessPin });
+
+          toast({
+            title: (generatedInvoice && generatedInvoice._id) ? "Invoice Updated" : "Invoice Registered",
+            description: `Invoice #: ${invoice.invoiceNumber}`,
+          });
+
+          setShowInvoice(true);
+        } catch (error) {
+          const msg = error?.response?.data?.message || "";
+
+          if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
+            toast({
+              title: "Duplicate Test Detected",
+              description: "One or more tests have already been assigned today.",
+              variant: "destructive",
+            });
+          } else {
+            showError("Test Registration Failed", error);
+          }
         }
-      );
-
-      const { invoice, accessPin } = response.data;
-      setGeneratedInvoice({ ...invoice, accessPin });
-
-
-      toast({
-        title: "Invoice Registered",
-        description: `Invoice #: ${invoice.invoiceNumber}`,
-      });
-
-      setShowInvoice(true);
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "";
-
-      if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
-        toast({
-          title: "Duplicate Test Detected",
-          description: "One or more tests have already been assigned today.",
-          variant: "destructive",
-        });
-      } else {
-        showError("Test Registration Failed", error);
-      }
-    }
   };
 
   const handleInvoiceClose = () => {
@@ -284,11 +320,17 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
     age: patient?.dateOfBirth ? calculateAge(patient.dateOfBirth) : "N/A",
   };
 
+  const handleFullClose = () => {
+    setShowInvoice(false);
+    setStep(1);
+    setRegisteredPatient(null);
+    setIsAddDialogOpen(false);
+  };
+
   return (
     <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">Patient Test Summary</h2>
-        <Button variant="outline" onClick={onBack}>Back</Button>
       </div>
 
       <Card className="p-4">
@@ -554,8 +596,9 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
                   className="w-full md:w-auto"
                   size="lg"
                   onClick={onRegisterInvoice}
+                  disabled={!selectedTests.some((t) => t._id)} // Prevent click if empty
                 >
-                  Register Invoice
+                  {generatedInvoice ? "Update Invoice" : "Register Invoice"}
                 </Button>
               </div>
             </div>
@@ -563,7 +606,8 @@ const PatientTestSummary = ({ patient, onBack, onSuccess }) => {
 
           <InvoiceDialog
             open={showInvoice}
-            onClose={handleInvoiceClose}
+            onClose={handleFullClose}
+              onSuccess={handleFullClose}
             patient={normalizedPatient}
             tests={selectedTests}
             discount={discount}

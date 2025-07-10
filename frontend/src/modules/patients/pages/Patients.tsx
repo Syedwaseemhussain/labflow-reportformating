@@ -148,6 +148,8 @@ export default function Patients() {
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
+  const [showInvoice, setShowInvoice] = useState(false);
+  const [generatedInvoice, setGeneratedInvoice] = useState(null);
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
   const { formatDate } = useLabFormat();
   const { toast } = useToast();
@@ -277,9 +279,18 @@ export default function Patients() {
                     patient={registeredPatient}
                     onBack={() => setStep(1)}
                     onSuccess={() => {
-                      setStep(1);
                       setIsAddDialogOpen(false);
+                      setGeneratedInvoice(null);
                     }}
+                 // this to open invoice dialog from summary
+                    onRegisterInvoice={() => setShowInvoice(true)}
+                    showInvoice={showInvoice}
+                    setShowInvoice={setShowInvoice}
+                    generatedInvoice={generatedInvoice}
+                    setGeneratedInvoice={setGeneratedInvoice}
+                    setIsAddDialogOpen={setIsAddDialogOpen}
+                    setStep={setStep}
+                    setRegisteredPatient={setRegisteredPatient}
                   />
                 )}
               </DialogContent>

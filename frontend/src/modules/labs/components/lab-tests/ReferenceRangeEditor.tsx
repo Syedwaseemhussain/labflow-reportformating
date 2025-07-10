@@ -14,6 +14,32 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { parameterSchema } from "@/modules/labs/schemas/parameterSchema";
+
+//-----------------Validate  Parameters---------------------
+function validateParameters(params: Parameter[]) {
+  const errors: { [key: number]: any } = {};
+  params.forEach((param, i) => {
+    const result = parameterSchema.safeParse(param);
+    if (!result.success) {
+      errors[i] = {};
+      result.error.errors.forEach(e => {
+        errors[i][e.path[0] as string] = e.message;
+      });
+    }
+  });
+  return errors;
+}
+
+//-------------Duplicate Names-----------------
+function normalizeParamName(name) {
+  return name
+    .replace(/\b(total|serum|plasma|blood)\b/gi, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
+
 
 interface Parameter {
   name: string;
@@ -41,11 +67,12 @@ interface Props {
   parameters: Parameter[];
   onChange: (updated: Parameter[]) => void;
    testCategory?: string;
+   errors?: { [key: number]: { [key: string]: string } };
 }
 
-const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCategory }) => {
+const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCategory, errors  }) => {
   const [localParams, setLocalParams] = useState<Parameter[]>([]);
-  const [errors, setErrors] = useState<{ [key: number]: { [key: string]: string } }>({});
+  const [localErrors, setLocalErrors] = useState<{ [key: number]: { [key: string]: string } }>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [indexToDelete, setIndexToDelete] = useState<number | null>(null);
   const availableUnits = unitMap[testCategory || ""] || [];
@@ -84,14 +111,14 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCateg
     setLocalParams(updated);
   }, [parameters]);
 
-  const validateField = (index: number, field: string, value: string): string | undefined => {
+  /*const validateField = (index: number, field: string, value: string): string | undefined => {
     if (["min", "max", "maleMin", "maleMax", "femaleMin", "femaleMax"].includes(field)) {
       if (value && !/^-?\d*\.?\d*$/.test(value)) {
         return "Please enter a valid number";
       }
     }
     return undefined;
-  };
+  };*/
 
   const updateParam = (index: number, field: keyof Parameter, value: string | boolean) => {
     const updated = [...localParams];
@@ -99,17 +126,18 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCateg
     setLocalParams(updated);
     onChange(updated);
 
-    if (typeof value === 'string') {
-      const error = validateField(index, field as string, value);
-      setErrors(prev => ({
+    // Zod-based validation for this param
+      const result = parameterSchema.safeParse(updated[index]);
+      setLocalErrors(prev => ({
         ...prev,
-        [index]: {
-          ...(prev[index] || {}),
-          [field]: error
-        }
+        [index]: result.success
+          ? {}
+          : result.error.errors.reduce((acc, curr) => {
+              acc[curr.path[0] as string] = curr.message;
+              return acc;
+            }, {} as any)
       }));
-    }
-  };
+    };
 
   const handleDeleteConfirmation = (index: number) => {
     setIndexToDelete(index);
@@ -124,7 +152,7 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCateg
     setLocalParams(updated);
     onChange(updated);
 
-    setErrors(prev => {
+    setLocalErrors(prev => {
       const newErrors = { ...prev };
       delete newErrors[indexToDelete];
       return newErrors;
@@ -141,6 +169,7 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCateg
   };
 
   const addParameter = () => {
+
     const newParam: Parameter = {
       name: "",
       unit: "",
@@ -231,10 +260,25 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange, testCateg
                     <Input
                       id={`param-name-${index}`}
                       value={param.name}
-                      onChange={(e) => updateParam(index, "name", e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // Prevent duplicate name except for current param
+                        if (localParams.some((p, i) =>
+                              i !== index && normalizeParamName(p.name ?? "") === normalizeParamName(value))
+                          ) {
+                          toast({
+                            title: "Duplicate Parameter",
+                            description: "A parameter with this name already exists.",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        updateParam(index, "name", value);
+                      }}
                       placeholder="Parameter Name"
                       className="w-full"
                     />
+
                   </div>
 
                   {param.isGenderSpecific ? (

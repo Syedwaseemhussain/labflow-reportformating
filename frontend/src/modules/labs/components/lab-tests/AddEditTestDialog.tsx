@@ -34,7 +34,7 @@ import {
 
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-
+import { parameterSchema } from "@/modules/labs/schemas/parameterSchema";
 import ReferenceRangeEditor from "@labs/components/lab-tests/ReferenceRangeEditor";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
@@ -134,6 +134,7 @@ export function AddEditTestDialog({
   const selectedDept = form.watch("testType");
   const selectedCategory = form.watch("testCategory");
   const [testNameSuggestions, setTestNameSuggestions] = useState<string[]>([]);
+  const [paramErrors, setParamErrors] = useState<{ [key: number]: any }>({});
 
   useEffect(() => {
     const fetchDepartments = async () => {
@@ -215,8 +216,35 @@ export function AddEditTestDialog({
     }
   };
 
+    const validateParameters = (params: any[]) => {
+      const errors: any = {};
+      params.forEach((param, i) => {
+        const result = parameterSchema.safeParse(param);
+        if (!result.success) {
+          errors[i] = {};
+          result.error.errors.forEach(e => {
+            errors[i][e.path[0] as string] = e.message;
+          });
+        }
+      });
+      return errors;
+    };
+
 
   const handleSubmit = async (values: TestFormValues) => {
+    // Step 1: Validate all parameters using Zod
+     const paramErrors = validateParameters(parameters);
+     setParamErrors(paramErrors);
+     if (Object.keys(paramErrors).length > 0) {
+       toast({
+         title: "Validation failed",
+         description: "Please fix the highlighted reference range errors.",
+         variant: "destructive",
+       });
+       return; // ❌ Stop here if parameters are invalid!
+     }
+
+
     const payload = {
       ...values,
       price: Number(values.price),
@@ -425,6 +453,7 @@ export function AddEditTestDialog({
                     parameters={parameters}
                     onChange={(updated) => setParameters(updated)}
                     testCategory={selectedCategory}
+                    errors={paramErrors}
                   />
                 </CardContent>
               </Card>

@@ -17,11 +17,16 @@ export class Invoice {
   @Prop({ required: true })
   visitDate: string;
 
+  @Prop({ type: Number, default: 0, required: true })
+  subtotal: number; // Before discount, sum of all tests
+
+  @Prop({ type: Number, default: 0 }) // percentage (0-100)
+  discount: number; // Discount percentage applied
+
   @Prop({ required: true })
   totalAmount: number;
 
   @Prop({ type: Number, default: 0 })
-
   paidAmount: number;
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })

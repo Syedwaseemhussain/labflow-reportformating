@@ -84,7 +84,8 @@ export class InvoiceService
      paymentStatus,
      paymentMethod,
      bankName,
-     paidAmount, // ✅ Optional
+     paidAmount,
+     discount,
    }: {
      patientId: string;
      tests: { test: string; testName: string; price: number, referredDoctorId?: string }[];
@@ -98,6 +99,7 @@ export class InvoiceService
      paymentMethod?: string;
      bankName?: string;
      paidAmount?: number;
+     discount?: number;
    }) {
      if (!tests || tests.length === 0) {
        throw new BadRequestException("No tests provided");
@@ -165,7 +167,11 @@ export class InvoiceService
 
 
      const testIds = insertedTests.map((t) => t._id);
-     const totalAmount = insertedTests.reduce((sum, t) => sum + t.price, 0);
+     const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
+     const discountAmount = (typeof discount === 'number' && discount > 0)
+       ? Math.round(subtotal * (discount / 100))
+       : 0;
+     const totalAmount = subtotal - discountAmount;
 
      let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
      let finalPaidAmount = 0;
@@ -191,6 +197,8 @@ export class InvoiceService
        patientId: new Types.ObjectId(patientId),
        testIds: testIds.map(tid => new Types.ObjectId(tid)),
        visitDate: finalVisitDate,
+       subtotal,
+       discount: discount || 0,
        totalAmount,
        paidAmount: finalPaidAmount,
        createdBy: new Types.ObjectId(user._id),
@@ -213,6 +221,118 @@ export class InvoiceService
        tests: insertedTests,
      };
    }
+
+   //--------------------------------------Update Invoice----------------------------
+
+   // src/modules/finances/invoices/invoice.service.ts
+
+   async updateInvoice(
+     invoiceId: string,
+     data: {
+       patientId: string;
+       tests: { test: string; testName: string; price: number; referredDoctorId?: string }[];
+       discount?: number;
+       paymentStatus?: string;
+       paymentMethod?: string;
+       bankName?: string;
+       paidAmount?: number;
+     },
+     user: { _id: string; labId: string; labShortCode: string }
+   ) {
+     // 1. Fetch the invoice for the lab & patient
+     const invoice = await this.invoiceModel.findOne({
+       _id: new Types.ObjectId(invoiceId),
+       labId: new Types.ObjectId(user.labId),
+     });
+     if (!invoice) throw new BadRequestException('Invoice not found');
+
+     // 2. Sync PatientTests: For each sent test, ensure a PatientTest exists (or create it)
+     const syncedTestIds: Types.ObjectId[] = [];
+     for (const test of data.tests) {
+       let patientTest = await this.patientTestModel.findOne({
+         lab: new Types.ObjectId(user.labId),
+         patient: new Types.ObjectId(data.patientId),
+         test: new Types.ObjectId(test.test),
+         visitDate: invoice.visitDate, // Always use current invoice's visitDate
+       });
+
+       // If not found, create a new PatientTest
+       if (!patientTest) {
+         patientTest = await this.patientTestModel.create({
+           lab: new Types.ObjectId(user.labId),
+           patient: new Types.ObjectId(data.patientId),
+           assignedBy: new Types.ObjectId(user._id),
+           test: new Types.ObjectId(test.test),
+           testName: test.testName,
+           price: test.price,
+           visitDate: invoice.visitDate,
+           invoiceNumber: invoice.invoiceNumber,
+           referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+         });
+       }
+       syncedTestIds.push(patientTest._id);
+     }
+
+     // 3. Remove any PatientTests that are no longer part of this invoice
+     const prevTestIds = (invoice.testIds as Types.ObjectId[]).map((t) => t.toString());
+     const newTestIdStrings = syncedTestIds.map((t) => t.toString());
+     const toRemove = prevTestIds.filter((id) => !newTestIdStrings.includes(id));
+     if (toRemove.length > 0) {
+       await this.patientTestModel.deleteMany({
+         _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) },
+         patient: new Types.ObjectId(data.patientId),
+         lab: new Types.ObjectId(user.labId),
+         visitDate: invoice.visitDate,
+       });
+     }
+
+     // 4. Fetch all current PatientTests for the invoice for correct calculation
+     const currentPatientTests = await this.patientTestModel.find({
+       _id: { $in: syncedTestIds },
+     });
+
+     // 5. Calculate amounts
+     const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
+     const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
+     const discountAmount = Math.round(subtotal * (discount / 100));
+     const totalAmount = subtotal - discountAmount;
+
+     // 6. Payment & status logic
+     let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+     let finalPaidAmount = 0;
+     if (data.paymentStatus === 'Paid') {
+       status = 'Paid';
+       finalPaidAmount = totalAmount;
+     } else if (data.paymentStatus === 'Partially Paid') {
+       if (!data.paidAmount || data.paidAmount <= 0) throw new BadRequestException("Partial payment must include a valid amount.");
+       if (data.paidAmount >= totalAmount) {
+         status = 'Paid';
+         finalPaidAmount = totalAmount;
+       } else {
+         status = 'Partially Paid';
+         finalPaidAmount = data.paidAmount;
+       }
+     }
+
+     // 7. Update invoice document
+     invoice.testIds = syncedTestIds;
+     invoice.subtotal = subtotal;
+     invoice.discount = discount;
+     invoice.totalAmount = totalAmount;
+     invoice.paidAmount = finalPaidAmount;
+     invoice.paymentStatus = status;
+     invoice.paymentMethod = data.paymentMethod;
+     invoice.bankName = data.bankName;
+     await invoice.save();
+
+     // 8. Return updated invoice and synced tests
+     return {
+       invoice,
+       tests: currentPatientTests,
+     };
+   }
+
+
 
 
   async getTotalRevenue(labId: string, query: any): Promise<number> {

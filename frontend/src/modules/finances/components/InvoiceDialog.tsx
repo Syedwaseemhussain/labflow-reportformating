@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -305,6 +306,21 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     const API_BASE_URL = "http://localhost:8080";
     const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
 
+    //  Track whether invoice has been printed
+    const [printed, setPrinted] = useState(false);
+
+  //  Control confirmation dialog visibility
+    const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+
+  // 👇 This replaces onClose, will handle confirmation logic
+    const handleClose = () => {
+        if (!printed) {
+            setShowCloseConfirm(true); // Show confirmation dialog
+        } else {
+        onClose();
+         }
+    };
+
 
     useEffect(() => {
       const fetchAccessPin = async () => {
@@ -386,6 +402,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                   win.focus();
                   win.onload = () => win.print();
                 }
+                setPrinted(true); // ✅ Mark as printed
               }}
             >
               Continue to Print
@@ -393,12 +410,49 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           </div>
         </DialogContent>
       </Dialog>
+      {/* 👇 Confirmation Dialog before closing */}
+            <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Close Invoice?</DialogTitle>
+                </DialogHeader>
+                <div className="py-4">
+                  Are you sure you want to close? <br />
+                  <b>Invoice hasn't been printed yet.</b>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>Cancel</Button>
+                  <Button
+                    variant="destructive"
+                    onClick={() => {
+                      setShowCloseConfirm(false);
+                      onClose();
+                    }}
+                  >
+                    Yes, Close Anyway
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
 
       {/* ✅ Main Dialog */}
-      <Dialog open={open} onOpenChange={onClose}>
+      <Dialog open={open} onOpenChange={(val) => { if (!val) handleClose(); }}>
         <DialogContent className="max-w-3xl overflow-y-auto max-h-[90vh]">
           <DialogHeader>
-            <DialogTitle>Invoice Summary</DialogTitle>
+            <div className="flex items-center gap-2 mb-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mb-6 px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-black transition-all font-medium shadow-none border border-gray-200"
+                
+                onClick={onClose}
+              >
+                <ArrowLeft className="w-5 h-5" />
+                <span>Back to Edit</span>
+              </Button>
+            </div>
+           <DialogTitle className="text-center font-bold text-2xl">Invoice Summary</DialogTitle>
           </DialogHeader>
 
           {/* Patient Info */}
@@ -475,10 +529,10 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               <p className="font-medium">QR Code</p>
               <QRCodeCanvas value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`} size={80} />
             </div>
-            <div>
-              <p className="font-medium">Barcode</p>
+           { /* <div>
+             <p className="font-medium">Barcode</p>
               <Barcode value={patient.patientId} height={50} width={1.5} displayValue={false} />
-            </div>
+            </div>*/}
           </div>
 
           {/* Actions */}

@@ -82,6 +82,19 @@ export class InvoiceController {
     return this.invoiceService.getInvoiceById(id, user.labId);
   }
 
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  async updateInvoice(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Req() req
+  ) {
+    // Only allow user/lab to update their own invoice
+     //console.log('PATCH INVOICE CONTROLLER:', { id, user: req.user });
+    return this.invoiceService.updateInvoice(id, body, req.user);
+  }
+
+
  }
 
 

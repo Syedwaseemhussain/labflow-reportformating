@@ -20,7 +20,6 @@ import { useAppReady } from "@/hooks/useAppReady";
 import LoadingScreen from "@/components/LoadingScreen";
 import Dashboard from "./pages/Dashboard";
 import TestsDisplay from "@labs/pages/TestsDisplay";
-import TestManagement from "@labs/pages/TestManagement";
 import Reports from "@labs/pages/Reports";
 import Patients from "@patients/pages/Patients";
 import PatientRegistration from "@patients/pages/PatientRegistration";
@@ -52,9 +51,15 @@ import DoctorDashboard from "@clinic/pages/DoctorDashboard";
 import OPDVisitPage from "@clinic/pages/OPDVisitPage";
 
 //SuperAdmin
-import SuperAdminDashboard from "@superadmin/pages/SuperAdminDashboard";
-import SuperAdminLabManagement from "@superadmin/pages/SuperAdminLabManagement";
-import SuperAdminReferralManagement from "@superadmin/pages/SuperAdminReferralManagement";
+import SuperAdminDashboard from '@superadmin/pages/SuperAdminDashboard';
+import SuperAdminBilling from '@superadmin/pages/SuperAdminBilling';
+import SuperAdminLabManagement from '@superadmin/pages/SuperAdminLabManagement';
+import SuperAdminUserManagement from '@superadmin/pages/SuperAdminUserManagement';
+import SuperAdminReferralManagement from '@superadmin/pages/SuperAdminReferralManagement';
+import SuperAdminSupport from '@superadmin/pages/SuperAdminSupport';
+import SuperAdminSettings from '@superadmin/pages/SuperAdminSettings';
+import { SuperAdminAuthProvider } from "@/contexts/DummySuperAdminAuthContext";
+//import SuperAdminProtectedRoute from "@/routes/SuperAdminProtectedRoute";
 
 //Patients Reports Accessible
 import PatientLogin from "@/pages/PatientLogin";
@@ -160,14 +165,14 @@ const App = () => {
               </ProtectedRoute>
             } />
 
-            {/* Test Management → Users with manage_tests can modify test configs */}
+            {/* Test Management → Users with manage_tests can modify test configs
             <Route path="/test-management" element={
               <ProtectedRoute permission="manage_tests">
                 <DashboardLayout>
                   <TestManagement />
                 </DashboardLayout>
               </ProtectedRoute>
-            } />
+            } />*/}
 
             {/* Test Creation → Users with create_test can define new test types */}
             <Route path="/test-creation" element={
@@ -345,9 +350,84 @@ const App = () => {
                       } />
 
                   {/* Super Admin Routes */}
-                    <Route path="/super-admin/dashboard" element={<SuperAdminDashboard />} />
-                    <Route path="/super-admin/labs" element={<SuperAdminLabManagement />} />
-                    <Route path="/super-admin/referrals" element={<SuperAdminReferralManagement />} />
+                {/*  <SuperAdminAuthProvider>
+                    <Route
+                      path="/super-admin/dashboard"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminDashboard />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/billing"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminBilling />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/labs"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminLabManagement />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/users"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminUserManagement />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/referrals"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminReferralManagement />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/support"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminSupport />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/super-admin/settings"
+                      element={
+                        <SuperAdminProtectedRoute  permission="super_admin_access">
+                          <DashboardLayout>
+                            <SuperAdminSettings />
+                          </DashboardLayout>
+                        </SuperAdminProtectedRoute>
+                      }
+                    />
+                  </SuperAdminAuthProvider> */}
 
 
                 {/* ✅ Patient routes without staff context */}

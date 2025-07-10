@@ -36,6 +36,24 @@ function buildNormalRange(param: any): string {
   }
 }
 
+//------------------ Duplicate Parameter Prevention------------
+function normalizeParamName(name: string): string {
+  return name.replace(/\b(total|serum|plasma|blood)\b/gi, "")
+             .replace(/\s+/g, "")
+             .toLowerCase();
+}
+
+function hasDuplicateParamNames(params: any[]): string | null {
+  const names = (params || []).map(p => normalizeParamName(p.name ?? ''));
+  const seen = new Set();
+  for (const n of names) {
+    if (seen.has(n)) return n;
+    seen.add(n);
+  }
+  return null;
+}
+
+
 
 @Injectable()
 export class LabTestService {
@@ -117,6 +135,12 @@ export class LabTestService {
         throw new BadRequestException("A test with this name or alias already exists in your lab.");
       }
     }
+    if (Array.isArray(testData.parameters)) {
+       const dupParam = hasDuplicateParamNames(testData.parameters);
+         if (dupParam) {
+              throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
+         }
+    }
 
     return this.labTestModel.create({ ...testData, labId: new Types.ObjectId(labId) });
 
@@ -142,6 +166,10 @@ export class LabTestService {
     // ✅ Preserve & merge parameters
     if (Array.isArray(updateData.parameters)) {
       const existingParams = existing.parameters || [];
+      const dupParam = hasDuplicateParamNames(updateData.parameters);
+        if (dupParam) {
+          throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
+        }
 
       updateData.parameters = updateData.parameters.map((newParam) => {
         const old = existingParams.find((p: any) =>
