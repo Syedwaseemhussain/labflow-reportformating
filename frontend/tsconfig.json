@@ -10,11 +10,14 @@
       "@/*": ["./src/*"],
       "@labs/*": ["src/modules/labs/*"],
       "@patients/*": ["src/modules/patients/*"],
+      "@sample-collection/*": ["src/modules/sample-collection/*"],
       "@finances/*": ["src/modules/finances/*"],
+      "@inventory/*" : ["src/modules/inventory/*"],
       "@clinic/*": ["src/modules/clinic/*"],
-      "@superadmin/*" : ["\"src/modules/superadmin/*"],
-      "@usermanagement/*" : ["\"src/modules/usermanagement/*"],
-      "@patient-portal/*" : ["\"src/modules/patient-portal/*"]
+      "@superadmin/*" : ["src/modules/superadmin/*"],
+      "@usermanagement/*" : ["src/modules/usermanagement/*"],
+      "@patient-portal/*" : ["src/modules/patient-portal/*"]
+
 
     },
     "noImplicitAny": false,

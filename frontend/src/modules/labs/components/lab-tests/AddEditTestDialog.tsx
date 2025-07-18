@@ -38,6 +38,8 @@ import { parameterSchema } from "@/modules/labs/schemas/parameterSchema";
 import ReferenceRangeEditor from "@labs/components/lab-tests/ReferenceRangeEditor";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
+import { useLabProfile } from "@/hooks/useLabProfile";
+
 
 const testSchema = z.object({
   testType: z.string().min(1, "Test type is required"),
@@ -128,24 +130,28 @@ export function AddEditTestDialog({
     },
   });
 
-  const [departments, setDepartments] = useState<string[]>([]);
+  const { lab, loading: labLoading } = useLabProfile();
+  const departments = lab?.departments || [];
   const [aliases, setAliases] = useState<string[]>([]);
   const [aliasSuggestions, setAliasSuggestions] = useState<string[]>([]);
   const selectedDept = form.watch("testType");
   const selectedCategory = form.watch("testCategory");
   const [testNameSuggestions, setTestNameSuggestions] = useState<string[]>([]);
   const [paramErrors, setParamErrors] = useState<{ [key: number]: any }>({});
+  const [inventoryList, setInventoryList] = useState<any[]>([]);
 
-  useEffect(() => {
-    const fetchDepartments = async () => {
-      const token = localStorage.getItem("labflow_token");
-      const res = await apiClient.get("/lab/profile", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setDepartments(res.data?.departments || []);
-    };
-    fetchDepartments();
-  }, []);
+  // --- In your component state at the top:
+  const [sampleItems, setSampleItems] = useState<{ itemId: string, quantity: number }[]>([]);
+  const [reagentItems, setReagentItems] = useState<{ itemId: string, quantity: number }[]>([]);
+
+  // Filtered inventory options:
+  const sampleOptions = inventoryList.filter(i => i.type === "Sample Item");
+  const reagentOptions = inventoryList.filter(i =>
+    (selectedDept === "Pathology" && i.type !== "Sample Item") ||
+    (selectedDept === "Radiology" && i.type === "Radiology Supply")
+  );
+
+
 
   useEffect(() => {
     if (selectedDept && selectedCategory) {
@@ -156,14 +162,19 @@ export function AddEditTestDialog({
     }
   }, [selectedDept, selectedCategory]);
 
+// Inventory fetch
   useEffect(() => {
-    if (departments.length === 1 && !editingTest) {
-      form.setValue("testType", departments[0]);
+    if (open) {
+      apiClient.get("/inventory")
+        .then(res => setInventoryList(res.data || []))
+        .catch(() => setInventoryList([]));
     }
-  }, [departments, editingTest]);
+  }, [open]);
 
   useEffect(() => {
+    if (!open) return;
     if (editingTest) {
+      if (!inventoryList.length) return;
       form.reset({
         testType: editingTest.testType || "",
         testCategory: editingTest.testCategory || "",
@@ -177,12 +188,28 @@ export function AddEditTestDialog({
       const alias = editingTest.aliases || [];
       setAliases(Array.from(new Set([...short, ...alias])));
       setParameters(editingTest.parameters || []);
+      // 🟦 Inventory block
+     if (inventoryList.length) {
+      const inv = editingTest.requiredInventory || [];
+      setSampleItems(inv.filter(i => {
+        const found = inventoryList.find(ii => ii._id === i.itemId);
+        return found?.type === "Sample Item";
+      }));
+      setReagentItems(inv.filter(i => {
+        const found = inventoryList.find(ii => ii._id === i.itemId);
+        return found?.type !== "Sample Item";
+      }));
+     }
     } else {
       form.reset();
       setAliases([]);
       setParameters([]);
+      setSampleItems([]);
+      setReagentItems([]);
     }
-  }, [editingTest]);
+    // 👇 inventoryList dependency zaroor dalain!
+  }, [editingTest, inventoryList]);
+
 
   useEffect(() => {
     const subscription = form.watch((values) => {
@@ -232,7 +259,14 @@ export function AddEditTestDialog({
 
 
   const handleSubmit = async (values: TestFormValues) => {
-    // Step 1: Validate all parameters using Zod
+      // 1. Inventory validation
+      const hasInvalid = (arr: any[]) => arr.some(item => !item.itemId || item.quantity < 1);
+          if (hasInvalid(sampleItems) || hasInvalid(reagentItems)) {
+            toast({ title: "Please select valid sample/reagent items and quantity.", variant: "destructive" });
+            return;
+      }
+
+        // 2. Parameter validation
      const paramErrors = validateParameters(parameters);
      setParamErrors(paramErrors);
      if (Object.keys(paramErrors).length > 0) {
@@ -244,12 +278,14 @@ export function AddEditTestDialog({
        return; // ❌ Stop here if parameters are invalid!
      }
 
-
+    // 3. Prepare and send payload
     const payload = {
       ...values,
       price: Number(values.price),
       parameters,
       aliases,
+      requiredInventory: [...sampleItems, ...reagentItems]
+
     };
 
     try {
@@ -271,6 +307,8 @@ export function AddEditTestDialog({
     }
   };
 
+
+
   return (
     <Dialog open={open} onOpenChange={(isOpen) => {
       onOpenChange(isOpen);
@@ -278,6 +316,8 @@ export function AddEditTestDialog({
         form.reset();
         setAliases([]);
         setParameters([]);
+        setSampleItems([]);
+        setReagentItems([]);
       }
     }}>
       <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
@@ -297,7 +337,7 @@ export function AddEditTestDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Department</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger></FormControl>
                       <SelectContent>
                         {departments.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
@@ -415,6 +455,7 @@ export function AddEditTestDialog({
               />
             </div>
 
+
             <FormField
               control={form.control}
               name="instructions"
@@ -458,6 +499,183 @@ export function AddEditTestDialog({
                 </CardContent>
               </Card>
             )}
+
+        {/* Sample Collection Block */}
+       {selectedDept === "Pathology" && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle>Sample Collection Items</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {sampleItems.map((item, idx) => {
+              const selected = sampleOptions.find(i => i._id === item.itemId);
+              return (
+                <div key={idx} className="flex gap-2 items-center mb-2">
+                  {/* Inventory Dropdown */}
+                  <Select
+                    value={item.itemId}
+                    onValueChange={val =>
+                      setSampleItems(items =>
+                        items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-64">
+                      <SelectValue placeholder="Select item" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sampleOptions.map(inv => (
+                        <SelectItem key={inv._id} value={inv._id}>
+                          {inv.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {/* Unit (readonly) */}
+                  <span className="w-20 text-center">
+                    {selected?.unit || "-"}
+                  </span>
+                  {/* Quantity */}
+                  <Input
+                    type="number"
+                    className="w-24"
+                    min={1}
+                    value={item.quantity}
+                    onChange={e =>
+                      setSampleItems(items =>
+                        items.map((it, i) => i === idx ? { ...it, quantity: Number(e.target.value) } : it)
+                      )
+                    }
+                  />
+                  {/* Remove button */}
+                  <Button
+                    variant="ghost"
+                    className="text-destructive"
+                    type="button"
+                    onClick={() =>
+                      setSampleItems(items => items.filter((_, i) => i !== idx))
+                    }
+                  >
+                    ×
+                  </Button>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSampleItems(items => [...items, { itemId: "", quantity: 1 }])}
+              className="mt-2"
+            >
+              + Add Sample Item
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+        {/* Reagent/Chemical Usage Block */}
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle>
+                  {selectedDept === "Radiology"
+                    ? "Radiology Supplies / Consumables"
+                    : "Chemical / Reagent Usage"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {reagentItems.map((item, idx) => {
+              const selected = reagentOptions.find(i => i._id === item.itemId);
+              return (
+                <div key={idx} className="flex gap-2 items-center mb-2">
+                  {/* Inventory Dropdown */}
+                  <Select
+                    value={item.itemId}
+                    onValueChange={val =>
+                      setReagentItems(items =>
+                        items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-64">
+                      <SelectValue placeholder="Select item" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {reagentOptions.map(inv => (
+                        <SelectItem key={inv._id} value={inv._id}>
+                          {inv.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {/* Unit (readonly) */}
+                  <div className="flex flex-col w-32">
+                          <span className="font-semibold">{selected?.unit || "-"}</span>
+                          {selected?.volumePerContainer &&
+                            <span className="text-xs text-muted-foreground">
+                              ({selected.volumePerContainer} ml/{selected.unit?.toLowerCase().replace(/s$/, '')})
+                            </span>
+                          }
+                  </div>
+                  {/* Quantity */}
+                  <Input
+                    type="number"
+                    className="w-24"
+                    min={0.01}
+                    step="any"
+                    value={
+                      typeof item.quantityPerTest === "number" && !isNaN(item.quantityPerTest)
+                        ? item.quantityPerTest
+                        : ""
+                    }
+                    placeholder={
+                      selected?.unit === "Bottles"
+                        ? "e.g. 0.02"
+                        : selected?.unit === "ml"
+                        ? "e.g. 2"
+                        : "Required"
+                    }
+                    onChange={e =>
+                      setReagentItems(items =>
+                        items.map((it, i) =>
+                          i === idx
+                            ? {
+                                ...it,
+                                quantityPerTest:
+                                  e.target.value === "" ? "" : Number(e.target.value),
+                              }
+                            : it
+                        )
+                      )
+                    }
+                  />
+
+                  {/* Remove button */}
+                  <Button
+                    variant="ghost"
+                    className="text-destructive"
+                    type="button"
+                    onClick={() =>
+                      setReagentItems(items => items.filter((_, i) => i !== idx))
+                    }
+                  >
+                    ×
+                  </Button>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReagentItems(items => [...items, { itemId: "", quantity: 1 }])}
+              className="mt-2"
+            >
+              {selectedDept === "Radiology"
+                  ? "+ Add Supply Item"
+                  : "+ Add Chemical/Reagent"}
+            </Button>
+          </CardContent>
+        </Card>
+
 
             <DialogFooter>
               <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>

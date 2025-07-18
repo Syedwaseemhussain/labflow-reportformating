@@ -8,6 +8,7 @@ export const DEFAULT_ROLES = [
       "view_tests_results", "process_test", "complete_test", "write_report",
       "view_reports", "share_report", "download_report",
       "view_finance", "view_income", "view_expenses", "view_commissions", "view_unpaid",
+      "view_inventory", "add_inventory","edit_inventory","delete_inventory","issue_inventory","view_inventory_logs",
       "edit_invoice", "view_transactions", "manage_pricing",
       "view_settings", "edit_lab_details", "manage_system_preferences","payments_methods",
       "view_users", "create_user", "update_user", "delete_user", "assign_roles",

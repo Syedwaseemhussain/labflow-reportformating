@@ -1,0 +1,65 @@
+// src/api/stockIssue.ts
+import { apiClient } from "@/lib/api";
+
+export interface StockCorrectionData {
+  quantity: number;
+  remarks?: string;
+  type?: 'correction' | 'return' | 'adjustment';
+}
+
+export interface CorrectedStockIssue {
+  _id: string;
+  quantity: number;
+  corrections: Array<{
+    name: string;
+    date: string;           // Date string
+    quantity: number;
+    unit: string;
+    oldQuantity?: number;   // Optional (if you save in backend)
+    newQuantity?: number;   // Optional
+    delta?: number;         // Optional
+    remarks?: string;
+    type: string;
+    correctedBy: string;    // User ID string
+  }>;
+  // ... other fields as needed
+}
+
+
+/** Issue new stock (POST) */
+export async function issueStock(data) {
+  // Send dates as ISO strings
+  const payload = {
+    ...data,
+    issueDate: data.issueDate?.toISOString?.() ?? data.issueDate,
+  };
+  const res = await apiClient.post("/stock-issue", payload);
+  return res.data;
+}
+
+/** Fetch all issued stock records (GET) */
+export async function fetchIssuedStocks(page = 1, pageSize = 10) {
+  const res = await apiClient.get(`/stock-issue?page=${page}&pageSize=${pageSize}`);
+  return res.data;
+}
+
+//----------------Adds a correction to an issued stock item------------ //
+
+export async function addIssuedStockCorrection(
+  stockIssueId: string,
+  correctionData: StockCorrectionData
+): Promise<CorrectedStockIssue> {
+  if (!stockIssueId || typeof stockIssueId !== "string" || stockIssueId.length < 8) {
+    throw new Error("Invalid stock issue ID");
+  }
+  if (!correctionData?.quantity || correctionData.quantity <= 0) {
+    throw new Error("Quantity must be greater than zero");
+  }
+
+  // Axios will add JWT automatically if you set up interceptor!
+  const res = await apiClient.post(
+    `/stock-issue/${stockIssueId}/corrections`,
+    correctionData
+  );
+  return res.data;
+}

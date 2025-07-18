@@ -16,6 +16,7 @@ import { DoctorsModule } from '@modules/doctors/doctors.module';
 import { PatientTestModule } from '@modules/laboratories/patient-tests/patient-test.module';
 import { GlobalTestsModule } from '@modules/laboratories/global-tests/global-tests.module';
 import { LabTestsModule } from '@modules/laboratories/lab-tests/lab-tests.module';
+import { SampleCollectionModule } from '@modules/laboratories/sample-collection/sample-collection.module';
 import { TestResultsModule } from '@modules/laboratories/test-results/test-results.module';
 import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settings.module';
 
@@ -36,6 +37,11 @@ import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner
 import { AccessController } from '@modules/access/access.controller';
 import { AccessModule } from '@modules/access/access.module';
 import { PatientAccessModule } from '@modules/patient-access/patient-access.module';
+import { InventoryModule } from '@modules/inventory/inventory.module';
+import { StockModule } from '@modules/inventory/stock/stock.module';
+import { StockIssueModule } from '@modules/inventory/stock-issue/stock-issue.module';
+
+
 
 
 @Module({
@@ -59,17 +65,22 @@ import { PatientAccessModule } from '@modules/patient-access/patient-access.modu
     PatientTestModule,
     GlobalTestsModule,
     LabTestsModule,
+    SampleCollectionModule,
     TestResultsModule,
     LabSettingsModule,
 
     InvoiceModule,
     ExpenseModule,
     FinancialOverviewModule,
+    InventoryModule,
+    StockModule,
+    StockIssueModule,
 
     UploadModule,
     OwnerDashboardModule,
     AccessModule,
     PatientAccessModule,
+
   ],
   controllers: [UploadController, OwnerDashboardController, AccessController],
   providers: [

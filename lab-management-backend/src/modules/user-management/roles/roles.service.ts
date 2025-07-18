@@ -54,6 +54,13 @@ export class RolesService {
    'view_transactions',
    'manage_pricing',
 
+   'view_inventory',
+   'add_inventory',
+   'edit_inventory',
+   'delete_inventory',
+   'issue_inventory',
+   'view_inventory_logs',
+
    'view_settings',
    'edit_lab_details',
    'manage_system_preferences',
@@ -86,6 +93,7 @@ export class RolesService {
     view_tests_results: ['process_test', 'complete_test', 'write_report'],
     view_reports: ['share_report', 'download_report'],
     view_finance: ['edit_invoice', 'view_transactions', 'manage_pricing'],
+    view_inventory: ['add_inventory','edit_inventory', 'delete_inventory','issue_inventory','view_inventory_logs'],
     view_settings: ['edit_lab_details', 'manage_system_preferences','payments_methods'],
     view_users: ['create_user', 'update_user', 'delete_user', 'assign_roles'],
     view_referrals: ['add_referral', 'edit_referral', 'view_profile'],

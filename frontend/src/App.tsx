@@ -24,6 +24,7 @@ import Reports from "@labs/pages/Reports";
 import Patients from "@patients/pages/Patients";
 import PatientRegistration from "@patients/pages/PatientRegistration";
 import PatientProfile from "@patients/pages/PatientProfile";
+import SampleCollection from "@sample-collection/pages/SampleCollection";
 import Appointments from "./pages/Appointments";
 import Finance from "@finances/pages/Finance";
 import Notifications from "./pages/Notifications";
@@ -34,7 +35,7 @@ import Index from "./pages/Index";
 import UserManagement from "@usermanagement/pages/Usermanagement";
 import AddUserScreen from "./pages/AddUserScreen";
 import TestCreation from "@labs/pages/TestCreation";
-import Inventory from "./pages/Inventory";
+import Inventory from "@inventory/pages/Inventory";
 import DoctorReferrals from "@doctor-referrals/pages/DoctorReferrals";
 import GenerateReport from "@labs/pages/TestResults/GenerateReport";
 import ViewPatientResult from "@labs/pages/TestResults/ViewPatientResult";
@@ -232,6 +233,18 @@ const App = () => {
               </ProtectedRoute>
             } />
 
+            {/* Sample Collection */}
+            <Route
+              path="/sample-collection"
+              element={
+                <ProtectedRoute permission="collect_samples">
+                  <DashboardLayout>
+                    <SampleCollection />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Report Generation → Technician/Manager can generate reports */}
             <Route path="/generate-report/:id" element={
               <ProtectedRoute permission="generate_report">
@@ -348,6 +361,18 @@ const App = () => {
                           </DashboardLayout>
                         </ProtectedRoute>
                       } />
+
+
+                  {/* Inventory Routes */}
+                  <Route path="/inventory" element={
+                      <ProtectedRoute permission="view_inventory">
+                        <DashboardLayout>
+                          <Inventory />
+                        </DashboardLayout>
+                      </ProtectedRoute>
+                    }
+                  />
+
 
                   {/* Super Admin Routes */}
                 {/*  <SuperAdminAuthProvider>

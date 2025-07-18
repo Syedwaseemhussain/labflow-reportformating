@@ -1,0 +1,106 @@
+// src/inventory/stock/stock.controller.ts
+import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, Req,
+    BadRequestException, Query,ParseUUIDPipe,ValidationPipe,UsePipes, } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { StockService } from './stock.service'; // <--- should match service export
+import { CreateStockDto,  } from './dto/create-stock.dto'; // <--- must match export
+import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
+import { StockIssueService } from '../stock-issue/stock-issue.service';
+import { PaginatedStockResponse } from './stock.types';
+
+
+
+@Controller('stock')
+@UseGuards(JwtAuthGuard)
+export class StockController { // <--- class name
+  constructor(
+     private readonly stockService: StockService,
+     private readonly stockIssueService: StockIssueService)
+  {}
+
+  @Post()
+  async create(@Body() dto: CreateStockDto, @CurrentUser() user: any) {
+    if (!user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(user.labId, 'labId');
+    return this.stockService.create(dto, labId);
+  }
+
+  @Get()
+  async findAll(@Req() req) {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    return this.stockService.findAll(labId);
+  }
+
+  // grouped items
+  @Get('grouped/items')
+  async findGrouped(
+    @Req() req,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '10'
+  ) : Promise<PaginatedStockResponse> {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    // Call the new paginated service method
+    return this.stockService.findGroupedStockPaginated(
+      labId,
+      parseInt(page as string, 10),
+      parseInt(pageSize as string, 10)
+    );
+  }
+
+
+  @Get('items/:itemId/batches')
+  async getBatches(
+    @CurrentUser() user,
+    @Param('itemId') itemId: string,
+    @Query('limit') limit = '50',
+    @Query('cursor') cursor?: string,
+    @Query('size') size?: string,
+  ) {
+    const labId = new Types.ObjectId(user.labId);
+    return this.stockService.findBatchesByItem(
+      labId,
+      itemId,
+      parseInt(limit, 10),
+      cursor,
+      size,
+    );
+  }
+
+
+  @Get(':id')
+  async findOne(@Param('id') id: string, @Req() req) {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    const objId = toObjectId(id, 'stock id');
+    return this.stockService.findOne(objId, labId);
+  }
+
+
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() dto, @Req() req) {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    const objId = toObjectId(id, 'stock id');
+    return this.stockService.update(objId, dto, labId);
+  }
+
+  @Delete(':id')
+  async remove(@Param('id') id: string, @Req() req) {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    const objId = toObjectId(id, 'stock id');
+    return this.stockService.remove(objId, labId);
+  }
+}
+
+function toObjectId(id: string, label: string) {
+  if (!Types.ObjectId.isValid(id)) {
+    throw new BadRequestException(`${label} is not a valid ObjectId`);
+  }
+  return new Types.ObjectId(id);
+}
+
