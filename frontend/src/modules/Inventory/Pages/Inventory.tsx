@@ -22,9 +22,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { deleteInventoryItem } from "@inventory/api/inventoryApi";
 import Pagination from "@/components/Pagination";
 import { usePaginatedData } from "@/hooks/usePaginatedData";
+import { LabActiveStockTable } from "@inventory/components/LabActiveStockTable";
+import { fetchLabActiveStock } from "@inventory/api/labActiveStockApi";
+
+
 
 export default function Inventory() {
-  const [activeTab, setActiveTab] = useState<"items" | "stock" | "issued">("items");
+  const [activeTab, setActiveTab] = useState<"items" | "stock" | "issued" | "active">("items");
 
   // --- Inventory items paginated state ---
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
@@ -50,13 +54,15 @@ export default function Inventory() {
   const [deleteBatchLoading, setDeleteBatchLoading] = useState(false);
 
   // --- Issued stocks state ---
-  //const [issuedStocks, setIssuedStocks] = useState<IssuedStock[]>([]);
   const [showIssueDialog, setShowIssueDialog] = useState(false);
   const [batchToIssue, setBatchToIssue] = useState<Batch | null>(null);
-  //const [issuedPage, setIssuedPage] = useState(1);
-  //const [issuedPageSize, setIssuedPageSize] = useState(5);
-  //const [issuedTotal, setIssuedTotal] = useState(0);
-  //const [issuedLoading, setIssuedLoading] = useState(false);
+
+  //------------ My Lab Active Stock-------------------
+  const [activeStock, setActiveStock] = useState<LabActiveStock[]>([]);
+  const [activeStockLoading, setActiveStockLoading] = useState(false);
+  const [activeBatchesMap, setActiveBatchesMap] = useState<Record<string, LabActiveBatch[]>>({});
+
+
 
 
   const { user: currentUser } = useAuth();
@@ -118,6 +124,75 @@ export default function Inventory() {
   }, [groupPage, groupPageSize]);
 
 
+    //------------------Lab Active Stock--------------
+
+    useEffect(() => {
+      if (activeTab === "active") {
+        setActiveStockLoading(true);
+        fetchLabActiveStock()
+          .then(res => {
+            // 1. Deduplicate by Stock Issue ID (unique issued record)
+            const seen = new Set();
+            const unique = [];
+            for (const item of res.data) {
+              if (!seen.has(item.id)) {
+                unique.push(item);
+                seen.add(item.id);
+              }
+            }
+            // 2. Group by itemId
+            function groupLabActiveStock(data) {
+              const groups = {};
+              for (const batch of data) {
+                if (!groups[batch.itemId]) {
+                  groups[batch.itemId] = {
+                    itemId: batch.itemId,
+                    itemName: batch.itemName || batch.name || "",
+                    color: batch.color || "",
+                    type: batch.type || "",
+                    totalQuantity: 0,
+                    sizeBuckets: {},
+                    batches: []
+                  };
+                }
+                // Size bucket logic
+                const sz = batch.size || "Standard";
+                groups[batch.itemId].sizeBuckets[sz] = (groups[batch.itemId].sizeBuckets[sz] || 0) + (batch.quantity || 0);
+                groups[batch.itemId].totalQuantity += batch.quantity || 0;
+                groups[batch.itemId].batches.push(batch); // Each batch is an issued stock row
+              }
+              return Object.values(groups);
+            }
+            const grouped = groupLabActiveStock(unique);
+
+            // 3. Sort groups alphabetically by itemName
+            const groupedSorted = grouped.sort((a, b) =>
+              (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+            );
+
+            setActiveStock(groupedSorted);
+          })
+          .catch(() => {
+            setActiveStock([]);
+            toast({ title: "Failed to load active stock", variant: "destructive" });
+          })
+          .finally(() => setActiveStockLoading(false));
+      }
+    }, [activeTab]);
+
+  // 2. Reset batches map on tab change (add this separately)
+  useEffect(() => {
+    if (activeTab === "active") {
+      setActiveBatchesMap({});
+    }
+    if (activeTab === "stock") {
+      setBatchesMap({});
+    }
+  }, [activeTab]);
+
+
+
+
 
   // Helper to reload only group summaries
   const reloadGroupSummaries = async () => {
@@ -134,11 +209,18 @@ export default function Inventory() {
       next.delete(itemId);
     } else {
       next.add(itemId);
-      if (!batchesMap[itemId]) {
-          console.log("groupSummaries?", groupSummaries, Array.isArray(groupSummaries));
-
-        const data = await fetchBatchesByItem(itemId);
-        setBatchesMap(m => ({ ...m, [itemId]: data.batches }));
+      if (activeTab === "stock" && !batchesMap[itemId]) {
+            // Fetch inventory batches only for stock tab
+            const data = await fetchBatchesByItem(itemId);
+            setBatchesMap(m => ({ ...m, [itemId]: data.batches }));
+      }
+      if (activeTab === "active" && !activeBatchesMap[itemId]) {
+            // For Lab Active Stock: Group batches from current activeStock (already fetched)
+            // Find the group for this itemId and save its batches in activeBatchesMap
+            const group = activeStock.find(g => g.itemId === itemId);
+            if (group) {
+              setActiveBatchesMap(m => ({ ...m, [itemId]: group.batches || [] }));
+            }
       }
     }
     setExpandedGroups(next);
@@ -305,8 +387,9 @@ export default function Inventory() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid grid-cols-3">
+        <TabsList className="grid grid-cols-4">
 
+          <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
           <TabsTrigger value="stock">My Lab Stock</TabsTrigger>
           <TabsTrigger value="issued">Issued Items</TabsTrigger>
           <TabsTrigger value="items">My Lab Items</TabsTrigger>
@@ -422,7 +505,22 @@ export default function Inventory() {
               pageSizeOptions={[10, 25, 50, 100]}
           />
         </TabsContent>
+
+            {/*----------------------------- Lab Active Stock--------------------------------- */}
+        <TabsContent value="active" className="mt-4">
+           <LabActiveStockTable
+             summaries={activeStock}      // array of items/groups
+             batchesMap={activeBatchesMap}             // empty ya grouping wala object
+             expandedGroups={expandedGroups}   // empty set ya jo logic hai
+             onToggleGroup={toggleGroup}
+             loading={activeStockLoading}
+             loadMore={loadMore}
+           />
+
+        </TabsContent>
       </Tabs>
+
+
 
       {/* Inventory Item Add/Edit */}
       <AddInventoryItemDialog

@@ -52,8 +52,9 @@ export class StockIssue {
   @Prop({ required: true })
   issuedTo: string;
 
-  @Prop({ required: true })
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   issuedBy: Types.ObjectId;
+
 
   @Prop({ required: true })
   issueDate: Date;

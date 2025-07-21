@@ -7,17 +7,32 @@ import { StockService } from './stock/stock.service';
 import { StockController } from './stock/stock.controller';
 import { StockModule } from './stock/stock.module';
 import { StockIssueModule } from './stock-issue/stock-issue.module';
+import { LabActiveStockController } from './lab-active-stock/lab-active-stock.controller';
+import { LabActiveStockService } from './lab-active-stock/lab-active-stock.service';
+import { LabActiveStock, LabActiveStockSchema } from './lab-active-stock/schemas/lab-active-stock.schema';
+import { StockIssue, StockIssueSchema } from './stock-issue/schemas/stock-issue.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: InventoryItem.name, schema: InventoryItemSchema }
+      { name: InventoryItem.name, schema: InventoryItemSchema },
+      { name: LabActiveStock.name, schema: LabActiveStockSchema },
+      { name: StockIssue.name, schema: StockIssueSchema },
     ]),
     StockModule,
     StockIssueModule,
   ],
-  controllers: [InventoryController, StockController],
-  providers: [InventoryService, StockService],
-  exports: [InventoryService],
+  controllers: [
+    InventoryController,
+    StockController,
+    LabActiveStockController,
+  ],
+  providers: [
+    InventoryService,
+    StockService,
+    LabActiveStockService,
+  ],
+  exports: [InventoryService, LabActiveStockService],
 })
 export class InventoryModule {}
+

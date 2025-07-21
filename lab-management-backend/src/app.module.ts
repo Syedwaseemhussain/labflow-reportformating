@@ -37,9 +37,12 @@ import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner
 import { AccessController } from '@modules/access/access.controller';
 import { AccessModule } from '@modules/access/access.module';
 import { PatientAccessModule } from '@modules/patient-access/patient-access.module';
+
+//  InventoryModule
 import { InventoryModule } from '@modules/inventory/inventory.module';
 import { StockModule } from '@modules/inventory/stock/stock.module';
 import { StockIssueModule } from '@modules/inventory/stock-issue/stock-issue.module';
+import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-active-stock.module';
 
 
 
@@ -75,6 +78,7 @@ import { StockIssueModule } from '@modules/inventory/stock-issue/stock-issue.mod
     InventoryModule,
     StockModule,
     StockIssueModule,
+    LabActiveStockModule,
 
     UploadModule,
     OwnerDashboardModule,

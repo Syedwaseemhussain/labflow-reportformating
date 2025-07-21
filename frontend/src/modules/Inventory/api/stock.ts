@@ -116,6 +116,15 @@ export async function fetchGroupedInventoryStock(
   }
 }
 
+/** Fetch grouped inventory stock by item for active lab (paginated) */
+export async function fetchLabActiveStock(page = 1, pageSize = 10) {
+  // Dummy static data, replace with backend API call later
+  return {
+    data: [],
+    total: 0,
+  };
+}
+
 
 // Helper function to normalize batch data
 function normalizeBatch(batch: StockBatch): StockBatch {
