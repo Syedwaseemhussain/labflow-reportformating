@@ -1,9 +1,11 @@
 // src/modules/inventory/stock-issue/stock-issue.controller.ts
 
-import { Controller, Post, Query, Param, Body, UseGuards, Req, Get,ParseUUIDPipe, ValidationPipe, UsePipes, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Query, Param, Patch, Body, UseGuards, Req, Get,ParseUUIDPipe, ValidationPipe, UsePipes, BadRequestException } from '@nestjs/common';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { StockIssueService } from './stock-issue.service';
 import { CreateStockIssueDto, AddIssuedStockCorrectionDto } from './dto/create-stock-issue.dto';
+import { RejectStockIssueDto } from './dto/reject-stock-issue.dto';
+
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 import { Types } from 'mongoose';
 
@@ -43,4 +45,22 @@ export class StockIssueController {
         }
         return this.service.addCorrection(id, { ...dto, correctedBy: userId });
       }
+
+  @Patch(':id/approve')
+    async approve(
+      @Param('id') id: string,
+      @CurrentUser() user: any,
+    ) {
+      return this.service.approveStockIssue(id, user._id || user.id);
+  }
+
+  @Patch(':id/reject')
+  @UsePipes(new ValidationPipe({ transform: true }))
+    async reject(
+      @Param('id') id: string,
+      @Body() body: RejectStockIssueDto,
+      @CurrentUser() user: any,
+    ) {
+      return this.service.rejectStockIssue(id, user._id || user.id, body);
+  }
 }

@@ -26,6 +26,7 @@ function normalizeLabActiveStock(item: any): LabActiveStock {
     batchId: typeof item.batchId === "string"
       ? item.batchId
       : item.batchId?.$oid || undefined,
+    status: item.status || "pending",
   };
 }
 
@@ -36,7 +37,7 @@ export async function fetchLabActiveStock(page = 1, pageSize = 10) {
     const res = await apiClient.get<{
       data: LabActiveStock[];
       total: number;
-    }>("/lab-active-stock/issued", { params: { page, pageSize } });
+    }>("/lab-active-stock/issued", { params: { page, limit: pageSize  } });
     console.log("LabActiveStock API response:", res.data);
 
     return {
@@ -61,7 +62,7 @@ export async function addLabActiveStock(data: Partial<LabActiveStock>) {
 }
 
 /** Approve/reject lab active stock (if you have approve API) */
-export async function updateLabActiveStockStatus(id: string, status: "approved" | "rejected") {
+/*export async function updateLabActiveStockStatus(id: string, status: "approved" | "rejected") {
   try {
     const res = await apiClient.patch<LabActiveStock>(`/lab-active-stock/${id}/status`, { status });
     return normalizeLabActiveStock(res.data);
@@ -69,4 +70,20 @@ export async function updateLabActiveStockStatus(id: string, status: "approved" 
     console.error("Failed to update lab active stock status:", error);
     throw error;
   }
+
+}*/
+
+// Approve stock issue
+export async function approveStockIssue(id: string) {
+  const res = await apiClient.patch(`/stock-issue/${id}/approve`);
+  return res.data;
 }
+
+// Reject stock issue
+export async function rejectStockIssue(id: string, data: { issueType: string, quantity: number, remarks: string }) {
+  const res = await apiClient.patch(`/stock-issue/${id}/reject`, data);
+  return res.data;
+}
+
+
+

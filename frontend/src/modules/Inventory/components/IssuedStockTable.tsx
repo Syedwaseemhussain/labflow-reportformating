@@ -9,6 +9,7 @@ import { CorrectionDialog } from "@inventory/components/CorrectionDialog";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { toast } from "@/components/ui/use-toast";
 
+
 export default function IssuedStockTable({
   issuedStocks = [],
   loading = false,
@@ -34,6 +35,8 @@ export default function IssuedStockTable({
         issuedDate: rec.issueDate,
         expiryDate: rec.expiryDate,
         remarks: rec.remarks,
+        status: rec.status,
+        approvalLog: rec.approvalLog,
         corrections: rec.corrections || [],
       }))
     : [];
@@ -109,7 +112,7 @@ export default function IssuedStockTable({
             <TableHeader>
               <TableRow>
                 <TableHead>Item Name</TableHead>
-                <TableHead>Batch #</TableHead>
+                <TableHead className="whitespace-nowrap">Batch #</TableHead>
                 <TableHead>Size</TableHead>
                 <TableHead>Qty</TableHead>
                 <TableHead>Unit</TableHead>
@@ -117,6 +120,7 @@ export default function IssuedStockTable({
                 <TableHead>Issued Date</TableHead>
                 <TableHead>Expiry Date</TableHead>
                 <TableHead>Remarks</TableHead>
+                <TableHead>Status</TableHead>   {/* approval/reject log */}
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -124,24 +128,47 @@ export default function IssuedStockTable({
               {filtered.map((iss) => (
                 <React.Fragment key={iss.id}>
                   <TableRow>
-                    <TableCell>{iss.itemName}</TableCell>
-                    <TableCell>{iss.batchNumber}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.itemName}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.batchNumber}</TableCell>
                     <TableCell>{iss.size || <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell>{iss.quantity}</TableCell>
                     <TableCell>{iss.unit}</TableCell>
                     <TableCell>{iss.issuedTo}</TableCell>
-                    <TableCell>
-                      {iss.issuedDate
-                        ? formatDate(
-                            typeof iss.issuedDate === "string"
-                              ? parseISO(iss.issuedDate)
-                              : iss.issuedDate,
-                            "MMM dd, yyyy"
-                          )
-                        : "—"}
-                    </TableCell>
+                    <TableCell>{iss.issuedDate ? formatDate(iss.issuedDate) : "—"}</TableCell>
                     <TableCell>{formatDate(iss.expiryDate)}</TableCell>
-                    <TableCell>{iss.remarks || <span className="text-muted-foreground">—</span>}</TableCell>
+                     <TableCell>
+                       <div className="overflow-x-auto max-w-[200px] whitespace-nowrap text-xs text-muted-foreground">
+                         {iss.remarks || "—"}
+                       </div>
+                     </TableCell>
+
+                    <TableCell>
+                      {iss.status === "rejected" && iss.corrections?.length > 0 ? (
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center bg-orange-100 text-orange-700 border border-orange-200 rounded-full px-2 py-0.5 text-xs font-bold gap-1">
+                            {/* Exclamation icon */}
+                            <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" className="inline mr-1">
+                              <circle cx="6" cy="6" r="5" />
+                              <line x1="6" y1="3.5" x2="6" y2="6.5"/>
+                              <circle cx="6" cy="8.5" r="0.5"/>
+                            </svg>
+                            Marked Issue
+                          </span>
+                          <span className="inline-block bg-orange-200 text-orange-800 rounded-full px-2 py-0.5 text-xs font-semibold ml-1 border border-orange-300">
+                            {iss.corrections[iss.corrections.length - 1]?.name || "—"}
+                          </span>
+                        </div>
+                      ) : iss.status === "approved" ? (
+                        <span className="inline-block rounded-full bg-green-100 text-green-700 border border-green-200 px-2 py-0.5 text-xs font-semibold">approved</span>
+                      ) : iss.status === "pending" ? (
+                        <span className="inline-block rounded-full bg-gray-100 text-gray-500 border border-gray-200 px-2 py-0.5 text-xs font-semibold">pending</span>
+                      ) : (
+                        <span className="text-muted-foreground capitalize">{iss.status}</span>
+                      )}
+                    </TableCell>
+
+
+
                     <TableCell className="text-right flex items-center gap-2">
                       {iss.corrections?.length > 0 && (
                         <Button
@@ -173,6 +200,12 @@ export default function IssuedStockTable({
                         <TableCell colSpan={2} className="font-medium text-orange-900 capitalize">
                           {corr.type}
                         </TableCell>
+                        <TableCell>
+                            {/* Reason/IssueType as badge */}
+                            <span className="inline-block bg-orange-200 text-orange-800 rounded px-2 py-0.5 text-xs font-semibold">
+                              {corr.name || "—"}
+                            </span>
+                          </TableCell>
                         <TableCell className="text-orange-800 font-semibold">
                           {typeof corr.oldQuantity === "number" && typeof corr.newQuantity === "number"
                             ? `${corr.oldQuantity} → ${corr.newQuantity}`
@@ -185,7 +218,9 @@ export default function IssuedStockTable({
                         <TableCell colSpan={2}>
                           {corr.date ? format(new Date(corr.date), "MMM dd, yyyy") : "—"}
                         </TableCell>
+
                         <TableCell colSpan={3}>{corr.remarks}</TableCell>
+
                       </TableRow>
                     ))}
                 </React.Fragment>

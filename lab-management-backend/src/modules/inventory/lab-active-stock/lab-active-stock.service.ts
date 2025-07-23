@@ -17,7 +17,7 @@ export class LabActiveStockService {
     return this.labActiveStockModel.create({ ...dto, status: 'pending' });
   }
 
-  // Lab attendant approves
+  /* Lab attendant approves
   async approve(id: string, approvedBy: string) {
     return this.labActiveStockModel.findByIdAndUpdate(
       id,
@@ -33,7 +33,7 @@ export class LabActiveStockService {
       { status: 'rejected', rejectedBy, rejectedAt: new Date() },
       { new: true }
     );
-  }
+  }*/
 
   // List with filter
   async list(labId: string, status: 'pending' | 'approved' | 'rejected' | 'all' = 'approved') {
@@ -42,9 +42,17 @@ export class LabActiveStockService {
     return this.labActiveStockModel.find(filter).lean();
   }
 
-  async listFromIssuedStock(labId: string) {
+  async listFromIssuedStock(labId: string,page: number = 1,limit: number = 20, status: string = 'all' ) {
       // Always ensure ObjectId
       const labObjId = new Types.ObjectId(labId);
+      const filter: any = { labId: labObjId, deleted: { $ne: true } };
+        if (status !== "all") filter.status = status;
+
+      // Apply skip/limit for pagination
+      const skip = (page - 1) * limit;
+
+        // 1. Get total count for ALL matching records (without pagination)
+      const total = await this.issuedStockModel.countDocuments(filter);
 
       // Pending stocks for this lab (customize status if needed)
       const issuedList = await this.issuedStockModel.find({
@@ -57,6 +65,9 @@ export class LabActiveStockService {
               populate: { path: 'itemId', model: 'InventoryItem', select: 'name type color itemId' }
             })
             .populate({ path: 'issuedBy', select: 'name' })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
             .lean();
 
          console.log("Issued stock fetched for lab:", labId, issuedList.length);
@@ -101,7 +112,9 @@ export class LabActiveStockService {
 
           receivedDate: i.issueDate,
           expiryDate: i.expiryDate,
-          // ...any other field
+          status: i.status || "pending",
+          remarks: i.remarks || "",
+          corrections: i.corrections || [],
         };
       });
         if (data.length) {
@@ -111,7 +124,10 @@ export class LabActiveStockService {
 
       return {
         data,
-        total: data.length,
+        total,
+        page,
+        limit,
+       totalPages: Math.ceil(total / limit)
       };
     }
 }

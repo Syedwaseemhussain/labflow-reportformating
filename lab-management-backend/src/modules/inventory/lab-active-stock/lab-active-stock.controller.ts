@@ -26,7 +26,7 @@ export class LabActiveStockController {
     return this.service.list(req.user.labId, status);
   }
 
-  // 3. Approve
+  /* 3. Approve
   @Patch(':id/approve')
   async approve(
     @Param('id') id: string,
@@ -42,12 +42,16 @@ export class LabActiveStockController {
     @Request() req,
   ) {
     return this.service.reject(id, req.user._id);
-  }
+  }*/
 
   // 5. Fetch "active stock" direct from old issued stock (for pending display, etc)
   @Get('issued')
-  async issuedList(@Request() req) {
-      console.log("Lab ID in controller:", req.user.labId);
-    return this.service.listFromIssuedStock(req.user.labId);
+  async issuedList(
+    @Request() req,
+    @Query('page') page = 1,
+    @Query('limit') limit = 20,
+    @Query('status') status = 'all',
+  ) {
+    return this.service.listFromIssuedStock(req.user.labId, +page, +limit, status);
   }
 }

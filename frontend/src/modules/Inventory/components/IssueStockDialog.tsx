@@ -114,7 +114,7 @@ export function IssueStockDialog({
                 ...data,
                 itemId: batch.itemId,
                 batchId: batch.id,
-                size: batch.size,
+                size: batch.size || "N/A",
                 expiryDate: batch.expiryDate,
                 unit: batch.unit || "",
                 issuedBy: currentUser?._id,

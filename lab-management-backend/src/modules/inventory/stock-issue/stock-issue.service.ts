@@ -7,6 +7,8 @@ import { CreateStockIssueDto, AddIssuedStockCorrectionDto } from './dto/create-s
 import { PaginationDto } from './dto/pagination.dto';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { RejectStockIssueDto } from './dto/reject-stock-issue.dto';
+
 
 @Injectable()
 export class StockIssueService {
@@ -388,4 +390,100 @@ export class StockIssueService {
       throw new InternalServerErrorException('Failed to fetch stock issue');
     }
   }
+
+  //----------- Issued Stock Approved------
+  // PATCH: Approve Stock Issue
+  async approveStockIssue(issueId: string, actionBy: string): Promise<StockIssue> {
+    if (!Types.ObjectId.isValid(issueId)) {
+      throw new BadRequestException('Invalid Stock Issue ID');
+    }
+
+    const issue = await this.stockIssueModel.findById(issueId);
+    if (!issue) throw new NotFoundException('Stock issue not found');
+    if (issue.status === 'approved') throw new ConflictException('Already approved');
+    if (issue.status === 'rejected') throw new ConflictException('Cannot approve a rejected record');
+
+    issue.status = 'approved';
+    issue.actionBy = new Types.ObjectId(actionBy);
+    issue.actionAt = new Date();
+    issue.approvalLog = `Approved by ${actionBy} at ${issue.actionAt.toISOString()}`;
+    await issue.save();
+
+    return issue;
+  }
+
+  // PATCH: Reject Stock Issue
+  async rejectStockIssue(
+    issueId: string,
+    actionBy: string,
+    dto?: RejectStockIssueDto,
+  ): Promise<StockIssue> {
+    if (!Types.ObjectId.isValid(issueId)) {
+      throw new BadRequestException('Invalid Stock Issue ID');
+    }
+
+    // 1. Get original pending issue
+    const issue = await this.stockIssueModel.findById(issueId);
+    if (!issue) throw new NotFoundException('Stock issue not found');
+    if (issue.status === 'rejected') throw new ConflictException('Already rejected');
+    if (issue.status === 'approved') throw new ConflictException('Already approved, cannot reject');
+
+    const rejectedQty = dto?.quantity ?? issue.quantity;
+    const receivedQty = issue.quantity - rejectedQty;
+
+    if (rejectedQty <= 0 || rejectedQty > issue.quantity) {
+      throw new BadRequestException('Invalid rejection quantity');
+    }
+
+    // ---- PARTIAL REJECTION ----
+    if (rejectedQty < issue.quantity) {
+      // 1. Update original: make receivedQty, set status 'approved'
+      issue.quantity = receivedQty;
+      issue.status = 'partial_rejection';
+      issue.actionBy = new Types.ObjectId(actionBy);
+      issue.actionAt = new Date();
+      issue.approvalLog = `Partially received & approved by ${actionBy} at ${issue.actionAt.toISOString()}`;
+
+      // Add correction entry for missing qty
+      issue.corrections.push({
+        type: 'partial_rejection', // You can use 'rejection' if schema doesn't allow 'partial_rejection'
+        name: dto?.issueType || 'missing',
+        date: new Date(),
+        quantity: rejectedQty,
+        unit: issue.unit,
+        remarks: dto?.remarks || `Only ${receivedQty} out of ${receivedQty + rejectedQty} received, ${rejectedQty} missing.`,
+        correctedBy: new Types.ObjectId(actionBy),
+      });
+
+      await issue.save();
+
+      return issue;
+    }
+
+    // ---- FULL REJECTION ----
+    // Mark original issue as rejected, qty stays same
+    issue.status = 'rejected';
+    issue.actionBy = new Types.ObjectId(actionBy);
+    issue.actionAt = new Date();
+    issue.approvalLog = `Rejected by ${actionBy} at ${issue.actionAt.toISOString()}`;
+
+    issue.corrections.push({
+      type: 'rejection',
+      name: dto?.issueType || 'rejection',
+      date: new Date(),
+      quantity: rejectedQty,
+      unit: issue.unit,
+      remarks: dto?.remarks || '',
+      correctedBy: new Types.ObjectId(actionBy),
+    });
+
+    await issue.save();
+    return issue;
+  }
+
+
+
+
+
+
 }

@@ -1,4 +1,4 @@
-import {  useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,58 +16,112 @@ import { fetchInventoryStocks, fetchGroupedInventoryStock, fetchBatchesByItem,
   addInventoryStock, updateInventoryStock, deleteInventoryStock
 } from "@inventory/api/stock";
 import { fetchInventoryItems } from "@inventory/api/inventoryApi";
-import { issueStock, fetchIssuedStocks } from "@inventory/api/stockIssue";
+import { issueStock, fetchIssuedStocks, addIssuedStockCorrection } from "@inventory/api/stockIssue";
 import { toast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteInventoryItem } from "@inventory/api/inventoryApi";
 import Pagination from "@/components/Pagination";
 import { usePaginatedData } from "@/hooks/usePaginatedData";
 import { LabActiveStockTable } from "@inventory/components/LabActiveStockTable";
-import { fetchLabActiveStock } from "@inventory/api/labActiveStockApi";
+import { fetchLabActiveStock, approveStockIssue, rejectStockIssue  } from "@inventory/api/labActiveStockApi";
+import { MarkIssueDialog } from "@inventory/components/MarkIssueDialog";
 
+// --- Robust helper: consistent error toast ---
+function showErrorToast(title, err) {
+  toast({
+    title,
+    description:
+      err?.response?.data?.message
+        ? Array.isArray(err.response.data.message)
+          ? err.response.data.message.join(", ")
+          : err.response.data.message
+        : err?.message || "Unknown error",
+    variant: "destructive",
+  });
+}
 
+// --- Robust helper: unique batch/item keys ---
+function getBatchKey(batch) {
+  return batch.id || batch._id || `${batch.itemId}_${batch.batchNumber}_${batch.issuedTo || ""}`;
+}
+
+function groupLabActiveStock(data) {
+  const groupMap = new Map();
+  for (const batch of data) {
+    const groupKey = String(batch.itemId).trim();
+    if (!groupKey) continue;
+    if (!groupMap.has(groupKey)) {
+      groupMap.set(groupKey, {
+        itemId: groupKey,
+        itemName: batch.itemName || batch.name || "",
+        color: batch.color || "",
+        type: batch.type || "",
+        totalQuantity: 0,
+        sizeBuckets: {},
+        batches: []
+      });
+    }
+    const group = groupMap.get(groupKey);
+    const sz = batch.size || "Standard";
+    group.sizeBuckets[sz] = (group.sizeBuckets[sz] || 0) + (batch.quantity || 0);
+    group.totalQuantity += batch.quantity || 0;
+    const batchKey = getBatchKey(batch);
+    if (!group.batches.some(
+      b => getBatchKey(b) === batchKey
+    )) {
+      group.batches.push(batch);
+    }
+  }
+  groupMap.forEach(group => {
+    group.batches.sort((a, b) => {
+      if (a.status === b.status) return 0;
+      if (a.status === "pending") return -1;
+      if (b.status === "pending") return 1;
+      if (a.status === "approved") return -1;
+      if (b.status === "approved") return 1;
+      return 0;
+    });
+  });
+  return Array.from(groupMap.values());
+}
 
 export default function Inventory() {
   const [activeTab, setActiveTab] = useState<"items" | "stock" | "issued" | "active">("items");
 
-  // --- Inventory items paginated state ---
-  const [editItem, setEditItem] = useState<InventoryItem | null>(null);
+  const [editItem, setEditItem] = useState(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [deleteDialog, setDeleteDialog] = useState({ open: false, item: null as InventoryItem | null });
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, item: null });
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // --- Batch groups state ---
-  const [groupSummaries, setGroupSummaries] = useState<Summary[]>([]);
-  const [batchesMap, setBatchesMap] = useState<Record<string, Batch[]>>({});
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [groupSummaries, setGroupSummaries] = useState([]);
+  const [batchesMap, setBatchesMap] = useState({});
+  const [expandedGroups, setExpandedGroups] = useState(new Set());
   const [groupPage, setGroupPage] = useState(1);
   const [groupPageSize, setGroupPageSize] = useState(10);
   const [groupTotal, setGroupTotal] = useState(0);
 
-
-  // --- Add/Edit Batch dialog ---
-  const [editBatch, setEditBatch] = useState<InventoryBatch | null>(null);
+  const [editBatch, setEditBatch] = useState(null);
   const [isBatchDialogOpen, setIsBatchDialogOpen] = useState(false);
 
-  // --- Batch delete confirmation dialog ---
-  const [deleteBatchDialog, setDeleteBatchDialog] = useState({ open: false, batch: null as InventoryBatch | null });
+  const [deleteBatchDialog, setDeleteBatchDialog] = useState({ open: false, batch: null });
   const [deleteBatchLoading, setDeleteBatchLoading] = useState(false);
 
-  // --- Issued stocks state ---
   const [showIssueDialog, setShowIssueDialog] = useState(false);
-  const [batchToIssue, setBatchToIssue] = useState<Batch | null>(null);
+  const [batchToIssue, setBatchToIssue] = useState(null);
 
-  //------------ My Lab Active Stock-------------------
-  const [activeStock, setActiveStock] = useState<LabActiveStock[]>([]);
+  // Lab Active Stock
+  const [activeStock, setActiveStock] = useState([]);
   const [activeStockLoading, setActiveStockLoading] = useState(false);
-  const [activeBatchesMap, setActiveBatchesMap] = useState<Record<string, LabActiveBatch[]>>({});
+  const [activeBatchesMap, setActiveBatchesMap] = useState({});
+  const [showReportDialog, setShowReportDialog] = useState(false);
+  const [selectedBatch, setSelectedBatch] = useState(null);
 
-
-
+  // Double-action loading for robustness
+  const [actionLoading, setActionLoading] = useState(false);
 
   const { user: currentUser } = useAuth();
 
-  // ---- Pagination & filter hook for items ----
+  // --- Pagination & filter hook for items ---
   const {
     data: inventoryItems,
     page: itemPage,
@@ -91,7 +145,7 @@ export default function Inventory() {
     { pageSize: 10, filters: { search: "", category: "all" } }
   );
 
-  // ---- Pagination & filter hook for stock issue ----
+  // --- Pagination & filter hook for stock issue ---
   const {
     data: issuedStocks,
     page: issuedPage,
@@ -107,81 +161,63 @@ export default function Inventory() {
     { pageSize: 10 }
   );
 
-
-  // ---- Initial load for batches & issued stocks ----
+  // --- Initial load for batches & issued stocks ---
   useEffect(() => {
+    let aborted = false;
     async function loadGroups() {
       try {
         const result = await fetchGroupedInventoryStock(groupPage, groupPageSize);
-        console.log("API Result", result);
-        setGroupSummaries(result.data);   // this is your main array for <InventoryBatchTable />
-        setGroupTotal(result.total);      // total number of group items
+        if (aborted) return;
+        setGroupSummaries(result.data);
+        setGroupTotal(result.total);
       } catch (err) {
-        toast({ title: "Error", description: err.message, variant: "destructive" });
+        if (aborted) return;
+        showErrorToast("Error", err);
       }
     }
     loadGroups();
+    return () => { aborted = true; };
   }, [groupPage, groupPageSize]);
 
-
-    //------------------Lab Active Stock--------------
-
-    useEffect(() => {
-      if (activeTab === "active") {
-        setActiveStockLoading(true);
-        fetchLabActiveStock()
-          .then(res => {
-            // 1. Deduplicate by Stock Issue ID (unique issued record)
-            const seen = new Set();
-            const unique = [];
-            for (const item of res.data) {
-              if (!seen.has(item.id)) {
-                unique.push(item);
-                seen.add(item.id);
-              }
-            }
-            // 2. Group by itemId
-            function groupLabActiveStock(data) {
-              const groups = {};
-              for (const batch of data) {
-                if (!groups[batch.itemId]) {
-                  groups[batch.itemId] = {
-                    itemId: batch.itemId,
-                    itemName: batch.itemName || batch.name || "",
-                    color: batch.color || "",
-                    type: batch.type || "",
-                    totalQuantity: 0,
-                    sizeBuckets: {},
-                    batches: []
-                  };
-                }
-                // Size bucket logic
-                const sz = batch.size || "Standard";
-                groups[batch.itemId].sizeBuckets[sz] = (groups[batch.itemId].sizeBuckets[sz] || 0) + (batch.quantity || 0);
-                groups[batch.itemId].totalQuantity += batch.quantity || 0;
-                groups[batch.itemId].batches.push(batch); // Each batch is an issued stock row
-              }
-              return Object.values(groups);
-            }
-            const grouped = groupLabActiveStock(unique);
-
-            // 3. Sort groups alphabetically by itemName
-            const groupedSorted = grouped.sort((a, b) =>
-              (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
-            );
-
-            setActiveStock(groupedSorted);
-          })
-          .catch(() => {
-            setActiveStock([]);
-            toast({ title: "Failed to load active stock", variant: "destructive" });
-          })
-          .finally(() => setActiveStockLoading(false));
-      }
-    }, [activeTab]);
-
-  // 2. Reset batches map on tab change (add this separately)
+  // --- Lab Active Stock with async safety ---
   useEffect(() => {
+    let aborted = false;
+    if (activeTab === "active") {
+      setActiveStockLoading(true);
+      fetchLabActiveStock()
+        .then(res => {
+          if (aborted) return;
+          const seen = new Set();
+          const unique = [];
+          for (const item of res.data) {
+            if (!seen.has(item.id)) {
+              unique.push(item);
+              seen.add(item.id);
+            }
+          }
+          const grouped = groupLabActiveStock(unique);
+          const groupedSorted = grouped.sort((a, b) =>
+            (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+          );
+          setActiveStock(groupedSorted);
+        })
+        .catch((err) => {
+          if (aborted) return;
+          setActiveStock([]);
+          showErrorToast("Failed to load active stock", err);
+        })
+        .finally(() => { if (!aborted) setActiveStockLoading(false); });
+    }
+    return () => { aborted = true; };
+  }, [activeTab]);
+
+  // --- Robust: Reset dialogs and expandedGroups on tab change ---
+  useEffect(() => {
+    setShowIssueDialog(false);
+    setBatchToIssue(null);
+    setShowReportDialog(false);
+    setSelectedBatch(null);
+    setExpandedGroups(new Set());
     if (activeTab === "active") {
       setActiveBatchesMap({});
     }
@@ -190,44 +226,106 @@ export default function Inventory() {
     }
   }, [activeTab]);
 
+  // Approve/Reject: Prevent double submit
+  const handleApproveActiveBatch = async (id) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    try {
+      await approveStockIssue(id);
+      toast({ title: "Stock approved" });
+      setActiveStockLoading(true);
+      const res = await fetchLabActiveStock();
+      setExpandedGroups(new Set());
+      setActiveBatchesMap({});
+      const seen = new Set();
+      const unique = [];
+      for (const item of res.data) {
+        if (!seen.has(item.id)) {
+          unique.push(item);
+          seen.add(item.id);
+        }
+      }
+      const grouped = groupLabActiveStock(unique);
+      const groupedSorted = grouped.sort((a, b) =>
+        (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+      );
+      setActiveStock(groupedSorted);
+    } catch (e) {
+      showErrorToast("Approve failed", e);
+    } finally {
+      setActiveStockLoading(false);
+      setActionLoading(false);
+    }
+  };
 
-
-
+  const handleRejectActiveBatch = async (id) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    try {
+      await rejectStockIssue(id);
+      toast({ title: "Stock rejected" });
+      setActiveStockLoading(true);
+      const res = await fetchLabActiveStock();
+      setExpandedGroups(new Set());
+      setActiveBatchesMap({});
+      const seen = new Set();
+      const unique = [];
+      for (const item of res.data) {
+        if (!seen.has(item.id)) {
+          unique.push(item);
+          seen.add(item.id);
+        }
+      }
+      const grouped = groupLabActiveStock(unique);
+      const groupedSorted = grouped.sort((a, b) =>
+        (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+      );
+      setActiveStock(groupedSorted);
+    } catch (e) {
+      if (e?.response?.status === 409) {
+        showErrorToast("Already processed", e);
+      } else {
+        showErrorToast("Error", e);
+      }
+    } finally {
+      setActiveStockLoading(false);
+      setActionLoading(false);
+    }
+  };
 
   // Helper to reload only group summaries
   const reloadGroupSummaries = async () => {
-    const sums = await fetchGroupedInventoryStock(groupPage, groupPageSize);
-    setGroupSummaries(sums.data);
-    setGroupTotal(sums.total);
+    try {
+      const sums = await fetchGroupedInventoryStock(groupPage, groupPageSize);
+      setGroupSummaries(sums.data);
+      setGroupTotal(sums.total);
+    } catch (err) {
+      showErrorToast("Failed to reload group summaries", err);
+    }
   };
 
-
   // Toggle expand and fetch first page of batches
-  const toggleGroup = async (itemId: string) => {
+  const toggleGroup = async (itemId) => {
     const next = new Set(expandedGroups);
     if (next.has(itemId)) {
       next.delete(itemId);
     } else {
       next.add(itemId);
       if (activeTab === "stock" && !batchesMap[itemId]) {
-            // Fetch inventory batches only for stock tab
-            const data = await fetchBatchesByItem(itemId);
-            setBatchesMap(m => ({ ...m, [itemId]: data.batches }));
+        const data = await fetchBatchesByItem(itemId);
+        setBatchesMap(m => ({ ...m, [itemId]: data.batches }));
       }
       if (activeTab === "active" && !activeBatchesMap[itemId]) {
-            // For Lab Active Stock: Group batches from current activeStock (already fetched)
-            // Find the group for this itemId and save its batches in activeBatchesMap
-            const group = activeStock.find(g => g.itemId === itemId);
-            if (group) {
-              setActiveBatchesMap(m => ({ ...m, [itemId]: group.batches || [] }));
-            }
+        const group = activeStock.find(g => g.itemId === itemId);
+        if (group) {
+          setActiveBatchesMap(m => ({ ...m, [itemId]: group.batches || [] }));
+        }
       }
     }
     setExpandedGroups(next);
   };
 
-  // Infinite loader: fetch more batches for a group
-  const loadMore = (itemId: string) => async () => {
+  const loadMore = (itemId) => async () => {
     const existing = batchesMap[itemId] || [];
     const last = existing[existing.length - 1];
     if (!last?._id) return;
@@ -239,24 +337,19 @@ export default function Inventory() {
     }));
   };
 
-  // Add/Edit Batch handlers (single dialog)
   const handleAddBatchClick = () => {
     setEditBatch(null);
     setIsBatchDialogOpen(true);
   };
-
-  const handleEditBatch = (batch: InventoryBatch) => {
+  const handleEditBatch = (batch) => {
     setEditBatch(batch);
     setIsBatchDialogOpen(true);
   };
-
   const handleBatchDialogClose = () => {
     setIsBatchDialogOpen(false);
     setEditBatch(null);
   };
-
-  // Unified submit for both add and edit
-  const handleBatchDialogSubmit = async (data: InventoryBatch) => {
+  const handleBatchDialogSubmit = async (data) => {
     try {
       if (editBatch && (editBatch._id || editBatch.id)) {
         await updateInventoryStock(editBatch._id || editBatch.id, data);
@@ -267,24 +360,14 @@ export default function Inventory() {
       }
       handleBatchDialogClose();
       await reloadGroupSummaries();
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message
-          ? Array.isArray(err.response.data.message)
-            ? err.response.data.message.join(", ")
-            : err.response.data.message
-          : err.message || "Failed to apply correction",
-        variant: "destructive",
-      });
+    } catch (err) {
+      showErrorToast("Batch Error", err);
     }
   };
 
-  // Delete batch dialog
-  const handleAskDeleteBatch = (batch: InventoryBatch) => {
+  const handleAskDeleteBatch = (batch) => {
     setDeleteBatchDialog({ open: true, batch });
   };
-
   const handleDeleteBatch = async () => {
     const batch = deleteBatchDialog.batch;
     if (!batch) return;
@@ -294,35 +377,24 @@ export default function Inventory() {
       await deleteInventoryStock(batchId);
       toast({ title: "Batch deleted" });
       await reloadGroupSummaries();
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err?.response?.data?.message
-          ? Array.isArray(err.response.data.message)
-            ? err.response.data.message.join(", ")
-            : err.response.data.message
-          : err.message || "Failed to apply correction",
-        variant: "destructive",
-      });
+    } catch (err) {
+      showErrorToast("Batch Delete Error", err);
     } finally {
       setDeleteBatchDialog({ open: false, batch: null });
       setDeleteBatchLoading(false);
     }
   };
 
-  // Item Add/Edit/Delete handlers for Items tab (paginated)
+  // --- ITEMS CRUD: always reload via reloadItems() ---
   const handleAddItemClick = () => {
     setEditItem(null);
     setIsAddDialogOpen(true);
   };
-
-  // --- ITEMS CRUD: always reload via reloadItems() ---
   const handleItemAddEdit = () => {
     reloadItems();
     setIsAddDialogOpen(false);
     setEditItem(null);
   };
-
   const handleItemDelete = async () => {
     if (!deleteDialog.item) return;
     setDeleteLoading(true);
@@ -330,8 +402,8 @@ export default function Inventory() {
       await deleteInventoryItem(deleteDialog.item._id || deleteDialog.item.id);
       reloadItems();
       toast({ title: "Item deleted" });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } catch (err) {
+      showErrorToast("Item Delete Error", err);
     } finally {
       setDeleteDialog({ open: false, item: null });
       setDeleteLoading(false);
@@ -351,17 +423,8 @@ export default function Inventory() {
       setShowIssueDialog(false);
       setBatchToIssue(null);
       await reloadGroupSummaries();
-    } catch (err: any) {
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        "Failed to issue stock";
-      toast({
-        title: "Error",
-        description: msg,
-        variant: "destructive",
-      });
+    } catch (err) {
+      showErrorToast("Stock Issue Error", err);
     }
   };
 
@@ -388,7 +451,6 @@ export default function Inventory() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid grid-cols-4">
-
           <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
           <TabsTrigger value="stock">My Lab Stock</TabsTrigger>
           <TabsTrigger value="issued">Issued Items</TabsTrigger>
@@ -430,6 +492,12 @@ export default function Inventory() {
             onEdit={item => { setEditItem(item); setIsAddDialogOpen(true); }}
             onDelete={item => setDeleteDialog({ open: true, item })}
           />
+          {/* Robust: Empty state */}
+          {!itemLoading && (!inventoryItems || inventoryItems.length === 0) && (
+            <div className="text-center text-muted-foreground py-6">
+              No inventory items found.
+            </div>
+          )}
           <Pagination
             page={itemPage}
             pageSize={itemPageSize}
@@ -460,7 +528,11 @@ export default function Inventory() {
               setShowIssueDialog(true);
             }}
           />
-
+          {!groupSummaries?.length && (
+            <div className="text-center text-muted-foreground py-6">
+              No stock found for your lab.
+            </div>
+          )}
           <Pagination
             page={groupPage}
             pageSize={groupPageSize}
@@ -481,46 +553,94 @@ export default function Inventory() {
             loading={issuedLoading}
             error={issuedError}
             onCorrection={async (record, correctionData) => {
-              // Call your backend API to submit correction
               await addIssuedStockCorrection(record.id, {
                 quantity: correctionData.quantity,
                 unit: record.unit,
                 remarks: correctionData.remarks,
                 type: correctionData.type,
               });
-              await reloadIssued(); // <- reload paginated data from parent
+              await reloadIssued();
               toast({ title: "Stock correction applied!", variant: "success" });
             }}
           />
-
+          {!issuedLoading && (!issuedStocks || issuedStocks.length === 0) && (
+            <div className="text-center text-muted-foreground py-6">
+              No issued stock found.
+            </div>
+          )}
           <Pagination
-              page={issuedPage}
-              pageSize={issuedPageSize}
-              total={issuedTotal}
-              onPageChange={setIssuedPage}
-              onPageSizeChange={size => {
-                setIssuedPage(1); // Reset to first page when changing size
-                setIssuedPageSize(size);
-              }}
-              pageSizeOptions={[10, 25, 50, 100]}
+            page={issuedPage}
+            pageSize={issuedPageSize}
+            total={issuedTotal}
+            onPageChange={setIssuedPage}
+            onPageSizeChange={size => {
+              setIssuedPage(1); // Reset to first page when changing size
+              setIssuedPageSize(size);
+            }}
+            pageSizeOptions={[10, 25, 50, 100]}
           />
         </TabsContent>
 
-            {/*----------------------------- Lab Active Stock--------------------------------- */}
+        {/* Lab Active Stock */}
         <TabsContent value="active" className="mt-4">
-           <LabActiveStockTable
-             summaries={activeStock}      // array of items/groups
-             batchesMap={activeBatchesMap}             // empty ya grouping wala object
-             expandedGroups={expandedGroups}   // empty set ya jo logic hai
-             onToggleGroup={toggleGroup}
-             loading={activeStockLoading}
-             loadMore={loadMore}
-           />
-
+          <LabActiveStockTable
+            /*summaries={activeStock}
+            batchesMap={activeBatchesMap}
+            expandedGroups={expandedGroups}
+            onToggleGroup={toggleGroup}
+            loading={activeStockLoading}
+            loadMore={loadMore}
+            onApprove={handleApproveActiveBatch}
+            setSelectedBatch={setSelectedBatch}
+            setShowReportDialog={setShowReportDialog}
+            actionLoading={actionLoading}*/
+          />
+          {!activeStockLoading && (!activeStock || activeStock.length === 0) && (
+            <div className="text-center text-muted-foreground py-6">
+              No active stock found.
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 
-
+      {/* Mark Issue Dialog */}
+      <MarkIssueDialog
+        open={showReportDialog}
+        batch={selectedBatch}
+        onClose={() => { setShowReportDialog(false); setSelectedBatch(null); }}
+        loading={activeStockLoading}
+        onSubmit={async (reason, remarks) => {
+          if (!selectedBatch) return;
+          if (actionLoading) return;
+          setActionLoading(true);
+          try {
+            await rejectStockIssue(selectedBatch.id, { reason, remarks });
+            toast({ title: "Issue reported", description: "Batch has been updated." });
+            setShowReportDialog(false);
+            setSelectedBatch(null);
+            setActiveStockLoading(true);
+            const res = await fetchLabActiveStock();
+            const seen = new Set();
+            const unique = [];
+            for (const item of res.data) {
+              if (!seen.has(item.id)) {
+                unique.push(item);
+                seen.add(item.id);
+              }
+            }
+            const grouped = groupLabActiveStock(unique);
+            const groupedSorted = grouped.sort((a, b) =>
+              (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+            );
+            setActiveStock(groupedSorted);
+          } catch (e) {
+            showErrorToast("Failed to report issue", e);
+          } finally {
+            setActiveStockLoading(false);
+            setActionLoading(false);
+          }
+        }}
+      />
 
       {/* Inventory Item Add/Edit */}
       <AddInventoryItemDialog
