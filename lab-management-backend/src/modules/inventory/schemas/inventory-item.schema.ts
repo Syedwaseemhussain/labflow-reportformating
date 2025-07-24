@@ -31,10 +31,11 @@ export class InventoryItem {
 
   @Prop({
     type: String,
-    enum: ['pieces', 'boxes'],
+    enum: ['pieces', 'boxes', 'packs', 'bottles', 'vials', 'units'], // <- ADD as needed!
     default: 'pieces'
   })
-  defaultEntryMode: 'pieces' | 'boxes';
+  defaultEntryMode: 'pieces' | 'boxes' | 'packs' | 'bottles' | 'vials' | 'units';
+
 
   @Prop({ trim: true })
   unit?: string;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useEffect, useRef, useState } from "react";
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -7,6 +8,7 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { getExpiryStatus } from '@inventory/util/expiryHelpers';
 import { getLowStockStatus } from '@/modules/Inventory/util/lowStockHelpers';
+import { ReorderDialog } from "@/modules/Inventory/components/ReorderDialog";
 
 export interface InventoryBatch {
   id: string;
@@ -30,22 +32,23 @@ export interface InventoryGroupedItem {
   color?: string;
   type: string;
   totalQuantity: number;
+  isLowStock?: boolean; // Added missing property
 }
 
 interface Props {
-  summaries: InventoryGroupedItem[];
-  batchesMap: Record<string, InventoryBatch[]>;
-  expandedGroups: Set<string>;
-  onToggleGroup: (itemId: string) => void;
-  loadMore: (itemId: string) => Promise<void>;
+  summaries?: InventoryGroupedItem[]; // Made optional
+  batchesMap?: Record<string, InventoryBatch[]>; // Made optional
+  expandedGroups?: Set<string>; // Made optional
+  onToggleGroup?: (itemId: string) => void;
+  loadMore?: (itemId: string) => Promise<void>;
   onEditBatch?: (batch: InventoryBatch) => void;
   onDeleteBatch?: (batch: InventoryBatch) => void;
   onIssueStock?: (batch: InventoryBatch) => void;
   pageSize?: number;
 }
 
-function getBoxDisplay(quantity, unitsPerBox) {
-  if (!unitsPerBox || unitsPerBox < 1) return "";
+function getBoxDisplay(quantity: number, unitsPerBox?: number): string {
+  if (!unitsPerBox || unitsPerBox < 1) return `${quantity}`;
   const fullBoxes = Math.floor(quantity / unitsPerBox);
   const openBoxUnits = quantity % unitsPerBox;
   let str = "";
@@ -56,19 +59,20 @@ function getBoxDisplay(quantity, unitsPerBox) {
   return str || `${quantity}`;
 }
 
-
 export const InventoryBatchTable: React.FC<Props> = ({
-   summaries = [],
-  batchesMap,
-  expandedGroups,
-  onToggleGroup,
-  loadMore,
+  summaries = [],
+  batchesMap = {},
+  expandedGroups = new Set(),
+  onToggleGroup = () => {},
+  loadMore = async () => {},
   onEditBatch,
   onDeleteBatch,
   onIssueStock,
   pageSize = 50,
 }) => {
-  // 1. Type-safe batch validation
+  const [reorderOpen, setReorderOpen] = useState(false);
+
+  // Type-safe batch validation
   const isInventoryBatch = (obj: any): obj is InventoryBatch => {
     return obj &&
            typeof obj === 'object' &&
@@ -77,7 +81,7 @@ export const InventoryBatchTable: React.FC<Props> = ({
            typeof obj.quantity === 'number';
   };
 
-  // 2. Normalize batches with runtime validation
+  // Normalize batches with runtime validation
   const normalizeBatches = (batches: unknown): InventoryBatch[] => {
     if (!Array.isArray(batches)) {
       console.warn('Expected array but got:', batches);
@@ -88,7 +92,6 @@ export const InventoryBatchTable: React.FC<Props> = ({
       if (isInventoryBatch(batch)) {
         acc.push({
           ...batch,
-          // Ensure critical fields exist
           id: String(batch.id),
           quantity: Number(batch.quantity) || 0,
           unit: batch.unit || 'units',
@@ -99,17 +102,17 @@ export const InventoryBatchTable: React.FC<Props> = ({
     }, []);
   };
 
-  // 3. Get validated batches for group
+  // Get validated batches for group
   const getBatchesForGroup = (itemId: string): InventoryBatch[] => {
     try {
-      return normalizeBatches(batchesMap[itemId]);
+      return normalizeBatches(batchesMap[itemId] || []);
     } catch (error) {
       console.error('Error processing batches:', error);
       return [];
     }
   };
 
-  // 4. Safe size bucket calculation
+  // Safe size bucket calculation
   const getSizeBuckets = (batches: InventoryBatch[]) => {
     const sizeBuckets: Record<string, number> = {};
 
@@ -136,6 +139,13 @@ export const InventoryBatchTable: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold">Inventory Items</h2>
+        <Button variant="default" onClick={() => setReorderOpen(true)}>
+          Reorder Suggestions
+        </Button>
+      </div>
+
       {summaries.map(group => {
         const isOpen = expandedGroups.has(group.itemId);
         const batches = getBatchesForGroup(group.itemId);
@@ -164,8 +174,18 @@ export const InventoryBatchTable: React.FC<Props> = ({
               </div>
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="font-semibold">{group.totalQuantity.toLocaleString()}</span>
+                {/* Low Stock Badge */}
+                {group.totalQuantity === 0 ? (
+                  <Badge className="bg-red-600 text-white text-xs font-bold ml-1 animate-bounce">
+                    Out of Stock
+                  </Badge>
+                ) : group.isLowStock ? (
+                  <Badge className="bg-red-100 text-red-700 text-xs font-bold animate-pulse ml-1">
+                    Low Stock
+                  </Badge>
+                ) : null}
                 <div className="flex flex-wrap gap-1">
-                  {Object.entries(sizeBuckets).map(([sz, qty]) => (
+                  {Object.entries(sizeBuckets).map(([sz, qty]) => qty > 0 && (
                     <Badge key={sz} variant="outline" className="text-xs whitespace-nowrap">
                       {sz} <span className="font-normal">({qty})</span>
                     </Badge>
@@ -327,9 +347,12 @@ export const InventoryBatchTable: React.FC<Props> = ({
                 )}
               </div>
             )}
+          <ReorderDialog open={reorderOpen} onOpenChange={setReorderOpen} />
+
           </div>
         );
       })}
     </div>
+
   );
 };

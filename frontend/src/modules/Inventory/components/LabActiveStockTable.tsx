@@ -26,6 +26,40 @@ export function getTypeBadgeColor(type: string) {
 }
 
 
+function isLowStock(type, sz, qty) {
+  const LIQUID_LOW_THRESHOLD = 70;   // ml threshold (set as you want)
+  const UNIT_LOW_THRESHOLD = 25;      // pieces threshold (set as you want)
+  // These are the types that should use ml logic
+  const liquidTypes = ["reagent/kit", "chemical", "liquid", "diagnostic reagent"];
+
+  // Defensive: always string
+  const szStr = sz !== undefined && sz !== null ? String(sz) : "";
+  const szLower = szStr.toLowerCase();
+
+  // Extract numeric value, else default to 1 (so "Standard" or "" = 1)
+  const szValue = szLower.match(/[0-9.]+/)
+    ? parseFloat(szLower.match(/[0-9.]+/)[0])
+    : 1;
+
+  // 1. If type is in liquidTypes **and** sz contains ml/liter, then do ml check:
+  if (
+    liquidTypes.includes((type || "").toLowerCase()) &&
+    (szLower.includes("ml") || szLower.includes("l"))
+  ) {
+    const totalVolume = szValue * (qty || 0);
+    return totalVolume < LIQUID_LOW_THRESHOLD;
+  }
+
+  // 2. If NOT a liquid (tubes/containers/etc), just use qty threshold
+  return (qty || 0) < UNIT_LOW_THRESHOLD;
+}
+
+
+
+
+
+
+
 interface Batch {
   id: string;
   _id?: string;
@@ -360,12 +394,27 @@ export function LabActiveStockTable() {
                   </span>
 
                   <div className="flex flex-wrap gap-1">
-                    {group.sizeBuckets && Object.entries(group.sizeBuckets).map(([sz, qty]) => (
-                      <Badge key={sz} variant="outline" className="text-xs whitespace-nowrap">
-                        {sz} <span className="font-normal">({qty})</span>
-                      </Badge>
-                    ))}
+                    {group.sizeBuckets && Object.entries(group.sizeBuckets).map(([sz, qty]) => {
+                      const isLiquid = sz.toLowerCase().includes("ml") || sz.toLowerCase().includes("l");
+                      console.log("isLiquid", isLiquid);
+                      return (
+                        <div key={sz} className="flex items-center gap-1">
+                          <Badge variant="outline" className="text-xs whitespace-nowrap">
+                            {sz}
+                            <span className="font-normal">({qty})</span>
+                          </Badge>
+                          {isLowStock(group.type, sz, qty) && (
+                                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold animate-pulse">
+                                    Low
+                                  </span>
+                          )}
+
+                        </div>
+                      );
+                    })}
                   </div>
+
+
                 </div>
               </div>
 
@@ -420,6 +469,7 @@ export function LabActiveStockTable() {
                               <td className="px-4 py-3">
                                 <span className="font-semibold">{batch.quantity}</span>
                                 <span className="ml-1 text-muted-foreground">{batch.unit}</span>
+
                               </td>
                               <td className="px-4 py-3">
                                 {batch.size ? (

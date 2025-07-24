@@ -5,11 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  TestTube, Beaker, Shield, Zap, Wrench, Box
+  TestTube, Beaker, Shield, Zap, Wrench, Box,Info
 } from "lucide-react";
 import { addInventoryItem, updateInventoryItem } from "@inventory/api/inventoryApi";
 import { toast } from "@/components/ui/use-toast";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
 
 // --- INVENTORY COLORS ---
 const inventoryColors = [
@@ -94,6 +96,42 @@ const categoryOptions = {
   "Other": ["General", "IT Supplies", "Miscellaneous"]
 };
 
+// Dynamic units for each item type
+const thresholdUnitsMap = {
+  "Sample Item": "pieces",
+  "Reagent/Kit": "bottles/vials",
+  "PPE/Consumable": "pieces",
+  "Radiology Supply": "units",
+  "Equipment/Instrument": "units",
+  "Other": "units"
+};
+
+const entryModeOptionsMap = {
+  "Sample Item": [
+    { value: "pieces", label: "Pieces/Units" },
+    { value: "boxes", label: "Boxes (with units per box)" }
+  ],
+  "Reagent/Kit": [
+    { value: "pieces", label: "Bottles/Vials" },
+    { value: "boxes", label: "Packs (with bottles per pack)" }
+  ],
+  "PPE/Consumable": [
+    { value: "pieces", label: "Pieces/Units" },
+    { value: "boxes", label: "Boxes (with units per box)" }
+  ],
+  "Radiology Supply": [
+    { value: "pieces", label: "Pieces" },
+    { value: "boxes", label: "Boxes (with units per box)" }
+  ],
+  "Equipment/Instrument": [
+    { value: "pieces", label: "Units" }
+  ],
+  "Other": [
+    { value: "pieces", label: "Units" }
+  ]
+};
+
+
 // -------- DIALOG COMPONENT --------
 export function AddInventoryItemDialog({
   isOpen,
@@ -110,6 +148,11 @@ export function AddInventoryItemDialog({
   const [showCatDropdown, setShowCatDropdown] = useState(false);
   const [lowStockThreshold, setLowStockThreshold] = useState(editItem?.lowStockThreshold || 5);
   const [defaultEntryMode, setDefaultEntryMode] = useState(editItem?.defaultEntryMode || "pieces");
+  const thresholdUnit = type ? thresholdUnitsMap[type] || "units" : "units";
+  const entryModeOptions = entryModeOptionsMap[type] || [
+    { value: "pieces", label: "Units" }
+  ];
+
 
 
   // --- New: loading and error state for API ---
@@ -322,8 +365,27 @@ export function AddInventoryItemDialog({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
               {/* Low Stock Threshold */}
               <div className="space-y-2">
-                <Label htmlFor="lowStockThreshold" className="text-sm font-medium text-foreground">
-                  Low Stock Alert at (units)
+                <Label htmlFor="lowStockThreshold" className="text-sm font-medium text-foreground flex items-center gap-1">
+                  Low Stock Alert at
+                  <span className="font-semibold">({thresholdUnit})</span>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span tabIndex={0} className="ml-1 text-muted-foreground cursor-pointer">
+                          <Info className="h-4 w-4" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="z-50">
+                        <div className="max-w-xs text-xs text-left">
+                          {type === "Reagent/Kit"
+                            ? "For reagents/kits, enter number of vials/bottles to alert on (e.g., 3)."
+                            : type === "Sample Item"
+                            ? "For tubes or containers, enter the number of pieces (e.g., 50) at which alert should show."
+                            : "Set the quantity threshold to receive a low stock alert."}
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 </Label>
                 <Input
                   id="lowStockThreshold"
@@ -332,12 +394,17 @@ export function AddInventoryItemDialog({
                   onChange={e => setLowStockThreshold(Number(e.target.value))}
                   min={1}
                   className="h-11"
-                  placeholder="e.g. 5"
+                  placeholder={
+                    type === "Sample Item" ? "e.g. 50"
+                    : type === "Reagent/Kit" ? "e.g. 3"
+                    : "e.g. 5"
+                  }
                   disabled={loading}
                 />
                 <div className="text-xs text-muted-foreground">
                   Set an alert when stock goes below this level.
                 </div>
+
               </div>
               {/* Entry Mode Radio */}
               <div className="space-y-2">
@@ -345,33 +412,25 @@ export function AddInventoryItemDialog({
                   Default Entry Mode
                 </Label>
                 <div className="flex gap-6 mt-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="defaultEntryMode"
-                      value="pieces"
-                      checked={defaultEntryMode === "pieces"}
-                      onChange={() => setDefaultEntryMode("pieces")}
-                      className="accent-primary"
-                    />
-                    <span>Pieces/Units</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="defaultEntryMode"
-                      value="boxes"
-                      checked={defaultEntryMode === "boxes"}
-                      onChange={() => setDefaultEntryMode("boxes")}
-                      className="accent-primary"
-                    />
-                    <span>Boxes (with units per box)</span>
-                  </label>
+                  {entryModeOptions.map(opt => (
+                    <label className="flex items-center gap-2 cursor-pointer" key={opt.value}>
+                      <input
+                        type="radio"
+                        name="defaultEntryMode"
+                        value={opt.value}
+                        checked={defaultEntryMode === opt.value}
+                        onChange={() => setDefaultEntryMode(opt.value)}
+                        className="accent-primary"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   Default way to add stock for this item.
                 </div>
               </div>
+
             </div>
           </div>
 

@@ -33,6 +33,21 @@ export class StockController { // <--- class name
     return this.stockService.findAll(labId);
   }
 
+  @Get('reorder-suggestions')
+  async getReorderSuggestions(
+    @Req() req,
+    @Query('buffer') buffer?: string,
+    @Query('includeUnits') includeUnits?: string // New flag for unit details
+  ) {
+    if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
+    const labId = toObjectId(req.user.labId, 'labId');
+    const buf = buffer ? Number(buffer) : 2;
+    const withUnits = includeUnits === 'true'; // Parse units flag
+
+    return await this.stockService.findReorderSuggestions(labId, buf, withUnits);
+  }
+
+
   // grouped items
   @Get('grouped/items')
   async findGrouped(

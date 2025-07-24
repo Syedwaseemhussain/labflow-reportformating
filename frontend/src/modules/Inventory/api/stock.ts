@@ -124,6 +124,17 @@ export async function fetchLabActiveStock(page = 1, pageSize = 10) {
     total: 0,
   };
 }
+/** Fetch items that need reorder (low/critical stock) */
+export async function fetchReorderSuggestions(): Promise<StockBatch[]> {
+  try {
+    const res = await apiClient.get("/stock/reorder-suggestions");
+    return res.data || [];
+  } catch (error) {
+    console.error("Failed to fetch reorder suggestions:", error);
+    throw error;
+  }
+}
+
 
 
 // Helper function to normalize batch data

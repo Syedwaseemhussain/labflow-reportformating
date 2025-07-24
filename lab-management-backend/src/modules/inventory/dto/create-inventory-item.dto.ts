@@ -39,9 +39,10 @@ export class CreateInventoryItemDto {
   @IsOptional()
   lowStockThreshold?: number; // Optional, default 5
 
-  @IsEnum(['pieces', 'boxes'])
+  @IsEnum(['pieces', 'boxes', 'packs', 'bottles', 'vials', 'units'])
   @IsOptional()
-  defaultEntryMode?: 'pieces' | 'boxes';
+  defaultEntryMode?: 'pieces' | 'boxes' | 'packs' | 'bottles' | 'vials' | 'units';
+
 
   @IsString()
   @IsOptional()

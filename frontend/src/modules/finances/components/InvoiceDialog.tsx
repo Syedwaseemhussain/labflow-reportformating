@@ -445,7 +445,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 variant="ghost"
                 size="sm"
                 className="mb-6 px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-black transition-all font-medium shadow-none border border-gray-200"
-                
+
                 onClick={onClose}
               >
                 <ArrowLeft className="w-5 h-5" />

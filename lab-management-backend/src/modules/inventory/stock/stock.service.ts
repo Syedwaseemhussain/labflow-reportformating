@@ -166,7 +166,10 @@ export class StockService {
     const total = countResult[0]?.total || 0;
 
     return {
-      data,
+      data: data.map(item => ({
+          ...item,
+          isLowStock: item.totalQuantity <= (item.lowStockThreshold ?? 5)
+        })),
       total,
       page,
       pageSize,
@@ -176,9 +179,7 @@ export class StockService {
 
 
 
-   /**
-     * Fetch paginated batches for one item, within a lab.
-     */
+
     /**
      * Fetch paginated batches for one item, within a lab.
      */
@@ -263,4 +264,115 @@ export class StockService {
         hasMore,
       };
     }
+
+    /**
+         * Fetch re order within a lab.
+    */
+    async findReorderSuggestions(
+        labId: Types.ObjectId,
+        buffer: number = 2,
+        includeUnits: boolean = false
+      ): Promise<any[]> {
+        const pipeline: any[] = [
+          // 1. Filter stock entries for this lab (and not deleted)
+          {
+            $match: {
+              deleted: false,
+              labId,
+            },
+          },
+          // 2. Group by itemId, sum quantities for each item
+          {
+            $group: {
+              _id: "$itemId",
+              totalQuantity: { $sum: "$quantity" },
+            },
+          },
+          // 3. Lookup details from inventoryitems collection
+          {
+            $lookup: {
+              from: "inventoryitems",
+              localField: "_id",
+              foreignField: "_id",
+              as: "itemDetails",
+            },
+          },
+          // 4. Unwind details (we expect one per itemId)
+          { $unwind: "$itemDetails" },
+          // 5. Filter out deleted items (very important)
+          { $match: { "itemDetails.deleted": { $ne: true } } },
+          // 6. Add calculated & passthrough fields
+          {
+            $addFields: {
+              lowStockThreshold: "$itemDetails.lowStockThreshold",
+              criticalThreshold: "$itemDetails.criticalThreshold",
+              name: "$itemDetails.name",
+              reorderQuantity: "$itemDetails.reorderQuantity",
+              vendor: "$itemDetails.vendor",
+              unit: { $ifNull: ["$itemDetails.defaultEntryMode", "pieces"] }, // fallback
+              piecesPerUnit: { $ifNull: ["$itemDetails.piecesPerUnit", 1] }, // fallback
+            },
+          },
+          // 7. Only include items whose total is <= (threshold + buffer)
+          {
+            $match: {
+              $expr: {
+                $lte: [
+                  "$totalQuantity",
+                  { $add: ["$lowStockThreshold", buffer] },
+                ],
+              },
+            },
+          },
+          // 8. Build fields for frontend (conditionally include display fields)
+          {
+            $project: {
+              _id: 0,
+              id: { $toString: "$_id" },
+              name: 1,
+              totalQuantity: 1,
+              lowStockThreshold: 1,
+              criticalThreshold: 1,
+              reorderQuantity: 1,
+              vendor: 1,
+              unit: 1,
+              piecesPerUnit: 1,
+              isCritical: {
+                $lte: ["$totalQuantity", "$criticalThreshold"],
+              },
+              // Frontend "Current: X [unit] / Threshold: Y [unit] (Z pieces)" fields
+              ...(includeUnits && {
+                displayQuantity: {
+                  $concat: [
+                    { $toString: "$totalQuantity" },
+                    " ",
+                    "$unit",
+                    " (",
+                    { $toString: { $multiply: ["$totalQuantity", "$piecesPerUnit"] } },
+                    " pieces)",
+                  ],
+                },
+                displayThreshold: {
+                  $concat: [
+                    { $toString: "$lowStockThreshold" },
+                    " ",
+                    "$unit",
+                    " (",
+                    { $toString: { $multiply: ["$lowStockThreshold", "$piecesPerUnit"] } },
+                    " pieces)",
+                  ],
+                },
+              }),
+            },
+          },
+        ];
+
+        // Run aggregation
+        const results = await this.stockModel.aggregate(pipeline);
+        console.log("Data", results);
+        return results;
+      }
+    //}
+
+
 }
