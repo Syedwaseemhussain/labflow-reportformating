@@ -85,6 +85,11 @@ export class LabTestService {
 
   }
 
+  //------------------Lab Departments--------------
+
+
+
+
   async getLabTestById(id: string, labId: string) {
     return this.labTestModel.findOne({
       _id: new Types.ObjectId(id),

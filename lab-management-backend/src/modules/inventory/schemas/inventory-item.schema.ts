@@ -37,8 +37,9 @@ export class InventoryItem {
   defaultEntryMode: 'pieces' | 'boxes' | 'packs' | 'bottles' | 'vials' | 'units';
 
 
-  @Prop({ trim: true })
-  unit?: string;
+  @Prop({ required: true, trim: true, default: "piece" })
+  unit: string;
+
 
   @Prop({ default: false, index: true })
   deleted?: boolean;

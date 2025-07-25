@@ -45,6 +45,6 @@ export class CreateInventoryItemDto {
 
 
   @IsString()
-  @IsOptional()
+  @IsNotEmpty()
   unit?: string;
 }

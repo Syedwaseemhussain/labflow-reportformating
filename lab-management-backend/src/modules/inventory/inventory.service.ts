@@ -59,7 +59,7 @@ export class InventoryService {
   async findDropdownItems(labId: Types.ObjectId) {
     // Only non-deleted items, project only needed fields
     return this.itemModel.find(
-      { labId, Deleted: { $ne: true } },
+      { labId, deleted: { $ne: true } },
       {
         _id: 1,
         itemId: 1,

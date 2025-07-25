@@ -120,4 +120,6 @@ export class LabTestController {
     const labId = req.user.labId;
       return this.labTestService.getLabTestById(id, labId);
   }
+
+
 }

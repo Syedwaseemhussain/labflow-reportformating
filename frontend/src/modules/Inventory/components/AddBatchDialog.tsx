@@ -571,7 +571,7 @@ export const AddBatchDialog = ({
                 name="unit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Unit</FormLabel>
+                    <FormLabel>Measuring Unit  </FormLabel>
                     <FormControl>
                       <Input {...field} readOnly className="bg-muted" value={field.value || "units"} />
                     </FormControl>

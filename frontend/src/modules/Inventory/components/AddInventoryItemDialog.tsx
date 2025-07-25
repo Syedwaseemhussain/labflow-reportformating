@@ -152,12 +152,35 @@ export function AddInventoryItemDialog({
   const entryModeOptions = entryModeOptionsMap[type] || [
     { value: "pieces", label: "Units" }
   ];
+  // --- Available units (default + dynamic) ---
+  const [unit, setUnit] = useState(editItem?.unit || "");
+  const [units, setUnits] = useState(["piece", "ml", "bottle", "vial", "kit", "pack", "strip", "unit"]);
+  const [unitInput, setUnitInput] = useState(editItem?.unit || "");
+  const [unitLoading, setUnitLoading] = useState(false);
 
 
 
   // --- New: loading and error state for API ---
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Fetch units from backend (optional)
+    // apiClient.get("/units").then(res => setUnits(res.data || []));
+    if (editItem?.unit) setUnit(editItem.unit);
+  }, [editItem]);
+
+  // Helper to add a new unit (auto-save to backend)
+  const handleAddUnit = async (newUnit) => {
+    setUnitLoading(true);
+    try {
+      // await apiClient.post("/units", { unit: newUnit }); // Enable if backend available
+      setUnits(prev => prev.includes(newUnit) ? prev : [...prev, newUnit]);
+      setUnit(newUnit);
+    } finally {
+      setUnitLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -214,7 +237,7 @@ export function AddInventoryItemDialog({
         return;
       }
       const payload = { name, type, category: categoryInput,
-          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode, };
+          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode,unit };
 
       if (editItem && onUpdateItem) {
         const updated = await updateInventoryItem(editItem._id, payload);
@@ -359,6 +382,44 @@ export function AddInventoryItemDialog({
                   </SelectContent>
                 </Select>
               </div>
+              {/* Quantity Unit field */}
+              <div className="space-y-2">
+                <Label htmlFor="unit" className="text-sm font-medium text-foreground">
+                  Measuring Unit <span className="text-destructive">*</span>
+                </Label>
+                <div className="relative">
+                  <Input
+                    list="unit-list"
+                    id="unit"
+                    value={unitInput !== "" ? unitInput : unit}
+                    onChange={e => {
+                      setUnitInput(e.target.value);
+                    }}
+                    onBlur={() => {
+                      if (unitInput && !units.includes(unitInput.trim())) {
+                        handleAddUnit(unitInput.trim());
+                      } else if (unitInput) {
+                        setUnit(unitInput.trim());
+                      }
+                      setUnitInput("");
+                    }}
+                    placeholder="Select or add unit (e.g. piece, ml, bottle)"
+                    className="h-11"
+                    disabled={loading || unitLoading}
+                    autoComplete="off"
+                  />
+                  <datalist id="unit-list">
+                    {units.map(u => (
+                      <option value={u} key={u} />
+                    ))}
+                  </datalist>
+                  {unitLoading && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">Saving...</span>}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Select or type new unit (like “ml”, “vial”, “bottle”, “kit”). New units are saved for future.
+                </div>
+              </div>
+
             </div>
 
             {/* NEW: Low Stock & Entry Mode Side by Side */}

@@ -1,19 +1,50 @@
-import { IsString, IsNumber, IsOptional, IsBoolean, IsArray, ValidateNested, IsObject } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsOptional,
+  IsBoolean,
+  IsArray,
+  ValidateNested,
+  IsMongoId,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
-class InventoryItemDto {
+// ===== DYNAMIC CATEGORY DTO =====
+export class TestCategoryDto {
+
+  @IsOptional()
+  @IsMongoId()
+  id: string;
+
   @IsString()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  customType?: string;
+}
+
+// ===== INVENTORY DTO =====
+export class RequiredInventoryDto {
+  @IsMongoId()
   itemId: string;
 
   @IsNumber()
+  @Min(0.001)
   quantity: number;
 
   @IsOptional()
-  @IsNumber()
-  quantityPerTest?: number; // For reagents
+  @IsString()
+  unit?: string;
+
+  @IsString()
+  phase: 'sample-collection' | 'test-perform' | 'result-verification';
 }
 
-class ParameterDto {
+// ===== PARAMETER DTO =====
+export class TestParameterDto {
   @IsString()
   name: string;
 
@@ -25,13 +56,14 @@ class ParameterDto {
   @IsString()
   normalRange?: string;
 
-  @IsOptional()
   @IsString()
-  valueType?: string;
+  valueType: 'number' | 'text' | 'boolean';
 }
 
+// ===== MAIN DTO =====
 export class CreateLabTestDto {
   @IsString()
+  @MaxLength(100)
   testName: string;
 
   @IsArray()
@@ -39,13 +71,16 @@ export class CreateLabTestDto {
   @IsString({ each: true })
   shortNames?: string[];
 
-  @IsString()
-  testCategory: string;
+  @ValidateNested()
+  @Type(() => TestCategoryDto)
+  testCategory: TestCategoryDto; // <-- Object with id, name, customType
 
   @IsString()
+  @MaxLength(50)
   testType: string;
 
   @IsNumber()
+  @Min(0)
   price: number;
 
   @IsOptional()
@@ -66,11 +101,14 @@ export class CreateLabTestDto {
   aliases?: string[];
 
   @IsOptional()
-  parameters?: any[]; // or define shape if needed
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TestParameterDto)
+  parameters?: TestParameterDto[];
 
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => InventoryItemDto)
-  requiredInventory?: InventoryItemDto[];
+  @Type(() => RequiredInventoryDto)
+  requiredInventory?: RequiredInventoryDto[];
 }

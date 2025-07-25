@@ -207,7 +207,13 @@ export default function MyLabTests() {
               {filteredTests.map((test) => (
                 <TableRow key={test._id}>
                   <TableCell>{test.testName}</TableCell>
-                  <TableCell>{test.testCategory}</TableCell>
+                  <TableCell>
+                    {typeof test.testCategory === "string"
+                      ? test.testCategory
+                      : (test.testCategory?.name || test.testCategory?.id || "-")}
+                  </TableCell>
+
+
                   <TableCell>{test.testType || test.domain || "-"}</TableCell>
                   <TableCell>
                     {typeof test.price === "number"
