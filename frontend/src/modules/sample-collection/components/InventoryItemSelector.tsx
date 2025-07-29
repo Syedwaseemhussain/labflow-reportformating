@@ -4,212 +4,261 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Search, TestTube, Beaker, Shield, Zap } from "lucide-react";
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
+import { Search } from "lucide-react";
 
-// Sample inventory items (in real app, this would come from props or API)
-const inventoryItems = [
-  {
-    id: "INV-001",
-    name: "Blood Collection Tubes",
-    type: "Sample Item",
-    category: "Blood Collection",
-    quantity: 500,
-    unit: "pieces",
-    lowStockThreshold: 100,
-    expiryDate: "2026-12-31"
-  },
-  {
-    id: "INV-002",
-    name: "Glucose Test Strips",
-    type: "Reagent/Kit",
-    category: "Diagnostic Reagents",
-    quantity: 250,
-    unit: "strips",
-    lowStockThreshold: 50,
-    expiryDate: "2025-06-30"
-  },
-  {
-    id: "INV-003",
-    name: "Latex Gloves",
-    type: "PPE/Consumable",
-    category: "Personal Protective Equipment",
-    quantity: 1000,
-    unit: "pairs",
-    lowStockThreshold: 200,
-    expiryDate: "2026-03-15"
-  },
-  {
-    id: "INV-005",
-    name: "Urine Containers",
-    type: "Sample Item",
-    category: "Sample Collection",
-    quantity: 300,
-    unit: "pieces",
-    lowStockThreshold: 75,
-    expiryDate: "2027-01-30"
-  }
-];
+interface InventoryBatch {
+  batchId: string;
+  batchNo: string;
+  available: number;
+  expiry?: string;
+}
+interface InventoryItem {
+  itemId: string;
+  name: string;
+  unit: string;
+  required?: number;
+  batches?: InventoryBatch[]; // may be undefined
+}
 
 interface InventoryItemSelectorProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectItem: (item: any, quantity: number) => void;
+  onSelectItem: (item: InventoryItem, quantity: number, batch: InventoryBatch) => void;
+  items: InventoryItem[]; // <-- yahan parent se itemSelector pass hoga
+  usedItems?: { inventoryId: string; batchId: string }[];
 }
 
-export function InventoryItemSelector({ isOpen, onClose, onSelectItem }: InventoryItemSelectorProps) {
+export function InventoryItemSelector({
+  isOpen,
+  onClose,
+  onSelectItem,
+  items = [],
+  usedItems = [],
+}: InventoryItemSelectorProps) {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
 
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case "Sample Item":
-        return <TestTube className="h-4 w-4" />;
-      case "Reagent/Kit":
-        return <Beaker className="h-4 w-4" />;
-      case "PPE/Consumable":
-        return <Shield className="h-4 w-4" />;
-      case "Radiology Supply":
-        return <Zap className="h-4 w-4" />;
-      default:
-        return <TestTube className="h-4 w-4" />;
-    }
-  };
-
-  const getTypeColor = (type: string) => {
-    switch (type) {
-      case "Sample Item":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      case "Reagent/Kit":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "PPE/Consumable":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "Radiology Supply":
-        return "bg-purple-100 text-purple-800 border-purple-200";
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const filteredItems = inventoryItems.filter(item =>
-    item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.category.toLowerCase().includes(searchTerm.toLowerCase())
+  // Filter items based on search
+  const filteredItems = items.filter((item) =>
+    item.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleSelectItem = () => {
-    if (selectedItem && quantity > 0) {
-      onSelectItem(selectedItem, quantity);
-      setSelectedItem(null);
-      setQuantity(1);
-      setSearchTerm("");
+  // Helper to always get batches as array (safe)
+  const getBatches = (item: InventoryItem | null) =>
+    Array.isArray(item?.batches) ? item.batches : [];
+
+  // On item select, set batch id to first batch (safe)
+  const handleSelectItem = (item: InventoryItem) => {
+    setSelectedItem(item);
+    const batches = getBatches(item);
+    if (batches.length > 0) {
+      setSelectedBatchId(batches[0].batchId);
+    } else {
+      setSelectedBatchId(null);
+    }
+    setQuantity(1);
+  };
+
+  // Add to main form
+  const handleAdd = () => {
+    if (selectedItem && selectedBatchId) {
+      const batches = getBatches(selectedItem);
+      const batch = batches.find((b) => b.batchId === selectedBatchId);
+      if (batch && quantity > 0 && quantity <= batch.available) {
+        if (
+          usedItems.some(
+            (used) =>
+              used.inventoryId === selectedItem.itemId &&
+              used.batchId === batch.batchId
+          )
+        ) {
+          alert("This batch is already added.");
+          return;
+        }
+        onSelectItem(
+          {
+            ...selectedItem,
+            batchId: batch.batchId,
+            batchNo: batch.batchNo,
+            batches,
+          },
+          quantity,
+          batch
+        );
+        setSelectedItem(null);
+        setSelectedBatchId(null);
+        setQuantity(1);
+        setSearchTerm("");
+      }
     }
   };
 
+  // When close
   const handleClose = () => {
     setSelectedItem(null);
+    setSelectedBatchId(null);
     setQuantity(1);
     setSearchTerm("");
     onClose();
   };
 
+  // Always get batchList safely
+  const batchList = getBatches(selectedItem);
+  const selectedBatch = batchList.find((b) => b.batchId === selectedBatchId);
+
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Select Inventory Item</DialogTitle>
         </DialogHeader>
-
         <div className="space-y-4">
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search items by name, ID, or category..."
+              placeholder="Search items..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
             />
           </div>
-
           {/* Items List */}
-          <div className="grid gap-3 max-h-96 overflow-y-auto">
-            {filteredItems.map((item) => (
-              <div
-                key={item.id}
-                className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                  selectedItem?.id === item.id
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:bg-muted/50'
-                }`}
-                onClick={() => setSelectedItem(item)}
-              >
-                <div className="flex items-center justify-between">
+          <div className="grid gap-3 max-h-80 overflow-y-auto">
+            {filteredItems.length === 0 && (
+              <div className="p-4 text-center text-muted-foreground">
+                No items found.
+              </div>
+            )}
+            {filteredItems.map((item) => {
+              const batches = getBatches(item);
+              // Disable if all batches used
+              const allBatchesUsed =
+                usedItems.length &&
+                batches.every((b) =>
+                  usedItems.some(
+                    (used) =>
+                      used.inventoryId === item.itemId &&
+                      used.batchId === b.batchId
+                  )
+                );
+              return (
+                <div
+                  key={item.itemId}
+                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                    selectedItem?.itemId === item.itemId
+                      ? "border-primary bg-primary/5"
+                      : allBatchesUsed
+                      ? "border-border bg-muted text-muted-foreground cursor-not-allowed opacity-60"
+                      : "border-border hover:bg-muted/50"
+                  }`}
+                  onClick={() => !allBatchesUsed && handleSelectItem(item)}
+                >
                   <div className="flex items-center gap-3">
                     <Badge variant="outline" className="font-mono">
-                      {item.id}
+                      {item.itemId}
                     </Badge>
-                    <div>
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-sm text-muted-foreground">{item.category}</div>
+                    <div className="font-medium">{item.name}</div>
+                    <div className="ml-auto text-xs">{item.unit}</div>
+                    <div className="ml-2 text-xs text-blue-700">
+                      Batches: {batches.length}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border ${getTypeColor(item.type)}`}>
-                      {getTypeIcon(item.type)}
-                      {item.type}
+                  {allBatchesUsed && (
+                    <div className="text-xs text-red-500 mt-1">
+                      All batches already added
                     </div>
-                    <div className="text-right">
-                      <div className="font-medium">{item.quantity} {item.unit}</div>
-                      <div className="text-xs text-muted-foreground">Available</div>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-
-          {/* Quantity Selection */}
+          {/* Batch and Quantity */}
           {selectedItem && (
             <div className="border-t pt-4 space-y-4">
-              <div className="bg-muted/50 p-4 rounded-lg">
-                <h4 className="font-medium mb-2">Selected Item:</h4>
-                <div className="flex items-center justify-between">
-                  <span>{selectedItem.name}</span>
-                  <Badge variant="outline">{selectedItem.id}</Badge>
-                </div>
+              {/* Batch Select */}
+              <div className="space-y-2">
+                <Label>Select Batch</Label>
+                <Select
+                  value={selectedBatchId ?? ""}
+                  onValueChange={(batchId) => {
+                    setSelectedBatchId(batchId);
+                    setQuantity(1);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Batch #" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {batchList.map((batch) => {
+                      const isUsed =
+                        usedItems.some(
+                          (used) =>
+                            used.inventoryId === selectedItem.itemId &&
+                            used.batchId === batch.batchId
+                        );
+                      return (
+                        <SelectItem
+                          key={batch.batchId}
+                          value={batch.batchId}
+                          disabled={isUsed}
+                        >
+                          {batch.batchNo} (Avail: {batch.available}){" "}
+                          {isUsed && "- Already Added"}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              {/* Quantity Input */}
+              {selectedBatch && (
                 <div className="space-y-2">
                   <Label htmlFor="quantity">Quantity to Use</Label>
                   <Input
                     id="quantity"
                     type="number"
                     min="1"
-                    max={selectedItem.quantity}
+                    max={selectedBatch.available}
                     value={quantity}
-                    onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+                    onChange={(e) =>
+                      setQuantity(
+                        Math.max(
+                          1,
+                          Math.min(selectedBatch.available, parseInt(e.target.value) || 1)
+                        )
+                      )
+                    }
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label>Unit</Label>
-                  <div className="h-10 flex items-center px-3 bg-muted rounded-md">
-                    {selectedItem.unit}
+                  <div className="text-xs text-muted-foreground">
+                    Max available: {selectedBatch.available} {selectedItem.unit}
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
-
           {/* Actions */}
           <div className="flex justify-end gap-3 border-t pt-4">
             <Button variant="outline" onClick={handleClose}>
               Cancel
             </Button>
             <Button
-              onClick={handleSelectItem}
-              disabled={!selectedItem || quantity <= 0}
+              onClick={handleAdd}
+              disabled={
+                !selectedItem ||
+                !selectedBatchId ||
+                quantity < 1 ||
+                (selectedBatch && quantity > selectedBatch.available) ||
+                (selectedBatch &&
+                  usedItems.some(
+                    (used) =>
+                      used.inventoryId === selectedItem.itemId &&
+                      used.batchId === selectedBatch.batchId
+                  ))
+              }
             >
               Add Item
             </Button>

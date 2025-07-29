@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { LabActiveStock, LabActiveStockDocument } from './schemas/lab-active-stock.schema';
@@ -41,6 +41,78 @@ export class LabActiveStockService {
     if (status !== 'all') filter.status = status;
     return this.labActiveStockModel.find(filter).lean();
   }
+  //------- To Display in Lab Sample Collection. Approved stock---------------
+  async listSampleAndPPEApproved(labId: string | { $oid: string }) {
+     // console.log("SERVICE labId", labId, typeof labId);
+    // Defensive labId extraction
+    const labObjId =
+      typeof labId === "string" && labId.length === 24
+        ? new Types.ObjectId(labId)
+        : labId && typeof labId === "object" && "$oid" in labId
+        ? new Types.ObjectId(labId.$oid)
+        : undefined;
+
+    if (!labObjId) throw new BadRequestException("labId is not a valid ObjectId");
+
+    const raw = await this.issuedStockModel
+      .find({
+        labId: labObjId,
+        status: "approved",
+        deleted: { $ne: true },
+        //type: { $in: ["Sample Item", "PPE/Consumable"] },
+      })
+      .populate("itemId")
+      .populate("batchId")
+      .sort({ name: 1 })
+      .lean();
+
+    const grouped: Record<string, any> = {};
+    for (const r of raw) {
+      // Always get item as object (populated) or blank object
+      const item: any =
+        r.itemId && typeof r.itemId === "object" && "_id" in r.itemId
+          ? r.itemId
+          : {};
+
+      // Key must always be string (ObjectId)
+      const key =
+        item._id?.toString?.() ||
+        (typeof r.itemId === "object" && "$oid" in r.itemId
+          ? r.itemId.$oid
+          : typeof r.itemId === "string"
+          ? r.itemId
+          : "") ||
+        "";
+
+      if (!grouped[key]) {
+        grouped[key] = {
+          itemId: key,
+          name: item.name ?? "Unknown",
+          unit: item.unit ?? "",
+          required: item.required ?? undefined,
+          batches: [],
+        };
+      }
+      grouped[key].batches.push({
+        batchId: r._id?.toString?.(),
+        batchNo:
+            (r.batchId && typeof r.batchId === "object" && "batchNumber" in r.batchId && r.batchId.batchNumber)
+              ? r.batchId.batchNumber
+              : ((r as any).batchNumber || (r as any).batchNo || ""),
+        available: (r as any).available ?? (r as any).quantity ?? 0,
+        expiry: (r as any).expiry || (r as any).expiryDate || "",
+      });
+
+
+
+
+    }
+    return Object.values(grouped);
+  }
+
+
+
+
 
   async listFromIssuedStock(labId: string,page: number = 1,limit: number = 20, status: string = 'all' ) {
       // Always ensure ObjectId
@@ -70,7 +142,7 @@ export class LabActiveStockService {
             .limit(limit)
             .lean();
 
-         console.log("Issued stock fetched for lab:", labId, issuedList.length);
+         //console.log("Issued stock fetched for lab:", labId, issuedList.length);
 
       // Map to LabActiveStockTable format
       const data = issuedList.map(i => {
@@ -117,10 +189,6 @@ export class LabActiveStockService {
           corrections: i.corrections || [],
         };
       });
-        if (data.length) {
-          console.log("Sample mapped object:", JSON.stringify(data[0], null, 2));
-        }
-
 
       return {
         data,

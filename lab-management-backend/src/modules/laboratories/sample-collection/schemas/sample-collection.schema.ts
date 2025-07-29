@@ -13,12 +13,6 @@ export class SampleCollection {
   @Prop({ type: Types.ObjectId, ref: 'Patient', required: true })
   patient: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'PatientTest', required: true })
-  patientTestId: Types.ObjectId;
-
-  @Prop({ type: String, required: true })
-  patientName: string;
-
   @Prop({ type: Date, required: true })
   collectionDate: Date;
 
@@ -26,31 +20,22 @@ export class SampleCollection {
   collectionTime: string;
 
   @Prop({ type: String, required: true })
-  collectedBy: string;
-
-  @Prop({ type: String, required: true })
   sampleType: string;
 
-  @Prop({
-    type: [
-      {
-        inventoryId: { type: Types.ObjectId, ref: 'InventoryItem', required: true },
-        name: { type: String, required: true },
-        quantityUsed: { type: Number, required: true },
-        unit: { type: String, required: true },
-      }
-    ],
-    default: []
-  })
-  itemsUsed: Array<{
-    inventoryId: Types.ObjectId;
-    name: string;
-    quantityUsed: number;
-    unit: string;
-  }>;
+  @Prop({ type: String, required: true, unique: true })
+  sampleNumber: string;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  collectedBy: Types.ObjectId;
 
   @Prop({ type: String, default: "" })
   notes?: string;
+
+    // Reference to all stock issues (for audit)
+  @Prop({ type: [Types.ObjectId], ref: 'StockConsumption', default: [] })
+  stockConsumptions: Types.ObjectId[];
+
+
 }
 
 export const SampleCollectionSchema = SchemaFactory.createForClass(SampleCollection);

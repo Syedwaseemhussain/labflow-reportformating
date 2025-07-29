@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Request, Get, Query, Patch, Param } from '@nestjs/common';
+import { Controller, Req, Post, Body, UseGuards, Request, Get, Query, Patch, Param } from '@nestjs/common';
 import { LabActiveStockService } from './lab-active-stock.service';
 import { CreateLabActiveStockDto } from './dto/create-lab-active-stock.dto';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
@@ -26,23 +26,13 @@ export class LabActiveStockController {
     return this.service.list(req.user.labId, status);
   }
 
-  /* 3. Approve
-  @Patch(':id/approve')
-  async approve(
-    @Param('id') id: string,
-    @Request() req,
-  ) {
-    return this.service.approve(id, req.user._id);
+  @Get('sample-ppe-active-stock')
+  async getSampleAndPPEActiveStock(@Req() req) {
+
+    const labId = req.user.labId;
+    return this.service.listSampleAndPPEApproved(labId);
   }
 
-  // 4. Reject
-  @Patch(':id/reject')
-  async reject(
-    @Param('id') id: string,
-    @Request() req,
-  ) {
-    return this.service.reject(id, req.user._id);
-  }*/
 
   // 5. Fetch "active stock" direct from old issued stock (for pending display, etc)
   @Get('issued')

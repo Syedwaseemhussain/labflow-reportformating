@@ -1,58 +1,107 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, User, TestTube, CheckCircle } from "lucide-react";
+import { Search } from "lucide-react";
 import { SampleCollectionForm } from "./SampleCollectionForm";
-import { fetchPendingSamplePatients } from '@sample-collection/api/sampleCollectionApi';
-import { calculateAge, cn } from "@/lib/utils";
+import { createSampleCollection, fetchPendingSamplePatientsPaginated, fetchSampleInventoryForTests } from '@sample-collection/api/sampleCollectionApi';
+import { calculateAge } from "@/lib/utils";
 import { useLabFormat } from "@/hooks/useLabFormat";
-
+import Pagination from "@/components/Pagination";
 
 
 export function PatientSampleList() {
-  const [patients, setPatients] = useState([]);
+  const [patients, setPatients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [showForm, setShowForm] = useState(false);
   const [actionType, setActionType] = useState<"collect" | "collected">("collect");
-  const { formatDate, formatTime, formatCurrency } = useLabFormat();
+  const [openPatientId, setOpenPatientId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPatients, setTotalPatients] = useState(0);
+  const [visibleTests, setVisibleTests] = useState<Record<string, number>>({});
+  const [inventoryLoading, setInventoryLoading] = useState(false);
 
 
+  const { formatDate } = useLabFormat();
 
-   useEffect(() => {
-       async function loadPatients() {
-         setLoading(true);
-         try {
-           const data = await fetchPendingSamplePatients();
-           setPatients(data);
-         } catch (error) {
-           console.error('Failed to load patients:', error);
-         } finally {
-           setLoading(false);
-         }
-       }
-       loadPatients();
-     }, []);
+  useEffect(() => {
+    async function loadPatients() {
+      setLoading(true);
+      try {
+        const resp = await fetchPendingSamplePatientsPaginated({
+          page,
+          limit: pageSize,
+          search: searchTerm
+        });
+    console.log("Patient Data", resp);
+        setPatients(resp.data || []);
+        setTotalPatients(resp.totalPatients || 0);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadPatients();
+  }, [page, pageSize, searchTerm]);
+
+  const mappedPatients = useMemo(() => {
+    const patientsMap = new Map();
+
+    patients.forEach((group) => {
+      const pid = group.patientInfo.patientId || group.patientInfo._id;
+
+      if (!patientsMap.has(pid)) {
+        patientsMap.set(pid, {
+          id: pid,
+          patientId: group.patientInfo.patientId,
+          name: group.patientInfo.name,
+          dateOfBirth: group.patientInfo.dateOfBirth,
+          gender: group.patientInfo.gender,
+          contact: group.patientInfo.contact,
+          tubeGroups: [],
+          orders: []
+        });
+      }
+
+      patientsMap.get(pid).tubeGroups.push({
+        tubeType: group.displayTubeType || group._id.tubeType || "Unlabeled Tube",
+        collectionDate: group._id.collectionDate,
+        tests: group.orders
+      });
+    });
+
+    return Array.from(patientsMap.values());
+  }, [patients]);
 
 
-  const filteredPatients = patients.filter(patient =>
-    patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.testOrdered.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const handleCollectSample = (patient: any) => {
-    setSelectedPatient(patient);
+  const handleCollectSample = (patient: any, order: any) => {
+    setSelectedPatient({ ...patient, singleOrder: order });
     setActionType("collect");
     setShowForm(true);
   };
 
-  const handleCollectedSample = (patient: any) => {
-    setSelectedPatient(patient);
-    setActionType("collected");
+  const handleCollectAllSamples = async (group: any, patient: any) => {
+
+     // All test ids for this tube group
+    const testIds = group.tests.map((t: any) => t.testId);
+
+      // Fetch inventory items required for these tests (from backend)
+    const inventoryItems = await fetchSampleInventoryForTests({ labId: patient.labId, testIds });
+     console.log("Inventory Items", inventoryItems);
+
+    setSelectedPatient({
+        ...patient,
+        ...group,
+        multipleOrders: group.tests,
+        tubeType: group.tubeType,
+        collectionDate: group.collectionDate,
+        tests: group.tests,
+        inventoryItems,
+    });
+    setActionType("collect");
     setShowForm(true);
   };
 
@@ -61,30 +110,48 @@ export function PatientSampleList() {
     setSelectedPatient(null);
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>;
-      case "collected":
-        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Collected</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
+  const handleExpandPatient = (patientId: string) => {
+    if (openPatientId === patientId) {
+      setOpenPatientId(null);
+    } else {
+      setOpenPatientId(patientId);
+      setVisibleTests(prev => ({ ...prev, [patientId]: 5 }));
     }
   };
 
+  const loadMoreTests = (patientId: string) => {
+    setVisibleTests(prev => ({ ...prev, [patientId]: (prev[patientId] || 5) + 5 }));
+  };
+
   if (showForm && selectedPatient) {
+      console.log("selectedPatient", selectedPatient);
     return (
       <SampleCollectionForm
-        patient={selectedPatient}
+         patient={{
+             id: selectedPatient.id,
+             name: selectedPatient.name,
+             //dateOfBirth: selectedPatient.dateOfBirth,
+             gender: selectedPatient.gender,
+             //contact: selectedPatient.contact,
+             testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
+             orderDate: selectedPatient.tests?.[0]?.orderDate,
+             status: selectedPatient.tests?.[0]?.status,
+             patientId: selectedPatient.patientId,
+         }}
+
+        order={selectedPatient.singleOrder}
+        multipleOrders={selectedPatient.multipleOrders}
+        inventoryItems={selectedPatient.inventoryItems || []}
         actionType={actionType}
         onClose={handleCloseForm}
       />
+
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Search */}
+      {/* Search Card */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -98,7 +165,10 @@ export function PatientSampleList() {
             <Input
               placeholder="Search by patient name, ID, or test..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setSearchTerm(e.target.value);
+              }}
               className="pl-10"
             />
           </div>
@@ -107,77 +177,122 @@ export function PatientSampleList() {
 
       {/* Patients List */}
       <div className="grid gap-4">
-        {filteredPatients.map((patient) => (
-          <Card key={patient.id} className="hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
-                    <User className="h-6 w-6 text-primary" />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <h3 className="font-semibold text-lg">{patient.name}</h3>
-                      <Badge variant="outline" className="font-mono">{patient.patientId}</Badge>
-                      {getStatusBadge(patient.status)}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {calculateAge(patient.dateOfBirth)} • {patient?.gender ?patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"} • {patient.contact}
-                    </p>
-                    <div className="flex items-center gap-4 text-sm">
-                      <span className="font-medium text-primary">{patient.testOrdered}</span>
-                      <span className="text-muted-foreground">Ordered: {formatDate(patient.orderDate)}</span>
-                    </div>
-                  </div>
-                </div>
+        {mappedPatients.length === 0 && !loading && (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="font-semibold text-lg mb-2">No patients found</h3>
+              <p className="text-muted-foreground">
+                Try adjusting your search terms or check if there are any pending samples.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
-                <div className="flex items-center gap-3">
-                  {patient.status === "pending" ? (
-                    <>
-                      <Button
-                        onClick={() => handleCollectSample(patient)}
-                        className="gap-2"
-                      >
-                        <TestTube className="h-4 w-4" />
-                        Collect Sample
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => handleCollectedSample(patient)}
-                        className="gap-2"
-                      >
-                        <CheckCircle className="h-4 w-4" />
-                        Mark Collected
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      onClick={() => handleCollectedSample(patient)}
-                      className="gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      View Collection
-                    </Button>
-                  )}
+        {mappedPatients.map((patient) => (
+          <Card key={patient.id} className="mb-6 shadow-sm">
+            <CardHeader
+              className="cursor-pointer select-none"
+              onClick={() => handleExpandPatient(patient.id)}
+            >
+              <div className="flex items-center gap-4">
+                <div className="flex-shrink-0 w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center text-2xl font-bold text-blue-600">
+                  {patient.name?.[0] || "?"}
+                </div>
+                <div>
+                  <div className="font-semibold text-lg">{patient.name}</div>
+                  <div className="text-xs text-gray-500">
+                    {patient.gender} | {calculateAge(patient.dateOfBirth)} | {patient.contact}
+                  </div>
+                  <div className="text-xs mt-1 text-gray-400">
+                    Patient ID: {patient.patientId}
+                  </div>
                 </div>
               </div>
-            </CardContent>
+            </CardHeader>
+
+            {openPatientId === patient.id && (
+              <CardContent>
+                {/* Tube Groups */}
+                {patient.tubeGroups && patient.tubeGroups.length > 0 && patient.tubeGroups.map((group: any, idx: number) => {
+                    const sortedTests = [...group.tests].sort((a, b) => a.testName.localeCompare(b.testName));
+
+                    return (
+                      <div
+                        key={`${group.tubeType}-${idx}`}
+                        className="rounded-xl shadow-lg bg-gradient-to-br from-blue-50 to-blue-100 p-5 mb-5 border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-full bg-blue-200 flex items-center justify-center text-blue-700 text-2xl">
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M7 4v16M17 4v16M5 8h14"
+                              />
+                            </svg>
+                          </div>
+                          <div>
+                            <div className="font-bold text-lg text-blue-900">
+                              {group.tubeType || "Unlabeled Tube"}
+                            </div>
+                            <div className="flex gap-2 mt-1">
+                              <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300">
+                                Collection: {group.collectionDate}
+                              </span>
+                              <span className="inline-block px-2 py-0.5 rounded bg-blue-200 text-xs text-blue-800 border border-blue-400 font-semibold">
+                                {sortedTests.length} Test{sortedTests.length > 1 ? "s" : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1">
+                          <ul className="ml-2 mt-2 space-y-1">
+                            {sortedTests.map((test) => (
+                              <li key={test.testId} className="flex items-center gap-2 text-sm text-gray-700">
+                                <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                                <span>{test.testName}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <Button
+                          variant="primary"
+                          className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                          onClick={() => handleCollectAllSamples(group, patient)}
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
+                          </svg>
+                          Collect All Samples
+                        </Button>
+                      </div>
+                    );
+                  })}
+
+
+              </CardContent>
+            )}
           </Card>
         ))}
       </div>
 
-      {filteredPatients.length === 0 && (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="font-semibold text-lg mb-2">No patients found</h3>
-            <p className="text-muted-foreground">
-              Try adjusting your search terms or check if there are any pending samples.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+      {/* Pagination */}
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={totalPatients}
+        onPageChange={(newPage) => {
+          setPage(newPage);
+          window.scrollTo(0, 0); // Better UX
+        }}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={[10, 25, 50, 100]}
+        isLoading={loading} // Pass loading state
+      />
     </div>
   );
 }
