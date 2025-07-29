@@ -11,8 +11,7 @@ export class CreateStockConsumptionDto {
   @IsMongoId()
   itemId: string;
 
-  @IsString()
-  size: string;
+
 
   @IsInt()
   quantity: number;

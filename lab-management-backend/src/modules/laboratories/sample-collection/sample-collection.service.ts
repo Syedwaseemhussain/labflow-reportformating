@@ -430,7 +430,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
     }
 
     async createSampleCollection(dto: CreateSampleCollectionDto, labId: string) {
-      // Create sample collection first
+      // 1. SampleCollection create karo (stockConsumptions: [])
       const sample = await this.sampleCollectionModel.create({
         labId: new Types.ObjectId(labId),
         patient: new Types.ObjectId(dto.patient),
@@ -440,48 +440,37 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
         sampleNumber: dto.sampleNumber,
         collectedBy: new Types.ObjectId(dto.collectedBy),
         notes: dto.notes || '',
-        stockConsumptions: dto.stockConsumptions || [], // Initialize with provided IDs if any
+        stockConsumptions: [],
       });
 
-      return sample;
-    }
+      // 2. Inventory consumptions process karo
+      if (dto.consumptions && Array.isArray(dto.consumptions)) {
+        for (const cons of dto.consumptions) {
+          const stockConsumption = await this.stockConsumptionModel.create({
+            labId: new Types.ObjectId(labId),
+            batchId: new Types.ObjectId(cons.batchId),
+            itemId: new Types.ObjectId(cons.stockItemId),
+            quantity: cons.quantity,
+            unit: cons.unit,
+            sampleCollectionId: sample._id,
+            patientId: sample.patient,
+            consumedBy: sample.collectedBy,
+            consumptionDate: new Date(),
+            batchNo: cons.batchNo,
 
-    async createStockConsumptionForSample(
-      sampleCollectionId: string,
-      consumptionDto: CreateStockConsumptionDto
-    ): Promise<StockConsumptionDocument> {
-      // Validate sample collection exists
-      const sample = await this.sampleCollectionModel.findById(sampleCollectionId);
-      if (!sample) {
-        throw new BadRequestException(`Sample collection with id ${sampleCollectionId} not found`);
+          });
+
+          await this.sampleCollectionModel.findByIdAndUpdate(
+            sample._id,
+            { $addToSet: { stockConsumptions: stockConsumption._id } }
+          );
+        }
       }
 
-      // Validate stock availability
-      await this.validateInventoryAvailability(consumptionDto.batchId, consumptionDto.quantity);
-
-      // Create the stock consumption
-      const stockConsumption = await this.stockConsumptionModel.create({
-        labId: new Types.ObjectId(consumptionDto.labId),
-        batchId: new Types.ObjectId(consumptionDto.batchId),
-        itemId: new Types.ObjectId(consumptionDto.itemId),
-        size: consumptionDto.size,
-        quantity: consumptionDto.quantity,
-        unit: consumptionDto.unit,
-        sampleCollectionId: new Types.ObjectId(sampleCollectionId),
-        patientId: consumptionDto.patientId ? new Types.ObjectId(consumptionDto.patientId) : undefined,
-        testId: consumptionDto.testId ? new Types.ObjectId(consumptionDto.testId) : undefined,
-        consumedBy: new Types.ObjectId(consumptionDto.consumedBy),
-        consumptionDate: new Date(consumptionDto.consumptionDate),
-      });
-
-      // Add the consumption to the sample collection
-      await this.sampleCollectionModel.findByIdAndUpdate(
-        sampleCollectionId,
-        { $addToSet: { stockConsumptions: stockConsumption._id } }
-      );
-
-      return stockConsumption;
+      return this.sampleCollectionModel.findById(sample._id).populate('stockConsumptions');
     }
+
+
 
     async getSampleCollections(labId: string) {
       return this.sampleCollectionModel.find({ labId: new Types.ObjectId(labId) })

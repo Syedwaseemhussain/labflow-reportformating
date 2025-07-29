@@ -51,11 +51,13 @@ export function PatientSampleList() {
     const patientsMap = new Map();
 
     patients.forEach((group) => {
-      const pid = group.patientInfo.patientId || group.patientInfo._id;
+      //const pid = group.patientInfo.patientId || group.patientInfo._id;
+      const pid = group._id.patientId;
 
       if (!patientsMap.has(pid)) {
         patientsMap.set(pid, {
-          id: pid,
+          _id: group._id.patientId,
+          id: group._id.patientId,
           patientId: group.patientInfo.patientId,
           name: group.patientInfo.name,
           dateOfBirth: group.patientInfo.dateOfBirth,
@@ -94,7 +96,8 @@ export function PatientSampleList() {
 
     setSelectedPatient({
         ...patient,
-        ...group,
+        _id: patient._id || patient.patientId,
+        //...group,
         multipleOrders: group.tests,
         tubeType: group.tubeType,
         collectionDate: group.collectionDate,
@@ -104,6 +107,7 @@ export function PatientSampleList() {
     setActionType("collect");
     setShowForm(true);
   };
+
 
   const handleCloseForm = () => {
     setShowForm(false);
@@ -128,7 +132,7 @@ export function PatientSampleList() {
     return (
       <SampleCollectionForm
          patient={{
-             id: selectedPatient.id,
+             _id: selectedPatient._id,
              name: selectedPatient.name,
              //dateOfBirth: selectedPatient.dateOfBirth,
              gender: selectedPatient.gender,
@@ -259,16 +263,27 @@ export function PatientSampleList() {
                           </ul>
                         </div>
 
-                        <Button
-                          variant="primary"
-                          className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
-                          onClick={() => handleCollectAllSamples(group, patient)}
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
-                          </svg>
-                          Collect All Samples
-                        </Button>
+                        {group.tests.every(test => test.status === "sample_collected") ? (
+                          <Button
+                            variant="secondary"
+                            disabled
+                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                          >
+                            ✅ Collected
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                            onClick={() => handleCollectAllSamples(group, patient)}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
+                            </svg>
+                            Collect Samples
+                          </Button>
+                        )}
+
                       </div>
                     );
                   })}

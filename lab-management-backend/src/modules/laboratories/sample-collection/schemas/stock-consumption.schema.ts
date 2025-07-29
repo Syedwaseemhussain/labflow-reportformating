@@ -13,8 +13,8 @@ export class StockConsumption {
   @Prop({ type: Types.ObjectId, ref: 'InventoryItem', required: true })
   itemId: Types.ObjectId;
 
-  @Prop({ type: String, required: true })
-  size: string;
+  /*@Prop({ type: String, required: true })
+  size: string;*/
 
   @Prop({ required: true })
   quantity: number;

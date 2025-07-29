@@ -158,22 +158,26 @@ export function SampleCollectionForm({
     try {
       const payload = {
         patient: patient._id || patient.id,
+
         collectionDate: formData.collectionDate,
         collectionTime: formData.collectionTime,
         sampleType: formData.sampleType,
         sampleNumber: formData.sampleId,
         collectedBy: user?._id || user?.name,
         notes: formData.notes,
-        stockConsumptions: formData.items.map(item => ({
+        consumptions: formData.items.map(item => ({
           stockItemId: item.inventoryId,
+          batchId: item.batchId,
           quantity: item.quantityUsed,
           batchNo: item.batchNo,
-          unit: item.unit
+          unit: item.unit,
+
         })),
       };
+  console.log("Patient ID:", patient);
   console.log("Patient ID:", patient._id);
   console.log("User ID:", user?._id);
-  console.log("Patient ObjectId:", patient._id || patient.id);
+  console.log("Patient ObjectId:",  patient.id);
   console.log("Collected By ObjectId:", user?.id);
 
 

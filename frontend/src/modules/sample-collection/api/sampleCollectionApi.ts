@@ -70,7 +70,7 @@ export async function fetchSampleInventoryForTests({ labId, testIds }: { labId: 
 
 // Fetch Inventory Items
 export async function fetchSampleAndPPEStock(token) {
-     console.log('fetchSampleAndPPEStock token:', token);
+
   const res = await apiClient.get('/lab-active-stock/sample-ppe-active-stock', {
     headers: { Authorization: `Bearer ${token}` }
   });
