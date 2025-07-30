@@ -1,6 +1,6 @@
-import { Injectable, BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, InternalServerErrorException, Logger  } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model, Types, PipelineStage } from 'mongoose';
 import { SampleCollection, SampleCollectionDocument } from './schemas/sample-collection.schema';
 import { StockConsumption, StockConsumptionDocument } from './schemas/stock-consumption.schema';
 import { StockIssue, StockIssueDocument } from "@modules/inventory/stock-issue/schemas/stock-issue.schema";
@@ -31,6 +31,33 @@ export interface PatientResult {
       status: string;
     }[];
 }
+
+export interface PaginatedPatientResult {
+  data: Array<{
+    visitId: string;
+    patientId: string;
+    name: string;
+    dateOfBirth: Date;
+    gender: string;
+    contact: string;
+    tubeType: string;
+    visitDate: Date;
+    isBatch: boolean;
+    orders: Array<{
+      id: Types.ObjectId;
+      testId: Types.ObjectId;
+      testName: string;
+      orderDate: Date;
+      sampleStatus: string;
+      sampleNumber: string;
+    }>;
+    testCount: number;
+  }>;
+  totalPages: number;
+  totalPatients: number;
+  currentPage: number;
+}
+
 export interface StockConsumptionInput {
          stockItemId: string;
          quantity: number;
@@ -54,269 +81,354 @@ export class SampleCollectionService {
   ) {}
 
 
-  // 1. Validation Layer
-  private validateInputs(labId: string, page: number, limit: number) {
-    if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid lab ID');
+ // 1. Validate inputs (unchanged, already good)
+ private validateInputs(labId: string, page: number, limit: number) {
+   if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid lab ID');
+   return {
+     validatedPage: Math.max(1, page),
+     validatedLimit: Math.min(Math.max(1, limit), 100)
+   };
+ }
+
+ // 2. Pipeline Construction (optimized)
+ private buildBasePipeline(labId: string) {
+   return [
+     // Early filtering for better performance
+     {
+       $match: {
+         lab: new Types.ObjectId(labId),
+         status: { $ne: "sample_collected" } // Filter early
+       }
+     },
+     {
+       $lookup: {
+         from: "labtests",
+         localField: "test",
+         foreignField: "_id",
+         as: "test",
+         pipeline: [
+           {
+             $match: {
+               testType: { $regex: /^pathology$/i },
+               isActive: true // Only active tests
+             }
+           }
+         ]
+       }
+     },
+     { $unwind: "$test" },
+
+     // Robust sample tube identification
+     {
+       $addFields: {
+         sampleTubeItem: {
+           $first: {
+             $filter: {
+               input: "$test.requiredInventory",
+               as: "ri",
+               cond: {
+                 $and: [
+                   { $ifNull: ["$$ri.phase", "sample-collection"] },
+                   { $eq: ["$$ri.phase", "sample-collection"] }
+                 ]
+               }
+             }
+           }
+         }
+       }
+     },
+
+     // Optimized inventory lookup
+     {
+       $lookup: {
+         from: "inventoryitems",
+         let: { itemId: "$sampleTubeItem.itemId" },
+         pipeline: [
+           {
+             $match: {
+               $expr: { $eq: ["$_id", "$$itemId"] }
+             }
+           },
+           { $project: { name: 1 } } // Only get needed fields
+         ],
+         as: "tubeInfo"
+       }
+     },
+
+     // Safe tube type determination
+     {
+       $addFields: {
+         tubeType: {
+           $cond: [
+             { $and: [
+               { $gt: [{ $size: "$tubeInfo" }, 0] },
+               { $ifNull: ["$tubeInfo.name", false] }
+             ]},
+             { $arrayElemAt: ["$tubeInfo.name", 0] },
+             "Unlabeled Tube"
+           ]
+         }
+       }
+     },
+
+     // Patient lookup (unchanged)
+     {
+       $lookup: {
+         from: "patients",
+         localField: "patient",
+         foreignField: "_id",
+         as: "patient"
+       }
+     },
+     { $unwind: "$patient" }
+   ];
+ }
+
+ // 3. Search Filter (unchanged, already good)
+ private addSearchFilter(pipeline: any[], search?: string) {
+   if (!search) return;
+   const regex = new RegExp(search, 'i');
+   pipeline.push({
+     $match: {
+       $or: [
+         { "patient.fullName": regex },
+         { "patient.patientId": regex },
+         { "patient.contactNumber": regex },
+         { "test.testName": regex }
+       ]
+     }
+   });
+ }
+
+ // 4. Grouping Stage (optimized)
+ private getGroupingStage(): PipelineStage[] {
+   return [
+     // 1. Group by patient + session + tube type (correct)
+     {
+       $group: {
+         _id: {
+           patientId: "$patient._id",
+           collectionSession: {
+             $dateToString: {
+               format: "%Y-%m-%dT%H:00:00Z",
+               date: "$createdAt"
+             }
+           },
+        // CHANGED: Force separate groups for unlabeled tests
+           tubeType: {
+             $cond: [
+               {
+                 $or: [
+                   { $eq: [ "$tubeType", null ] },
+                   { $eq: [ "$tubeType", "" ] },
+                   { $eq: [ "$tubeType", "Unlabeled Tube" ] }
+                 ]
+               },
+               { $concat: [ "Unlabeled__", { $toString: "$test._id" } ] },
+               "$tubeType"
+             ]
+           }
+
+         },
+         patientInfo: { $first: "$patient" },
+         tubeType: { $first: "$tubeType" },
+         orders: {
+           $push: {
+             id: "$_id", // PatientTest._id
+             testId: "$test._id", // LabTest._id
+             testName: "$test.testName",
+             orderDate: "$createdAt",
+             sampleStatus: "$sampleStatus"
+           }
+         }
+       }
+     },
+
+     // 2. Corrected lookup pipeline
+     {
+       $lookup: {
+         from: "samplecollections",
+         let: {
+           patientId: "$patientInfo._id",
+           orderIds: "$orders.id" // Using PatientTest._id values
+         },
+         pipeline: [
+           {
+             $match: {
+               $expr: {
+                 $and: [
+                   { $eq: ["$patient", "$$patientId"] },
+                   { $gt: [
+                       { $size: {
+                         $ifNull: [
+                           { $setIntersection: ["$testIds", "$$orderIds"] },
+                           []
+                         ]
+                       }},
+                       0
+                     ]
+                   }
+                 ]
+               }
+             }
+           },
+           {
+             $project: {
+               sampleNumber: 1,
+               testIds: 1,
+               collectionDate: 1
+             }
+           }
+         ],
+         as: "sampleCollections"
+       }
+     },
+
+     // 3. Attach sample numbers to orders (correct)
+     {
+       $addFields: {
+         orders: {
+           $map: {
+             input: "$orders",
+             as: "order",
+             in: {
+               $mergeObjects: [
+                 "$$order",
+                 {
+                   sampleNumber: {
+                     $let: {
+                       vars: {
+                         collection: {
+                           $first: {
+                             $filter: {
+                               input: "$sampleCollections",
+                               as: "sc",
+                               cond: { $in: ["$$order.id", "$$sc.testIds"] } // Match PatientTest._id with testIds
+                             }
+                           }
+                         }
+                       },
+                       in: "$$collection.sampleNumber"
+                     }
+                   },
+                   collectionDate: {
+                     $let: {
+                       vars: {
+                         collection: {
+                           $first: {
+                             $filter: {
+                               input: "$sampleCollections",
+                               as: "sc",
+                               cond: { $in: ["$$order.id", "$$sc.testIds"] }
+                             }
+                           }
+                         }
+                       },
+                       in: "$$collection.collectionDate"
+                     }
+                   }
+                 }
+               ]
+             }
+           }
+         }
+       }
+     },
+
+     // 4. Final projection (correct)
+     {
+       $project: {
+         _id: 0,
+         patientMongoId: "$patientInfo._id",
+         patientId: "$patientInfo.patientId",
+         name: "$patientInfo.fullName",
+         dateOfBirth: "$patientInfo.dateOfBirth",
+         gender: "$patientInfo.gender",
+         contact: "$patientInfo.contactNumber",
+         tubeType: 1,
+         isBatch: { $gt: [{ $size: "$orders" }, 1] },
+         orders: {
+           $sortArray: {
+             input: "$orders",
+             sortBy: { orderDate: 1 }
+           }
+         },
+         collectionTime: { $toDate: "$_id.collectionSession" }
+       }
+     },
+     { $sort: { collectionTime: -1 } }
+   ];
+ }
+ // 5. Main function (with enhanced error handling)
+ async getPendingPatientsPaginated(
+   labId: string,
+   page: number,
+   limit: number,
+   search?: string
+ ) {
+   try {
+     const { validatedPage, validatedLimit } = this.validateInputs(labId, page, limit);
+
+     const pipeline: PipelineStage[] = [
+       ...this.buildBasePipeline(labId),
+     ];
+
+     if (search) {
+       pipeline.push(this.buildSearchStage(search));
+     }
+
+     pipeline.push(
+       ...this.getGroupingStage(),
+       {
+         $facet: {
+           metadata: [{ $count: "total" }],
+           data: [
+             { $skip: (validatedPage - 1) * validatedLimit },
+             { $limit: validatedLimit }
+           ]
+         }
+       }
+     );
+
+     const [result] = await this.patientTestModel.aggregate(pipeline);
+     this.logger.log('Sample collection groups:', JSON.stringify(result?.data?.slice(0, 3), null, 2));
+
+     const totalPatients = result?.metadata[0]?.total || 0;
     return {
-      validatedPage: Math.max(1, page),
-      validatedLimit: Math.min(Math.max(1, limit), 100)
-    };
-  }
+       data: result?.data ?? [],
+       totalPages: Math.ceil(totalPatients / validatedLimit),
+       totalPatients,
+       currentPage: validatedPage
+     };
+   } catch (error) {
+     this.logger.error('Failed to fetch pending patients', {
+       error: error.message,
+       labId,
+       stack: error.stack
+     });
+     throw new InternalServerErrorException('Failed to fetch patient data');
+   }
+ }
 
-  // 2. Pipeline Construction
-  private buildBasePipeline(labId: string) {
-    return [
-      { $match: { lab: new Types.ObjectId(labId), status: "pending" } },
-      {
-        $lookup: {
-          from: "labtests",
-          localField: "test",
-          foreignField: "_id",
-          as: "test",
-          pipeline: [{ $match: { testType: { $regex: /^pathology$/i } } }]
-        }
-      },
-      { $unwind: "$test" },
+ private buildSearchStage(search: string): PipelineStage {
+   // Escape special regex characters in search term
+   const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+   const regex = new RegExp(escapedSearch, 'i');
 
-       // Ensure requiredIds is always an array of ObjectIds or empty array
-          {
-            $addFields: {
-              requiredIds: {
-                $ifNull: [
-                  { $map: { input: "$test.requiredInventory", as: "ri", in: "$$ri.itemId" } },
-                  []
-                ]
-              }
-            }
-          },
-
-
-      //  lookup to inventory items collection
-      {
-            $lookup: {
-                    from: "inventoryitems",
-                    let: { requiredIds: "$requiredIds" },
-                    pipeline: [
-                      { $match: { $expr: { $in: ["$_id", "$$requiredIds"] } } }
-                    ],
-                    as: "inventoryItems"
-            }
-
-
-      },
-
-      {
-        $lookup: {
-          from: "patients",
-          localField: "patient",
-          foreignField: "_id",
-          as: "patient"
-        }
-      },
-      { $unwind: "$patient" }
-    ];
-  }
-
-  // 3. Search Filter
-  private addSearchFilter(pipeline: any[], search?: string) {
-    if (!search) return;
-
-    const regex = new RegExp(search, 'i');
-    pipeline.push({
-      $match: {
-        $or: [
-          { "patient.fullName": regex },
-          { "patient.patientId": regex },
-          { "patient.contactNumber": regex },
-          { "test.testName": regex }
-        ]
-      }
-    });
-  }
-
-
-  // 4. Grouping Stage
-  private getGroupingStage() {
-    return [
-      // First: group by testId + patient (deduplication)
-      {
-        $group: {
-          _id: {
-            patientId: "$patient._id",
-            testId: "$test._id",
-          },
-          testName: { $first: "$test.testName" },
-          orderId: { $first: "$_id" },
-          status: { $first: "$status" },
-          orderDate: { $first: "$createdAt" },
-          patientInfo: {
-            $first: {
-              patientId: "$patient.patientId",
-              name: "$patient.fullName",
-              dateOfBirth: "$patient.dateOfBirth",
-              gender: "$patient.gender",
-              contact: "$patient.contactNumber"
-            }
-          },
-          // Get the actual tube name if exists
-          actualTubeType: {
-            $first: {
-              $let: {
-                vars: {
-                  firstItem: { $arrayElemAt: ["$inventoryItems", 0] }
-                },
-                in: {
-                  $ifNull: [
-                    "$$firstItem.name",
-                    "Unlabeled Tube"
-                  ]
-                }
-              }
-            }
-          },
-          additive: { $first: "$test.tubeAdditive" }
-        }
-      },
-
-      // Filter out any documents with null patientInfo
-      {
-        $match: {
-          "patientInfo.patientId": { $exists: true, $ne: null }
-        }
-      },
-
-      // Second: regroup with proper display names
-      {
-        $group: {
-          _id: {
-            patientId: "$_id.patientId",
-            // For grouping - use actual tube type if exists, else unique testId
-            groupKey: {
-              $cond: [
-                { $and: [
-                  { $ne: ["$actualTubeType", "Unlabeled Tube"] },
-                  { $ifNull: ["$actualTubeType", false] }
-                ]},
-                "$actualTubeType",
-                { $toString: "$_id.testId" }
-              ]
-            }
-          },
-          patientInfo: { $first: "$patientInfo" },
-          actualTubeType: { $first: "$actualTubeType" },
-          orders: {
-            $push: {
-              id: "$orderId",
-              testId: "$_id.testId",
-              testName: "$testName",
-              orderDate: "$orderDate",
-              status: "$status"
-            }
-          },
-          isBatch: {
-            $first: {
-              $and: [
-                { $ne: ["$actualTubeType", "Unlabeled Tube"] },
-                { $ifNull: ["$actualTubeType", false] }
-              ]
-            }
-          }
-        }
-      },
-
-      // Third: finalize with proper display names
-      {
-        $addFields: {
-            latestOrderDate: {
-              $max: "$orders.orderDate"
-            }
-          }
-      },
-
-      {
-        $addFields: {
-          orders: {
-            $sortArray: {
-              input: "$orders",
-              sortBy: { testName: 1 }
-            }
-          },
-          testCount: { $size: "$orders" },
-          displayTubeType: {
-            $cond: [
-              "$isBatch",
-              "$actualTubeType",
-              "Unlabeled Tube"
-            ]
-          },
-            inventoryItems: { $first: "$inventoryItems" }
-        }
-      },
-      {
-        $addFields: {
-          patientId: "$patientInfo.patientId",
-          name: "$patientInfo.name",
-          dateOfBirth: "$patientInfo.dateOfBirth",
-          gender: "$patientInfo.gender",
-          contact: "$patientInfo.contact",
-          patientUniqueId: "$patientInfo.patientId"
-        }
-      }
-
-    ];
-  }
-
-  // 5. Main Function
-  async  getPendingPatientsPaginated(
-    labId: string,
-    page: number,
-    limit: number,
-    search?: string
-  ) {
-    try {
-      // Input Validation
-      const { validatedPage, validatedLimit } = this.validateInputs(labId, page, limit);
-
-      // Pipeline Construction
-      const pipeline = this.buildBasePipeline(labId);
-      this.addSearchFilter(pipeline, search);
-
-      // Pagination
-      const [result] = await this.patientTestModel.aggregate([
-        ...pipeline,
-        { $match: { status: { $ne: "sample_collected" } } },
-        { $sort: { createdAt: -1 } },
-        ...this.getGroupingStage(),
-        {
-          $facet: {
-            metadata: [{ $count: "total" }],
-            data: [
-              { $sort: { latestOrderDate: -1 } },
-              { $skip: (validatedPage - 1) * validatedLimit },
-              { $limit: validatedLimit }
-            ]
-          }
-        }
-      ]);
-
-      const totalPatients = result?.metadata[0]?.total || 0;
-
-      return {
-        data: result?.data ?? [],
-        totalPages: Math.ceil(totalPatients / validatedLimit),
-        totalPatients
-      };
-
-    } catch (error) {
-      this.logger.error(`Failed to fetch pending patients`, {
-        error: error.message,
-        labId,
-        stack: error.stack
-      });
-      throw new InternalServerErrorException('Failed to fetch patient data');
-    }
-  }
-
+   return {
+     $match: {
+       $or: [
+         { "patient.fullName": regex },
+         { "patient.patientId": regex },
+         { "patient.contactNumber": regex },
+         { "test.testName": regex },
+         // Additional searchable fields if needed:
+         { "patient.email": regex },
+         { "test.shortNames": regex }
+       ]
+     }
+   } as PipelineStage.Match;
+ }
 
 //------------SampleCollection LabActiveStock Fetch---------------
 
@@ -347,10 +459,10 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
   const uniqueItemIds = requiredTubes.map(r => new Types.ObjectId(r.itemId));
 
 
-    console.log("getSampleInventoryForTests inputs:", {
+    /*console.log("getSampleInventoryForTests inputs:", {
       labId,
       uniqueItemIds: uniqueItemIds.map(id => id.toString()),
-    });
+    });*/
 
   // 2. Find all APPROVED, NOT DELETED stock issues for these items, for this lab
   const stockRecords = await this.stockIssueModel.aggregate([
@@ -434,6 +546,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
       const sample = await this.sampleCollectionModel.create({
         labId: new Types.ObjectId(labId),
         patient: new Types.ObjectId(dto.patient),
+        testIds: dto.testIds.map(id => new Types.ObjectId(id)),
         collectionDate: new Date(dto.collectionDate),
         collectionTime: dto.collectionTime,
         sampleType: dto.sampleType,
@@ -466,8 +579,20 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
           );
         }
       }
+  // 3). SampleCollection Status Update
+    if (dto.testIds && Array.isArray(dto.testIds)) {
+        await this.patientTestModel.updateMany(
+          {
+            _id: { $in: dto.testIds.map(id => new Types.ObjectId(id)) },
+            lab: new Types.ObjectId(labId)
+          },
+          { $set: { sampleStatus: "collected" } }
+        );
+      }
 
-      return this.sampleCollectionModel.findById(sample._id).populate('stockConsumptions');
+      return this.sampleCollectionModel.findById(sample._id)
+      .populate('stockConsumptions')
+      .populate('testIds');
     }
 
 

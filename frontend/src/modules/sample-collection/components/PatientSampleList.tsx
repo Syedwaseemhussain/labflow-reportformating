@@ -9,9 +9,12 @@ import { createSampleCollection, fetchPendingSamplePatientsPaginated, fetchSampl
 import { calculateAge } from "@/lib/utils";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import Pagination from "@/components/Pagination";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 
 export function PatientSampleList() {
+  const { user } = useAuth();
   const [patients, setPatients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -47,36 +50,58 @@ export function PatientSampleList() {
     loadPatients();
   }, [page, pageSize, searchTerm]);
 
-  const mappedPatients = useMemo(() => {
-    const patientsMap = new Map();
+const mappedPatients = useMemo(() => {
+  const patientsMap = new Map();
 
-    patients.forEach((group) => {
-      //const pid = group.patientInfo.patientId || group.patientInfo._id;
-      const pid = group._id.patientId;
+  patients.forEach((group) => {
+    // extract Mongo _id & display patientId
+    const mongoId =
+          group.patientMongoId ||            // fallback if _id is id
+          ""; // fallback
+      //console.log("MongoId", mongoId);
 
-      if (!patientsMap.has(pid)) {
-        patientsMap.set(pid, {
-          _id: group._id.patientId,
-          id: group._id.patientId,
-          patientId: group.patientInfo.patientId,
-          name: group.patientInfo.name,
-          dateOfBirth: group.patientInfo.dateOfBirth,
-          gender: group.patientInfo.gender,
-          contact: group.patientInfo.contact,
-          tubeGroups: [],
-          orders: []
-        });
-      }
+    const displayId =
+      group.patientInfo?.patientId ||
+      group.patientId ||
+      group._id?.patientId ||
+      "";
 
-      patientsMap.get(pid).tubeGroups.push({
-        tubeType: group.displayTubeType || group._id.tubeType || "Unlabeled Tube",
-        collectionDate: group._id.collectionDate,
-        tests: group.orders
+    const name =
+      group.patientInfo?.name ||
+      group.patientInfo?.fullName ||
+      group.name ||
+      group.fullName ||
+      "";
+
+    if (!mongoId) return; // skip bad records
+
+    if (!patientsMap.has(mongoId)) {
+      patientsMap.set(mongoId, {
+        _id: mongoId,
+        id: mongoId,                        // for React key
+        patientId: displayId,                // ODC-PAT-xxxx
+        name: name,
+        dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
+        gender: group.patientInfo?.gender || group.gender || "",
+        contact: group.patientInfo?.contactNumber || group.contact || "",
+        tubeGroups: [],
+        orders: [],
       });
-    });
+    }
 
-    return Array.from(patientsMap.values());
-  }, [patients]);
+    patientsMap.get(mongoId).tubeGroups.push({
+      tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
+      collectionDate: group._id?.collectionDate || group.collectionDate || "",
+      tests: group.orders || [],
+      sampleNumber: group.sampleNumber || "",
+    });
+  });
+
+  return Array.from(patientsMap.values());
+}, [patients]);
+
+
+  //console.log("Patient", patients);
 
 
   const handleCollectSample = (patient: any, order: any) => {
@@ -91,14 +116,21 @@ export function PatientSampleList() {
     const testIds = group.tests.map((t: any) => t.testId);
 
       // Fetch inventory items required for these tests (from backend)
-    const inventoryItems = await fetchSampleInventoryForTests({ labId: patient.labId, testIds });
+    const labId = patient.labId || user?.labId;
+    const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
      console.log("Inventory Items", inventoryItems);
+     console.log("Groups",group.tests) ;
 
     setSelectedPatient({
         ...patient,
-        _id: patient._id || patient.patientId,
-        //...group,
-        multipleOrders: group.tests,
+        _id: patient._id ,
+        patientId: patient.patientId,
+        multipleOrders: group.tests.map((t: any) => ({
+              testId: t._id || t.id || t.testId,
+              testName: t.testName,
+              orderDate: t.orderDate,
+              sampleStatus: t.sampleStatus,
+            })),
         tubeType: group.tubeType,
         collectionDate: group.collectionDate,
         tests: group.tests,
@@ -107,6 +139,7 @@ export function PatientSampleList() {
     setActionType("collect");
     setShowForm(true);
   };
+
 
 
   const handleCloseForm = () => {
@@ -133,13 +166,14 @@ export function PatientSampleList() {
       <SampleCollectionForm
          patient={{
              _id: selectedPatient._id,
+             patientId: selectedPatient.patientId,
              name: selectedPatient.name,
              //dateOfBirth: selectedPatient.dateOfBirth,
              gender: selectedPatient.gender,
              //contact: selectedPatient.contact,
              testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
              orderDate: selectedPatient.tests?.[0]?.orderDate,
-             status: selectedPatient.tests?.[0]?.status,
+             sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
              patientId: selectedPatient.patientId,
          }}
 
@@ -220,7 +254,7 @@ export function PatientSampleList() {
                 {/* Tube Groups */}
                 {patient.tubeGroups && patient.tubeGroups.length > 0 && patient.tubeGroups.map((group: any, idx: number) => {
                     const sortedTests = [...group.tests].sort((a, b) => a.testName.localeCompare(b.testName));
-
+                        console.log("Tube Group:", group);
                     return (
                       <div
                         key={`${group.tubeType}-${idx}`}
@@ -258,19 +292,27 @@ export function PatientSampleList() {
                               <li key={test.testId} className="flex items-center gap-2 text-sm text-gray-700">
                                 <span className="w-2 h-2 rounded-full bg-blue-400"></span>
                                 <span>{test.testName}</span>
+                                {test.sampleNumber && (
+                                        <span className="ml-2 px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold border border-green-300">
+                                          Sample: {test.sampleNumber}
+                                        </span>
+                                )}
                               </li>
                             ))}
                           </ul>
                         </div>
 
-                        {group.tests.every(test => test.status === "sample_collected") ? (
-                          <Button
-                            variant="secondary"
-                            disabled
-                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
-                          >
-                            ✅ Collected
-                          </Button>
+                        {group.tests.every(test => test.sampleStatus  === "collected") ? (
+                          <div className="flex items-center gap-4">
+                              <Button variant="secondary" disabled className="flex items-center gap-2 mt-3 sm:mt-0 shadow">
+                                ✅ Collected
+                              </Button>
+                              {group.sampleNumber && (
+                                <span className="ml-2 px-3 py-1 rounded bg-green-50 text-green-700 text-sm font-semibold border border-green-200">
+                                  Sample ID: {group.sampleNumber}
+                                </span>
+                              )}
+                          </div>
                         ) : (
                           <Button
                             variant="primary"

@@ -48,4 +48,8 @@ export class CreateSampleCollectionDto {
   @ValidateNested({ each: true })
   @Type(() => ConsumptionInputDto)
   consumptions: ConsumptionInputDto[];
+
+  @IsArray()
+  @IsMongoId({ each: true })
+  testIds: string[];
 }

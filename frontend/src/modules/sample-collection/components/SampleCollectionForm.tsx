@@ -31,10 +31,10 @@ interface SampleCollectionFormProps {
     gender: string;
     testOrdered: string;
     orderDate: string;
-    status: string;
+    sampleStatus: string;
     patientId?: string;
   };
-  multipleOrders?: { testName: string; orderDate?: string }[];
+  multipleOrders?: { testId: string; testName: string; orderDate?: string }[];
   inventoryItems?: any[];
   actionType: "collect" | "collected";
   onClose: () => void;
@@ -126,6 +126,7 @@ export function SampleCollectionForm({
   };
 
   const handleSubmit = async () => {
+      console.log("Selected patient mongoId hai k nai", patient);
     if (!formData.sampleId) {
       toast({
         title: "Error",
@@ -153,7 +154,23 @@ export function SampleCollectionForm({
       return;
     }
 
+    const mongoId = patient._id || patient.id; // Make sure this is always the MongoId
+    if (!mongoId || mongoId.length !== 24) {
+        toast({
+          title: "Error",
+          description: "Patient ID is missing or invalid (must be a MongoDB ObjectId).",
+          variant: "destructive",
+        });
+        return;
+    }
+
     setSubmitting(true);
+
+    const testIds = multipleOrders && multipleOrders.length > 0
+        ? multipleOrders.map(test => test.testId).filter(Boolean)
+        : patient?.testId
+        ? [patient.testId]
+        : [];
 
     try {
       const payload = {
@@ -165,6 +182,7 @@ export function SampleCollectionForm({
         sampleNumber: formData.sampleId,
         collectedBy: user?._id || user?.name,
         notes: formData.notes,
+        testIds,
         consumptions: formData.items.map(item => ({
           stockItemId: item.inventoryId,
           batchId: item.batchId,
@@ -174,16 +192,7 @@ export function SampleCollectionForm({
 
         })),
       };
-  console.log("Patient ID:", patient);
-  console.log("Patient ID:", patient._id);
-  console.log("User ID:", user?._id);
-  console.log("Patient ObjectId:",  patient.id);
-  console.log("Collected By ObjectId:", user?.id);
-
-
-
-
-        console.log("Payload", payload)
+          console.log("Payload", payload)
 
       await createSampleCollection(payload);
 

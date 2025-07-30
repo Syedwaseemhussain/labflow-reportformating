@@ -32,6 +32,10 @@ export class CreatePatientTestDto {
   @IsOptional()
   @IsEnum(['pending', 'completed', 'cancelled'])
   status?: 'pending' | 'completed' | 'cancelled';
+
+  @IsOptional()
+  @IsEnum(['pending', 'completed'])
+  sampleStatus?: 'pending' | 'completed' ;
 }
 
 export class UpdateStatusDto {

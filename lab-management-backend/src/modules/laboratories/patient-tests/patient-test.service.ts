@@ -64,6 +64,7 @@ export class PatientTestService {
         visitDate,
         referredDoctorId: testDto.referredDoctorId ? new Types.ObjectId(testDto.referredDoctorId) : undefined,
         status: testDto.status ?? "pending",
+        sampleStatus: testDto.sampleStatus ?? "pending",
     });
 
     // 🔐 Validate doctor lab ownership before updating referrals

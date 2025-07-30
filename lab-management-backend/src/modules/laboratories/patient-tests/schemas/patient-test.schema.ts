@@ -27,6 +27,9 @@ export class PatientTest {
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'User' })
   assignedBy: Types.ObjectId; // Reference to Admin or Technician
 
+  @Prop({ default: 'pending' }) // pending | collected
+  sampleStatus: string;
+
   @Prop({ default: 'pending' }) // pending | completed | cancelled
   status: string;
 
