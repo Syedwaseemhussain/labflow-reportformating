@@ -126,7 +126,7 @@ export function SampleCollectionForm({
   };
 
   const handleSubmit = async () => {
-      console.log("Selected patient mongoId hai k nai", patient);
+      //console.log("Selected patient mongoId hai k nai", patient);
     if (!formData.sampleId) {
       toast({
         title: "Error",
@@ -163,7 +163,6 @@ export function SampleCollectionForm({
         });
         return;
     }
-
     setSubmitting(true);
 
     const testIds = multipleOrders && multipleOrders.length > 0
@@ -192,7 +191,7 @@ export function SampleCollectionForm({
 
         })),
       };
-          console.log("Payload", payload)
+          //console.log("Payload", payload)
 
       await createSampleCollection(payload);
 
@@ -204,11 +203,21 @@ export function SampleCollectionForm({
 
       onClose();
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to submit sample collection",
-        variant: "destructive",
-      });
+      const msg = error?.response?.data?.message || "";
+
+        if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
+                  toast({
+                    title: "Duplicate Test Detected",
+                    description: "One or more tests have already been assigned today.",
+                    variant: "destructive",
+                  });
+        } else {
+               toast({
+                  title: "Test Registration Failed",
+                  description: msg,
+                  variant: "destructive",
+               });
+        }
     } finally {
       setSubmitting(false);
     }

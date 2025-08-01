@@ -9,12 +9,18 @@ import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-
 import { LabTest, LabTestDocument } from '@modules/laboratories/lab-tests/schemas/lab-test.schema';
 import { CreateSampleCollectionDto  } from './dto/create-sample-collection.dto';
 import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export interface PatientOrder {
   id: string;
   testOrdered: string;
   orderDate: Date;
-  status: string;
+  sampleStatus: string;
 }
 
 export interface PatientResult {
@@ -28,7 +34,7 @@ export interface PatientResult {
       id: string;
       testOrdered: string;
       orderDate: Date;
-      status: string;
+      sampleStatus: string;
     }[];
 }
 
@@ -64,7 +70,7 @@ export interface StockConsumptionInput {
          batchNo: string;
          unit?: string;
        }
-
+const LAB_TIMEZONE = "Asia/Karachi";
 @Injectable()
 export class SampleCollectionService {
       private readonly logger = new Logger(SampleCollectionService.name);
@@ -80,109 +86,164 @@ export class SampleCollectionService {
 
   ) {}
 
-
  // 1. Validate inputs (unchanged, already good)
- private validateInputs(labId: string, page: number, limit: number) {
-   if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid lab ID');
+ private validateInputs(
+   labId: string,
+   page: number,
+   limit: number,
+   dateFilter?: { from?: string; to?: string }
+ ) {
+   const LAB_TIMEZONE = "Asia/Karachi";
+
+   // 1. Validate lab ID
+   if (!Types.ObjectId.isValid(labId)) {
+     throw new BadRequestException("Invalid lab ID");
+   }
+
+   // 2. Date filter (central logic: always PKT → UTC)
+   let dateRange: { visitDate?: { $gte?: Date; $lt?: Date } } = {};
+
+   if (dateFilter?.from || dateFilter?.to) {
+     const visitDateFilter: { $gte?: Date; $lt?: Date } = {};
+
+     if (dateFilter.from) {
+       visitDateFilter.$gte = dayjs(dateFilter.from)
+         .tz(LAB_TIMEZONE)
+         .startOf("day")
+         .utc()
+         .toDate();
+     }
+     if (dateFilter.to) {
+       visitDateFilter.$lt = dayjs(dateFilter.to)
+         .tz(LAB_TIMEZONE)
+         .add(1, "day")
+         .startOf("day")
+         .utc()
+         .toDate();
+     }
+     if (Object.keys(visitDateFilter).length) {
+       dateRange.visitDate = visitDateFilter;
+     }
+   }
+
+   // 3. Validate pagination parameters
+   const validatedPage = Math.max(1, page);
+   const validatedLimit = Math.min(Math.max(1, limit), 1000);
+
+   // Optional: log for debug
+   //console.log("Input dateRange:", dateRange);
+
    return {
-     validatedPage: Math.max(1, page),
-     validatedLimit: Math.min(Math.max(1, limit), 100)
+     validatedPage,
+     validatedLimit,
+     dateRange,
    };
  }
 
- // 2. Pipeline Construction (optimized)
- private buildBasePipeline(labId: string) {
-   return [
-     // Early filtering for better performance
-     {
-       $match: {
-         lab: new Types.ObjectId(labId),
-         status: { $ne: "sample_collected" } // Filter early
-       }
-     },
-     {
-       $lookup: {
-         from: "labtests",
-         localField: "test",
-         foreignField: "_id",
-         as: "test",
-         pipeline: [
-           {
-             $match: {
-               testType: { $regex: /^pathology$/i },
-               isActive: true // Only active tests
-             }
-           }
-         ]
-       }
-     },
-     { $unwind: "$test" },
 
-     // Robust sample tube identification
-     {
-       $addFields: {
-         sampleTubeItem: {
-           $first: {
-             $filter: {
-               input: "$test.requiredInventory",
-               as: "ri",
-               cond: {
-                 $and: [
+ // 2. Pipeline Construction (optimized)
+private buildBasePipeline(
+  labId: string,
+  dateRange: { visitDate?: { $gte?: Date; $lt?: Date } }
+) {
+  const baseMatch: any = {
+    lab: new Types.ObjectId(labId),
+    status: { $ne: "sample_collected" },
+    deleted: { $ne: true }
+  };
+
+  if (dateRange.visitDate) {
+    baseMatch.visitDate = dateRange.visitDate;
+  }
+  return [
+    { $match: baseMatch },
+
+    // Join Lab Test
+    {
+      $lookup: {
+        from: "labtests",
+        localField: "test",
+        foreignField: "_id",
+        as: "test",
+        pipeline: [
+                   {
+                     $match: {
+                       testType: { $regex: /^pathology$/i },
+                       isActive: true // Only active tests
+                     }
+                   }
+        ]
+      }
+    },
+    { $unwind: { path: "$test", preserveNullAndEmptyArrays: false } },
+
+    // Sample tube mapping (sample-collection phase)
+    {
+      $addFields: {
+        sampleTubeItem: {
+          $first: {
+            $filter: {
+              input: "$test.requiredInventory",
+              as: "ri",
+              cond: {
+                $and: [
                    { $ifNull: ["$$ri.phase", "sample-collection"] },
                    { $eq: ["$$ri.phase", "sample-collection"] }
-                 ]
-               }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+
+    // Lookup tube info
+    {
+      $lookup: {
+        from: "inventoryitems",
+        let: { itemId: "$sampleTubeItem.itemId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ["$_id", "$$itemId"] },
+              //isActive: true
+            }
+          },
+          { $project: { _id: 0, name: 1 } }
+        ],
+        as: "tubeInfo"
+      }
+    },
+    // Final tubeType assignment (single!)
+    {
+           $addFields: {
+             tubeType: {
+               $cond: [
+                 { $and: [
+                   { $gt: [{ $size: "$tubeInfo" }, 0] },
+                   { $ifNull: ["$tubeInfo.name", false] }
+                 ]},
+                 { $arrayElemAt: ["$tubeInfo.name", 0] },
+                 "Unlabeled Tube"
+               ]
              }
            }
-         }
-       }
-     },
+    },
 
-     // Optimized inventory lookup
-     {
-       $lookup: {
-         from: "inventoryitems",
-         let: { itemId: "$sampleTubeItem.itemId" },
-         pipeline: [
-           {
-             $match: {
-               $expr: { $eq: ["$_id", "$$itemId"] }
-             }
-           },
-           { $project: { name: 1 } } // Only get needed fields
-         ],
-         as: "tubeInfo"
-       }
-     },
+    // Lookup patient info
+    {
+      $lookup: {
+        from: "patients",
+        localField: "patient",
+        foreignField: "_id",
+        as: "patient",
 
-     // Safe tube type determination
-     {
-       $addFields: {
-         tubeType: {
-           $cond: [
-             { $and: [
-               { $gt: [{ $size: "$tubeInfo" }, 0] },
-               { $ifNull: ["$tubeInfo.name", false] }
-             ]},
-             { $arrayElemAt: ["$tubeInfo.name", 0] },
-             "Unlabeled Tube"
-           ]
-         }
-       }
-     },
+      }
+    },
+    { $unwind: { path: "$patient", preserveNullAndEmptyArrays: false } }
+  ];
+}
 
-     // Patient lookup (unchanged)
-     {
-       $lookup: {
-         from: "patients",
-         localField: "patient",
-         foreignField: "_id",
-         as: "patient"
-       }
-     },
-     { $unwind: "$patient" }
-   ];
- }
 
  // 3. Search Filter (unchanged, already good)
  private addSearchFilter(pipeline: any[], search?: string) {
@@ -203,7 +264,7 @@ export class SampleCollectionService {
  // 4. Grouping Stage (optimized)
  private getGroupingStage(): PipelineStage[] {
    return [
-     // 1. Group by patient + session + tube type (correct)
+   // Group by patient+session+tubeType (for batching)
      {
        $group: {
          _id: {
@@ -211,46 +272,47 @@ export class SampleCollectionService {
            collectionSession: {
              $dateToString: {
                format: "%Y-%m-%dT%H:00:00Z",
-               date: "$createdAt"
+               date: "$visitDate",
+               timezone: LAB_TIMEZONE
              }
            },
-        // CHANGED: Force separate groups for unlabeled tests
+   // CHANGED: Force separate groups for unlabeled testsss
            tubeType: {
-             $cond: [
-               {
-                 $or: [
-                   { $eq: [ "$tubeType", null ] },
-                   { $eq: [ "$tubeType", "" ] },
-                   { $eq: [ "$tubeType", "Unlabeled Tube" ] }
-                 ]
-               },
-               { $concat: [ "Unlabeled__", { $toString: "$test._id" } ] },
-               "$tubeType"
-             ]
+                        $cond: [
+                          {
+                            $or: [
+                              { $eq: [ "$tubeType", null ] },
+                              { $eq: [ "$tubeType", "" ] },
+                              { $eq: [ "$tubeType", "Unlabeled Tube" ] }
+                            ]
+                          },
+                          { $concat: [ "Unlabeled__", { $toString: "$test._id" } ] },
+                          "$tubeType"
+                        ]
            }
 
          },
          patientInfo: { $first: "$patient" },
          tubeType: { $first: "$tubeType" },
+         collectionDate: { $first: "$visitDate" },
          orders: {
            $push: {
-             id: "$_id", // PatientTest._id
-             testId: "$test._id", // LabTest._id
+             id: "$_id",
+             testId: "$test._id",
              testName: "$test.testName",
-             orderDate: "$createdAt",
+             orderDate: "$visitDate",
              sampleStatus: "$sampleStatus"
            }
          }
        }
      },
-
-     // 2. Corrected lookup pipeline
+   // Sample number attachment (if sample-collection exist)
      {
        $lookup: {
          from: "samplecollections",
          let: {
            patientId: "$patientInfo._id",
-           orderIds: "$orders.id" // Using PatientTest._id values
+           orderIds: "$orders.id"
          },
          pipeline: [
            {
@@ -258,13 +320,16 @@ export class SampleCollectionService {
                $expr: {
                  $and: [
                    { $eq: ["$patient", "$$patientId"] },
-                   { $gt: [
-                       { $size: {
-                         $ifNull: [
-                           { $setIntersection: ["$testIds", "$$orderIds"] },
-                           []
-                         ]
-                       }},
+                   {
+                     $gt: [
+                       {
+                         $size: {
+                           $setIntersection: [
+                             { $ifNull: ["$testIds", []] },
+                             { $ifNull: ["$$orderIds", []] }
+                           ]
+                         }
+                       },
                        0
                      ]
                    }
@@ -272,19 +337,13 @@ export class SampleCollectionService {
                }
              }
            },
-           {
-             $project: {
-               sampleNumber: 1,
-               testIds: 1,
-               collectionDate: 1
-             }
-           }
+           { $project: { sampleNumber: 1, testIds: 1, collectionDate: 1 } }
          ],
          as: "sampleCollections"
        }
      },
 
-     // 3. Attach sample numbers to orders (correct)
+   // 3. Attach sample numbers to orders
      {
        $addFields: {
          orders: {
@@ -303,12 +362,14 @@ export class SampleCollectionService {
                              $filter: {
                                input: "$sampleCollections",
                                as: "sc",
-                               cond: { $in: ["$$order.id", "$$sc.testIds"] } // Match PatientTest._id with testIds
+                               cond: {
+                                   $in: ["$$order.id", "$$sc.testIds"] // Match PatientTest._id with testIds
+                               }
                              }
                            }
                          }
                        },
-                       in: "$$collection.sampleNumber"
+                       in: { $ifNull: ["$$collection.sampleNumber", null] }
                      }
                    },
                    collectionDate: {
@@ -319,12 +380,14 @@ export class SampleCollectionService {
                              $filter: {
                                input: "$sampleCollections",
                                as: "sc",
-                               cond: { $in: ["$$order.id", "$$sc.testIds"] }
+                               cond: {
+                                 $in: ["$$order.id", "$$sc.testIds"]
+                               }
                              }
                            }
                          }
                        },
-                       in: "$$collection.collectionDate"
+                       in: { $ifNull: ["$$collection.collectionDate", null] }
                      }
                    }
                  }
@@ -335,7 +398,7 @@ export class SampleCollectionService {
        }
      },
 
-     // 4. Final projection (correct)
+     // Final projection (frontend-ready)
      {
        $project: {
          _id: 0,
@@ -348,87 +411,121 @@ export class SampleCollectionService {
          tubeType: 1,
          isBatch: { $gt: [{ $size: "$orders" }, 1] },
          orders: {
-           $sortArray: {
-             input: "$orders",
-             sortBy: { orderDate: 1 }
-           }
+                    $sortArray: {
+                      input: "$orders",
+                      sortBy: { orderDate: 1 }
+                    }
          },
-         collectionTime: { $toDate: "$_id.collectionSession" }
+            collectionTime: { $toDate: "$_id.collectionSession" }
        }
      },
-     { $sort: { collectionTime: -1 } }
+        { $sort: { collectionTime: -1 } }
    ];
  }
+
+
  // 5. Main function (with enhanced error handling)
- async getPendingPatientsPaginated(
-   labId: string,
-   page: number,
-   limit: number,
-   search?: string
- ) {
-   try {
-     const { validatedPage, validatedLimit } = this.validateInputs(labId, page, limit);
+async getPendingPatientsPaginated(
+  labId: string,
+  page: number,
+  limit: number,
+  filters?: { search?: string; fromDate?: string; toDate?: string }
+) {
+    const LAB_TIMEZONE = "Asia/Karachi";
+    // 1. Convert dates to PKT->UTC
+      const dateFilter: any = {};
+      if (filters?.fromDate) {
+        dateFilter.$gte = dayjs.tz(filters.fromDate, LAB_TIMEZONE)
+          .startOf('day')
+          .utc()
+          .toDate();
+      }
+      if (filters?.toDate) {
+        dateFilter.$lt = dayjs.tz(filters.toDate, LAB_TIMEZONE)
+          .endOf('day')
+          .utc()
+          .toDate();
+      }
+  // 1. Validate inputs
+  const { validatedPage, validatedLimit, dateRange } = this.validateInputs(
+    labId,
+    page,
+    limit,
+    {
+      from: filters?.fromDate,
+      to: filters?.toDate
+    }
+  );
+        //console.log(`Fetching pending patients for lab ${labId}`);
+try
+{
+  // 2. Build base pipeline
+  const pipeline: PipelineStage[] = [
+    ...this.buildBasePipeline(labId, dateRange)
+  ];
+  const records = await this.patientTestModel.aggregate(pipeline);
+ // console.log("After grouping stage:", records.length);
+  //console.log(JSON.stringify(records[0], null, 2));
 
-     const pipeline: PipelineStage[] = [
-       ...this.buildBasePipeline(labId),
-     ];
+  // 3. Apply search filter if exists (modified to handle type safety)
+  if (filters?.search) {
+    const searchFilter = {
+      $match: {
+        $or: [
+          { "patient.fullName": new RegExp(filters.search, 'i') },
+          { "patient.patientId": new RegExp(filters.search, 'i') },
+          { "patient.contactNumber": new RegExp(filters.search, 'i') },
+          { "test.testName": new RegExp(filters.search, 'i') }
+        ]
+      }
+    };
+    pipeline.push(searchFilter);
+  }
 
-     if (search) {
-       pipeline.push(this.buildSearchStage(search));
-     }
-
-     pipeline.push(
-       ...this.getGroupingStage(),
-       {
-         $facet: {
-           metadata: [{ $count: "total" }],
-           data: [
-             { $skip: (validatedPage - 1) * validatedLimit },
-             { $limit: validatedLimit }
-           ]
+  // 4. Add grouping stage
+       pipeline.push(
+         ...this.getGroupingStage(),
+         {
+           $facet: {
+             metadata: [{ $count: "total" }],
+             data: [
+               { $skip: (validatedPage - 1) * validatedLimit },
+               { $limit: validatedLimit }
+             ],
+             // Add this for collected samples count:
+             collected: [
+                { $match: { "orders.sampleStatus": "collected" } },
+                { $group: { _id: null, count: { $sum: 1 } } }
+             ]
+           }
          }
-       }
-     );
+       );
 
-     const [result] = await this.patientTestModel.aggregate(pipeline);
-     this.logger.log('Sample collection groups:', JSON.stringify(result?.data?.slice(0, 3), null, 2));
+  // 5. Execute aggregation
+  const [result] = await this.patientTestModel.aggregate(pipeline).allowDiskUse(true);
+  //this.logger.log('Sample collection groups:', JSON.stringify(result?.data?.slice(0, 3), null, 2));
 
-     const totalPatients = result?.metadata[0]?.total || 0;
-    return {
-       data: result?.data ?? [],
-       totalPages: Math.ceil(totalPatients / validatedLimit),
-       totalPatients,
-       currentPage: validatedPage
-     };
-   } catch (error) {
-     this.logger.error('Failed to fetch pending patients', {
-       error: error.message,
-       labId,
-       stack: error.stack
-     });
-     throw new InternalServerErrorException('Failed to fetch patient data');
-   }
- }
 
- private buildSearchStage(search: string): PipelineStage {
-   // Escape special regex characters in search term
-   const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-   const regex = new RegExp(escapedSearch, 'i');
+  // 6. Process results
+  const totalPatients = result?.metadata[0]?.total ?? 0;
+  return {
+    data: result?.data ?? [],
+    totalPages: Math.ceil(totalPatients / validatedLimit),
+    totalPatients,
+    totalCollected: result?.collected?.[0]?.count ?? 0,
+    currentPage: validatedPage
+  };
+  }
+  catch (error) {
+         this.logger.error('Failed to fetch pending patients', {
+                error: error.message,
+                labId,
+                stack: error.stack
+              });
+              throw new InternalServerErrorException('Failed to fetch patient data');
+  }
+}
 
-   return {
-     $match: {
-       $or: [
-         { "patient.fullName": regex },
-         { "patient.patientId": regex },
-         { "patient.contactNumber": regex },
-         { "test.testName": regex },
-         // Additional searchable fields if needed:
-         { "patient.email": regex },
-         { "test.shortNames": regex }
-       ]
-     }
-   } as PipelineStage.Match;
- }
 
 //------------SampleCollection LabActiveStock Fetch---------------
 
@@ -457,7 +554,6 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
 
 
   const uniqueItemIds = requiredTubes.map(r => new Types.ObjectId(r.itemId));
-
 
     /*console.log("getSampleInventoryForTests inputs:", {
       labId,
@@ -507,7 +603,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
       }
     }
   ]);
-    console.log("stockRecords raw output:", stockRecords);
+    //console.log("stockRecords raw output:", stockRecords);
   // 3. Map required quantity (for frontend info, not for validation)
   return stockRecords.map(record => {
     const req = requiredTubes.find(r => r.itemId.toString() === record.itemId.toString());
@@ -542,6 +638,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
     }
 
     async createSampleCollection(dto: CreateSampleCollectionDto, labId: string) {
+      try{
       // 1. SampleCollection create karo (stockConsumptions: [])
       const sample = await this.sampleCollectionModel.create({
         labId: new Types.ObjectId(labId),
@@ -579,7 +676,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
           );
         }
       }
-  // 3). SampleCollection Status Update
+   // 3). SampleCollection Status Update
     if (dto.testIds && Array.isArray(dto.testIds)) {
         await this.patientTestModel.updateMany(
           {
@@ -593,7 +690,17 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
       return this.sampleCollectionModel.findById(sample._id)
       .populate('stockConsumptions')
       .populate('testIds');
-    }
+    }catch (error) {
+         // Duplicate SampleNumber error handling
+         if (error?.code === 11000 && error?.keyPattern?.sampleNumber) {
+           throw new BadRequestException("Sample Number already exists. Please use a unique Sample Number.");
+         }
+         // Add more custom error mappings if needed
+
+         // Default fallback
+         throw new BadRequestException(error.message || "Failed to create sample collection.");
+       }
+  }
 
 
 

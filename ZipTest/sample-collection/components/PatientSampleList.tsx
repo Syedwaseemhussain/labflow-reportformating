@@ -1,0 +1,418 @@
+import React, { useState, useEffect, useMemo } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Search } from "lucide-react";
+import { SampleCollectionForm } from "./SampleCollectionForm";
+import { createSampleCollection, fetchPendingSamplePatientsPaginated, fetchSampleInventoryForTests } from '@sample-collection/api/sampleCollectionApi';
+import { calculateAge } from "@/lib/utils";
+import { useLabFormat } from "@/hooks/useLabFormat";
+import Pagination from "@/components/Pagination";
+import { useAuth } from "@/contexts/AuthContext";
+import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+
+
+
+
+export function PatientSampleList() {
+  const { user } = useAuth();
+  const [patients, setPatients] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedPatient, setSelectedPatient] = useState<any>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [actionType, setActionType] = useState<"collect" | "collected">("collect");
+  const [openPatientId, setOpenPatientId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPatients, setTotalPatients] = useState(0);
+  const [visibleTests, setVisibleTests] = useState<Record<string, number>>({});
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  // -----DateRangeFilterBar-------
+  const [rangeOption, setRangeOption] = useState("today"); // default: Today
+  const [startDate, setStartDate] = useState(""); // will be ISO string
+  const [endDate, setEndDate] = useState("");
+  const labTimezone = "Asia/Karachi"; // Or fetch from user/lab profile
+
+
+
+
+  const { formatDate } = useLabFormat();
+
+  useEffect(() => {
+    async function loadPatients() {
+      setLoading(true);
+      try {
+        // Convert dates to local timezone start/end of day
+        /*let apiFromDate, apiToDate;
+
+        if (startDate) {
+          apiFromDate = dayjs(startDate)…startOf('day').toISOString()
+        }
+
+        if (endDate) {
+          apiToDate = dayjs(endDate)  …endOf('day').toISOString()
+        }
+    console.log('From:', startDate, 'To:', endDate);
+
+
+        console.log('Date params:', {
+          from: apiFromDate,
+          to: apiToDate,
+          tz: labTimezone
+        });*/
+    const apiFromDate = startDate || undefined;
+    const apiToDate   = endDate   || undefined;
+
+        const resp = await fetchPendingSamplePatientsPaginated({
+          page,
+          limit: pageSize,
+          search: searchTerm,
+          ...(apiFromDate ? { fromDate: apiFromDate } : {}),
+          ...(apiToDate   ? { toDate:   apiToDate   } : {}),
+        });
+
+        if (!resp?.data?.length) {
+          console.warn('No data received', {
+            params: { page, pageSize, searchTerm, fromDate: apiFromDate, toDate: apiToDate }
+          });
+        }
+
+        setPatients(resp.data || []);
+        setTotalPatients(resp.totalPatients || 0);
+      } catch (error) {
+        console.error('Failed to load patients:', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadPatients();
+  }, [page, pageSize, searchTerm, startDate, endDate]);
+
+
+const mappedPatients = useMemo(() => {
+  const patientsMap = new Map();
+
+  patients.forEach((group) => {
+    // extract Mongo _id & display patientId
+    const mongoId =
+          group.patientMongoId ||            // fallback if _id is id
+          ""; // fallback
+      //console.log("MongoId", mongoId);
+
+    const displayId =
+      group.patientInfo?.patientId ||
+      group.patientId ||
+      group._id?.patientId ||
+      "";
+
+    const name =
+      group.patientInfo?.name ||
+      group.patientInfo?.fullName ||
+      group.name ||
+      group.fullName ||
+      "";
+
+    if (!mongoId) return; // skip bad records
+
+    if (!patientsMap.has(mongoId)) {
+      patientsMap.set(mongoId, {
+        _id: mongoId,
+        id: mongoId,                        // for React key
+        patientId: displayId,                // ODC-PAT-xxxx
+        name: name,
+        dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
+        gender: group.patientInfo?.gender || group.gender || "",
+        contact: group.patientInfo?.contactNumber || group.contact || "",
+        tubeGroups: [],
+        orders: [],
+      });
+    }
+
+    patientsMap.get(mongoId).tubeGroups.push({
+      tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
+      collectionDate: group._id?.collectionDate || group.collectionDate || "",
+      tests: group.orders || [],
+      sampleNumber: group.sampleNumber || "",
+    });
+  });
+
+  return Array.from(patientsMap.values());
+}, [patients]);
+
+
+  //console.log("Patient", patients);
+  //console.log("fromDate", fromDate, "toDate", toDate);
+
+
+
+  const handleCollectSample = (patient: any, order: any) => {
+    setSelectedPatient({ ...patient, singleOrder: order });
+    setActionType("collect");
+    setShowForm(true);
+  };
+
+  const handleCollectAllSamples = async (group: any, patient: any) => {
+
+     // All test ids for this tube group
+    const testIds = group.tests.map((t: any) => t.testId);
+
+      // Fetch inventory items required for these tests (from backend)
+    const labId = patient.labId || user?.labId;
+    const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
+     console.log("Inventory Items", inventoryItems);
+     console.log("Groups",group.tests) ;
+
+    setSelectedPatient({
+        ...patient,
+        _id: patient._id ,
+        patientId: patient.patientId,
+        multipleOrders: group.tests.map((t: any) => ({
+              testId: t._id || t.id || t.testId,
+              testName: t.testName,
+              orderDate: t.orderDate,
+              sampleStatus: t.sampleStatus,
+            })),
+        tubeType: group.tubeType,
+        collectionDate: group.collectionDate,
+        tests: group.tests,
+        inventoryItems,
+    });
+    setActionType("collect");
+    setShowForm(true);
+  };
+
+
+
+  const handleCloseForm = () => {
+    setShowForm(false);
+    setSelectedPatient(null);
+  };
+
+  const handleExpandPatient = (patientId: string) => {
+    if (openPatientId === patientId) {
+      setOpenPatientId(null);
+    } else {
+      setOpenPatientId(patientId);
+      setVisibleTests(prev => ({ ...prev, [patientId]: 5 }));
+    }
+  };
+
+  const loadMoreTests = (patientId: string) => {
+    setVisibleTests(prev => ({ ...prev, [patientId]: (prev[patientId] || 5) + 5 }));
+  };
+
+  if (showForm && selectedPatient) {
+      console.log("selectedPatient", selectedPatient);
+    return (
+      <SampleCollectionForm
+         patient={{
+             _id: selectedPatient._id,
+             patientId: selectedPatient.patientId,
+             name: selectedPatient.name,
+             //dateOfBirth: selectedPatient.dateOfBirth,
+             gender: selectedPatient.gender,
+             //contact: selectedPatient.contact,
+             testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
+             orderDate: selectedPatient.tests?.[0]?.orderDate,
+             sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
+             patientId: selectedPatient.patientId,
+         }}
+
+        order={selectedPatient.singleOrder}
+        multipleOrders={selectedPatient.multipleOrders}
+        inventoryItems={selectedPatient.inventoryItems || []}
+        actionType={actionType}
+        onClose={handleCloseForm}
+      />
+
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+    {/* DateRangeFilterBar */}
+     <DateRangeFilterBar
+        rangeOption={rangeOption}
+        setRangeOption={setRangeOption}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        labTimezone={labTimezone}
+     />
+      {/* Search Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="h-5 w-5" />
+            Search Patients
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="relative">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by patient name, ID, or test..."
+              value={searchTerm}
+              onChange={(e) => {
+                setPage(1);
+                setSearchTerm(e.target.value);
+              }}
+              className="pl-10"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Patients List */}
+      <div className="grid gap-4">
+        {mappedPatients.length === 0 && !loading && (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="font-semibold text-lg mb-2">No patients found</h3>
+              <p className="text-muted-foreground">
+                Try adjusting your search terms or check if there are any pending samples.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {mappedPatients.map((patient) => (
+          <Card key={patient.id} className="mb-6 shadow-sm">
+            <CardHeader
+              className="cursor-pointer select-none"
+              onClick={() => handleExpandPatient(patient.id)}
+            >
+              <div className="flex items-center gap-4">
+                <div className="flex-shrink-0 w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center text-2xl font-bold text-blue-600">
+                  {patient.name?.[0] || "?"}
+                </div>
+                <div>
+                  <div className="font-semibold text-lg">{patient.name}</div>
+                  <div className="text-xs text-gray-500">
+                    {patient.gender} | {calculateAge(patient.dateOfBirth)} | {patient.contact}
+                  </div>
+                  <div className="text-xs mt-1 text-gray-400">
+                    Patient ID: {patient.patientId}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+
+            {openPatientId === patient.id && (
+              <CardContent>
+                {/* Tube Groups */}
+                {patient.tubeGroups && patient.tubeGroups.length > 0 && patient.tubeGroups.map((group: any, idx: number) => {
+                    const sortedTests = [...group.tests].sort((a, b) => a.testName.localeCompare(b.testName));
+                        console.log("Tube Group:", group);
+                    return (
+                      <div
+                        key={`${group.tubeType}-${idx}`}
+                        className="rounded-xl shadow-lg bg-gradient-to-br from-blue-50 to-blue-100 p-5 mb-5 border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 rounded-full bg-blue-200 flex items-center justify-center text-blue-700 text-2xl">
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M7 4v16M17 4v16M5 8h14"
+                              />
+                            </svg>
+                          </div>
+                          <div>
+                            <div className="font-bold text-lg text-blue-900">
+                              {group.tubeType || "Unlabeled Tube"}
+                            </div>
+                            <div className="flex gap-2 mt-1">
+                              <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300">
+                                Collection: {group.collectionDate}
+                              </span>
+                              <span className="inline-block px-2 py-0.5 rounded bg-blue-200 text-xs text-blue-800 border border-blue-400 font-semibold">
+                                {sortedTests.length} Test{sortedTests.length > 1 ? "s" : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1">
+                          <ul className="ml-2 mt-2 space-y-1">
+                            {sortedTests.map((test) => (
+                              <li key={test.testId} className="flex items-center gap-2 text-sm text-gray-700">
+                                <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                                <span>{test.testName}</span>
+                                {test.sampleNumber && (
+                                        <span className="ml-2 px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold border border-green-300">
+                                          Sample: {test.sampleNumber}
+                                        </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {group.tests.every(test => test.sampleStatus  === "collected") ? (
+                          <div className="flex items-center gap-4">
+                              <Button variant="secondary" disabled className="flex items-center gap-2 mt-3 sm:mt-0 shadow">
+                                ✅ Collected
+                              </Button>
+                              {group.sampleNumber && (
+                                <span className="ml-2 px-3 py-1 rounded bg-green-50 text-green-700 text-sm font-semibold border border-green-200">
+                                  Sample ID: {group.sampleNumber}
+                                </span>
+                              )}
+                          </div>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                            onClick={() => handleCollectAllSamples(group, patient)}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
+                            </svg>
+                            Collect Samples
+                          </Button>
+                        )}
+
+                      </div>
+                    );
+                  })}
+
+
+              </CardContent>
+            )}
+          </Card>
+        ))}
+      </div>
+
+      {/* Pagination */}
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={totalPatients}
+        onPageChange={(newPage) => {
+          setPage(newPage);
+          window.scrollTo(0, 0); // Better UX
+        }}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={[10, 25, 50, 100]}
+        isLoading={loading} // Pass loading state
+      />
+
+
+
+    </div>
+  );
+}

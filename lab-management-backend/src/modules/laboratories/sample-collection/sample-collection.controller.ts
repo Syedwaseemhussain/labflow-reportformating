@@ -24,6 +24,8 @@ export class SampleCollectionController {
     @Query('page') page: string = "1",
     @Query('limit') limit: string = "20",
     @Query('search') search?: string,
+    @Query('fromDate') fromDate?: string,  // New date filter (YYYY-MM-DD format)
+    @Query('toDate') toDate?: string       // New date filter (YYYY-MM-DD format)
   ) {
     const labId = req.user.labId;
     // No explicit return type in controller!
@@ -31,7 +33,11 @@ export class SampleCollectionController {
       labId,
       Number(page),
       Number(limit),
-      search
+      {
+            search,
+            fromDate,  // Pass to service
+            toDate     // Pass to service
+      }
     );
   }
 

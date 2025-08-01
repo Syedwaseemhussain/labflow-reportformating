@@ -1,0 +1,55 @@
+// src/modules/laboratories/sample-collections/dto/create-sample-collection.dto.ts
+import { Type } from 'class-transformer';
+import { ValidateNested, IsArray, IsMongoId, IsString, IsOptional, IsDateString, IsInt } from 'class-validator';
+
+export class ConsumptionInputDto {
+  @IsMongoId()
+  stockItemId: string;
+
+  @IsMongoId()
+  batchId: string;
+
+  @IsInt()
+  quantity: number;
+
+  @IsString()
+  unit: string;
+
+  @IsString()
+  batchNo: string;
+
+
+}
+
+export class CreateSampleCollectionDto {
+  @IsMongoId()
+  patient: string;
+
+  @IsDateString()
+  collectionDate: string;
+
+  @IsString()
+  collectionTime: string;
+
+  @IsString()
+  sampleType: string;
+
+  @IsString()
+  sampleNumber: string;
+
+  @IsMongoId()
+  collectedBy: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ConsumptionInputDto)
+  consumptions: ConsumptionInputDto[];
+
+  @IsArray()
+  @IsMongoId({ each: true })
+  testIds: string[];
+}

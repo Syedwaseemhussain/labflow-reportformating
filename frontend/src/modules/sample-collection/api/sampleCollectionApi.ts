@@ -22,17 +22,23 @@ export interface CreateSampleCollectionPayload {
 export async function fetchPendingSamplePatientsPaginated({
   page = 1,
   limit = 20,
-  search
-}: { page?: number; limit?: number; search?: string }) {
+  search,
+  fromDate,
+  toDate,
+}: { page?: number; limit?: number; search?: string; fromDate?: string; toDate?: string; }) {
   try {
     const response = await apiClient.get('/sample-collections/pending', {
       params: {
         page,
         limit,
-        ...(search ? { search } : {})
+        ...(search ? { search } : {}),
+        ...(fromDate ? { fromDate } : {}),
+        ...(toDate ? { toDate } : {}),
       }
     });
     // Returns { data, totalPages, totalPatients }
+    console.log("Fetching with params:", { page, limit, search, fromDate, toDate });
+
     return response.data;
   } catch (error: any) {
     console.error('Failed to fetch pending sample patients:', error);

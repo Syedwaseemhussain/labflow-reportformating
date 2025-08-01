@@ -1,0 +1,131 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document, Types } from 'mongoose';
+
+export type LabTestDocument = LabTest & Document;
+
+// ===== ENUMS =====
+export enum TestPhase {
+  SAMPLE_COLLECTION = 'sample-collection',
+  TEST_PERFORM = 'test-perform',
+  RESULT_VERIFICATION = 'result-verification'
+}
+export enum ValueType {
+  NUMBER = 'number',
+  TEXT = 'text',
+  BOOLEAN = 'boolean'
+}
+
+// ===== SCHEMA =====
+@Schema({
+  timestamps: true,
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true }
+})
+export class LabTest {
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true, index: true })
+  labId: Types.ObjectId;
+
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  testName: string;
+
+  @Prop({ type: [String], default: [], validate: [arrayLimit(5), 'Exceeds the limit of 5 short names'] })
+  shortNames: string[];
+
+  // ===== DYNAMIC CATEGORY REF =====
+  @Prop({
+    type: {
+      id: { type: Types.ObjectId, ref: 'TestCategory' }, // Standardized
+      name: { type: String }, // Fallback for external systems
+      customType: { type: String } // Client-specific categorization
+    },
+    required: true, index :true
+  })
+  testCategory: {
+    id: Types.ObjectId;
+    name?: string;
+    customType?: string;
+  };
+
+  @Prop({ required: true, trim: true, maxlength: 50 })
+  testType: string;  // String, or convert to ObjectId later
+
+  @Prop({ type: Number, min: 0, default: 0 })
+  price: number;
+
+  @Prop({ type: String, match: /^(\d+\s?(hours?|mins?|days?))$/i })
+  timeRequired: string;
+
+  // ===== PARAMETERS =====
+  @Prop({
+    type: [{
+      name: { type: String, required: true, trim: true },
+      unit: { type: String, trim: true },
+      normalRange: { type: String, trim: true },
+      valueType: { type: String, enum: Object.values(ValueType), default: ValueType.NUMBER },
+      _id: false
+    }],
+    default: []
+  })
+  parameters: Array<{
+    name: string;
+    unit?: string;
+    normalRange?: string;
+    valueType: ValueType;
+  }>;
+
+  // ===== INVENTORY CONSUMABLES =====
+  @Prop({
+    type: [{
+      itemId: { type: Types.ObjectId, ref: 'InventoryItem', required: true },
+      quantity: { type: Number, required: true, min: 0.001 },
+      unit: { type: String,  default: 'pieces' },
+      phase: { type: String, enum: Object.values(TestPhase), required: true },
+      // Remove or strictly document custom (if needed!)
+      _id: false
+    }],
+    default: [],
+    validate: {
+      validator: inventoryValidator,
+      message: 'Duplicate inventory items for same phase'
+    }
+  })
+  requiredInventory: Array<{
+    itemId: Types.ObjectId;
+    quantity: number;
+    unit?: string;
+    phase: TestPhase;
+  }>;
+
+  @Prop({ type: Types.ObjectId, ref: 'GlobalTest' })
+  globalTestId?: Types.ObjectId;
+
+  @Prop({ type: [String], default: [] })
+  aliases: string[];
+
+  @Prop({ default: true })
+  isActive: boolean;
+
+  @Prop({ type: Date, default: null })
+  archivedAt: Date | null;
+}
+
+// ===== HELPER =====
+function arrayLimit(limit: number) {
+  return (val: any[]) => val.length <= limit;
+}
+
+function inventoryValidator(items: any[]) {
+  const seen = new Set();
+  return !items.some(item => {
+    const key = `${item.itemId}-${item.phase}`;
+    return seen.has(key) ? true : (seen.add(key), false);
+  });
+}
+
+// ===== FINALIZATION =====
+export const LabTestSchema = SchemaFactory.createForClass(LabTest);
+
+LabTestSchema.index({ labId: 1, testName: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+LabTestSchema.index({ testCategory: 1, isActive: 1 });
+LabTestSchema.index({ 'requiredInventory.itemId': 1 });
+

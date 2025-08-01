@@ -1,10 +1,13 @@
 import { Injectable, BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model , Types} from 'mongoose';
+import { Model , Types, PipelineStage} from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
 import { TestResult, TestResultDocument } from '@modules/laboratories/test-results/schemas/test-result.schema';
+import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
+
+
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
@@ -13,6 +16,12 @@ dayjs.extend(timezone);
 
 
 const LAB_TIMEZONE = 'Asia/Karachi';
+
+  export interface PatientTestWithSample extends PatientTest {
+    sampleNumber?: string | null;
+    _isSampleValid?: boolean | null;
+  }
+
 
 @Injectable()
 export class PatientTestService {
@@ -25,6 +34,10 @@ export class PatientTestService {
 
     @InjectModel(Doctor.name)
     private readonly doctorModel: Model<DoctorDocument>,
+
+    @InjectModel(SampleCollection.name)
+    private readonly sampleCollectionModel: Model<SampleCollectionDocument>,
+
   ) {}
 
   private calculateCommission(price: number, commissionRate: number = 15): number {
@@ -107,6 +120,49 @@ export class PatientTestService {
       .exec();
   }
 
+
+  //--------------------Fetch sample Number------------------------
+      async attachSampleNumbersToTests(
+        patientTests: PatientTest[],
+        labId: string
+      ): Promise<PatientTestWithSample[]> {
+        if (!patientTests?.length) return [];
+        if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid labId');
+
+        const testIds = patientTests.map(pt => (pt as any)._id);
+        const samples = await this.sampleCollectionModel.find(
+          {
+            testIds: { $in: testIds },
+            labId: new Types.ObjectId(labId)
+          },
+          { sampleNumber: 1, testIds: 1 }
+        ).lean();
+
+        const sampleMap = new Map<string, string>();
+        samples.forEach(sample => {
+          sample.testIds.forEach(tid => {
+            sampleMap.set(tid.toString(), sample.sampleNumber);
+          });
+        });
+
+        return patientTests.map(pt => {
+          const isCollected = pt.sampleStatus === "collected";
+          const sampleNumber = isCollected ? sampleMap.get((pt as any)._id.toString()) : null;
+
+          // Instead of logger, use standard error for orphan detection (dev only)
+          if (isCollected && !sampleNumber) {
+            // You can remove this line in prod, or replace with a comment.
+            // console.error(`Collected status but no sampleNumber for test: ${pt._id} (lab: ${labId})`);
+          }
+
+          return {
+            ...pt,
+            sampleNumber,
+            _isSampleValid: isCollected ? !!sampleNumber : null
+          } as PatientTestWithSample;
+        });
+      }
+
   /**
    * ✅ Get tests for the current lab, filtered optionally by date
    */
@@ -184,7 +240,132 @@ export class PatientTestService {
     );
   }
 
+
+
   async getPaginatedTestsByLab(
+    labId: string,
+    filters: { startDate?: string; endDate?: string; status?: string; search?: string },
+    page: number = 1,
+    limit: number = 20
+  ) {
+    if (!Types.ObjectId.isValid(labId)) throw new BadRequestException("Invalid labId");
+
+    // Main pipeline
+    const dataPipeline: PipelineStage[] = [
+      // STAGE 1: Base matching
+      {
+        $match: {
+          lab: new Types.ObjectId(labId),
+          ...(filters.status && filters.status !== "all" && { status: filters.status }),
+        }
+      },
+
+      // STAGE 2: Date filter
+      ...(filters.startDate && filters.endDate ? [{
+        $match: {
+          visitDate: {
+            $gte: dayjs(filters.startDate).startOf("day").toDate(),
+            $lte: dayjs(filters.endDate).endOf("day").toDate()
+          }
+        }
+      }] : []),
+
+      // STAGE 3: Join patient
+      {
+        $lookup: {
+          from: "patients",
+          localField: "patient",
+          foreignField: "_id",
+          as: "patient"
+        }
+      },
+      { $unwind: "$patient" },
+
+      // STAGE 4: Join test
+      {
+        $lookup: {
+          from: "labtests",
+          localField: "test",
+          foreignField: "_id",
+          as: "test"
+        }
+      },
+      { $unwind: "$test" },
+
+      // STAGE 5: Search filter
+      ...(filters.search ? [{
+        $match: {
+          $or: [
+            { "patient.fullName": { $regex: filters.search, $options: "i" } },
+            { "test.testName": { $regex: filters.search, $options: "i" } }
+          ]
+        }
+      }] : []),
+
+      // STAGE 6: Join samples
+      {
+        $lookup: {
+          from: "samplecollections",
+          let: { testId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $in: ["$$testId", { $ifNull: ["$testIds", []] }] },
+                labId: new Types.ObjectId(labId)
+              }
+            },
+            { $project: { sampleNumber: 1 } }
+          ],
+          as: "samples"
+        }
+      },
+
+      // STAGE 7: Sort and paginate
+      { $sort: { createdAt: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+
+      // STAGE 8: Project final fields
+      {
+        $project: {
+          _id: 1,
+          patient: 1,
+          test: 1,
+          status: 1,
+          createdAt: 1,
+          visitDate: 1,
+          sampleNumber: { $arrayElemAt: ["$samples.sampleNumber", 0] },
+          sampleStatus: 1,
+          _isSampleValid: {
+            $and: [
+              { $eq: ["$sampleStatus", "collected"] },
+              { $ne: [{ $arrayElemAt: ["$samples.sampleNumber", 0] }, null] }
+            ]
+          }
+        }
+      }
+    ];
+
+    // Count pipeline (separate from data pipeline)
+    const countPipeline: PipelineStage[] = [
+      ...dataPipeline.slice(0, -4), // Exclude sort/skip/limit/project
+      { $count: "total" }
+    ];
+
+    const [data, total] = await Promise.all([
+      this.testModel.aggregate(dataPipeline).exec(),
+      this.testModel.aggregate(countPipeline).exec()
+    ]);
+
+    return {
+      data,
+      total: total[0]?.total || 0,
+      page,
+      pageSize: limit
+    };
+  }
+
+  /*async getPaginatedTestsByLab(
     labId: string,
     filters: { startDate, endDate, status, search },
     page, limit,
@@ -193,7 +374,7 @@ export class PatientTestService {
       lab: new Types.ObjectId(labId),
     };
 
-     if (filters.startDate && filters.endDate) {
+    if (filters.startDate && filters.endDate) {
         // Create start of day in local time
         const start = new Date(filters.startDate);
         start.setHours(0, 0, 0, 0);
@@ -232,13 +413,15 @@ export class PatientTestService {
         .limit(limit),
       this.testModel.countDocuments(query),
     ]);
+     // 2. Attach sample numbers
+      const patientTestsWithSamples = await this.attachSampleNumbersToTests(data, labId);
 
     return {
-      data,
+      data: patientTestsWithSamples,
       total,
       page,
       pageSize: limit,
     };
-  }
+  }*/
 
 }

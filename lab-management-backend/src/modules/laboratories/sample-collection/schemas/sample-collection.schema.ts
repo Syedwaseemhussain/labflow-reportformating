@@ -42,3 +42,8 @@ export class SampleCollection {
 }
 
 export const SampleCollectionSchema = SchemaFactory.createForClass(SampleCollection);
+SampleCollectionSchema.index({ labId: 1, patient: 1 });
+SampleCollectionSchema.index({ testIds: 1 });
+SampleCollectionSchema.index({ collectionDate: -1 });
+SampleCollectionSchema.index({ sampleNumber: 1 }, { unique: true });
+

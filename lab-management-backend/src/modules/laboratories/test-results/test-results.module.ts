@@ -8,12 +8,14 @@ import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.gua
 import { SharedAuthModule } from '@/shared/common/shared-auth.module';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 
+
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: TestResult.name, schema: TestResultSchema },
       { name: PatientTest.name, schema: PatientTest },
       { name: Patient.name, schema: PatientSchema },
+
     ]),
      SharedAuthModule,
   ],

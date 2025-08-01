@@ -6,6 +6,8 @@ import { PatientTestService } from './patient-test.service';
 import { PatientTestController } from './patient-test.controller';
 import { DoctorsModule } from '@modules/doctors/doctors.module';
 import { TestResult, TestResultSchema } from '@modules/laboratories/test-results/schemas/test-result.schema';
+import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
+
 
 @Module({
   imports: [
@@ -13,6 +15,7 @@ import { TestResult, TestResultSchema } from '@modules/laboratories/test-results
       { name: PatientTest.name, schema: PatientTestSchema },
       { name: TestResult.name, schema: TestResultSchema },
       { name: Doctor.name, schema: DoctorSchema },
+      { name: SampleCollection.name, schema: SampleCollectionSchema },
     ]),
     forwardRef(() => DoctorsModule),
   ],

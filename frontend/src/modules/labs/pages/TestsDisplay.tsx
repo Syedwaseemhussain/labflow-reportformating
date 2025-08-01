@@ -48,24 +48,37 @@ export default function TestsDisplay() {
     if (!Array.isArray(testsRaw)) return [];
 
     return testsRaw
-      .map((t: any) => ({
-        _id: t._id,
-        testId: t.test?._id,
-        testType: (t.test?.testType || t.test?.domain) ?? "pathology",
-        domain: t.test?.domain ?? "",
-        name: t.test?.testName || t.testName || "-",
-        patientName: t.patient?.fullName || "-",
-        patientId: t.patient?._id || "",
-        visitDate: t.visitDate,
-        status: t.status || "pending",
-        gender: t.patient?.gender || "male",
-      }))
+      .map((t: any) => {
+        // Mongoose document: root fields + _doc fields mix
+        const main = t._doc || t;
+
+        return {
+          _id: main._id || t._id,
+          testId: (main.test?._id || t.test?._id),
+          testType: (main.test?.testType || t.test?.testType || "pathology"),
+          name: (main.test?.testName || t.test?.testName || main.testName || t.testName || "-"),
+          patientName: (main.patient?.fullName || t.patient?.fullName || "-"),
+          patientId: (main.patient?._id || t.patient?._id || ""),
+          visitDate: (main.visitDate || t.visitDate),
+          status: (main.status || t.status || "pending"),
+          gender: (main.patient?.gender || t.patient?.gender || "male"),
+          sampleNumber: t.sampleNumber ?? main.sampleNumber ?? null,
+          _isSampleValid: t._isSampleValid ?? main._isSampleValid ?? null,
+        }
+      })
+      .filter(t => t._id) // Ignore any empty entries
       .sort((a, b) => {
-        const timeA = new Date(parseInt(a._id.substring(0, 8), 16) * 1000);
-        const timeB = new Date(parseInt(b._id.substring(0, 8), 16) * 1000);
-        return timeB.getTime() - timeA.getTime();
+        if (!a._id || !b._id) return 0;
+        return (
+          new Date(parseInt(b._id.substring(0, 8), 16) * 1000).getTime() -
+          new Date(parseInt(a._id.substring(0, 8), 16) * 1000).getTime()
+        );
       });
   }, [testsRaw]);
+
+
+console.log("testsRaw==>", testsRaw);
+
 
   // Sync mapped tests to local state only when they change
   useEffect(() => {
@@ -87,10 +100,14 @@ export default function TestsDisplay() {
       );
       updateTestStatus(testId, "in-progress");
       toast({ title: "Marked as In-Progress" });
+
     } catch (err) {
       toast({ title: "Failed to start", variant: "destructive" });
     }
   };
+
+
+
 
   // Handle saving test results (both pathology and radiology)
   const handleSaveResult = async (rawParameters: any[], attachments: any[] = []) => {
@@ -226,6 +243,7 @@ export default function TestsDisplay() {
                 <TableRow className="bg-muted/50">
                   <TableHead>Test ID</TableHead>
                   <TableHead>Test</TableHead>
+                  <TableHead>Sample #</TableHead>
                   <TableHead>Patient</TableHead>
                   <TableHead>Visit Date</TableHead>
                   <TableHead>Status</TableHead>
@@ -238,6 +256,11 @@ export default function TestsDisplay() {
                     <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell>
                     <TableCell className="font-medium">{test.name}</TableCell>
                     <TableCell>{test.patientName}</TableCell>
+                    <TableCell>
+                      {test.sampleNumber
+                        ? <span className="font-mono font-bold">{test.sampleNumber}</span>
+                        : <span className="text-muted-foreground text-xs">Not Collected</span>}
+                    </TableCell>
                     <TableCell>{formatDate(test.visitDate)}</TableCell>
                     <TableCell className="min-w-[160px]">
                       <Badge variant="outline" className={getBadgeStyles(test.status)}>
@@ -248,7 +271,15 @@ export default function TestsDisplay() {
                       {/* Action buttons based on test status */}
                       {test.status === "pending" && (
                         <IfHasPermission permission="process_test">
-                        <Button size="sm" onClick={() => handleStartProcessing(test._id)}>
+                        <Button size="sm"
+                         onClick={() => handleStartProcessing(test._id)}
+                             disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
+                             title={
+                               test.testType?.toLowerCase() === "pathology" && !test.sampleNumber
+                                 ? "Sample must be collected first"
+                                 : ""
+                             }
+                           >
                           Start
                         </Button>
                         </IfHasPermission>

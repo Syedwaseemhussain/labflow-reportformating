@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException  } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
@@ -6,6 +6,11 @@ import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
 import { Patient, PatientDocument } from '@modules/patients/schemas/patient.schema';
+
+
+
+
+
 
 @Injectable()
 export class TestResultsService {
@@ -18,6 +23,8 @@ export class TestResultsService {
 
     @InjectModel(Patient.name)
     private readonly patientModel: Model<PatientDocument>,
+
+
   ) {}
 
   /**
@@ -84,6 +91,10 @@ export class TestResultsService {
     const result = new this.resultModel(payload);
     return result.save();
   }
+
+
+
+
 
 
   /**
@@ -157,12 +168,16 @@ export class TestResultsService {
    * Used inside lab to get reportable patient tests
    */
   async getReportablePatientTests(labId: string) {
+
+      // 1. Patient tests fetch
     const patientTests = await this.patientTestModel
       .find({ lab: new Types.ObjectId(labId) })
       .populate('patient')
       .populate('test')
       .lean();
 
+
+    // 3. Results fetch
     const results = await this.resultModel
       .find({ lab: new Types.ObjectId(labId) })
       .populate({
@@ -174,6 +189,7 @@ export class TestResultsService {
 
     const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
 
+     // 4. Map each test with status & sample info
     return patientTests.map(pt => {
       const result = resultMap.get(pt._id.toString());
       const test = pt && (pt as any).test;
@@ -195,6 +211,9 @@ export class TestResultsService {
         else if (result) status = "in-progress";
         else status = "pending";
       }
+
+        // ✅ Only include sampleNumber for Pathology
+
 
       return {
         _id: result?._id || pt._id,
