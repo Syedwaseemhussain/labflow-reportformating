@@ -56,6 +56,8 @@ export function SampleCollectionForm({
   const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
 
+  //const labStock = await getLabActiveStock(labId);
+
   const [formData, setFormData] = useState({
     sampleId: "", // Added missing field
     collectionDate: new Date().toISOString().split("T")[0],
@@ -65,7 +67,7 @@ export function SampleCollectionForm({
     notes: "",
     items: Array.isArray(inventoryItems)
       ? inventoryItems.map((it) => ({
-          inventoryId: it._id,
+          inventoryId: it.itemId || it._id,
           name: it.name,
           batches: it.batches || [],
           batchId: (it.batches && it.batches[0]?.batchId) || it.batchId || "",
@@ -101,7 +103,7 @@ export function SampleCollectionForm({
       ]
     }));
   };
-
+    //console.log("inventoryId", item.inventoryId );
   const removeItem = (index: number) => {
     setFormData((prev) => ({
       ...prev,
@@ -173,27 +175,31 @@ export function SampleCollectionForm({
 
     try {
       const payload = {
-        patient: patient._id || patient.id,
-
+         patient: patient._id || patient.id,
         collectionDate: formData.collectionDate,
         collectionTime: formData.collectionTime,
         sampleType: formData.sampleType,
         sampleNumber: formData.sampleId,
-        collectedBy: user?._id || user?.name,
+        collectedBy: user?._id,
         notes: formData.notes,
         testIds,
         consumptions: formData.items.map(item => ({
-          stockItemId: item.inventoryId,
+          itemId: item.inventoryId,
           batchId: item.batchId,
           quantity: item.quantityUsed,
           batchNo: item.batchNo,
           unit: item.unit,
+          phase: "sample-collection",
+            // Assign testId: if only one, use that; if multiple, you may need to extend UI later
+          testId: Array.isArray(testIds) && testIds.length === 1
+              ? testIds[0]
+              : testIds[0] // (or handle per-item assignment)
 
         })),
       };
-          //console.log("Payload", payload)
+          console.log("Payload", payload)
 
-      await createSampleCollection(payload);
+      await createSampleCollection(payload,token);
 
       toast({
         title: "Success",
@@ -363,7 +369,7 @@ export function SampleCollectionForm({
                     {item.name[0]}
                   </div>
                   <div>
-                    <div className="font-semibold text-lg text-gray-900 dark:text-white">{item.name}</div>
+                    <div className="font-semibold text-lg text-gray-900 dark:text-white">{item.name}{item._id}</div>
                     <div className="flex items-center gap-2 text-sm mt-1">
                       <span className="text-muted-foreground">
                         <span className="font-medium text-blue-700 dark:text-blue-300">Batch:</span>{" "}

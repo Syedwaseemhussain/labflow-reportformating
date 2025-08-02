@@ -8,6 +8,7 @@ import { LabTest, LabTestSchema } from '@modules/laboratories/lab-tests/schemas/
 import { SampleCollectionService } from './sample-collection.service';
 import { SampleCollectionController } from './sample-collection.controller';
 import { StockConsumption, StockConsumptionSchema } from './schemas/stock-consumption.schema';
+import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-active-stock.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { StockConsumption, StockConsumptionSchema } from './schemas/stock-consum
       { name: LabTest.name, schema: LabTestSchema },
       { name: StockConsumption.name, schema: StockConsumptionSchema },
     ]),
+    LabActiveStockModule,
 
   ],
   controllers: [SampleCollectionController],

@@ -7,8 +7,11 @@ import { StockIssue, StockIssueDocument } from "@modules/inventory/stock-issue/s
 import { InventoryItem, InventoryItemDocument } from '@modules/inventory/schemas/inventory-item.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema'; // Adjust path
 import { LabTest, LabTestDocument } from '@modules/laboratories/lab-tests/schemas/lab-test.schema';
-import { CreateSampleCollectionDto  } from './dto/create-sample-collection.dto';
+import { CreateSampleCollectionDto,ConsumptionInputDto  } from './dto/create-sample-collection.dto';
 import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
+import { LabActiveStockService } from '@modules/inventory/lab-active-stock/lab-active-stock.service';
+
+
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
@@ -65,10 +68,11 @@ export interface PaginatedPatientResult {
 }
 
 export interface StockConsumptionInput {
-         stockItemId: string;
+         itemId: string;
+         batchId: string;
          quantity: number;
-         batchNo: string;
          unit?: string;
+         phase:string;
        }
 const LAB_TIMEZONE = "Asia/Karachi";
 @Injectable()
@@ -82,7 +86,7 @@ export class SampleCollectionService {
     @InjectModel(StockIssue.name) private stockIssueModel: Model<StockIssueDocument>,
     @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
     @InjectModel(StockConsumption.name)private stockConsumptionModel: Model<StockConsumptionDocument>,
-
+    private readonly labActiveStockService: LabActiveStockService,
 
   ) {}
 
@@ -620,87 +624,111 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
 
 //------------------------------------------ SampleCollection------------------------------------
 
-   async validateInventoryAvailability(stockIssueId: string, requestedQty: number): Promise<void> {
-      const stockIssue = await this.stockIssueModel.findById(stockIssueId);
-      if (!stockIssue) {
-        throw new BadRequestException(`Stock issue with id ${stockIssueId} not found.`);
-      }
+   async validateStockAvailability(labId: string, consumptions: ConsumptionInputDto[]) {
+     const stockPromises = consumptions.map(async (cons) => {
+       const available = await this.labActiveStockService.getAvailableStock(
+         labId,
+         cons.batchId,
+         cons.itemId
+       );
 
-      if (stockIssue.status !== 'approved') {
-        throw new BadRequestException(`Stock issue ${stockIssueId} is not approved for consumption.`);
-      }
+       const item = await this.inventoryItemModel.findById(cons.itemId)
+         .select('name code')
+         .lean();
 
-      if (stockIssue.quantity < requestedQty) {
-        throw new BadRequestException(
-          `Insufficient stock quantity in stock issue ${stockIssueId}. Available: ${stockIssue.quantity}, Requested: ${requestedQty}`
-        );
+       return {
+         required: cons.quantity,
+         available,
+         itemId: cons.itemId,
+         itemName: item?.name || 'Unknown Item',
+         batchId: cons.batchId
+       };
+     });
+
+     const results = await Promise.all(stockPromises);
+
+     const insufficient = results.find(r => r.available < r.required);
+     if (insufficient) {
+       throw new BadRequestException(
+         `Insufficient stock for ${insufficient.itemName} (${insufficient.itemId}). ` +
+         `Available: ${insufficient.available}, Required: ${insufficient.required}`
+       );
+     }
+
+     return results;
+   }
+
+
+
+   //-------------- StockConsumptionDocument----------------------
+    async createSampleCollection(dto: CreateSampleCollectionDto, labId: string) {
+      try {
+        // 1. FIRST validate stock availability
+        if (dto.consumptions?.length) {
+              await this.validateStockAvailability(labId, dto.consumptions);
+        }
+
+        // 2. Create SampleCollection
+        const sample = await this.sampleCollectionModel.create({
+          labId: new Types.ObjectId(labId),
+          patient: new Types.ObjectId(dto.patient),
+          testIds: dto.testIds.map(id => new Types.ObjectId(id)),
+          collectionDate: new Date(dto.collectionDate),
+          collectionTime: dto.collectionTime,
+          sampleType: dto.sampleType,
+          sampleNumber: dto.sampleNumber,
+          collectedBy: new Types.ObjectId(dto.collectedBy),
+          notes: dto.notes || '',
+          stockConsumptions: [],
+        });
+
+        // 3. Create consumptions if validation passed
+        if (dto.consumptions && Array.isArray(dto.consumptions)) {
+           for (const cons of dto.consumptions) {
+                  const stockConsumption = await this.stockConsumptionModel.create({
+                    labId: new Types.ObjectId(labId),
+                    batchId: new Types.ObjectId(cons.batchId),
+                    itemId: new Types.ObjectId(cons.itemId),
+                    phase: cons.phase,
+                    quantity: cons.quantity,
+                    unit: cons.unit,
+                    sampleCollectionId: sample._id,
+                    patientId: sample.patient,
+                    consumedBy: sample.collectedBy,
+                    consumptionDate: new Date(),
+                    batchNo: cons.batchNo,
+
+                });
+
+             await this.sampleCollectionModel.findByIdAndUpdate(
+               sample._id,
+               { $addToSet: { stockConsumptions: stockConsumption._id } }
+             );
+           }
+        }
+
+        // 4. Update patientTest sampleStatus
+        if (dto.testIds && Array.isArray(dto.testIds)) {
+          await this.patientTestModel.updateMany(
+            {
+              _id: { $in: dto.testIds.map(id => new Types.ObjectId(id)) },
+              lab: new Types.ObjectId(labId)
+            },
+            { $set: { sampleStatus: "collected" } }
+          );
+        }
+
+        return this.sampleCollectionModel.findById(sample._id)
+          .populate('stockConsumptions')
+          .populate('testIds');
+      } catch (error) {
+        if (error?.code === 11000 && error?.keyPattern?.sampleNumber) {
+          throw new BadRequestException("Sample Number already exists");
+        }
+        throw error; // Re-throw other errors
       }
     }
 
-    async createSampleCollection(dto: CreateSampleCollectionDto, labId: string) {
-      try{
-      // 1. SampleCollection create karo (stockConsumptions: [])
-      const sample = await this.sampleCollectionModel.create({
-        labId: new Types.ObjectId(labId),
-        patient: new Types.ObjectId(dto.patient),
-        testIds: dto.testIds.map(id => new Types.ObjectId(id)),
-        collectionDate: new Date(dto.collectionDate),
-        collectionTime: dto.collectionTime,
-        sampleType: dto.sampleType,
-        sampleNumber: dto.sampleNumber,
-        collectedBy: new Types.ObjectId(dto.collectedBy),
-        notes: dto.notes || '',
-        stockConsumptions: [],
-      });
-
-      // 2. Inventory consumptions process karo
-      if (dto.consumptions && Array.isArray(dto.consumptions)) {
-        for (const cons of dto.consumptions) {
-          const stockConsumption = await this.stockConsumptionModel.create({
-            labId: new Types.ObjectId(labId),
-            batchId: new Types.ObjectId(cons.batchId),
-            itemId: new Types.ObjectId(cons.stockItemId),
-            quantity: cons.quantity,
-            unit: cons.unit,
-            sampleCollectionId: sample._id,
-            patientId: sample.patient,
-            consumedBy: sample.collectedBy,
-            consumptionDate: new Date(),
-            batchNo: cons.batchNo,
-
-          });
-
-          await this.sampleCollectionModel.findByIdAndUpdate(
-            sample._id,
-            { $addToSet: { stockConsumptions: stockConsumption._id } }
-          );
-        }
-      }
-   // 3). SampleCollection Status Update
-    if (dto.testIds && Array.isArray(dto.testIds)) {
-        await this.patientTestModel.updateMany(
-          {
-            _id: { $in: dto.testIds.map(id => new Types.ObjectId(id)) },
-            lab: new Types.ObjectId(labId)
-          },
-          { $set: { sampleStatus: "collected" } }
-        );
-      }
-
-      return this.sampleCollectionModel.findById(sample._id)
-      .populate('stockConsumptions')
-      .populate('testIds');
-    }catch (error) {
-         // Duplicate SampleNumber error handling
-         if (error?.code === 11000 && error?.keyPattern?.sampleNumber) {
-           throw new BadRequestException("Sample Number already exists. Please use a unique Sample Number.");
-         }
-         // Add more custom error mappings if needed
-
-         // Default fallback
-         throw new BadRequestException(error.message || "Failed to create sample collection.");
-       }
-  }
 
 
 

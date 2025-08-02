@@ -1,4 +1,4 @@
-import { Controller, Req, Post, Body, UseGuards, Request, Get, Query, Patch, Param } from '@nestjs/common';
+import { Controller, Req, Post, Body, UseGuards, Request, Get, Query, Patch, Param, UsePipes, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { LabActiveStockService } from './lab-active-stock.service';
 import { CreateLabActiveStockDto } from './dto/create-lab-active-stock.dto';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
@@ -14,7 +14,7 @@ export class LabActiveStockController {
     @Body() dto: CreateLabActiveStockDto,
     @Request() req,
   ) {
-    return this.service.add({ ...dto, labId: req.user.lab });
+    return this.service.add({ ...dto, labId: req.user.labId });
   }
 
   // 2. List all (active stock, not issued) with status filter
@@ -33,6 +33,17 @@ export class LabActiveStockController {
     return this.service.listSampleAndPPEApproved(labId);
   }
 
+  @Get('available')
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async getGroupedAvailable(@Req() req) {
+    const labId = req.user.labId;
+
+    if (!labId) {
+      throw new BadRequestException('Lab ID not found in request context');
+    }
+
+    return this.service.getGroupedAvailableStock(labId);
+  }
 
   // 5. Fetch "active stock" direct from old issued stock (for pending display, etc)
   @Get('issued')

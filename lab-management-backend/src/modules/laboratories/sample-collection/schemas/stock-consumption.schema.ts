@@ -13,14 +13,14 @@ export class StockConsumption {
   @Prop({ type: Types.ObjectId, ref: 'InventoryItem', required: true })
   itemId: Types.ObjectId;
 
-  /*@Prop({ type: String, required: true })
-  size: string;*/
-
   @Prop({ required: true })
   quantity: number;
 
   @Prop({ required: true })
   unit: string;
+
+  @Prop({ type: String, required: true, enum: ["sample-collection", "test-perform", "retest"] })
+  phase: string;   // <<--- ESSENTIAL
 
   @Prop({ type: Types.ObjectId, ref: 'SampleCollection' })
   sampleCollectionId?: Types.ObjectId;
@@ -36,9 +36,12 @@ export class StockConsumption {
 
   @Prop({ required: true })
   consumptionDate: Date;
-
-  // Any audit fields you want
 }
 
 export const StockConsumptionSchema = SchemaFactory.createForClass(StockConsumption);
 export type StockConsumptionDocument = StockConsumption & Document;
+
+StockConsumptionSchema.index({ labId: 1, phase: 1, consumptionDate: -1 }); // Most common filter
+StockConsumptionSchema.index({ itemId: 1 });
+StockConsumptionSchema.index({ testId: 1 });
+StockConsumptionSchema.index({ patientId: 1 });

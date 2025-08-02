@@ -5,6 +5,23 @@ import { LabActiveStock, LabActiveStockDocument } from './schemas/lab-active-sto
 import { CreateLabActiveStockDto } from './dto/create-lab-active-stock.dto';
 import { StockIssue, StockIssueDocument } from '../stock-issue/schemas/stock-issue.schema';
 
+
+export interface InventoryBatch {
+  batchId: string;
+  batchNo: string;
+  available: number;
+  expiry?: string;
+}
+
+export interface InventoryItem {
+  itemId: string;
+  name: string;
+  unit: string;
+  required?: number;
+  batches?: InventoryBatch[];
+}
+
+
 @Injectable()
 export class LabActiveStockService {
   constructor(
@@ -113,10 +130,11 @@ export class LabActiveStockService {
 
 //--------------------------------Consumption Minus------------------
 
-  private readonly getActiveStockAfterConsumption = (
-    labId: string,
-    options: { batchFilter?: string[] } = {}
+  private  getActiveStockAfterConsumption = (
+    labId: string | Types.ObjectId,
+    options: { batchFilter?: string[]; itemFilter?: string[] } = {}
   ) => {
+      //const labObjId = typeof labId === "string" ? new Types.ObjectId(labId) : labId;
     const pipeline = [
       // 1. Initial filter with batch filtering
       {
@@ -126,7 +144,10 @@ export class LabActiveStockService {
           deleted: { $ne: true },
           ...(options.batchFilter?.length ? {
             batchId: { $in: options.batchFilter.map(id => new Types.ObjectId(id)) }
-          } : {})
+          } : {}),
+          ...(options.itemFilter?.length ? {
+            itemId: { $in: options.itemFilter.map(id => new Types.ObjectId(id)) }
+          } : {}),
         }
       },
 
@@ -137,6 +158,7 @@ export class LabActiveStockService {
           batchId: 1,
           quantity: 1,
           unit: 1,
+          labId: 1,
           createdAt: 1
         }
       },
@@ -193,14 +215,15 @@ export class LabActiveStockService {
       {
         $lookup: {
           from: "stockconsumptions",
-          let: { batchId: "$_id.batchId" ,  itemId: "$_id.itemId"},
+          let: { batchId: "$_id.batchId" ,  itemId: "$_id.itemId", labId: "$labId"},
           pipeline: [
             {
               $match: {
                 $expr: {
                   $and: [
                           { $eq: ["$batchId", "$$batchId"] },
-                          { $eq: ["$itemId", "$$itemId"] }
+                          { $eq: ["$itemId", "$$itemId"] },
+                          { $eq: ["$labId", "$$labId"] }
                   ]
 
                 }
@@ -395,6 +418,81 @@ export class LabActiveStockService {
       totalPages: Math.ceil(total / limit)
     };
   }
+
+//---------- LabActiveStock Export-------------------
+  async getAvailableStock(labId: string, batchId: string, itemId: string): Promise<number> {
+    try {
+      // 1. Quick existence check first (optimization)
+      const exists = await this.issuedStockModel.exists({
+        labId: new Types.ObjectId(labId),
+        batchId: new Types.ObjectId(batchId),
+        itemId: new Types.ObjectId(itemId),
+        status: "approved",
+        deleted: { $ne: true }
+      });
+
+      if (!exists) return 0; // Fast return if no stock exists
+
+      // 2. Use your existing perfect pipeline
+      const pipeline = this.getActiveStockAfterConsumption(labId, {
+        batchFilter: [batchId],
+        itemFilter: [itemId]
+      });
+
+      // 3. Execute with debug logging
+      const [result] = await this.issuedStockModel.aggregate(pipeline);
+      console.debug('Stock calculation result:', {
+        itemId,
+        batchId,
+        available: result?.available ?? 0
+      });
+
+      return result?.available ?? 0;
+    } catch (error) {
+      console.error('Stock check failed:', { labId, batchId, itemId, error });
+      return 0; // Fail-safe
+    }
+  }
+
+  // Final LabActiveStock with array of Batches
+
+  async getGroupedAvailableStock(labId: string): Promise<InventoryItem[]> {
+
+      // 1. Get all available stock using existing pipeline
+    const pipeline = this.getActiveStockAfterConsumption(labId);
+    const result = await this.issuedStockModel.aggregate(pipeline).exec();
+
+    // 2. Filter out items with zero availability
+      const availableStock = result.filter(item => item.available > 0);
+
+    // 3. Group by item
+    const groupedItems = availableStock.reduce((acc, curr) => {
+        if (!acc[curr.itemId]) {
+          acc[curr.itemId] = {
+            itemId: curr.itemId,
+            name: curr.itemName,
+            unit: curr.unit,
+            batches: []
+          };
+        }
+
+        acc[curr.itemId].batches.push({
+          batchId: curr.batchId,
+          batchNo: curr.batchNumber,
+          available: curr.available,
+          expiry: curr.expiryDate,
+          unit: curr.unit
+        });
+
+        return acc;
+      }, {} as Record<string, InventoryItem>);
+    console.log(JSON.stringify(Object.values(groupedItems), null, 2));
+
+
+      return Object.values(groupedItems);
+    }
+
+
 }
 
 

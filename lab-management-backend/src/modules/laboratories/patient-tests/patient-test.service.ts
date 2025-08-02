@@ -240,7 +240,7 @@ export class PatientTestService {
     );
   }
 
-
+//---------------Displaying Data at Test Management tab--------------------
 
   async getPaginatedTestsByLab(
     labId: string,

@@ -62,10 +62,7 @@ export async function submitSampleCollection(data: CreateSampleCollectionPayload
 export async function fetchSampleInventoryForTests({ labId, testIds }: { labId: string; testIds: string[] }) {
   try {
     const response = await apiClient.get('/sample-collections/available-items', {
-      params: {
-        labId,
-        testIds: testIds.join(','),
-      }
+      params: { testIds: testIds.join(',') }
     });
     return response.data; // Array of inventory items with stock/batch info
   } catch (error: any) {
@@ -88,10 +85,18 @@ export async function fetchSampleCollections(labId: string) {
   return res.data;
 }
 
-export async function createSampleCollection(data: CreateSampleCollectionPayload) {
-  const res = await apiClient.post("/sample-collections", data);
+export async function createSampleCollection(
+  data: CreateSampleCollectionPayload,
+  token: string
+) {
+  const res = await apiClient.post("/sample-collections", data, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
   return res.data;
 }
+
 
 export async function addStockConsumption(
   sampleCollectionId: string,
@@ -99,4 +104,9 @@ export async function addStockConsumption(
 ) {
   const res = await apiClient.post(`/sample-collections/${sampleCollectionId}/stock-consumptions`, stockConsumption);
   return res.data;
+}
+
+export async function fetchGroupedAvailableStock() {
+  const response = await apiClient.get("/lab-active-stock/available"); // Adjust base path if needed
+  return response.data;
 }
