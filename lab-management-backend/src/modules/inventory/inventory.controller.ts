@@ -10,7 +10,8 @@ import {
   Req,
   BadRequestException,
   Query,
-  NotFoundException
+  NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
@@ -41,6 +42,25 @@ export class InventoryController {
 
     return this.inventoryService.create(payload, labId);
   }
+//-----Import from Labflow Inventory Items---------
+  @Post('import')
+  async importFromBuiltin(
+    @Body('builtinItemId') builtinItemId: string,
+    @CurrentUser() user: any
+  ) {
+    const labId = toObjectId(user.labId, 'labId');
+    // Lab short code also needed for itemId generation in service:
+    const labShortCode = user.labShortCode;
+    return this.inventoryService.importFromBuiltin(builtinItemId, labId, labShortCode);
+  }
+
+//------Check Imported Inventory Items----------
+    @Get('imported-builtin-ids')
+    async getImportedBuiltinItemIds(@CurrentUser() user: any) {
+      const labId = toObjectId(user.labId, 'labId');
+      return this.inventoryService.findImportedBuiltinItemIds(labId);
+    }
+
 
   @Get()
   async findAll(@Req() req) {

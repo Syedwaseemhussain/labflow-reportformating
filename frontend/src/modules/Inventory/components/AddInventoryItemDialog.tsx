@@ -40,11 +40,18 @@ const itemTypes = [
     color: "text-lab-blue"
   },
   {
-    value: "Reagent/Kit",
-    label: "Reagent/Kit",
+    value: "Reagent",
+    label: "Reagent",
     icon: Beaker,
-    description: "Test reagents, diagnostic kits",
+    description: "Test reagents",
     color: "text-lab-teal"
+  },
+  {
+      value: "Kit",
+      label: "Kit",
+      icon: Box,
+      description: "Diagnostic kits",
+      color: "text-purple-600"
   },
   {
     value: "PPE/Consumable",
@@ -81,8 +88,11 @@ const categoryOptions = {
   "Sample Item": [
     "Blood Collection", "Urine Collection", "Tissue Collection", "Microbiology Collection"
   ],
-  "Reagent/Kit": [
-    "Diagnostic Reagents", "Quality Control", "Calibrators", "Test Kits"
+  "Reagent": [
+    "Diagnostic Reagents", "Quality Control", "Calibrators"
+  ],
+  "Kit": [
+      "Diagnostic Kits", "Rapid Test Kits", "PCR Kits"
   ],
   "PPE/Consumable": [
     "Personal Protective Equipment", "Disposables", "Cleaning Supplies", "General Consumables"
@@ -99,7 +109,8 @@ const categoryOptions = {
 // Dynamic units for each item type
 const thresholdUnitsMap = {
   "Sample Item": "pieces",
-  "Reagent/Kit": "bottles/vials",
+  "Reagent": "bottles/vials",
+  "Kit": "kits",
   "PPE/Consumable": "pieces",
   "Radiology Supply": "units",
   "Equipment/Instrument": "units",
@@ -111,9 +122,13 @@ const entryModeOptionsMap = {
     { value: "pieces", label: "Pieces/Units" },
     { value: "boxes", label: "Boxes (with units per box)" }
   ],
-  "Reagent/Kit": [
-    { value: "pieces", label: "Bottles/Vials" },
-    { value: "boxes", label: "Packs (with bottles per pack)" }
+  "Reagent": [
+      { value: "pieces", label: "Bottles/Vials" },
+      { value: "boxes", label: "Packs (with bottles per pack)" }
+    ],
+  "Kit": [
+      { value: "kits", label: "Kits" },
+      { value: "boxes", label: "Boxes (with kits per box)" }
   ],
   "PPE/Consumable": [
     { value: "pieces", label: "Pieces/Units" },
@@ -140,6 +155,7 @@ export function AddInventoryItemDialog({
   editItem,
   onUpdateItem,
   inventoryItems = [],
+  token,
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState("");
@@ -153,9 +169,9 @@ export function AddInventoryItemDialog({
     { value: "pieces", label: "Units" }
   ];
   // --- Available units (default + dynamic) ---
-  const [unit, setUnit] = useState(editItem?.unit || "");
+
   const [units, setUnits] = useState(["piece", "ml", "bottle", "vial", "kit", "pack", "strip", "unit"]);
-  const [unitInput, setUnitInput] = useState(editItem?.unit || "");
+  const [unitInput, setUnitInput] = useState("");
   const [unitLoading, setUnitLoading] = useState(false);
 
 
@@ -164,11 +180,6 @@ export function AddInventoryItemDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    // Fetch units from backend (optional)
-    // apiClient.get("/units").then(res => setUnits(res.data || []));
-    if (editItem?.unit) setUnit(editItem.unit);
-  }, [editItem]);
 
   // Helper to add a new unit (auto-save to backend)
   const handleAddUnit = async (newUnit) => {
@@ -186,9 +197,10 @@ export function AddInventoryItemDialog({
     if (isOpen) {
       if (editItem) {
         setType(editItem.type || "");
-        setName(editItem.name || "");
         setCategoryInput(editItem.category || "");
+        setName(editItem.name || "");
         setColor(editItem.color || "");
+        setUnitInput(editItem?.unit || "");
         setLowStockThreshold(editItem.lowStockThreshold ?? 5);
         setDefaultEntryMode(editItem.defaultEntryMode || "pieces");
       } else {
@@ -237,14 +249,14 @@ export function AddInventoryItemDialog({
         return;
       }
       const payload = { name, type, category: categoryInput,
-          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode,unit };
+          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode, unit: unitInput };
 
       if (editItem && onUpdateItem) {
-        const updated = await updateInventoryItem(editItem._id, payload);
+        const updated = await updateInventoryItem(editItem._id, payload, token);
         onUpdateItem(updated); // parent should refresh table etc.
         toast && toast({ description: "Inventory item updated!" });
       } else {
-        const created = await addInventoryItem(payload);
+        const created = await addInventoryItem(payload, token);
         onAddItem && onAddItem(created); // parent should refresh table etc.
         toast && toast({ description: "Inventory item added!" });
       }
@@ -285,19 +297,7 @@ export function AddInventoryItemDialog({
               Basic Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="text-sm font-medium text-foreground">
-                  Item Name <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="Enter item name"
-                  className="h-11"
-                  disabled={loading}
-                />
-              </div>
+                {/* Item Type */}
               <div className="space-y-2">
                 <Label htmlFor="type" className="text-sm font-medium text-foreground">
                   Item Type <span className="text-destructive">*</span>
@@ -321,6 +321,36 @@ export function AddInventoryItemDialog({
                   </SelectContent>
                 </Select>
               </div>
+              {/* Category Input */}
+               <div className="space-y-2 relative">
+                 <Label htmlFor="category" className="text-sm font-medium text-foreground">
+                    Category <span className="text-destructive">*</span>
+                 </Label>
+                 <Input
+                     id="category"
+                     value={categoryInput}
+                     onChange={e => { setCategoryInput(e.target.value); setShowCatDropdown(true); }}
+                     onFocus={() => setShowCatDropdown(true)}
+                     onBlur={() => setTimeout(() => setShowCatDropdown(false), 150)}
+                     placeholder="Type or select category"
+                     autoComplete="off"
+                     disabled={!type || loading}
+                     className="h-11"
+                 />
+                   {showCatDropdown && type && filteredCategories.length > 0 && (
+                     <div className="absolute z-40 mt-1 w-full bg-popover border border-border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                        {filteredCategories.map(cat => (
+                          <div
+                            key={cat}
+                            className="px-4 py-2 hover:bg-accent cursor-pointer transition-colors text-foreground"
+                            onMouseDown={() => { setCategoryInput(cat); setShowCatDropdown(false); }}
+                          >
+                             {cat}
+                          </div>
+                        ))}
+                     </div>
+                   )}
+               </div>
             </div>
           </div>
           {/* Classification */}
@@ -329,36 +359,22 @@ export function AddInventoryItemDialog({
               Classification
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Category Input */}
-              <div className="space-y-2 relative">
-                <Label htmlFor="category" className="text-sm font-medium text-foreground">
-                  Category <span className="text-destructive">*</span>
+
+              {/* Item Name */}
+              <div className="space-y-2">
+                <Label htmlFor="name" className="text-sm font-medium text-foreground">
+                  Item Name <span className="text-destructive">*</span>
                 </Label>
                 <Input
-                  id="category"
-                  value={categoryInput}
-                  onChange={e => { setCategoryInput(e.target.value); setShowCatDropdown(true); }}
-                  onFocus={() => setShowCatDropdown(true)}
-                  onBlur={() => setTimeout(() => setShowCatDropdown(false), 150)}
-                  placeholder="Type or select category"
-                  autoComplete="off"
-                  disabled={!type || loading}
+                  id="name"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder="Enter item name"
                   className="h-11"
+                  disabled={loading}
                 />
-                {showCatDropdown && type && filteredCategories.length > 0 && (
-                  <div className="absolute z-40 mt-1 w-full bg-popover border border-border rounded-md shadow-lg max-h-40 overflow-y-auto">
-                    {filteredCategories.map(cat => (
-                      <div
-                        key={cat}
-                        className="px-4 py-2 hover:bg-accent cursor-pointer transition-colors text-foreground"
-                        onMouseDown={() => { setCategoryInput(cat); setShowCatDropdown(false); }}
-                      >
-                        {cat}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
+
               {/* Color Picker */}
               <div className="space-y-2">
                 <Label htmlFor="color" className="text-sm font-medium text-foreground">
@@ -391,17 +407,21 @@ export function AddInventoryItemDialog({
                   <Input
                     list="unit-list"
                     id="unit"
-                    value={unitInput !== "" ? unitInput : unit}
+                    value={unitInput }
                     onChange={e => {
                       setUnitInput(e.target.value);
                     }}
                     onBlur={() => {
-                      if (unitInput && !units.includes(unitInput.trim())) {
-                        handleAddUnit(unitInput.trim());
-                      } else if (unitInput) {
-                        setUnit(unitInput.trim());
-                      }
-                      setUnitInput("");
+                        const val = unitInput.trim();
+                        if (val) {
+                          if (!units.includes(val)) {
+                            handleAddUnit(val);
+                            setUnit(val);
+                          }
+                        }else if (val) {
+                               setUnit(val);
+                        }
+                        setUnitInput(val);
                     }}
                     placeholder="Select or add unit (e.g. piece, ml, bottle)"
                     className="h-11"
@@ -419,7 +439,6 @@ export function AddInventoryItemDialog({
                   Select or type new unit (like “ml”, “vial”, “bottle”, “kit”). New units are saved for future.
                 </div>
               </div>
-
             </div>
 
             {/* NEW: Low Stock & Entry Mode Side by Side */}

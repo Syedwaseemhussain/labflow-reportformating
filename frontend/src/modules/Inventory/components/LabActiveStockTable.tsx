@@ -136,10 +136,14 @@ export function LabActiveStockTable() {
         const sz = batch.size || "Standard";
 
         // Only count pending/approved in total
-        if (["pending", "approved"].includes(batch.status)) {
+        if (batch.status === "approved" && (batch.available ?? batch.quantity ?? 0) > 0) {
           group.sizeBuckets[sz] = (group.sizeBuckets[sz] || 0) + (batch.available ?? batch.quantity ?? 0);
-          group.totalQuantity += batch.available || batch.quantity || 0;
+          group.totalQuantity += batch.available ?? batch.quantity ?? 0;
+        } else if (batch.status === "pending") {
+          group.sizeBuckets[sz] = (group.sizeBuckets[sz] || 0) + (batch.available ?? batch.quantity ?? 0);
+          group.totalQuantity += batch.available ?? batch.quantity ?? 0;
         }
+
 
         const batchKey = String(batch.id || batch._id || (batch.itemId + batch.batchNumber + (batch.issuedTo || "")));
         if (!group.batches.some(b => String(b.id || b._id || (b.itemId + b.batchNumber + (b.issuedTo || ""))) === batchKey)) {
@@ -467,7 +471,12 @@ export function LabActiveStockTable() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <span className="font-semibold">{batch.available ?? batch.quantity}</span>
+                                <span className="font-semibold">
+                                    {batch.status === "pending"
+                                          ? `${batch.quantity} (New Issued)`
+                                          : batch.available ?? batch.quantity
+                                    }
+                                </span>
                                 <span className="ml-1 text-muted-foreground">{batch.unit}</span>
 
                               </td>
@@ -550,7 +559,12 @@ export function LabActiveStockTable() {
                           <span className="ml-auto">{getStatusBadge(batch.status, batch.type)}</span>
                         </div>
                         <div className="flex flex-wrap gap-2 text-xs">
-                          <span><b>Qty:</b> {batch.available ?? batch.quantity} {batch.unit}</span>
+                          <span><b>Qty:</b>
+                          {batch.status === "pending"
+                             ? `${batch.quantity} (New Issued)`
+                             : batch.available ?? batch.quantity
+                          }
+                          {batch.unit}</span>
                           <span><b>Size:</b> {batch.size || "—"}</span>
                           <span><b>Issued To:</b> {batch.issuedTo || "—"}</span>
                           <span><b>By:</b> {batch.issuedBy || "—"}</span>

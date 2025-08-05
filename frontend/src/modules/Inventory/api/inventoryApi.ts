@@ -1,11 +1,13 @@
 import { apiClient } from "@/lib/api";
+// Removed: import { useAuth } from "@/contexts/AuthContext";
 
 /** Fetch paginated inventory items */
 export const fetchInventoryItems = async (
   page: number = 1,
   pageSize: number = 25,
   search: string = '',
-  category: string = ''
+  category: string = '',
+  token?: string,
 ) => {
   try {
     const params = {
@@ -15,7 +17,12 @@ export const fetchInventoryItems = async (
       ...(category && category !== "all" && { category })
     };
 
-    const res = await apiClient.get("/inventory/items", { params });
+    const config = {
+      params,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {})
+    };
+
+    const res = await apiClient.get("/inventory/items", config);
     return {
       items: res.data?.items || [],
       total: res.data?.total || 0
@@ -27,9 +34,13 @@ export const fetchInventoryItems = async (
 };
 
 /** Add new inventory item */
-export const addInventoryItem = async (data: any) => {
+export const addInventoryItem = async (data: any, token?: string) => {
   try {
-    const res = await apiClient.post("/inventory", data);
+    const res = await apiClient.post(
+      "/inventory",
+      data,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    );
     return res.data;
   } catch (err: any) {
     console.error("Error adding inventory item:", err?.response?.data || err.message);
@@ -37,10 +48,29 @@ export const addInventoryItem = async (data: any) => {
   }
 };
 
-/** Update an inventory item */
-export const updateInventoryItem = async (id: string, data: any) => {
+//----------Import Inventory from Labflow
+export const importInventoryItem = async (builtinItemId: string, token?: string) => {
   try {
-    const res = await apiClient.patch(`/inventory/${id}`, data);
+    const res = await apiClient.post(
+      "/inventory/import",
+      { builtinItemId },
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    );
+    return res.data;
+  } catch (err: any) {
+    // Error handling (show error toast from caller)
+    throw err;
+  }
+};
+
+/** Update an inventory item */
+export const updateInventoryItem = async (id: string, data: any, token?: string) => {
+  try {
+    const res = await apiClient.patch(
+      `/inventory/${id}`,
+      data,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    );
     return res.data;
   } catch (err: any) {
     console.error("Error updating inventory item:", err?.response?.data || err.message);
@@ -48,10 +78,23 @@ export const updateInventoryItem = async (id: string, data: any) => {
   }
 };
 
+//------Check Imported Items
+export const fetchImportedBuiltinItemIds = async (token?: string) => {
+  const res = await apiClient.get(
+    "/inventory/imported-builtin-ids",
+    token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+  );
+  // Server returns: ["ObjectId1", "ObjectId2", ...]
+  return res.data;
+};
+
 /** Delete an inventory item (soft delete) */
-export const deleteInventoryItem = async (id: string) => {
+export const deleteInventoryItem = async (id: string, token?: string) => {
   try {
-    const res = await apiClient.delete(`/inventory/${id}`);
+    const res = await apiClient.delete(
+      `/inventory/${id}`,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    );
     return res.data;
   } catch (err: any) {
     console.error("Error deleting inventory item:", err?.response?.data || err.message);
@@ -60,14 +103,18 @@ export const deleteInventoryItem = async (id: string) => {
 };
 
 // Department Call
-export function useLabDepartments() {
+import { useState, useEffect } from "react";
+export function useLabDepartments(token?: string) {
   const [departments, setDepartments] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchLabProfile() {
       try {
-        const res = await apiClient.get("/api/lab/profile"); // Update to your actual endpoint
+        const res = await apiClient.get(
+          "/api/lab/profile",
+          token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+        );
         setDepartments(res.data.departments || []);
       } catch (err) {
         setDepartments([]);
@@ -76,13 +123,16 @@ export function useLabDepartments() {
       }
     }
     fetchLabProfile();
-  }, []);
+  }, [token]); // <-- best practice
 
   return { departments, loading };
 }
 
 //Drop Down Inventory Item call
-export async function fetchInventoryDropdownItems() {
-  const res = await apiClient.get("/inventory/items");
+export async function fetchInventoryDropdownItems(token?: string) {
+  const res = await apiClient.get(
+    "/inventory/items",
+    token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+  );
   return res.data;
 }

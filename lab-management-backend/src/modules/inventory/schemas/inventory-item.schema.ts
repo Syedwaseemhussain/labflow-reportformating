@@ -23,6 +23,10 @@ export class InventoryItem {
   @Prop({ type: Types.ObjectId, ref: 'Lab', required: true, index: true })
   labId: Types.ObjectId;
 
+  @Prop({ type: Types.ObjectId, ref: 'labflow_InventoryItems', index: true })
+  builtinItemId?: Types.ObjectId;
+
+
   @Prop({ default: 0, min: 0 })
   quantity: number;
 

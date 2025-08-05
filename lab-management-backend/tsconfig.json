@@ -16,7 +16,8 @@
     "paths": {
       "@/*": ["src/*"],
       "@modules/*": ["src/modules/*"],
-      "@shared/*": ["src/shared/*"]
+      "@shared/*": ["src/shared/*"],
+      "@labflow-admin/*": ["src/labflow-admin/*"],
     },
 
 

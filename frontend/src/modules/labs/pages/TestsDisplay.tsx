@@ -8,6 +8,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AddResultDialog } from "@labs/components/test-results/AddResultDialog";
+import { TestPerformDialog } from "@labs/components/TestPerformDialog";
+
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +35,9 @@ export default function TestsDisplay() {
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const [performDialogOpen, setPerformDialogOpen] = useState(false);
+  const [performTest, setPerformTest] = useState(null);
 
   const { data: testsRaw, total, loading } = useFilteredData("/patient-test/by-lab", {
     labId: user?.labId,
@@ -272,7 +277,10 @@ console.log("testsRaw==>", testsRaw);
                       {test.status === "pending" && (
                         <IfHasPermission permission="process_test">
                         <Button size="sm"
-                         onClick={() => handleStartProcessing(test._id)}
+                         onClick={() => {
+                             setPerformTest(test);         // Set current test as selected
+                             setPerformDialogOpen(true);
+                         }}
                              disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
                              title={
                                test.testType?.toLowerCase() === "pathology" && !test.sampleNumber
@@ -331,6 +339,13 @@ console.log("testsRaw==>", testsRaw);
         )}
       </Card>
 
+
+
+      <TestPerformDialog
+        open={performDialogOpen}
+        onClose={() => setPerformDialogOpen(false)}
+        test={performTest}
+      />
 
 
       {/* Add Result Dialog */}

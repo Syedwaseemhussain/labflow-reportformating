@@ -57,8 +57,8 @@ export function PatientSampleList() {
       setLoading(true);
       try {
 
-    const apiFromDate = startDate ? dayjs(startDate).tz(labTimezone)  .startOf('day') .utc() .toISOString() : undefined;
-    const apiToDate = endDate ? dayjs(endDate).tz(labTimezone).endOf('day').utc().toISOString() : undefined;
+        const apiFromDate = startDate ? dayjs(startDate).tz(labTimezone)  .startOf('day') .utc() .toISOString() : undefined;
+        const apiToDate = endDate ? dayjs(endDate).tz(labTimezone).endOf('day').utc().toISOString() : undefined;
         console.log('→ API dates:',startDate, endDate);
 
         const resp = await fetchPendingSamplePatientsPaginated({
@@ -68,7 +68,7 @@ export function PatientSampleList() {
           fromDate: apiFromDate,
           toDate: apiToDate,
         });
-    //console.log("API Response", resp);
+       //console.log("API Response", resp);
         if (!resp?.data?.length) {
           console.warn('No data received', {
             params: { page, pageSize, searchTerm, fromDate: apiFromDate, toDate: apiToDate }

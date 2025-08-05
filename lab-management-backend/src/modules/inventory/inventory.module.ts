@@ -11,6 +11,8 @@ import { LabActiveStockController } from './lab-active-stock/lab-active-stock.co
 import { LabActiveStockService } from './lab-active-stock/lab-active-stock.service';
 import { LabActiveStock, LabActiveStockSchema } from './lab-active-stock/schemas/lab-active-stock.schema';
 import { StockIssue, StockIssueSchema } from './stock-issue/schemas/stock-issue.schema';
+import { labflow_InventoryItems, LabflowInventoryItemsSchema } from '@labflow-admin/labflow-inventoryitems/schemas/labflow-inventoryitems.schema';
+
 
 @Module({
   imports: [
@@ -18,6 +20,7 @@ import { StockIssue, StockIssueSchema } from './stock-issue/schemas/stock-issue.
       { name: InventoryItem.name, schema: InventoryItemSchema },
       { name: LabActiveStock.name, schema: LabActiveStockSchema },
       { name: StockIssue.name, schema: StockIssueSchema },
+      { name: labflow_InventoryItems.name, schema: LabflowInventoryItemsSchema },
     ]),
     StockModule,
     StockIssueModule,

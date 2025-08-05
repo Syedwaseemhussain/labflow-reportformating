@@ -16,7 +16,8 @@
       "@clinic/*": ["src/modules/clinic/*"],
       "@superadmin/*" : ["src/modules/superadmin/*"],
       "@usermanagement/*" : ["src/modules/usermanagement/*"],
-      "@patient-portal/*" : ["src/modules/patient-portal/*"]
+      "@patient-portal/*" : ["src/modules/patient-portal/*"],
+      "@labflow-inventoryitems/*" : ["src/labflow-admin/labflow-inventoryitems/*"]
 
 
     },

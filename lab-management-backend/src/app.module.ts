@@ -44,6 +44,8 @@ import { StockModule } from '@modules/inventory/stock/stock.module';
 import { StockIssueModule } from '@modules/inventory/stock-issue/stock-issue.module';
 import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-active-stock.module';
 
+//LabflowInventoryModule
+import { LabflowInventoryItemsModule } from '@labflow-admin/labflow-inventoryitems/labflow-inventoryitems.module';
 
 
 
@@ -84,6 +86,9 @@ import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-ac
     OwnerDashboardModule,
     AccessModule,
     PatientAccessModule,
+
+    //LabflowInventoryModule
+    LabflowInventoryItemsModule
 
   ],
   controllers: [UploadController, OwnerDashboardController, AccessController],

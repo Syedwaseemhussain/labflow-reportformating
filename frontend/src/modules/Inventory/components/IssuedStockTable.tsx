@@ -131,11 +131,11 @@ export default function IssuedStockTable({
                     <TableCell className="whitespace-nowrap">{iss.itemName}</TableCell>
                     <TableCell className="whitespace-nowrap">{iss.batchNumber}</TableCell>
                     <TableCell>{iss.size || <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell>{iss.quantity}</TableCell>
-                    <TableCell>{iss.unit}</TableCell>
-                    <TableCell>{iss.issuedTo}</TableCell>
-                    <TableCell>{iss.issuedDate ? formatDate(iss.issuedDate) : "—"}</TableCell>
-                    <TableCell>{formatDate(iss.expiryDate)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.quantity}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.unit}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.issuedTo}</TableCell>
+                    <TableCell className="whitespace-nowrap">{iss.issuedDate ? formatDate(iss.issuedDate) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDate(iss.expiryDate)}</TableCell>
                      <TableCell>
                        <div className="overflow-x-auto max-w-[200px] whitespace-nowrap text-xs text-muted-foreground">
                          {iss.remarks || "—"}

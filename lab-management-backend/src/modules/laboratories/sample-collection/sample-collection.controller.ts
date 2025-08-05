@@ -5,6 +5,7 @@ import {
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { SampleCollectionService } from './sample-collection.service';
 import { CreateSampleCollectionDto } from './dto/create-sample-collection.dto';
+import { ConsumeTestPerformDto } from './dto/consume-test-perform.dto';
 import { Request } from 'express';
 import { Types } from 'mongoose';
 
@@ -47,12 +48,23 @@ export class SampleCollectionController {
     @Body() dto: CreateSampleCollectionDto,
     @Req() req: AuthenticatedRequest
   ) {
-       console.log("Received token user:", req.user);
+      // console.log("Received token user:", req.user);
     const labId = req.user?.labId;
-     console.log("Received LabId:", labId);
+     //console.log("Received LabId:", labId);
     this.validateLabId(labId);
     return this.sampleCollectionService.createSampleCollection(dto, labId);
   }
+
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  @Post('consume-test-perform')
+  async consumeForTestPerform(@Body() dto: ConsumeTestPerformDto, @Req() req: AuthenticatedRequest) {
+      const labId = req.user?.labId;
+      this.validateLabId(labId);
+
+      return this.sampleCollectionService.consumeForTestPerform(dto, labId);
+  }
+
+
 
   @Get('pending')
   async getPendingPatientsPaginated(
@@ -81,7 +93,7 @@ export class SampleCollectionController {
   ) {
     const labId = req.user?.labId;
     this.validateLabId(labId);
-    console.log('labId', labId);
+    //console.log('labId', labId);
 
     const testIds = Array.isArray(testIdsRaw)
       ? testIdsRaw
@@ -92,10 +104,31 @@ export class SampleCollectionController {
     return this.sampleCollectionService.getSampleInventoryForTests(labId, testIds);
   }
 
+  //--------- Test Perform Items Fetching----------
+    @Get('test-perform-items')
+    async getTestPerformItems(
+      @Req() req: AuthenticatedRequest,
+      @Query('testIds') testIdsRaw: string | string[]
+    ) {
+      const labId = req.user?.labId;
+      this.validateLabId(labId);
+
+      // testIdsRaw can sometimes be string or string[] (array if multiple query params are sent)
+        const testIds = Array.isArray(testIdsRaw)
+          ? testIdsRaw.flatMap(val => val.split(','))
+          : testIdsRaw.split(',');
+
+      return this.sampleCollectionService.getTestPerformInventoryForTests(labId, testIds);
+    }
+
+
   @Get()
   async findAll(@Req() req: AuthenticatedRequest) {
     const labId = req.user?.labId;
     this.validateLabId(labId);
     return this.sampleCollectionService.getSampleCollections(labId);
   }
+
+
+
 }

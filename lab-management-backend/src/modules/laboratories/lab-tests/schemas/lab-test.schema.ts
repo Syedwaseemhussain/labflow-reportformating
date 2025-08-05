@@ -58,7 +58,7 @@ export class LabTest {
   // ===== PARAMETERS =====
   @Prop({
     type: [{
-      name: { type: String, required: true, trim: true },
+      name: { type: String, required: true, trim: true, index: true },
       unit: { type: String, trim: true },
       normalRange: { type: String, trim: true },
       valueType: { type: String, enum: Object.values(ValueType), default: ValueType.NUMBER },

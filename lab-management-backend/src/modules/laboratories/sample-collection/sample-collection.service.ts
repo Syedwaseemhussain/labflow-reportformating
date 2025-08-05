@@ -8,7 +8,7 @@ import { InventoryItem, InventoryItemDocument } from '@modules/inventory/schemas
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema'; // Adjust path
 import { LabTest, LabTestDocument } from '@modules/laboratories/lab-tests/schemas/lab-test.schema';
 import { CreateSampleCollectionDto,ConsumptionInputDto  } from './dto/create-sample-collection.dto';
-import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
+import { TestPerformConsumptionInputDto, ConsumeTestPerformDto } from './dto/consume-test-perform.dto';
 import { LabActiveStockService } from '@modules/inventory/lab-active-stock/lab-active-stock.service';
 
 
@@ -619,6 +619,80 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
   });
 }
 
+//------------Test Perform LabActiveStock Fetch---------------
+
+    async getTestPerformInventoryForTests(labId: string, testIds: string[]) {
+      const tests = await this.labTestModel.find({ _id: { $in: testIds.map(id => new Types.ObjectId(id)) } }).lean();
+      if (!tests || tests.length === 0) throw new BadRequestException("No tests found");
+
+      const performQuantities: { [itemId: string]: number } = {};
+
+      tests.forEach(test => {
+        (test.requiredInventory || [])
+          .filter(i => i.phase === "test-perform")
+          .forEach(i => {
+            const id = i.itemId.toString();
+            performQuantities[id] = Math.max(performQuantities[id] || 0, i.quantity || 1);
+          });
+      });
+
+      const requiredItems = Object.entries(performQuantities).map(([itemId, quantity]) => ({
+        itemId,
+        quantity
+      }));
+
+      const uniqueItemIds = requiredItems.map(r => new Types.ObjectId(r.itemId));
+
+      const stockRecords = await this.stockIssueModel.aggregate([
+        {
+          $match: {
+            labId: new Types.ObjectId(labId),
+            itemId: { $in: uniqueItemIds },
+            status: 'approved',
+            deleted: { $ne: true }
+          }
+        },
+        {
+          $lookup: {
+            from: "inventoryitems",
+            localField: "itemId",
+            foreignField: "_id",
+            as: "item"
+          }
+        },
+        { $unwind: "$item" },
+        {
+          $lookup: {
+            from: "inventorystocks",
+            localField: "batchId",
+            foreignField: "_id",
+            as: "batchInfo"
+          }
+        },
+        { $unwind: { path: "$batchInfo", preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            itemId: 1,
+            name: "$item.name",
+            batchId: 1,
+            batchNo: { $ifNull: ["$batchInfo.batchNumber", "N/A"] },
+            size: 1,
+            available: "$quantity",
+            expiry: "$expiryDate",
+            unit: "$item.unit",
+          }
+        }
+      ]);
+      // 3. Map required quantity (for frontend info, not for validation)
+      return stockRecords.map(record => {
+        const req = requiredItems.find(r => r.itemId.toString() === record.itemId.toString());
+        return {
+          ...record,
+          required: req?.quantity || 1
+        }
+      });
+    }
+
 
 
 
@@ -660,7 +734,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
 
 
 
-   //-------------- StockConsumptionDocument----------------------
+   //-------------- StockConsumptionDocument for SampleCollection----------------------
     async createSampleCollection(dto: CreateSampleCollectionDto, labId: string) {
       try {
         // 1. FIRST validate stock availability
@@ -728,6 +802,45 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
         throw error; // Re-throw other errors
       }
     }
+
+   //-------------- StockConsumptionDocument for Test-Perform----------------------
+      async consumeForTestPerform(dto: ConsumeTestPerformDto, user: any) {
+        const labId = user.labId;
+
+        if (dto.consumptions?.length) {
+          await this.validateStockAvailability(labId, dto.consumptions);
+        }
+
+        for (const item of dto.consumptions) {
+          await this.stockConsumptionModel.create({
+            labId,
+            batchId: item.batchId,
+            itemId: item.itemId,
+            quantity: item.quantity,
+            unit: item.unit,
+            phase: "test-perform",
+            testId: item.testId,
+            consumedBy: user._id,
+            consumptionDate: new Date(),
+            batchNo: item.batchNo || "",
+          });
+        }
+
+        if (dto.consumptions?.length) {
+          await this.patientTestModel.updateMany(
+            {
+              _id: { $in: dto.consumptions.map(i => i.testId) },
+              lab: new Types.ObjectId(labId)
+            },
+            { $set: { status: "in-process" } }
+          );
+        }
+
+        return { success: true };
+      }
+
+
+
 
 
 

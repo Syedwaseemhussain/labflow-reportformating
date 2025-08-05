@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import IssuedStockTable from "@inventory/components/IssuedStockTable";
 import { AddInventoryItemDialog } from "@inventory/components/AddInventoryItemDialog";
 import { AddBatchDialog } from "@inventory/components/AddBatchDialog";
 import { IssueStockDialog } from "@inventory/components/IssueStockDialog";
+import { LabflowInventoryItemsDialog } from "@/labflow-admin/labflow-inventoryitems/components/labflowInventoryItemsTable";
 import { Package, Plus } from "lucide-react";
 import { fetchInventoryStocks, fetchGroupedInventoryStock, fetchBatchesByItem,
   addInventoryStock, updateInventoryStock, deleteInventoryStock
@@ -19,7 +21,7 @@ import { fetchInventoryItems } from "@inventory/api/inventoryApi";
 import { issueStock, fetchIssuedStocks, addIssuedStockCorrection } from "@inventory/api/stockIssue";
 import { toast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { deleteInventoryItem } from "@inventory/api/inventoryApi";
+import { importInventoryItem, fetchImportedBuiltinItemIds , deleteInventoryItem } from "@inventory/api/inventoryApi";
 import Pagination from "@/components/Pagination";
 import { usePaginatedData } from "@/hooks/usePaginatedData";
 import { LabActiveStockTable } from "@inventory/components/LabActiveStockTable";
@@ -118,8 +120,13 @@ export default function Inventory() {
 
   // Double-action loading for robustness
   const [actionLoading, setActionLoading] = useState(false);
+  // labflowInventoryItemsTable
+  const [showLabflowInventoryDialog, setShowLabflowInventoryDialog] = useState(false);
+  const [importedItemIds, setImportedItemIds] = useState<string[]>([]);
 
-  const { user: currentUser } = useAuth();
+
+
+  const { user: currentUser, token } = useAuth();
 
   // --- Pagination & filter hook for items ---
   const {
@@ -140,7 +147,8 @@ export default function Inventory() {
         page,
         pageSize,
         filters.search || "",
-        filters.category || "all"
+        filters.category || "all",
+        token
       ),
     { pageSize: 10, filters: { search: "", category: "all" } }
   );
@@ -157,7 +165,7 @@ export default function Inventory() {
     error: issuedError,
     reload: reloadIssued,
   } = usePaginatedData(
-    (page, pageSize) => fetchIssuedStocks(page, pageSize),
+    (page, pageSize) => fetchIssuedStocks(page, pageSize, token),
     { pageSize: 10 }
   );
 
@@ -399,7 +407,7 @@ export default function Inventory() {
     if (!deleteDialog.item) return;
     setDeleteLoading(true);
     try {
-      await deleteInventoryItem(deleteDialog.item._id || deleteDialog.item.id);
+      await deleteInventoryItem(deleteDialog.item._id || deleteDialog.item.id, token);
       reloadItems();
       toast({ title: "Item deleted" });
     } catch (err) {
@@ -428,6 +436,37 @@ export default function Inventory() {
     }
   };
 
+  // handle handleImportItem from LabflowInventoryItemsTable
+  const handleImportItem = async (item) => {
+    try {
+      // Prepare item object as per your schema
+      const newItem = {
+        name: item.name,
+        type: item.type,
+        category: item.category,
+        unit: item.unit,
+        // No labId needed, backend will extract from JWT
+      };
+      await importInventoryItem(item._id, token);  // <-- pass token here!
+      setImportedItemIds(ids => [...ids, item._id]);
+      toast({ title: "Imported!", description: `${item.name} added to your inventory.` });
+      reloadItems(); // optionally reload after import
+      setShowLabflowInventoryDialog(false); // Optionally close dialog after import
+    } catch (err) {
+      toast({
+        title: "Import failed",
+        description: err?.response?.data?.message || err?.message || "Could not import item",
+        variant: "destructive",
+      });
+    }
+  };
+  // Imported Items
+    useEffect(() => {
+      if (showLabflowInventoryDialog) {
+        fetchImportedBuiltinItemIds(token).then(setImportedItemIds);
+      }
+    }, [showLabflowInventoryDialog, token]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -439,14 +478,29 @@ export default function Inventory() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={handleAddBatchClick}>
+          <Button  onClick={handleAddBatchClick}>
             <Plus /> Add Stock
           </Button>
           <Button onClick={handleAddItemClick}>
             <Plus /> Add Item
           </Button>
+          <Button variant="outline" onClick={() => setShowLabflowInventoryDialog(true)}>
+            Show labflow Inventory
+          </Button>
+
         </div>
       </div>
+
+      {/*  LabflowInventoryItemsTable  */}
+
+        <LabflowInventoryItemsDialog
+          open={showLabflowInventoryDialog}
+          setOpen={setShowLabflowInventoryDialog}
+          onImport={handleImportItem}
+          importedItemIds={importedItemIds}
+        />
+
+
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -489,6 +543,7 @@ export default function Inventory() {
           <InventoryTable
             items={inventoryItems}
             loading={itemLoading}
+
             onEdit={item => { setEditItem(item); setIsAddDialogOpen(true); }}
             onDelete={item => setDeleteDialog({ open: true, item })}
           />
@@ -649,8 +704,8 @@ export default function Inventory() {
           setIsAddDialogOpen(false);
           setEditItem(null);
         }}
-        onAddItem={handleItemAddEdit}
-        onUpdateItem={handleItemAddEdit}
+        onAddItem={data => handleItemAddEdit(data, token)}
+          onUpdateItem={data => handleItemAddEdit(data, token)}
         editItem={editItem}
         inventoryItems={inventoryItems}
       />
