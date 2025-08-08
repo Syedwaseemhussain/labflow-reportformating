@@ -31,6 +31,7 @@ interface InventoryItem {
   itemId: string;
   name: string;
   unit: string;
+  type?: string;
   required?: number;
   batches?: InventoryBatch[];
 }
@@ -45,6 +46,7 @@ interface InventoryItemSelectorProps {
   ) => void;
   items: InventoryItem[];
   usedItems?: { inventoryId: string; batchId: string }[];
+  allowedTypes?: string[];
 }
 
 export function InventoryItemSelector({
@@ -52,6 +54,7 @@ export function InventoryItemSelector({
   onClose,
   onSelectItem,
   usedItems = [],
+  allowedTypes = [],
 }: InventoryItemSelectorProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
@@ -60,9 +63,16 @@ export function InventoryItemSelector({
   const [availableItems, setAvailableItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(false);
 
+
+   const allowedTypesLower = allowedTypes.map(t => t.toLowerCase());
   // Filter items based on search and available batches
   const filteredItems = useMemo(() => {
-    return availableItems.filter(item => {
+    return availableItems
+    .filter(item =>
+            (allowedTypes.length === 0 ||
+             allowedTypesLower.includes((item.type || '').toLowerCase()) )
+    )
+    .filter(item => {
       const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
       const hasAvailableBatches = item.batches?.some(batch =>
         batch.available > 0 &&
@@ -73,7 +83,7 @@ export function InventoryItemSelector({
       );
       return matchesSearch && hasAvailableBatches;
     });
-  }, [availableItems, searchTerm, usedItems]);
+  }, [availableItems, allowedTypes, searchTerm, usedItems]);
 
   useEffect(() => {
     if (!isOpen) return;

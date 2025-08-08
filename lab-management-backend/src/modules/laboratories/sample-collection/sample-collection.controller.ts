@@ -58,10 +58,11 @@ export class SampleCollectionController {
   @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post('consume-test-perform')
   async consumeForTestPerform(@Body() dto: ConsumeTestPerformDto, @Req() req: AuthenticatedRequest) {
-      const labId = req.user?.labId;
-      this.validateLabId(labId);
+     // const labId = req.user?.labId;
+      console.log('LabId controller', req.user?.labId);
+      this.validateLabId(req.user?.labId);
 
-      return this.sampleCollectionService.consumeForTestPerform(dto, labId);
+      return this.sampleCollectionService.consumeForTestPerform(dto, req.user);
   }
 
 

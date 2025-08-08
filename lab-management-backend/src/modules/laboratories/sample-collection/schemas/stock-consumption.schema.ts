@@ -16,6 +16,9 @@ export class StockConsumption {
   @Prop({ required: true })
   quantity: number;
 
+  @Prop()
+  volumeConsumed?: number;
+
   @Prop({ required: true })
   unit: string;
 
@@ -33,6 +36,8 @@ export class StockConsumption {
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   consumedBy: Types.ObjectId;
+
+
 
   @Prop({ required: true })
   consumptionDate: Date;

@@ -55,6 +55,10 @@ export class StockIssue {
   @Prop({ required: true })
   unit: string;
 
+  @Prop()
+  volumeIssued?: number; // always in ml
+
+
   @Prop({ required: true })
   issuedTo: string;
 

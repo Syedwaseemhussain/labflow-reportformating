@@ -8,6 +8,10 @@ export class TestPerformConsumptionInputDto {
   @IsMongoId()
   batchId: string;
 
+   @IsString()
+   patientTestId : string;
+
+
   @IsString()
   unit: string;
 
@@ -15,7 +19,11 @@ export class TestPerformConsumptionInputDto {
   batchNo: string;
 
   @IsInt()
-  quantity: number;
+  quantity: number; // For regular items (count)
+
+  @IsOptional()
+  @IsInt()
+  sizeUsed?: number;     // For reagents (mls, etc)
 
   @IsString()
   phase: string; // Always "test-perform"

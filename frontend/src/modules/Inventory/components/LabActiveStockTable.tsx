@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {MarkIssueDialog} from "@inventory/components/MarkIssueDialog";
 import { fetchLabActiveStock, approveStockIssue, rejectStockIssue } from "@inventory/api/labActiveStockApi"; // <-- Update this path if needed
 import {getExpiryStatus} from "@inventory/util/expiryHelpers";
+import {getVolumeDisplay} from "@inventory/util/parseVolume";
 import {isNew} from "@inventory/util/isNew";
 import Pagination from "@/components/Pagination";
 
@@ -139,10 +140,10 @@ export function LabActiveStockTable() {
         if (batch.status === "approved" && (batch.available ?? batch.quantity ?? 0) > 0) {
           group.sizeBuckets[sz] = (group.sizeBuckets[sz] || 0) + (batch.available ?? batch.quantity ?? 0);
           group.totalQuantity += batch.available ?? batch.quantity ?? 0;
-        } else if (batch.status === "pending") {
+        } /*else if (batch.status === "partial_rejection" && (batch.available ?? batch.quantity ?? 0) > 0) {
           group.sizeBuckets[sz] = (group.sizeBuckets[sz] || 0) + (batch.available ?? batch.quantity ?? 0);
           group.totalQuantity += batch.available ?? batch.quantity ?? 0;
-        }
+        }*/
 
 
         const batchKey = String(batch.id || batch._id || (batch.itemId + batch.batchNumber + (batch.issuedTo || "")));
@@ -394,13 +395,18 @@ export function LabActiveStockTable() {
                   </div>
 
                   <span className="font-semibold text-foreground">
-                    {group.totalQuantity?.toLocaleString?.() || "0"}
+                    {(approvedCount > 0 && group.totalQuantity > 0) && (
+                        <span className="font-semibold text-foreground">
+                          {group.totalQuantity?.toLocaleString?.()}
+                        </span>
+                      )}
                   </span>
 
+                 {(approvedCount > 0 && group.totalQuantity > 0) && (
                   <div className="flex flex-wrap gap-1">
                     {group.sizeBuckets && Object.entries(group.sizeBuckets).map(([sz, qty]) => {
                       const isLiquid = sz.toLowerCase().includes("ml") || sz.toLowerCase().includes("l");
-                      console.log("isLiquid", isLiquid);
+                      //console.log("isLiquid", isLiquid);
                       return (
                         <div key={sz} className="flex items-center gap-1">
                           <Badge variant="outline" className="text-xs whitespace-nowrap">
@@ -412,13 +418,11 @@ export function LabActiveStockTable() {
                                     Low
                                   </span>
                           )}
-
                         </div>
                       );
                     })}
                   </div>
-
-
+                 )}
                 </div>
               </div>
 
@@ -471,14 +475,21 @@ export function LabActiveStockTable() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <span className="font-semibold">
-                                    {batch.status === "pending"
-                                          ? `${batch.quantity} (New Issued)`
-                                          : batch.available ?? batch.quantity
-                                    }
-                                </span>
-                                <span className="ml-1 text-muted-foreground">{batch.unit}</span>
-
+                                {batch.status === "pending" ? (
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-semibold">{batch.quantity}</span>
+                                    <span className="text-muted-foreground text-sm">(New Issued)</span>
+                                  </div>
+                                ) : (
+                                  getVolumeDisplay({
+                                    quantity: batch.available ?? batch.quantity,
+                                    size: batch.size,
+                                    unit: batch.unit,
+                                    itemType: batch.type?.toLowerCase().includes('kit') ? 'kit' :
+                                             batch.type?.toLowerCase().includes('sample') ? 'sample-collection' :
+                                             'reagent'
+                                  })
+                                )}
                               </td>
                               <td className="px-4 py-3">
                                 {batch.size ? (

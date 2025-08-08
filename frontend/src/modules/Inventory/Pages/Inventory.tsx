@@ -506,7 +506,7 @@ export default function Inventory() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid grid-cols-4">
           <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
-          <TabsTrigger value="stock">My Lab Stock</TabsTrigger>
+          <TabsTrigger value="stock"> Lab Store</TabsTrigger>
           <TabsTrigger value="issued">Issued Items</TabsTrigger>
           <TabsTrigger value="items">My Lab Items</TabsTrigger>
         </TabsList>

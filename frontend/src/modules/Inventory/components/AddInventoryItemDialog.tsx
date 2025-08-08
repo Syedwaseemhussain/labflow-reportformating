@@ -401,7 +401,7 @@ export function AddInventoryItemDialog({
               {/* Quantity Unit field */}
               <div className="space-y-2">
                 <Label htmlFor="unit" className="text-sm font-medium text-foreground">
-                  Measuring Unit <span className="text-destructive">*</span>
+                  Purchased as <span className="text-destructive">*</span>
                 </Label>
                 <div className="relative">
                   <Input

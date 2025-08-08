@@ -700,18 +700,42 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
 
    async validateStockAvailability(labId: string, consumptions: ConsumptionInputDto[]) {
      const stockPromises = consumptions.map(async (cons) => {
+       // Fetch item detail
+       const item = await this.inventoryItemModel.findById(cons.itemId)
+         .select('name code type category')
+         .lean();
+
+       // Calculate required amount based on item type
+       let required = cons.quantity;
+       if (
+         item?.type?.toLowerCase().includes('reagent') ||
+         item?.type?.toLowerCase().includes('kit')
+       ) {
+         required = cons.size ? parseFloat(cons.size) : cons.quantity;
+       }
+        console.log({
+          labId,
+          batchId: cons.batchId,
+          itemId: cons.itemId,
+          batchIdType: typeof cons.batchId,
+          itemIdType: typeof cons.itemId
+        });
+
+
+
+
+
        const available = await this.labActiveStockService.getAvailableStock(
          labId,
          cons.batchId,
-         cons.itemId
+         cons.itemId,
+
        );
 
-       const item = await this.inventoryItemModel.findById(cons.itemId)
-         .select('name code')
-         .lean();
-
+        console.log('available', available);
+        console.log('required', required);
        return {
-         required: cons.quantity,
+         required,
          available,
          itemId: cons.itemId,
          itemName: item?.name || 'Unknown Item',
@@ -806,34 +830,44 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
    //-------------- StockConsumptionDocument for Test-Perform----------------------
       async consumeForTestPerform(dto: ConsumeTestPerformDto, user: any) {
         const labId = user.labId;
-
+        console.log("Labid", labId);
         if (dto.consumptions?.length) {
           await this.validateStockAvailability(labId, dto.consumptions);
         }
 
         for (const item of dto.consumptions) {
           await this.stockConsumptionModel.create({
-            labId,
-            batchId: item.batchId,
-            itemId: item.itemId,
-            quantity: item.quantity,
+            labId: new Types.ObjectId(labId),
+            testId: new Types.ObjectId(item.testId),
+            itemId: new Types.ObjectId(item.itemId),
+            batchId: new Types.ObjectId(item.batchId),
+            quantity: item.sizeUsed || item.quantity,
             unit: item.unit,
             phase: "test-perform",
-            testId: item.testId,
-            consumedBy: user._id,
+            consumedBy: new Types.ObjectId(user._id),
             consumptionDate: new Date(),
             batchNo: item.batchNo || "",
           });
         }
 
+
+
         if (dto.consumptions?.length) {
-          await this.patientTestModel.updateMany(
+         const patientTestId = new Types.ObjectId(dto.consumptions[0].patientTestId);
+         //const testId = new Types.ObjectId("68939a7c8add325d499abcf1");
+          const found = await this.patientTestModel.findOne({ _id: patientTestId });
+          console.log("Found without lab filter:", found);
+          console.log('testId', patientTestId);
+
+         const patientTest_status= await this.patientTestModel.findOneAndUpdate(
             {
-              _id: { $in: dto.consumptions.map(i => i.testId) },
-              lab: new Types.ObjectId(labId)
+               _id: patientTestId, // Query by the patient-specific test ID
+               lab: new Types.ObjectId(labId),
+               sampleStatus: 'collected' // Optional: only update if sample is collected
             },
-            { $set: { status: "in-process" } }
-          );
+            { $set: { status: "in-progress" } },
+            { new: true }
+         ); console.log("patientTest_status", patientTest_status);
         }
 
         return { success: true };

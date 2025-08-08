@@ -25,7 +25,9 @@ export class ConsumptionInputDto {
   @IsMongoId()
   testId: string;
 
-
+  @IsOptional()
+  @IsString()
+  size?: string;
 }
 
 export class CreateSampleCollectionDto {

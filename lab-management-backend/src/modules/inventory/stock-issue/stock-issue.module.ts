@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { StockIssue, StockIssueSchema } from './schemas/stock-issue.schema';
+import { InventoryItem, InventoryItemSchema } from '@modules/inventory/schemas/inventory-item.schema';
 import { InventoryStock, InventoryStockSchema } from '../stock/schemas/stock.schema';
 import { StockIssueService } from './stock-issue.service';
 import { StockIssueController } from './stock-issue.controller';
@@ -10,6 +11,8 @@ import { StockIssueController } from './stock-issue.controller';
     MongooseModule.forFeature([
       { name: StockIssue.name, schema: StockIssueSchema },
       { name: InventoryStock.name, schema: InventoryStockSchema },
+      { name: InventoryItem.name, schema: InventoryItemSchema },
+
     ]),
   ],
   providers: [StockIssueService],

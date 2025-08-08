@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, Logger, InternalServerErrorException,N
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { StockIssue, StockIssueDocument } from './schemas/stock-issue.schema';
+import { InventoryItem, InventoryItemDocument } from '@modules/inventory/schemas/inventory-item.schema';
 import { InventoryStock, InventoryStockDocument } from '../stock/schemas/stock.schema';
 import { CreateStockIssueDto, AddIssuedStockCorrectionDto } from './dto/create-stock-issue.dto';
 import { PaginationDto } from './dto/pagination.dto';
@@ -17,6 +18,8 @@ export class StockIssueService {
   constructor(
     @InjectModel(StockIssue.name) private stockIssueModel: Model<StockIssueDocument>,
     @InjectModel(InventoryStock.name) private stockModel: Model<InventoryStockDocument>,
+    @InjectModel(InventoryItem.name) private inventoryItemModel: Model<InventoryItemDocument>,
+
   ) {}
 
   async issue(dto: CreateStockIssueDto, labId: Types.ObjectId): Promise<StockIssue> {
@@ -72,12 +75,35 @@ export class StockIssueService {
         }
 
         // Create stock issue record
+        let volumeIssued: number | undefined = undefined;
+
+        // Fetch item details (must include 'type' and maybe 'size' field)
+        const item = await this.inventoryItemModel.findById(itemId).select('type').lean();
+
+        if (item && item.type && ['reagent', 'kit'].some(t => item.type.toLowerCase().includes(t))) {
+          let sizeValNum: number | undefined = undefined;
+          if (dto.size !== undefined && dto.size !== null) {
+            if (typeof dto.size === 'string') {
+              const parsed = parseFloat(dto.size.replace(/[^\d.]/g, ''));
+              if (!isNaN(parsed)) sizeValNum = parsed;
+            } else if (typeof dto.size === 'number') {
+              sizeValNum = dto.size;
+            }
+          }
+          if (typeof sizeValNum === 'number' && sizeValNum > 0) {
+            volumeIssued = sizeValNum * dto.quantity;
+          }
+        }
+
+
+        // Create stock issue record
         const issue = await this.stockIssueModel.create({
           labId,
           batchId,
           itemId,
           size: dto.size,
           quantity: dto.quantity,
+          volumeIssued,
           unit: dto.unit,
           issuedTo: dto.issuedTo,
           issuedBy,

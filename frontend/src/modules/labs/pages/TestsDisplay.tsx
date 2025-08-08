@@ -96,22 +96,26 @@ console.log("testsRaw==>", testsRaw);
   };
 
   // Mark test as in-progress
-  const handleStartProcessing = async (testId: string) => {
-    try {
+  const handleStartProcessing = async (test: any) => {
+    if(test.testType?.toLowerCase() === "pathology") {
+      setPerformTest(test);
+      setPerformDialogOpen(true);
+    }
+    else{
+     try {
       await apiClient.patch(
-        `/patient-test/${testId}/status`,
+        `/patient-test/${test._id}/status`,
         { status: "in-progress" },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      updateTestStatus(testId, "in-progress");
+      updateTestStatus(test._id, "in-progress");
       toast({ title: "Marked as In-Progress" });
 
     } catch (err) {
       toast({ title: "Failed to start", variant: "destructive" });
     }
+   }
   };
-
-
 
 
   // Handle saving test results (both pathology and radiology)
@@ -248,8 +252,8 @@ console.log("testsRaw==>", testsRaw);
                 <TableRow className="bg-muted/50">
                   <TableHead>Test ID</TableHead>
                   <TableHead>Test</TableHead>
-                  <TableHead>Sample #</TableHead>
                   <TableHead>Patient</TableHead>
+                  <TableHead>Sample #</TableHead>
                   <TableHead>Visit Date</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
@@ -277,10 +281,7 @@ console.log("testsRaw==>", testsRaw);
                       {test.status === "pending" && (
                         <IfHasPermission permission="process_test">
                         <Button size="sm"
-                         onClick={() => {
-                             setPerformTest(test);         // Set current test as selected
-                             setPerformDialogOpen(true);
-                         }}
+                         onClick={() => {handleStartProcessing(test) }}
                              disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
                              title={
                                test.testType?.toLowerCase() === "pathology" && !test.sampleNumber

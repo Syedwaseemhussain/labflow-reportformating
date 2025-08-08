@@ -195,7 +195,8 @@ export const InventoryBatchTable: React.FC<Props> = ({
                   className={cn(
                     'text-xs font-medium whitespace-nowrap',
                     group.type === 'Sample Item' && 'bg-emerald-100 text-emerald-700',
-                    group.type === 'Reagent/Kit' && 'bg-cyan-100 text-cyan-700',
+                    group.type === 'Reagent' && 'bg-cyan-100 text-cyan-700',
+                    group.type === 'Kit' && 'bg-cyan-200 text-cyan-600',
                     group.type === 'PPE/Consumable' && 'bg-orange-100 text-orange-700',
                     group.type === 'Radiology Supply' && 'bg-purple-100 text-purple-700'
                   )}

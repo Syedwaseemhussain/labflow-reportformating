@@ -130,153 +130,169 @@ export class LabActiveStockService {
 
 //--------------------------------Consumption Minus------------------
 
-  private  getActiveStockAfterConsumption = (
-    labId: string | Types.ObjectId,
-    options: { batchFilter?: string[]; itemFilter?: string[] } = {}
-  ) => {
-      //const labObjId = typeof labId === "string" ? new Types.ObjectId(labId) : labId;
-    const pipeline = [
-      // 1. Initial filter with batch filtering
-      {
-        $match: {
-          labId: new Types.ObjectId(labId),
-          status: "approved",
-          deleted: { $ne: true },
-          ...(options.batchFilter?.length ? {
-            batchId: { $in: options.batchFilter.map(id => new Types.ObjectId(id)) }
-          } : {}),
-          ...(options.itemFilter?.length ? {
-            itemId: { $in: options.itemFilter.map(id => new Types.ObjectId(id)) }
-          } : {}),
-        }
-      },
-
-      // 2. Project only needed fields
-      {
-        $project: {
-          itemId: 1,
-          batchId: 1,
-          quantity: 1,
-          unit: 1,
-          labId: 1,
-          createdAt: 1
-        }
-      },
-
-      // 3. Group by item+batch
-      {
-        $group: {
-          _id: {
-            itemId: "$itemId",
-            batchId: "$batchId"
-          },
-          totalIssued: { $sum: "$quantity" },
-          unit: { $first: "$unit" },
-          firstIssueDate: { $min: "$createdAt" }
-        }
-      },
-
-      // 4. Lookup item details with sub-pipeline
-      {
-        $lookup: {
-          from: "inventoryitems",
-          localField: "_id.itemId",
-          foreignField: "_id",
-          as: "item",
-          pipeline: [{
-            $project: {
-              name: 1,
-              code: 1,
-              category: 1
-            }
-          }]
-        }
-      },
-      { $unwind: "$item" },
-
-      // 5. Lookup batch details with sub-pipeline
-      {
-        $lookup: {
-          from: "inventorystocks",
-          localField: "_id.batchId",
-          foreignField: "_id",
-          as: "batch",
-          pipeline: [{
-            $project: {
-              batchNumber: 1,
-              expiryDate: 1
-            }
-          }]
-        }
-      },
-      { $unwind: "$batch" },
-
-      // 6. Calculate consumption
-      {
-        $lookup: {
-          from: "stockconsumptions",
-          let: { batchId: "$_id.batchId" ,  itemId: "$_id.itemId", labId: "$labId"},
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [
-                          { $eq: ["$batchId", "$$batchId"] },
-                          { $eq: ["$itemId", "$$itemId"] },
-                          { $eq: ["$labId", "$$labId"] }
-                  ]
-
-                }
-              }
-            },
-            {
-              $group: {
-                _id: null,
-                consumed: { $sum: "$quantity" }
-              }
-            },
-            {
-              $project: {
-                _id: 0,
-                consumed: 1
-              }
-            }
-          ],
-          as: "consumption"
-        }
-      },
-
-      // 7. Final projection
-      {
-        $project: {
-          _id: 0,
-          itemId: "$_id.itemId",
-          batchId: "$_id.batchId",
-          itemName: "$item.name",
-          itemCode: "$item.code",
-          category: "$item.category",
-          batchNumber: "$batch.batchNumber",
-          expiryDate: "$batch.expiryDate",
-          totalIssued: 1,
-          unit: 1,
-          firstIssueDate: 1,
-          available: {
-            $max: [ // Prevent negative values
-              {
-                $subtract: [
-                  "$totalIssued",
-                  { $ifNull: [{ $arrayElemAt: ["$consumption.consumed", 0] }, 0] }
-                ]
-              },
-              0
-            ]
+private getActiveStockAfterConsumption = (
+  labId: string | Types.ObjectId,
+  options: { batchFilter?: string[]; itemFilter?: string[] } = {}
+) => {
+  const pipeline = [
+    {
+      $match: {
+        labId: new Types.ObjectId(labId),
+        status: "approved",
+        deleted: { $ne: true },
+        ...(options.batchFilter?.length ? {
+          batchId: { $in: options.batchFilter.map(id => new Types.ObjectId(id)) }
+        } : {}),
+        ...(options.itemFilter?.length ? {
+          itemId: { $in: options.itemFilter.map(id => new Types.ObjectId(id)) }
+        } : {}),
+      }
+    },
+    {
+      $project: {
+        itemId: 1,
+        batchId: 1,
+        quantity: 1,
+        volumeIssued: 1,
+        unit: 1,
+        labId: 1,
+        createdAt: 1
+      }
+    },
+    {
+      $group: {
+        _id: {
+          itemId: "$itemId",
+          batchId: "$batchId"
+        },
+        totalIssued: { $sum: "$quantity" },
+        totalVolumeIssued: { $sum: "$volumeIssued" },   // ADD THIS!
+        unit: { $first: "$unit" },
+        firstIssueDate: { $min: "$createdAt" }
+      }
+    },
+    {
+      $lookup: {
+        from: "inventoryitems",
+        localField: "_id.itemId",
+        foreignField: "_id",
+        as: "item",
+        pipeline: [{
+          $project: {
+            name: 1,
+            code: 1,
+            category: 1,
+            type: 1,
           }
+        }]
+      }
+    },
+    { $unwind: "$item" },
+    {
+      $lookup: {
+        from: "inventorystocks",
+        localField: "_id.batchId",
+        foreignField: "_id",
+        as: "batch",
+        pipeline: [{
+          $project: {
+            batchNumber: 1,
+            expiryDate: 1,
+            size: 1,
+          }
+        }]
+      }
+    },
+    { $unwind: "$batch" },
+    {
+      $lookup: {
+        from: "stockconsumptions",
+        let: { batchId: "$_id.batchId", itemId: "$_id.itemId", labId: "$labId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$batchId", "$$batchId"] },
+                  { $eq: ["$itemId", "$$itemId"] },
+                  { $eq: ["$labId", "$$labId"] }
+                ]
+              }
+            }
+          },
+          {
+            $group: {
+              _id: null,
+              consumed: { $sum: "$quantity" },
+              consumedVolume: { $sum: { $ifNull: ["$volumeConsumed", 0] } }
+            }
+          },
+          {
+            $project: {
+              _id: 0,
+              consumed: 1,
+              consumedVolume: 1
+            }
+          }
+        ],
+        as: "consumption"
+      }
+    },
+    {
+      $project: {
+        _id: 0,
+        itemId: "$_id.itemId",
+        batchId: "$_id.batchId",
+        itemName: "$item.name",
+        itemCode: "$item.code",
+        category: "$item.category",
+        type: "$item.type",
+        batchNumber: "$batch.batchNumber",
+        size: "$batch.size",
+        expiryDate: "$batch.expiryDate",
+        totalIssued: 1,
+        totalVolumeIssued: 1,
+        unit: 1,
+        firstIssueDate: 1,
+        available: {
+          $cond: [
+            {
+              $or: [
+                { $regexMatch: { input: "$item.type", regex: "reagent", options: "i" } },
+                { $regexMatch: { input: "$item.type", regex: "kit", options: "i" } }
+              ]
+            },
+            {
+              $max: [
+                {
+                  $subtract: [
+                    "$totalVolumeIssued",
+                    { $ifNull: [{ $arrayElemAt: ["$consumption.consumedVolume", 0] }, 0] }
+                  ]
+                },
+                0
+              ]
+            },
+            {
+              $max: [
+                {
+                  $subtract: [
+                    "$totalIssued",
+                    { $ifNull: [{ $arrayElemAt: ["$consumption.consumed", 0] }, 0] }
+                  ]
+                },
+                0
+              ]
+            }
+          ]
         }
       }
-    ];
+    }
+  ];
 
-    return pipeline;
-  };
+  return pipeline;
+};
+
 
 
   async listFromIssuedStock(labId: string, page: number = 1, limit: number = 20, status: string = 'all') {
@@ -472,6 +488,7 @@ export class LabActiveStockService {
             itemId: curr.itemId,
             name: curr.itemName,
             unit: curr.unit,
+            type: curr.type,
             batches: []
           };
         }
@@ -481,16 +498,16 @@ export class LabActiveStockService {
           batchNo: curr.batchNumber,
           available: curr.available,
           expiry: curr.expiryDate,
-          unit: curr.unit
+          unit: curr.unit,
+          size: curr.size
         });
 
         return acc;
-      }, {} as Record<string, InventoryItem>);
-    console.log(JSON.stringify(Object.values(groupedItems), null, 2));
-
+    }, {} as Record<string, InventoryItem>);
+      console.log(JSON.stringify(Object.values(groupedItems), null, 2));
 
       return Object.values(groupedItems);
-    }
+  }
 
 
 }
