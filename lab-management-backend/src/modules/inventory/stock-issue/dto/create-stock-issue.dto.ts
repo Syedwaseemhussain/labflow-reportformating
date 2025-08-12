@@ -1,4 +1,4 @@
-import { IsMongoId, IsString, IsNotEmpty, IsNumber, IsDateString, IsOptional } from 'class-validator';
+import { IsMongoId, IsString, IsIn, IsNotEmpty, IsNumber, IsDateString, IsOptional, Min, IsInt, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateStockIssueDto {
@@ -10,17 +10,18 @@ export class CreateStockIssueDto {
   @IsNotEmpty()
   itemId: string;
 
-  @IsString()
-  @IsNotEmpty()
-  size: string;
-
+ // number of containers (boxes/bottles/kits) OR total units
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   quantity: number;
 
+  // server will set from InventoryItem; keep optional in DTO
+  @IsOptional()
   @IsString()
   unit: string;
 
+  // who receives it (ward, dept, person)
   @IsString()
   @IsNotEmpty()
   issuedTo: string;
@@ -33,27 +34,58 @@ export class CreateStockIssueDto {
   @IsDateString()
   issueDate: string;
 
-  @IsNotEmpty()
-  @IsDateString()
-  expiryDate: string;
-
   @IsOptional()
   @IsString()
   remarks?: string;
 
   @IsOptional()
-  @IsString()
-  entryMode?: "total" | "boxes";
+  @IsIn(['total', 'boxes', 'bottles', 'kits'])
+  entryMode?: "total" | "boxes" | "bottles" | "kits";
 
-  @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
+  sizePerUnit?: number;
+
+  // ---- boxes mode fields ----
+  @ValidateIf(o => o.entryMode === 'boxes')
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   numberOfBoxes?: number;
 
-  @IsOptional()
+  @ValidateIf(o => o.entryMode === 'boxes')
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  unitsPerBox?: number;
+
+  // ---- bottles mode fields ----
+  @ValidateIf(o => o.entryMode === 'bottles')
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  numberOfBottles?: number;
+
+  @ValidateIf(o => o.entryMode === 'bottles')
   @Type(() => Number)
   @IsNumber()
-  unitsPerBox?: number;
+  @Min(0.000001)
+  volumePerBottle?: number;
+
+  // ---- kits mode fields ----
+  @ValidateIf(o => o.entryMode === 'kits')
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  numberOfKits?: number;
+
+  @ValidateIf(o => o.entryMode === 'kits')
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  testsPerKit?: number;
+
 }
 
 // ------------------- CorrectionStockIssueDto ---------------------

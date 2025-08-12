@@ -192,9 +192,7 @@ export function AddEditTestDialog({
       // Reset form fields
       form.reset({
         testType: editingTest.testType || "",
-        testCategory: typeof editingTest.testCategory === "object"
-          ? editingTest.testCategory.name
-          : editingTest.testCategory || "",
+        testCategory: editingTest.testCategory || "",
         testName: editingTest.testName || "",
         price: editingTest.price || 0,
         timeRequired: editingTest.timeRequired || "",
@@ -294,7 +292,7 @@ export function AddEditTestDialog({
     // ---- Prepare payload with DTO cleanliness ----
     const payload = {
       ...values,
-      testCategory: {  name: values.testCategory },
+      testCategory:    values.testCategory ,
       price: Number(values.price),
       parameters: stripIds(parameters),
       aliases,

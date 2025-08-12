@@ -1,12 +1,6 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsInt,
-  Min,
-  IsOptional,
-  IsEnum,
-  IsMongoId,
-} from 'class-validator';
+import { IsString,  IsNotEmpty,  IsInt, Min, IsOptional, IsEnum, IsMongoId,} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+
 
 export class CreateInventoryItemDto {
   @IsString()
@@ -25,10 +19,6 @@ export class CreateInventoryItemDto {
   @IsOptional()
   color?: string;
 
-  @IsString()
-  @IsOptional()
-  itemId?: string; // Usually generated on backend, so optional
-
   @IsInt()
   @Min(0)
   @IsOptional()
@@ -39,12 +29,16 @@ export class CreateInventoryItemDto {
   @IsOptional()
   lowStockThreshold?: number; // Optional, default 5
 
-  @IsEnum(['pieces', 'boxes', 'packs', 'bottles', 'vials', 'units'])
+  @IsString()
   @IsOptional()
-  defaultEntryMode?: 'pieces' | 'boxes' | 'packs' | 'bottles' | 'vials' | 'units';
+  defaultEntryMode?: string;
 
 
   @IsString()
   @IsNotEmpty()
   unit?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  purchasedAs?: string;
 }

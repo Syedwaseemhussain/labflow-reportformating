@@ -8,6 +8,8 @@ export interface LabActiveStock {
   batchNumber?: string;
   quantity: number;
   unit: string;
+  size: number;
+  volumeIssued: number;
   issuedTo?: string;
   issuedBy?: string;
   receivedDate?: string;

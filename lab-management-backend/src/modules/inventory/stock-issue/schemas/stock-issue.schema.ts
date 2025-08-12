@@ -23,19 +23,14 @@ export class CorrectionEntry {
   @Prop()
   remarks?: string;
 
-
-
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   correctedBy: Types.ObjectId;
-
-
-
 }
 export const CorrectionEntrySchema = SchemaFactory.createForClass(CorrectionEntry);
 
 // --------------StockIssue--------------//
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true }, })
 export class StockIssue {
   @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
   labId: Types.ObjectId;
@@ -46,18 +41,27 @@ export class StockIssue {
   @Prop({ type: Types.ObjectId, ref: 'InventoryItem', required: true })
   itemId: Types.ObjectId;
 
-  @Prop({ type: String, required: true })
-  size: string;
-
-  @Prop({ required: true })
+  // containers/units issued (boxes, bottles, kits, or total units)
+  @Prop({ required: true , min: 1})
   quantity: number;
 
+ // unit from InventoryItem (e.g. ml, pcs, tests, etc.)
   @Prop({ required: true })
   unit: string;
 
-  @Prop()
-  volumeIssued?: number; // always in ml
+  @Prop({ type: String, enum: ['total', 'boxes', 'bottles', 'kits'] })
+  entryMode?: 'total' | 'boxes' | 'bottles' | 'kits';
 
+ // ml per bottle / tests per kit / units per box
+   @Prop({
+     type: Number,
+     required: function (this: StockIssue) { return this.entryMode !== 'total'; }
+   })
+   sizePerUnit?: number;
+
+   // normalized total = quantity * sizePerUnit (or = quantity when 'total')
+   @Prop()
+   totalBaseUnitsIssued?: number;
 
   @Prop({ required: true })
   issuedTo: string;
@@ -69,23 +73,62 @@ export class StockIssue {
   @Prop({ required: true })
   issueDate: Date;
 
-  @Prop({ required: true })
-  expiryDate: Date;
+  // batch snapshots (never from client)
+    @Prop() batchNumber?: string;
+    @Prop() batchExpiry?: Date;
 
-  @Prop()
-  remarks?: string;
+   @Prop()
+   remarks?: string;
 
-  @Prop()
-  approvalLog?: string;
+   @Prop()
+   approvalLog?: string;
 
-  @Prop({ type: String, enum: ['total','boxes'] })
-  entryMode?: 'total'|'boxes';
 
-  @Prop()
-  numberOfBoxes?: number;
 
-  @Prop()
-  unitsPerBox?: number;
+  @Prop({
+        type: Number,
+        // only required when entryMode is 'bottles'
+        required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
+        min: 0,
+      })
+      volumePerBottle?: number;
+
+      @Prop({
+        type: Number,
+        required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
+        min: 0,
+      })
+      numberOfBottles?: number;
+
+      /** Fields for entryMode='kits' */
+      @Prop({
+        type: Number,
+        required: function (this: StockIssue) { return this.entryMode === 'kits'; },
+        min: 0,
+      })
+      numberOfKits?: number;
+
+      @Prop({
+        type: Number,
+        required: function (this: StockIssue) { return this.entryMode === 'kits'; },
+        min: 0,
+      })
+      testsPerKit?: number;
+
+      /** Fields for entryMode='boxes' */
+      @Prop({
+        type: Number,
+        required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
+        min: 0,
+      })
+      numberOfBoxes?: number;
+
+      @Prop({
+        type: Number,
+        required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
+        min: 0,
+      })
+      unitsPerBox?: number;
 
   @Prop({ type: [CorrectionEntrySchema], default: [] })
   corrections: CorrectionEntry[];
@@ -110,3 +153,7 @@ export class StockIssue {
 
 export type StockIssueDocument = StockIssue & Document;
 export const StockIssueSchema = SchemaFactory.createForClass(StockIssue);
+StockIssueSchema.index({ labId: 1, status: 1 });
+StockIssueSchema.index({ batchId: 1 });
+StockIssueSchema.index({ itemId: 1 });
+

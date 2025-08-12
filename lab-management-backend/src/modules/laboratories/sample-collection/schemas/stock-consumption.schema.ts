@@ -1,6 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
+import { Document, Types, Model } from 'mongoose';
 
+interface InventoryStock extends Document {
+  size: string;
+  volumePerContainer: number;
+  unit: string;
+  // Add other fields you need from InventoryStock
+}
 
 @Schema({ timestamps: true })
 export class StockConsumption {
@@ -13,7 +19,7 @@ export class StockConsumption {
   @Prop({ type: Types.ObjectId, ref: 'InventoryItem', required: true })
   itemId: Types.ObjectId;
 
-  @Prop({ required: true })
+  @Prop({ required: true, min: 0 })
   quantity: number;
 
   @Prop()
@@ -37,14 +43,11 @@ export class StockConsumption {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   consumedBy: Types.ObjectId;
 
-
-
   @Prop({ required: true })
   consumptionDate: Date;
 }
-
-export const StockConsumptionSchema = SchemaFactory.createForClass(StockConsumption);
-export type StockConsumptionDocument = StockConsumption & Document;
+  export const StockConsumptionSchema = SchemaFactory.createForClass(StockConsumption);
+  export type StockConsumptionDocument = StockConsumption & Document;
 
 StockConsumptionSchema.index({ labId: 1, phase: 1, consumptionDate: -1 }); // Most common filter
 StockConsumptionSchema.index({ itemId: 1 });

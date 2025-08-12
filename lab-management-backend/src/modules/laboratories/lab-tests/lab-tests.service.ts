@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import {Injectable, NotFoundException, BadRequestException} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
@@ -121,7 +117,7 @@ export class LabTestService {
     const normalizedTestName = testData.testName.trim().toLowerCase();
     const normalizedAliases = (testData.shortNames || []).map(n => n.trim().toLowerCase());
 
-    const existingTests = await this.labTestModel.find({ labId });
+    const existingTests = await this.labTestModel.find({ labId: new Types.ObjectId(labId) });
 
     for (const test of existingTests) {
       const existingNames = [

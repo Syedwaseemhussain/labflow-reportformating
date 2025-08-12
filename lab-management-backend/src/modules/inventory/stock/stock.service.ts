@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, FilterQuery, PipelineStage  } from 'mongoose';
 import { InventoryStock, InventoryStockDocument } from './schemas/stock.schema';
 import { CreateStockDto } from './dto/create-stock.dto';
+import { InventoryItem, InventoryItemDocument } from '@modules/inventory/schemas/inventory-item.schema';
 
 
 interface PaginatedStockResponse {
@@ -18,16 +19,76 @@ interface PaginatedStockResponse {
 export class StockService {
   constructor(
     @InjectModel(InventoryStock.name) private stockModel: Model<InventoryStockDocument>,
+    @InjectModel(InventoryItem.name) private inventoryItemModel: Model<InventoryItemDocument>,
   ) {}
 
+  // stock.service.ts (only showing changed/important parts)
   async create(dto: CreateStockDto, labId: Types.ObjectId): Promise<InventoryStock> {
-    const stock = new this.stockModel({
-      ...dto,
+    // 0) Load the linked InventoryItem
+    const invItem = await this.inventoryItemModel.findOne(
+          { _id: dto.itemId, labId, deleted: { $ne: true } },
+          { unit: 1, purchasedAs: 1 }
+        ).lean();
+        if (!invItem) throw new BadRequestException('Invalid itemId or inaccessible item');
+
+    // 1) Compute perContainerBaseUnits and sizeLabel
+    //let perContainerBaseUnits = 1;
+    let computedSize: number | undefined = dto.size;
+
+    switch (dto.entryMode) {
+        case 'bottles':
+          if (dto.volumePerBottle == null || dto.numberOfBottles == null) {
+            throw new BadRequestException('volumePerBottle and numberOfBottles are required for bottles');
+          }
+          computedSize = dto.volumePerBottle * dto.numberOfBottles;
+          break;
+
+        case 'kits':
+          if (dto.numberOfKits == null) {
+            throw new BadRequestException('numberOfKits is required for kits');
+          }
+          // choose how you define size; here we’ll store number of tests if testsPerKit given, otherwise kits
+          computedSize = dto.testsPerKit != null ? dto.numberOfKits * dto.testsPerKit : dto.numberOfKits;
+          break;
+
+        case 'boxes':
+          if (dto.numberOfBoxes == null || dto.unitsPerBox == null) {
+            throw new BadRequestException('numberOfBoxes and unitsPerBox are required for boxes');
+          }
+          computedSize = dto.numberOfBoxes * dto.unitsPerBox;
+          break;
+
+        case 'total':
+        default:
+          // leave computedSize as provided (or undefined)
+          break;
+      }
+
+     const stockData: Partial<InventoryStock> & { labId: Types.ObjectId; itemId: Types.ObjectId } = {
       labId,
-      itemId: new Types.ObjectId(dto.itemId), // <<< YAHAN manual cast!
-    });
+      itemId: new Types.ObjectId(dto.itemId),
+      entryMode: dto.entryMode,
+      quantity: dto.quantity,               /// containers count (bottles/boxes/kits/total)
+      batchNumber: dto.batchNumber,
+      unit: invItem.unit,                   // <-- from InventoryItem (not client)
+      expiryDate: new Date(dto.expiryDate),
+      receivedDate: new Date(dto.receivedDate),
+      supplierName: dto.supplierName,
+      size: computedSize,                            // human readable
+      // keep raw helpers for mode if you like:
+      volumePerBottle: dto.volumePerBottle,
+      numberOfBottles: dto.numberOfBottles,
+      numberOfKits: dto.numberOfKits,
+      testsPerKit: dto.testsPerKit,
+      numberOfBoxes: dto.numberOfBoxes,
+      unitsPerBox: dto.unitsPerBox,
+    };
+
+    const stock = new this.stockModel(stockData);
     return stock.save();
   }
+
+
 
   async findAll(labId: Types.ObjectId): Promise<InventoryStock[]> {
     return this.stockModel.find({ labId, deleted: false })
@@ -42,23 +103,158 @@ export class StockService {
     return stock;
   }
 
-  async update(id: Types.ObjectId, dto: Partial<CreateStockDto>, labId: Types.ObjectId): Promise<InventoryStock> {
-    if (dto.itemId && !Types.ObjectId.isValid(dto.itemId)) {
+  async update(
+    id: Types.ObjectId,
+    dto: Partial<CreateStockDto>,
+    labId: Types.ObjectId
+  ): Promise<InventoryStock> {
+    const existing = await this.stockModel
+      .findOne({ _id: id, labId, deleted: false })
+      .lean();
+    if (!existing) throw new NotFoundException('Stock not found or not accessible');
+
+    const updateSet: any = {};
+    const updateUnset: any = {};
+
+    // If user changes linked item, enforce unit from InventoryItem
+    if (dto.itemId) {
+      if (!Types.ObjectId.isValid(dto.itemId)) {
         throw new BadRequestException('Invalid itemId');
       }
+      const invItem = await this.inventoryItemModel
+        .findOne(
+          { _id: dto.itemId, labId, deleted: { $ne: true } },
+          { unit: 1 }
+        )
+        .lean();
+      if (!invItem) throw new NotFoundException('Inventory item not found');
 
-    const updateDto: any = { ...dto };
-    if (dto.itemId) {
-      updateDto.itemId = new Types.ObjectId(dto.itemId);
+      updateSet.itemId = new Types.ObjectId(dto.itemId);
+      updateSet.unit = invItem.unit; // server-controlled
     }
-    const updated = await this.stockModel.findOneAndUpdate(
-      { _id: id, labId, deleted: false },
-         updateDto,
-      { new: true },
-    ).lean();
+
+    // Compute the "effective" values we’ll validate against
+    const entryMode = dto.entryMode ?? existing.entryMode;
+    const quantity =
+      dto.quantity !== undefined ? dto.quantity : existing.quantity;
+
+    // Pull conditional fields from incoming dto or fallback to existing
+    const numberOfBottles =
+      dto.numberOfBottles !== undefined
+        ? dto.numberOfBottles
+        : existing.numberOfBottles;
+    const volumePerBottle =
+      dto.volumePerBottle !== undefined
+        ? dto.volumePerBottle
+        : existing.volumePerBottle;
+
+    const numberOfKits =
+      dto.numberOfKits !== undefined ? dto.numberOfKits : existing.numberOfKits;
+    const testsPerKit =
+      dto.testsPerKit !== undefined ? dto.testsPerKit : existing.testsPerKit;
+
+    const numberOfBoxes =
+      dto.numberOfBoxes !== undefined
+        ? dto.numberOfBoxes
+        : existing.numberOfBoxes;
+    const unitsPerBox =
+      dto.unitsPerBox !== undefined ? dto.unitsPerBox : existing.unitsPerBox;
+
+    // Mode-specific validation + quantity consistency
+    if (entryMode === 'bottles') {
+      if (volumePerBottle == null || numberOfBottles == null) {
+        throw new BadRequestException(
+          'volumePerBottle and numberOfBottles are required for bottles'
+        );
+      }
+      if (quantity !== numberOfBottles) {
+        throw new BadRequestException(
+          'quantity must equal numberOfBottles for bottles mode'
+        );
+      }
+      updateSet.entryMode = 'bottles';
+      if (dto.volumePerBottle !== undefined) updateSet.volumePerBottle = volumePerBottle;
+      if (dto.numberOfBottles !== undefined) updateSet.numberOfBottles = numberOfBottles;
+
+      // remove other-mode fields
+      updateUnset.numberOfKits = '';
+      updateUnset.testsPerKit = '';
+      updateUnset.numberOfBoxes = '';
+      updateUnset.unitsPerBox = '';
+    } else if (entryMode === 'kits') {
+      if (testsPerKit == null || numberOfKits == null) {
+        throw new BadRequestException(
+          'testsPerKit and numberOfKits are required for kits'
+        );
+      }
+      if (quantity !== numberOfKits) {
+        throw new BadRequestException(
+          'quantity must equal numberOfKits for kits mode'
+        );
+      }
+      updateSet.entryMode = 'kits';
+      if (dto.testsPerKit !== undefined) updateSet.testsPerKit = testsPerKit;
+      if (dto.numberOfKits !== undefined) updateSet.numberOfKits = numberOfKits;
+
+      updateUnset.volumePerBottle = '';
+      updateUnset.numberOfBottles = '';
+      updateUnset.numberOfBoxes = '';
+      updateUnset.unitsPerBox = '';
+    } else if (entryMode === 'boxes') {
+      if (unitsPerBox == null || numberOfBoxes == null) {
+        throw new BadRequestException(
+          'unitsPerBox and numberOfBoxes are required for boxes'
+        );
+      }
+      if (quantity !== numberOfBoxes) {
+        throw new BadRequestException(
+          'quantity must equal numberOfBoxes for boxes mode'
+        );
+      }
+      updateSet.entryMode = 'boxes';
+      if (dto.unitsPerBox !== undefined) updateSet.unitsPerBox = unitsPerBox;
+      if (dto.numberOfBoxes !== undefined) updateSet.numberOfBoxes = numberOfBoxes;
+
+      updateUnset.volumePerBottle = '';
+      updateUnset.numberOfBottles = '';
+      updateUnset.numberOfKits = '';
+      updateUnset.testsPerKit = '';
+    } else {
+      // 'total' mode: quantity is the total base units/loose pieces
+      updateSet.entryMode = 'total';
+      updateUnset.volumePerBottle = '';
+      updateUnset.numberOfBottles = '';
+      updateUnset.numberOfKits = '';
+      updateUnset.testsPerKit = '';
+      updateUnset.numberOfBoxes = '';
+      updateUnset.unitsPerBox = '';
+    }
+
+    // Copy over simple fields if present
+    if (dto.quantity !== undefined) updateSet.quantity = dto.quantity;
+    if (dto.batchNumber !== undefined) updateSet.batchNumber = dto.batchNumber;
+    if (dto.expiryDate !== undefined)
+      updateSet.expiryDate = new Date(dto.expiryDate as any);
+    if (dto.receivedDate !== undefined)
+      updateSet.receivedDate = new Date(dto.receivedDate as any);
+    if (dto.supplierName !== undefined) updateSet.supplierName = dto.supplierName;
+    // unit is only set from InventoryItem on item change, do not allow free change
+
+    const updated = await this.stockModel
+      .findOneAndUpdate(
+        { _id: id, labId, deleted: false },
+        {
+          ...(Object.keys(updateSet).length ? { $set: updateSet } : {}),
+          ...(Object.keys(updateUnset).length ? { $unset: updateUnset } : {}),
+        },
+        { new: true }
+      )
+      .lean();
+
     if (!updated) throw new NotFoundException('Stock not found or not accessible');
     return updated;
   }
+
 
 
   async remove(id: Types.ObjectId, labId: Types.ObjectId): Promise<{ success: boolean }> {
@@ -117,6 +313,10 @@ export class StockService {
               entryMode: '$entryMode',
               numberOfBoxes: '$numberOfBoxes',
               unitsPerBox: '$unitsPerBox',
+              numberOfBottles: '$numberOfBottles',
+              volumePerBottle: '$volumePerBottle',
+              numberOfKits: '$numberOfKits',
+              testsPerKit: '$testsPerKit',
               lowStockThreshold: '$lowStockThreshold',
             }
           },
@@ -300,12 +500,12 @@ export class StockService {
           // 4. Unwind details (we expect one per itemId)
           { $unwind: "$itemDetails" },
           // 5. Filter out deleted items (very important)
-          { $match: { "itemDetails.deleted": { $ne: true } } },
+          { $match: { "itemDetails.deleted": { $ne: true }, "itemDetails.labId": labId } },
           // 6. Add calculated & passthrough fields
           {
             $addFields: {
-              lowStockThreshold: "$itemDetails.lowStockThreshold",
-              criticalThreshold: "$itemDetails.criticalThreshold",
+              lowStockThreshold: { $ifNull: ["$itemDetails.lowStockThreshold", 5] },
+              criticalThreshold: { $ifNull: ["$itemDetails.criticalThreshold", 0] },
               name: "$itemDetails.name",
               reorderQuantity: "$itemDetails.reorderQuantity",
               vendor: "$itemDetails.vendor",

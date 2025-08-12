@@ -12,16 +12,30 @@ export class LabflowInventoryItemsService {
   ) {}
 
   // List all (searchable)
-  async findAll({ search, limit = 50, skip = 0 }: { search?: string; limit?: number; skip?: number }) {
+  async findAll({search, type, categoryContains, limit = 50, skip = 0,
+      }:{search?: string; type?: string; categoryContains?: string; limit?: number; skip?: number; }) {
+    // built-ins only (Sample Item included)
     const filter: any = { isBuiltin: true };
-    if (search) {
-      filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-      ];
+    if (type) filter.type = type;
+    if (categoryContains) filter.category = { $regex: categoryContains, $options: 'i' };
+    if (search?.trim()) {
+      const r = new RegExp(search.trim(), 'i');
+      filter.$or = [{ name: r },{ type: r }, { category: r }];
     }
-    return this.inventoryItemModel.find(filter).limit(limit).skip(skip).lean();
+    const [items, total] = await Promise.all([
+        this.inventoryItemModel
+          .find(filter, {
+            name: 1, type: 1, category: 1, unit: 1, purchasedAs: 1, isBuiltin: 1,
+          })
+          .sort({  name: 1 })
+          .skip(skip).limit(limit)
+          .lean(),
+        this.inventoryItemModel.countDocuments(filter),
+      ]);
+
+      return { items, total };
   }
+
 
   // Get single item
   async findOne(id: string) {

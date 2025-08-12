@@ -41,6 +41,19 @@ export interface PatientResult {
     }[];
 }
 
+export interface ConsumptionData {
+    labId: Types.ObjectId;
+    testId: Types.ObjectId;
+    itemId: Types.ObjectId;
+    batchId: Types.ObjectId;
+    quantity: number;
+    unit: string;
+    phase: string;
+    consumedBy: Types.ObjectId;
+    consumptionDate: Date;
+    batchNo: string;
+    volumeConsumed?: number;  // Make it optional
+}
 export interface PaginatedPatientResult {
   data: Array<{
     visitId: string;
@@ -705,35 +718,44 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
          .select('name code type category')
          .lean();
 
-       // Calculate required amount based on item type
-       let required = cons.quantity;
-       if (
-         item?.type?.toLowerCase().includes('reagent') ||
-         item?.type?.toLowerCase().includes('kit')
-       ) {
-         required = cons.size ? parseFloat(cons.size) : cons.quantity;
+       const type = String(item?.type || '').toLowerCase();
+
+       // ✅ Calculate required in BASE-UNITS:
+       // reagent => ml, kit => tests, others => pieces/vials
+       let required = 0;
+
+       if (type.includes('reagent')) {
+         // Prefer explicit ml; fallback to quantity
+         required = Number((cons as any).volumeConsumed ?? cons.quantity ?? 0);
+       } else if (type.includes('kit')) {
+         const testsUsed = Number(
+           (cons as any).volumeConsumed ?? (cons as any).testsUsed ?? 0
+         );
+         if (testsUsed > 0) {
+           // partial kit → tests
+           required = testsUsed;
+         } else {
+           // full kit → kits * testsPerKit (if FE sent size as tests/kit)
+           const kits = Number(cons.quantity ?? 0);
+           const testsPerKit = Number((cons as any).size ?? 0); // keep your current 'size' usage
+           required = kits * testsPerKit; // if size missing, this becomes 0 → will fail gracefully
+         }
+       } else {
+         // non-reagent/non-kit → containers count
+         required = Number(cons.quantity ?? 0);
        }
-        console.log({
-          labId,
-          batchId: cons.batchId,
-          itemId: cons.itemId,
-          batchIdType: typeof cons.batchId,
-          itemIdType: typeof cons.itemId
-        });
 
-
-
-
+       // Debug (optional)
+       // console.log({ labId, batchId: cons.batchId, itemId: cons.itemId });
 
        const available = await this.labActiveStockService.getAvailableStock(
          labId,
          cons.batchId,
          cons.itemId,
-
        );
 
-        console.log('available', available);
-        console.log('required', required);
+       // console.log('available', available, 'required', required);
+
        return {
          required,
          available,
@@ -755,6 +777,7 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
 
      return results;
    }
+
 
 
 
@@ -835,20 +858,55 @@ async getSampleInventoryForTests(labId: string, testIds: string[]) {
           await this.validateStockAvailability(labId, dto.consumptions);
         }
 
-        for (const item of dto.consumptions) {
-          await this.stockConsumptionModel.create({
-            labId: new Types.ObjectId(labId),
-            testId: new Types.ObjectId(item.testId),
-            itemId: new Types.ObjectId(item.itemId),
-            batchId: new Types.ObjectId(item.batchId),
-            quantity: item.sizeUsed || item.quantity,
-            unit: item.unit,
-            phase: "test-perform",
-            consumedBy: new Types.ObjectId(user._id),
-            consumptionDate: new Date(),
-            batchNo: item.batchNo || "",
-          });
-        }
+       for (const item of dto.consumptions) {
+         // Get the inventory item to check if it's a reagent
+         const inventoryItem = await this.inventoryItemModel.findById(item.itemId).lean();
+         const type = String(inventoryItem?.type || '').toLowerCase();
+         const unit = String(item.unit || '').toLowerCase();
+
+          // coerce to numbers (string "1" → 1)
+           const qty       = Number(item.quantity ?? 0);
+           const testsUsed = Number((item as any).testsUsed ?? (item as any).volumeConsumed ?? 0);
+
+           let quantity = qty;         // containers (kits/vials/pieces)
+           let volumeConsumed = 0;     // base units (tests/ml)
+
+           if (type === 'reagent') {
+             // ml consume → base-unit
+             volumeConsumed = qty;
+             quantity = 0;
+           } else if (type === 'kit' || unit === 'kit') {
+             if (testsUsed > 0) {
+               // partial kit: sirf tests minus
+               quantity = 0;
+               volumeConsumed = testsUsed;   // tests
+             } else {
+               // full kit: quantity as provided (1,2...), tests ko na chhedo
+               volumeConsumed = 0;
+             }
+           }
+
+           // guard: dono fields ek sath na aa jayen
+           if ((type === 'kit' || type === 'reagent') && quantity > 0 && volumeConsumed > 0) {
+             throw new BadRequestException('Use either quantity (full container) OR volumeConsumed (tests/ml).');
+           }
+
+           const consumptionData: ConsumptionData = {
+             labId: new Types.ObjectId(labId),
+             testId: new Types.ObjectId(item.testId),
+             itemId: new Types.ObjectId(item.itemId),
+             batchId: new Types.ObjectId(item.batchId),
+             quantity,
+             unit,
+             phase: 'test-perform',
+             consumedBy: new Types.ObjectId(user._id),
+             consumptionDate: new Date(),
+             batchNo: item.batchNo || '',
+             ...(volumeConsumed > 0 ? { volumeConsumed } : {}),
+           };
+
+           await this.stockConsumptionModel.create(consumptionData);
+       }
 
 
 

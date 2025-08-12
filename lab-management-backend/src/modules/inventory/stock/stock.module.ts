@@ -4,12 +4,14 @@ import { InventoryStock, InventoryStockSchema } from './schemas/stock.schema';
 import { StockController } from './stock.controller';
 import { StockService } from './stock.service';
 import { StockIssueModule } from '../stock-issue/stock-issue.module';
+import { InventoryItem, InventoryItemSchema } from '@modules/inventory/schemas/inventory-item.schema';
 
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: InventoryStock.name, schema: InventoryStockSchema }
+      { name: InventoryStock.name, schema: InventoryStockSchema },
+      { name: InventoryItem.name, schema: InventoryItemSchema },
     ]),
     StockIssueModule,
   ],

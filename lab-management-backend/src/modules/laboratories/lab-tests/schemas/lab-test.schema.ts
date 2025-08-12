@@ -31,20 +31,8 @@ export class LabTest {
   @Prop({ type: [String], default: [], validate: [arrayLimit(5), 'Exceeds the limit of 5 short names'] })
   shortNames: string[];
 
-  // ===== DYNAMIC CATEGORY REF =====
-  @Prop({
-    type: {
-      id: { type: Types.ObjectId, ref: 'TestCategory' }, // Standardized
-      name: { type: String }, // Fallback for external systems
-      customType: { type: String } // Client-specific categorization
-    },
-    required: true, index :true
-  })
-  testCategory: {
-    id: Types.ObjectId;
-    name?: string;
-    customType?: string;
-  };
+  @Prop({ required: true })
+  testCategory: string;
 
   @Prop({ required: true, trim: true, maxlength: 50 })
   testType: string;  // String, or convert to ObjectId later

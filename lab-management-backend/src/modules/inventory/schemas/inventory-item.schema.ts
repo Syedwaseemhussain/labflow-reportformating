@@ -5,11 +5,9 @@ export type InventoryItemDocument = InventoryItem & Document;
 
 @Schema({ timestamps: true })
 export class InventoryItem {
-  @Prop({ required: true, trim: true })
-  name: string;
 
-  @Prop({ required: true, trim: true })
-  itemId: string; // Unique per lab
+  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true, index: true })
+  labId: Types.ObjectId;
 
   @Prop({ required: true, trim: true })
   type: string;
@@ -17,11 +15,14 @@ export class InventoryItem {
   @Prop({ required: true, trim: true })
   category: string;
 
+  @Prop({ required: true, trim: true })
+  name: string;
+
+  @Prop({ required: true, trim: true })
+  itemId: string; // Unique per lab
+
   @Prop({ trim: true })
   color?: string;
-
-  @Prop({ type: Types.ObjectId, ref: 'Lab', required: true, index: true })
-  labId: Types.ObjectId;
 
   @Prop({ type: Types.ObjectId, ref: 'labflow_InventoryItems', index: true })
   builtinItemId?: Types.ObjectId;
@@ -30,20 +31,17 @@ export class InventoryItem {
   @Prop({ default: 0, min: 0 })
   quantity: number;
 
+  @Prop({ required: true, trim: true })
+  purchasedAs: string;
+
+  @Prop({ required: true, trim: true })
+  unit: string;
+
   @Prop({ default: 5, min: 1 })
   lowStockThreshold: number;
 
-  @Prop({
-    type: String,
-    enum: ['pieces', 'boxes', 'packs', 'bottles', 'vials', 'units'], // <- ADD as needed!
-    default: 'pieces'
-  })
-  defaultEntryMode: 'pieces' | 'boxes' | 'packs' | 'bottles' | 'vials' | 'units';
-
-
-  @Prop({ required: true, trim: true, default: "piece" })
-  unit: string;
-
+  @Prop({ type: String, trim: true, default: 'pieces' })
+  defaultEntryMode: string;
 
   @Prop({ default: false, index: true })
   deleted?: boolean;

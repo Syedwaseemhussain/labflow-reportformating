@@ -22,8 +22,7 @@ export class InventoryService {
   }
 
   // GET ALL (with filtering, deleted:false by default)
-  async findAll(query: any): Promise<InventoryItem[]> {
-    const { labId } = query;
+  async findAll({ labId }: { labId: Types.ObjectId }): Promise<InventoryItem[]> {
     return this.itemModel.find(
         { labId, deleted: false })
         .sort({ createdAt: -1 })
@@ -126,23 +125,30 @@ export class InventoryService {
       const itemId = `${labShortCode}-ITM-${Math.floor(1000 + Math.random() * 9000)}`;
 
       // 4. Prepare new item
-      const newItem = {
-        name: builtinItem.name,
-        type: builtinItem.type,
-        category: builtinItem.category,
-        unit: builtinItem.unit,
-        color: builtinItem.color,
-        labId,
-        itemId,
-        builtinItemId: builtinItem._id,
-        //lowStockThreshold: builtinItem.lowStockThreshold ?? 5,
-        //defaultEntryMode: builtinItem.defaultEntryMode ?? 'pieces',
-        deleted: false,
-      };
+      try{
+       const newItem = {
+         name: builtinItem.name,
+         type: builtinItem.type,
+         category: builtinItem.category,
+         purchasedAs: builtinItem.purchasedAs,
+         unit: builtinItem.unit,
+         color: builtinItem.color,
+         labId,
+         itemId,
+         builtinItemId: builtinItem._id,
+         //lowStockThreshold: builtinItem.lowStockThreshold ?? 5,
+         //defaultEntryMode: builtinItem.defaultEntryMode ?? 'pieces',
+         deleted: false,
+       };
 
       // 5. Save & return
       return this.itemModel.create(newItem);
+     }catch (e: any) {
+       if (e?.code === 11000) throw new BadRequestException('Item already exists for this lab');
+       throw e;
+     }
     }
+
 
    //------ Imported items---------
    async findImportedBuiltinItemIds(labId: Types.ObjectId) {

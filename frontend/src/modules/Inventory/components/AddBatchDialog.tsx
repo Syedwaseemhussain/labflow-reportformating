@@ -20,50 +20,100 @@ import { cn } from "@/lib/utils";
 import { fetchInventoryDropdownItems } from "@inventory/api/inventoryApi";
 
 interface InventoryItem {
-  id: string;
+  id?: string;
   _id?: string;
   itemId?: string;
   name: string;
   type: string;
   category: string;
-  unit: string;
+  unit?: string;          // UI only (server decides)
   color?: string;
+  purchasedAs?: string;
+  defaultVolume?: number; // optional hint
 }
+
+type EntryMode = "total" | "boxes" | "bottles" | "kits";
 
 interface BatchFormData {
   itemId: string;
   batchNumber: string;
-  quantity: number;
-  unit: string;
-  expiryDate: Date;
-  receivedDate: Date;
+  quantity?: number;
+  expiryDate?: Date;
+  receivedDate?: Date;
   supplierName?: string;
-  volumePerContainer?: number;
-  entryMode: "total" | "boxes";
+  entryMode: EntryMode;
+
+  // boxes
   numberOfBoxes?: number;
   unitsPerBox?: number;
+
+  // bottles
+  numberOfBottles?: number;
+  volumePerBottle?: number;
+
+  // kits
+  numberOfKits?: number;
+  testsPerKit?: number;
+
+  // UI-only size label (not sent)
   size?: string;
 }
 
-const defaultUnitsByCategory: Record<string, string> = {
-  "Blood Collection": "pieces",
-  "Urine Collection": "ml",
-  "Tissue Collection": "pieces",
-  "Microbiology Collection": "pieces",
-  "Vials": "pieces",
-  "Bottles": "pieces",
-  "Containers": "pieces",
-  "Diagnostic Reagents": "units",
-  "Quality Control": "units",
-  "Calibrators": "units",
-  "Swabs": "pieces",
-  "Sample Item": "pieces",
-  "Reagent/Kit": "units",
-  "PPE/Consumable": "pieces",
-  "Radiology Supply": "units"
-};
+// schema: DO NOT include "unit" here (server sets it)
+const batchSchema = z.object({
+  itemId: z.string().min(1, "Please select an item"),
+  batchNumber: z.string().min(1, "Batch number is required"),
+  // quantity is computed from mode; keep optional in form, validated by mode rules
+  quantity: z.number().optional(),
+  expiryDate: z.date().optional(),
+  receivedDate: z.date().optional(),
+  supplierName: z.string().optional(),
+  entryMode: z.enum(["total", "boxes", "bottles", "kits"]),
+  numberOfBoxes: z.number().optional(),
+  unitsPerBox: z.number().optional(),
+  numberOfBottles: z.number().optional(),
+  volumePerBottle: z.number().optional(),
+  numberOfKits: z.number().optional(),
+  testsPerKit: z.number().optional(),
+  size: z.string().optional(), // UI-only
+}).superRefine((data, ctx) => {
+  const mode = data.entryMode;
 
-const sizeOptionsByCategory = {
+  if (mode === "total") {
+    if (!data.quantity || data.quantity < 1) {
+      ctx.addIssue({ code: "custom", message: "Quantity must be at least 1", path: ["quantity"] });
+    }
+  }
+
+  if (mode === "boxes") {
+    if (!data.numberOfBoxes || data.numberOfBoxes < 1) {
+      ctx.addIssue({ code: "custom", message: "Number of boxes must be at least 1", path: ["numberOfBoxes"] });
+    }
+    if (!data.unitsPerBox || data.unitsPerBox < 1) {
+      ctx.addIssue({ code: "custom", message: "Units per box must be at least 1", path: ["unitsPerBox"] });
+    }
+  }
+
+  if (mode === "bottles") {
+    if (!data.numberOfBottles || data.numberOfBottles < 1) {
+      ctx.addIssue({ code: "custom", message: "Number of bottles must be at least 1", path: ["numberOfBottles"] });
+    }
+    if (!data.volumePerBottle || data.volumePerBottle <= 0) {
+      ctx.addIssue({ code: "custom", message: "Volume per bottle must be greater than 0", path: ["volumePerBottle"] });
+    }
+  }
+
+  if (mode === "kits") {
+    if (!data.numberOfKits || data.numberOfKits < 1) {
+      ctx.addIssue({ code: "custom", message: "Number of kits must be at least 1", path: ["numberOfKits"] });
+    }
+    if (!data.testsPerKit || data.testsPerKit < 1) {
+      ctx.addIssue({ code: "custom", message: "Tests per kit must be at least 1", path: ["testsPerKit"] });
+    }
+  }
+});
+
+const sizeOptionsByCategory: Record<string, string[]> = {
   "Blood Collection": ["2ml", "3ml", "4ml", "5ml", "6ml", "10ml"],
   "Urine Collection": ["30ml", "60ml", "120ml", "150ml", "250ml"],
   "Tissue Collection": ["20ml", "40ml", "60ml"],
@@ -78,36 +128,12 @@ const sizeOptionsByCategory = {
   "Miscellaneous": [],
 };
 
-const batchSchema = z.object({
-  itemId: z.string().min(1, "Please select an item"),
-  batchNumber: z.string().min(1, "Batch number is required"),
-  quantity: z.number().min(1, "Quantity must be at least 1"),
-  unit: z.string().min(1, "Unit is required"),
-  expiryDate: z.date({ required_error: "Expiry date is required" }),
-  receivedDate: z.date({ required_error: "Received date is required" }),
-  supplierName: z.string().optional(),
-  volumePerContainer: z.number().optional(),
-  entryMode: z.enum(["total", "boxes"]),
-  numberOfBoxes: z.number().optional(),
-  unitsPerBox: z.number().optional(),
-  size: z.string().optional(),
-}).superRefine((data, ctx) => {
-  if (data.entryMode === "boxes") {
-    if (!data.numberOfBoxes || data.numberOfBoxes < 1) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Number of boxes must be at least 1", path: ["numberOfBoxes"] });
-    }
-    if (!data.unitsPerBox || data.unitsPerBox < 1) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Units per box must be at least 1", path: ["unitsPerBox"] });
-    }
-  }
-});
-
 interface AddBatchDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: BatchFormData) => void;
+  onSubmit: (data: any) => void; // backend payload builder is inside this component
   availableItems: InventoryItem[];
-  editBatch?: BatchFormData | null;
+  editBatch?: Partial<BatchFormData> | null;
 }
 
 export const AddBatchDialog = ({
@@ -125,129 +151,152 @@ export const AddBatchDialog = ({
   useEffect(() => {
     if (!availableItems?.length) {
       fetchInventoryDropdownItems()
-        .then((data) => {
-          //console.log("Fetched items:", data);
-          setItems(Array.isArray(data) ? data : data.items || []);
-        })
-        .catch((err) => {
-          console.error("Error fetching inventory items:", err);
-        });
-    }else {
-         setItems(availableItems);
-       }
+        .then((data) => setItems(Array.isArray(data) ? data : data.items || []))
+        .catch(console.error);
+    } else {
+      setItems(availableItems);
+    }
   }, [availableItems]);
 
-
-  const _availableItems = availableItems?.length ? availableItems : items;
+  const allItems = availableItems?.length ? availableItems : items;
 
   const form = useForm<BatchFormData>({
     resolver: zodResolver(batchSchema),
     defaultValues: {
       itemId: "",
-      unit: "units",
       receivedDate: new Date(),
-      quantity: 1,
       entryMode: "total",
-      numberOfBoxes: 1,
-      unitsPerBox: 1,
+      quantity: 1,
+      numberOfBoxes: undefined,
+      unitsPerBox: undefined,
+      numberOfBottles: undefined,
+      volumePerBottle: undefined,
+      numberOfKits: undefined,
+      testsPerKit: undefined,
       ...editBatch,
     },
     mode: "onChange",
   });
 
-  // Only one edit/add mode effect!
+  // when opening (edit / create)
   useEffect(() => {
-    if (isOpen && editBatch && _availableItems.length) {
-        console.log("Available Items:", _availableItems);
-        console.log("editBatch.itemId:", editBatch.itemId);
-      const item = _availableItems.find(i =>
+    if (isOpen && editBatch && allItems.length) {
+      const item = allItems.find(i =>
         String(i._id) === String(editBatch.itemId) ||
         String(i.itemId) === String(editBatch.itemId) ||
         String(i.id) === String(editBatch.itemId)
-      );  console.log("Found Item:", item);
-      setSelectedItemType(item?.type || "all");
+      );
       setSelectedItem(item || null);
+
       form.reset({
         ...editBatch,
         itemId: String(editBatch.itemId),
-        receivedDate: editBatch.receivedDate ? new Date(editBatch.receivedDate) : new Date(),
-        expiryDate: editBatch.expiryDate ? new Date(editBatch.expiryDate) : undefined,
+        receivedDate: editBatch.receivedDate ? new Date(editBatch.receivedDate as any) : new Date(),
+        expiryDate: editBatch.expiryDate ? new Date(editBatch.expiryDate as any) : undefined,
+        entryMode: (editBatch.entryMode as EntryMode) || "total",
       });
     } else if (isOpen && !editBatch) {
-      setSelectedItemType("all");
       setSelectedItem(null);
       setItemSearchTerm("");
+      setSelectedItemType("all");
       form.reset({
         itemId: "",
-        unit: "units",
         receivedDate: new Date(),
-        quantity: 1,
         entryMode: "total",
-        numberOfBoxes: 1,
-        unitsPerBox: 1,
+        quantity: 1,
+        numberOfBoxes: undefined,
+        unitsPerBox: undefined,
+        numberOfBottles: undefined,
+        volumePerBottle: undefined,
+        numberOfKits: undefined,
+        testsPerKit: undefined,
         size: "",
       });
     }
     // eslint-disable-next-line
-  }, [isOpen, editBatch, _availableItems.length]);
+  }, [isOpen, editBatch, allItems.length]);
 
-  // Watch for itemId changes
+  const watchedItemId = form.watch("itemId");
+  const entryMode = form.watch("entryMode");
+  const numberOfBoxes = form.watch("numberOfBoxes") || 0;
+  const unitsPerBox = form.watch("unitsPerBox") || 0;
+  const numberOfBottles = form.watch("numberOfBottles") || 0;
+  const volumePerBottle = form.watch("volumePerBottle") || 0;
+  const numberOfKits = form.watch("numberOfKits") || 0;
+  const testsPerKit = form.watch("testsPerKit") || 0;
+
+  // select item → defaults
   useEffect(() => {
-    const id = form.getValues("itemId");
-    if (id) {
-      const item = _availableItems.find(
-        i => String(i._id) === String(id) ||
-             String(i.itemId) === String(id) ||
-             String(i.id) === String(id)
-      );
-      setSelectedItem(item || null);
-      if (item && form.getValues("unit") !== item.unit) {
-        form.setValue("unit", item.unit || defaultUnitsByCategory[item.category] || "units", { shouldValidate: true });
-      }
-    } else {
+    if (!watchedItemId) {
       setSelectedItem(null);
+      return;
+    }
+    const item = allItems.find(
+      i => String(i._id) === String(watchedItemId) ||
+           String(i.itemId) === String(watchedItemId) ||
+           String(i.id) === String(watchedItemId)
+    );
+    setSelectedItem(item || null);
+
+    if (item) {
+      // default entry mode
+      if (item.type?.toLowerCase() === "reagent") form.setValue("entryMode", "bottles");
+      else if (item.type?.toLowerCase() === "kit") form.setValue("entryMode", "kits");
+      else if (item.purchasedAs?.toLowerCase().includes("box")) form.setValue("entryMode", "boxes");
+      else form.setValue("entryMode", "total");
+
+      // hint volume for liquids
+      if (item.defaultVolume && (item.unit === "ml" || item.unit === "liters")) {
+        form.setValue("volumePerBottle", item.defaultVolume);
+      }
     }
     // eslint-disable-next-line
-  }, [form.watch("itemId"), _availableItems]);
+  }, [watchedItemId, allItems]);
 
-  const entryMode = form.watch("entryMode");
-  const numberOfBoxes = form.watch("numberOfBoxes");
-  const unitsPerBox = form.watch("unitsPerBox");
-
-  // Calculate total quantity for box mode
-  const calculatedTotal = entryMode === "boxes" && numberOfBoxes && unitsPerBox
-    ? numberOfBoxes * unitsPerBox
-    : 0;
-
-  // Update quantity in box mode
+  // sync container count into quantity field (used for 'total' only; other modes for UI preview)
   useEffect(() => {
-    if (entryMode === "boxes" && numberOfBoxes && unitsPerBox) {
-      form.setValue("quantity", numberOfBoxes * unitsPerBox);
+    if (entryMode === "boxes") {
+      form.setValue("quantity", numberOfBoxes > 0 ? Number(numberOfBoxes) : 0);
     }
   }, [entryMode, numberOfBoxes, unitsPerBox, form]);
 
-  // Get unique item types for filtering
-  const itemTypes = ["all", ...new Set(_availableItems.map(item => item.type))];
+  useEffect(() => {
+    if (entryMode === "kits") {
+      form.setValue("quantity", numberOfKits > 0 ? Number(numberOfKits) : 0);
+    }
+  }, [entryMode, numberOfKits, testsPerKit, form]);
 
-  // Filter items by type and search term
-  const filteredItems = _availableItems.filter(item => {
-    // Defensive: Ignore null/undefined category
+  useEffect(() => {
+    if (entryMode === "bottles") {
+      form.setValue("quantity", numberOfBottles > 0 ? Number(numberOfBottles) : 0);
+    }
+  }, [entryMode, numberOfBottles, form]);
+
+  const calculatedTotalBoxes = numberOfBoxes && unitsPerBox ? numberOfBoxes * unitsPerBox : 0;
+  const calculatedTotalKits = numberOfKits && testsPerKit ? numberOfKits * testsPerKit : 0;
+  const showBottlePreview = numberOfBottles > 0 && volumePerBottle > 0 && (selectedItem?.unit === "ml" || selectedItem?.unit === "liters");
+
+  const itemTypes = ["all", ...new Set(allItems.map(item => item.type))];
+  const filteredItems = allItems.filter(item => {
     const matchesType = selectedItemType === "all" || item.type === selectedItemType;
+    const s = itemSearchTerm.toLowerCase();
     const matchesSearch =
-      item.name?.toLowerCase().includes(itemSearchTerm.toLowerCase()) ||
-      (item.category && item.category.toLowerCase().includes(itemSearchTerm.toLowerCase()));
+      item.name?.toLowerCase().includes(s) ||
+      (item.category && item.category.toLowerCase().includes(s));
     return matchesType && matchesSearch;
   });
-
-
 
   const handleClose = () => {
     form.reset({
       receivedDate: new Date(),
-      quantity: 1,
       entryMode: "total",
-      numberOfBoxes: 1,
-      unitsPerBox: 1,
+      quantity: 1,
+      numberOfBoxes: undefined,
+      unitsPerBox: undefined,
+      numberOfBottles: undefined,
+      volumePerBottle: undefined,
+      numberOfKits: undefined,
+      testsPerKit: undefined,
       size: "",
     });
     setSelectedItem(null);
@@ -256,16 +305,8 @@ export const AddBatchDialog = ({
     onClose();
   };
 
-  useEffect(() => {
-    if (!isOpen) handleClose();
-    // eslint-disable-next-line
-  }, [isOpen]);
-
-  const showVolumeField = selectedItem?.unit === "ml" || selectedItem?.unit === "liters";
-
   return (
     <Dialog open={isOpen} onOpenChange={open => { if (!open) handleClose(); }}>
-
       <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -275,8 +316,49 @@ export const AddBatchDialog = ({
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form
+            onSubmit={form.handleSubmit((data) => {
+              // build payload exactly as backend expects
+              const payload: any = {
+                itemId: String(data.itemId),
+                batchNumber: data.batchNumber.trim(),
+                entryMode: data.entryMode,
+                quantity: Number(data.quantity ?? 0), // containers or total (per mode)
+                receivedDate: data.receivedDate?.toISOString?.(),
+                expiryDate: data.expiryDate?.toISOString?.(),
+                supplierName: data.supplierName?.trim() || undefined,
+              };
 
+              // DO NOT send "unit" (server decides)
+              // DO NOT send "size" (server complains if it’s string/invalid)
+
+              if (data.entryMode === "boxes") {
+                payload.numberOfBoxes = Number(data.numberOfBoxes);
+                payload.unitsPerBox   = Number(data.unitsPerBox);
+              } else if (data.entryMode === "bottles") {
+                payload.numberOfBottles = Number(data.numberOfBottles);
+                payload.volumePerBottle = Number(data.volumePerBottle);
+              } else if (data.entryMode === "kits") {
+                payload.numberOfKits = Number(data.numberOfKits);
+                payload.testsPerKit  = Number(data.testsPerKit);
+              }
+
+              // strip undefined/null/NaN
+              Object.keys(payload).forEach((k) => {
+                const v = (payload as any)[k];
+                if (
+                  v === undefined ||
+                  v === null ||
+                  (typeof v === "number" && !Number.isFinite(v))
+                ) {
+                  delete (payload as any)[k];
+                }
+              });
+
+              onSubmit(payload);
+            })}
+            className="space-y-6"
+          >
             {/* Item Type Filter */}
             <div className="space-y-2">
               <Label>Filter by Item Type (Optional)</Label>
@@ -285,9 +367,9 @@ export const AddBatchDialog = ({
                   <SelectValue placeholder="All item types" />
                 </SelectTrigger>
                 <SelectContent>
-                  {itemTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type === "all" ? "All Item Types" : type}
+                  {itemTypes.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t === "all" ? "All Item Types" : t}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -303,7 +385,7 @@ export const AddBatchDialog = ({
                   <FormLabel>Inventory Item *</FormLabel>
                   <Select
                     value={String(field.value)}
-                    onValueChange={val => field.onChange(String(val))}
+                    onValueChange={(val) => field.onChange(String(val))}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -319,7 +401,7 @@ export const AddBatchDialog = ({
                           className="mb-2"
                         />
                       </div>
-                      {filteredItems.map(item => (
+                      {filteredItems.map((item) => (
                         <SelectItem key={item._id || item.id} value={String(item._id || item.id)}>
                           <div className="flex items-center gap-2 w-full">
                             {item.color && (
@@ -364,18 +446,11 @@ export const AddBatchDialog = ({
                       <span className="text-muted-foreground">Category:</span>
                       <p className="font-medium">{selectedItem.category}</p>
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">Unit:</span>
-                      <p className="font-medium">{selectedItem.unit}</p>
-                    </div>
                     {selectedItem.color && (
                       <div>
                         <span className="text-muted-foreground">Color:</span>
                         <div className="flex items-center gap-2 mt-1">
-                          <div
-                            className="w-4 h-4 rounded border"
-                            style={{ backgroundColor: selectedItem.color }}
-                          />
+                          <div className="w-4 h-4 rounded border" style={{ backgroundColor: selectedItem.color }} />
                         </div>
                       </div>
                     )}
@@ -383,54 +458,6 @@ export const AddBatchDialog = ({
                 </CardContent>
               </Card>
             )}
-
-            {/* Size Field */}
-            {selectedItem && (() => {
-              const options = sizeOptionsByCategory[selectedItem.category] || [];
-              const selectedSize = form.watch("size") || "";
-              if (options.length > 0) {
-                return (
-                  <FormField
-                    control={form.control}
-                    name="size"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Size / Volume <span className="text-destructive">*</span>
-                        </FormLabel>
-                        <Select
-                          value={selectedSize}
-                          onValueChange={val => {
-                            if (val === "custom") field.onChange("");
-                            else field.onChange(val);
-                          }}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select size/volume" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {options.map(opt => (
-                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                            ))}
-                            <SelectItem key="custom" value="custom">Other (enter manually)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {selectedSize === "custom" && (
-                          <Input
-                            className="mt-2"
-                            placeholder="Enter custom size/volume"
-                            value={field.value || ""}
-                            onChange={e => field.onChange(e.target.value)}
-                          />
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                );
-              }
-              return null;
-            })()}
 
             <Separator />
 
@@ -444,11 +471,9 @@ export const AddBatchDialog = ({
                   <FormItem>
                     <FormLabel>Batch/Lot Number *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., LOT-2024-001" {...field} />
+                      <Input placeholder="e.g., LOT-2025-001" {...field} />
                     </FormControl>
-                    <FormDescription>
-                      Typically found on the product box or label
-                    </FormDescription>
+                    <FormDescription>Typically found on the product box or label</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -457,32 +482,37 @@ export const AddBatchDialog = ({
 
             <Separator />
 
-            {/* Quantity Entry Mode */}
+            {/* Quantity Entry Mode (dynamic) */}
             <div className="space-y-4">
               <h3 className="text-lg font-medium flex items-center gap-2">
                 <Calculator className="h-5 w-5" />
                 Quantity Entry
               </h3>
+
               <FormField
                 control={form.control}
                 name="entryMode"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>How would you like to enter the quantity?</FormLabel>
+                    <FormLabel>Entry Mode</FormLabel>
                     <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        value={field.value}
-                        className="flex flex-col space-y-2"
-                      >
-                        <div className="flex items-center space-x-2">
+                      <RadioGroup onValueChange={field.onChange} value={field.value} className="flex flex-wrap gap-4">
+                        <label className="flex items-center gap-2">
                           <RadioGroupItem value="total" id="total" />
-                          <Label htmlFor="total">Enter total units directly</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
+                          <span>Direct total</span>
+                        </label>
+                        <label className="flex items-center gap-2">
                           <RadioGroupItem value="boxes" id="boxes" />
-                          <Label htmlFor="boxes">Enter by number of boxes</Label>
-                        </div>
+                          <span>Boxes</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <RadioGroupItem value="bottles" id="bottles" />
+                          <span>Bottles</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <RadioGroupItem value="kits" id="kits" />
+                          <span>Kits</span>
+                        </label>
                       </RadioGroup>
                     </FormControl>
                     <FormMessage />
@@ -490,7 +520,8 @@ export const AddBatchDialog = ({
                 )}
               />
 
-              {entryMode === "total" ? (
+              {/* total */}
+              {entryMode === "total" && (
                 <FormField
                   control={form.control}
                   name="quantity"
@@ -503,14 +534,17 @@ export const AddBatchDialog = ({
                           min="1"
                           placeholder="Enter total quantity"
                           {...field}
-                          onChange={(e) => field.onChange(Number(e.target.value))}
+                          onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
                         />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              ) : (
+              )}
+
+              {/* boxes */}
+              {entryMode === "boxes" && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
@@ -525,7 +559,7 @@ export const AddBatchDialog = ({
                               min="1"
                               placeholder="e.g., 10"
                               {...field}
-                              onChange={(e) => field.onChange(Number(e.target.value))}
+                              onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
                             />
                           </FormControl>
                           <FormMessage />
@@ -544,7 +578,7 @@ export const AddBatchDialog = ({
                               min="1"
                               placeholder="e.g., 100"
                               {...field}
-                              onChange={(e) => field.onChange(Number(e.target.value))}
+                              onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
                             />
                           </FormControl>
                           <FormMessage />
@@ -552,13 +586,13 @@ export const AddBatchDialog = ({
                       )}
                     />
                   </div>
-                  {calculatedTotal > 0 && (
+                  {calculatedTotalBoxes > 0 && (
                     <Card className="bg-primary/5 border-primary/20">
                       <CardContent className="pt-4">
                         <div className="flex items-center gap-2 text-primary">
                           <Calculator className="h-4 w-4" />
                           <span className="font-medium">
-                            You are adding {calculatedTotal.toLocaleString()} {selectedItem?.unit || 'units'}
+                            You are adding {calculatedTotalBoxes.toLocaleString()} units (for reference)
                           </span>
                         </div>
                       </CardContent>
@@ -566,45 +600,104 @@ export const AddBatchDialog = ({
                   )}
                 </div>
               )}
-              <FormField
-                control={form.control}
-                name="unit"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Measuring Unit  </FormLabel>
-                    <FormControl>
-                      <Input {...field} readOnly className="bg-muted" value={field.value || "units"} />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-            </div>
 
-            {/* Volume per container */}
-            {showVolumeField && (
-              <FormField
-                control={form.control}
-                name="volumePerContainer"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Volume per Container ({selectedItem?.unit})</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.1"
-                        placeholder="e.g., 10.5"
-                        {...field}
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      Volume of liquid in each container
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+              {/* bottles */}
+              {entryMode === "bottles" && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="numberOfBottles" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Number of Bottles *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="1"
+                            placeholder="e.g., 5"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}/>
+                    <FormField control={form.control} name="volumePerBottle" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Volume per Bottle {selectedItem?.unit ? `(${selectedItem.unit})` : ""} *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.1"
+                            placeholder="e.g., 10.5"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}/>
+                  </div>
+
+                  {showBottlePreview && (
+                    <Card className="bg-primary/5 border-primary/20">
+                      <CardContent className="pt-3 text-sm text-primary">
+                        {numberOfBottles} × {volumePerBottle} {selectedItem?.unit || "ml"} = {(numberOfBottles * volumePerBottle).toLocaleString()} {selectedItem?.unit || "ml"} (for reference)
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
+
+              {/* kits */}
+              {entryMode === "kits" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="numberOfKits" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Number of Kits *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="1"
+                            placeholder="e.g., 5"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}/>
+                    <FormField control={form.control} name="testsPerKit" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Tests per Kit *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="1"
+                            placeholder="e.g., 100"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}/>
+                  </div>
+
+                  {calculatedTotalKits > 0 && (
+                    <Card className="bg-primary/5 border-primary/20">
+                      <CardContent className="pt-4">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Calculator className="h-4 w-4" />
+                          <span className="font-medium">
+                            You are adding {calculatedTotalKits.toLocaleString()} tests (for reference)
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
+            </div>
 
             <Separator />
 
@@ -617,16 +710,13 @@ export const AddBatchDialog = ({
                   name="expiryDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Expiry Date *</FormLabel>
+                      <FormLabel>Expiry Date</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
                               variant="outline"
-                              className={cn(
-                                "pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
+                              className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
                             >
                               {field.value ? format(field.value, "PPP") : "Select expiry date"}
                               <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
@@ -653,16 +743,13 @@ export const AddBatchDialog = ({
                   name="receivedDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Received Date *</FormLabel>
+                      <FormLabel>Received Date</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
                               variant="outline"
-                              className={cn(
-                                "pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
+                              className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
                             >
                               {field.value ? format(field.value, "PPP") : "Select received date"}
                               <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
@@ -699,9 +786,7 @@ export const AddBatchDialog = ({
                   <FormControl>
                     <Input placeholder="e.g., ABC Medical Supplies" {...field} />
                   </FormControl>
-                  <FormDescription>
-                    Name of the company or supplier who provided this batch
-                  </FormDescription>
+                  <FormDescription>Name of the company who provided this batch</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -712,10 +797,7 @@ export const AddBatchDialog = ({
               <Button type="button" variant="outline" onClick={handleClose}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={!form.formState.isValid || form.formState.isSubmitting}
-              >
+              <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting}>
                 {editBatch ? "Update Stock" : "Save Stock"}
               </Button>
             </div>

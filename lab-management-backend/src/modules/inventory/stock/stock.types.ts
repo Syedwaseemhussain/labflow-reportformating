@@ -32,5 +32,9 @@ export interface StockBatch {
   entryMode?: string;
   numberOfBoxes?: number;
   unitsPerBox?: number;
+  numberOfBottles?: number;
+  volumePerBottle?: number;
+  numberOfKits?: number;
+  testsPerKit?: number;
   lowStockThreshold?: number;
 }

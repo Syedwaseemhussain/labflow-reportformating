@@ -83,8 +83,8 @@ export class InventoryController {
 
       const result = await this.inventoryService.findPaginatedDropdownItems(
         labId,
-        Number(page),
-        Number(pageSize),
+        Math.max(1, Number(page) || 1),
+        Math.max(1, Math.min(Number(pageSize) || 25, 200)),
         search,
         category
       );

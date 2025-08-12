@@ -170,9 +170,12 @@ export function AddInventoryItemDialog({
   ];
   // --- Available units (default + dynamic) ---
 
-  const [units, setUnits] = useState(["piece", "ml", "bottle", "vial", "kit", "pack", "strip", "unit"]);
+  const [units, setUnits] = useState(["ml", "vial", "kit", "strip"]);
   const [unitInput, setUnitInput] = useState("");
   const [unitLoading, setUnitLoading] = useState(false);
+
+  const [purchasedAs, setpurchasedAs] = useState(["piece",  "Bottles", "Box", "Carton"]);
+  const [purchasedAsInput, setPurchasedAsInput] = useState("");
 
 
 
@@ -200,6 +203,7 @@ export function AddInventoryItemDialog({
         setCategoryInput(editItem.category || "");
         setName(editItem.name || "");
         setColor(editItem.color || "");
+        setPurchasedAsInput(editItem?.purchasedAs || "");
         setUnitInput(editItem?.unit || "");
         setLowStockThreshold(editItem.lowStockThreshold ?? 5);
         setDefaultEntryMode(editItem.defaultEntryMode || "pieces");
@@ -249,7 +253,7 @@ export function AddInventoryItemDialog({
         return;
       }
       const payload = { name, type, category: categoryInput,
-          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode, unit: unitInput };
+          color: isColorRequired ? color : undefined, lowStockThreshold: lowStockThreshold, defaultEntryMode, unit: unitInput,purchasedAs: purchasedAsInput };
 
       if (editItem && onUpdateItem) {
         const updated = await updateInventoryItem(editItem._id, payload, token);
@@ -405,6 +409,44 @@ export function AddInventoryItemDialog({
                 </Label>
                 <div className="relative">
                   <Input
+                    list="purchasedAs"
+                    id="purchased-As"
+                    value={purchasedAsInput }
+                    onChange={e => {
+                      setPurchasedAsInput(e.target.value);
+                    }}
+                    onBlur={() => {
+                        const val = purchasedAsInput.trim();
+                        if (val) {
+                          if (!purchasedAs.includes(val)) {
+                            setpurchasedAs(prev => [...prev, val]);
+                            //setPurchasedAsInput(val);
+                          }
+                        }
+                        setPurchasedAsInput(val);
+                    }}
+                    placeholder="Select or add unit (e.g. Pack, Box, Corton)"
+                    className="h-11"
+                    disabled={loading || unitLoading}
+                    autoComplete="off"
+                  />
+                  <datalist id="purchasedAs">
+                    {purchasedAs.map(u => (
+                      <option value={u} key={u} />
+                    ))}
+                  </datalist>
+                  {unitLoading && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">Saving...</span>}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Select or type new unit (like “piece”, “Box”, “Pack”, “Carton”). New units are saved for future.
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="unit" className="text-sm font-medium text-foreground">
+                  Measuring Unit <span className="text-destructive">*</span>
+                </Label>
+                <div className="relative">
+                  <Input
                     list="unit-list"
                     id="unit"
                     value={unitInput }
@@ -436,7 +478,7 @@ export function AddInventoryItemDialog({
                   {unitLoading && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">Saving...</span>}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Select or type new unit (like “ml”, “vial”, “bottle”, “kit”). New units are saved for future.
+                  Select or type new unit (like “ml”,"g", "L", “vial”, “bottle”, “kit”). New units are saved for future.
                 </div>
               </div>
             </div>

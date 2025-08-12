@@ -3,7 +3,7 @@ import { Document, Types } from 'mongoose';
 
 export type InventoryStockDocument = InventoryStock & Document;
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true }, })
 export class InventoryStock {
   /** Multi-tenant isolation */
   @Prop({ type: Types.ObjectId, ref: 'Lab', required: true, index: true })
@@ -18,7 +18,7 @@ export class InventoryStock {
   batchNumber: string;
 
   /** Available quantity (>= 0) */
-  @Prop({ default: 0, min: 0 })
+  @Prop({ type: Number, default: 0, min: 0 })
   quantity: number;
 
   /** Measurement unit, e.g. 'mg', 'ml', 'pcs' */
@@ -26,8 +26,8 @@ export class InventoryStock {
   unit: string;
 
   /** Size description, optional */
-  @Prop({ trim: true })
-  size?: string;
+  @Prop({ type: Number })
+  size?: number;
 
   /** Expiry date; TTL cleanup enabled below */
   @Prop({ type: Date, required: true })
@@ -41,21 +41,56 @@ export class InventoryStock {
   @Prop({ trim: true })
   supplierName?: string;
 
-  /** Volume per container (>= 0) */
-  @Prop({ default: 0, min: 0 })
-  volumePerContainer?: number;
+  @Prop({ type: String, enum: ['total','boxes','kits','bottles'], default: 'total' })
+  entryMode: 'total' | 'boxes' | 'kits' | 'bottles';
 
-  /** Entry mode: total count or boxes */
-  @Prop({ type: String, enum: ['total', 'boxes'], default: 'total' })
-  entryMode: 'total' | 'boxes';
 
-  /** Number of boxes if entryMode='boxes' (>= 0) */
-  @Prop({ default: 0, min: 0 })
-  numberOfBoxes?: number;
+  /** Volume per bottle - rename from volumePerContainer or add new */
+  @Prop({
+      type: Number,
+      // only required when entryMode is 'bottles'
+      required: function (this: InventoryStock) { return this.entryMode === 'bottles'; },
+      min: 0,
+    })
+    volumePerBottle?: number;
 
-  /** Units per box if applicable (>= 0) */
-  @Prop({ default: 0, min: 0 })
-  unitsPerBox?: number;
+    @Prop({
+      type: Number,
+      required: function (this: InventoryStock) { return this.entryMode === 'bottles'; },
+      min: 0,
+    })
+    numberOfBottles?: number;
+
+    /** Fields for entryMode='kits' */
+    @Prop({
+      type: Number,
+      required: function (this: InventoryStock) { return this.entryMode === 'kits'; },
+      min: 0,
+    })
+    numberOfKits?: number;
+
+    @Prop({
+      type: Number,
+      required: function (this: InventoryStock) { return this.entryMode === 'kits'; },
+      min: 0,
+    })
+    testsPerKit?: number;
+
+    /** Fields for entryMode='boxes' */
+    @Prop({
+      type: Number,
+      required: function (this: InventoryStock) { return this.entryMode === 'boxes'; },
+      min: 0,
+    })
+    numberOfBoxes?: number;
+
+    @Prop({
+      type: Number,
+      required: function (this: InventoryStock) { return this.entryMode === 'boxes'; },
+      min: 0,
+    })
+    unitsPerBox?: number;
+
 
   /** Soft-delete flag */
   @Prop({ default: false, index: true })
@@ -69,23 +104,15 @@ export class InventoryStock {
 export const InventoryStockSchema = SchemaFactory.createForClass(InventoryStock);
 
 // Composite index for quick lookups (allow same batch across labs)
-InventoryStockSchema.index(
-  { labId: 1, itemId: 1, batchNumber: 1 }
-);
-// Optional: mark expired instead of auto-removal
-// TTL index removed to preserve expired records for audit/history
-
-/**
- * Virtual to check if stock is expired based on current date
- */
-InventoryStockSchema.virtual('isExpired').get(function(this: any) {
-  return this.expiryDate < new Date();
-});
+InventoryStockSchema.index(  { labId: 1, itemId: 1, batchNumber: 1 });
 // Speed up soft-delete queries per lab
 InventoryStockSchema.index({ labId: 1, deleted: 1 });
 
-export const StockSchema = SchemaFactory.createForClass(InventoryStock);
+InventoryStockSchema.index({ labId: 1, itemId: 1, receivedDate: -1, _id: -1 });
+InventoryStockSchema.index({ labId: 1, itemId: 1, size: 1, receivedDate: -1, _id: -1 });
 
-// add ye indexes:
-StockSchema.index({ labId: 1, itemId: 1, receivedDate: -1, _id: -1 });
-StockSchema.index({ labId: 1, itemId: 1, size: 1, receivedDate: -1, _id: -1 });
+InventoryStockSchema.virtual('isExpired').get(function(this: any)
+    {return this.expiryDate < new Date();
+});
+
+

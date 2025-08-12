@@ -14,6 +14,11 @@ export class CreateLabflowInventoryItemDto {
   @IsString()
   unit: string;
 
+  @IsString()
+  purchasedAs: string;
+
+
+
   @IsOptional()
   @IsString()
   color?: string;

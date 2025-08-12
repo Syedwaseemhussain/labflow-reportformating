@@ -16,12 +16,15 @@ export class labflow_InventoryItems extends Document {
   @Prop({ required: true })
   unit: string;
 
+  @Prop({ required: true })
+  purchasedAs: string;
+
   @Prop() color?: string;
 
   @Prop({ type: Types.ObjectId, ref: 'Lab', default: null, index: true })
   labId?: Types.ObjectId | null;
 
-  @Prop({ default: false })
+  @Prop({ default: true })
   isBuiltin?: boolean;
 }
 

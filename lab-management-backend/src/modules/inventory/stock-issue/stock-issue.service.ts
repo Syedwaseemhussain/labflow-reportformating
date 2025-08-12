@@ -22,106 +22,98 @@ export class StockIssueService {
 
   ) {}
 
-  async issue(dto: CreateStockIssueDto, labId: Types.ObjectId): Promise<StockIssue> {
-      // Validate DTO using class-validator
-      const validationErrors = await validate(plainToInstance(CreateStockIssueDto, dto));
-      if (validationErrors.length > 0) {
-        const errorMessages = validationErrors
-          .flatMap(error =>
-            error.constraints
-              ? Object.values(error.constraints)
-              : []
-          );
+   async issue(dto: CreateStockIssueDto, labId: Types.ObjectId): Promise<StockIssue> {
+     // Validate DTO (keep your existing)
+     const validationErrors = await validate(plainToInstance(CreateStockIssueDto, dto));
+     if (validationErrors.length > 0) throw new BadRequestException(validationErrors);
 
-        throw new BadRequestException(`Validation failed: ${errorMessages.join(', ')}`);
-      }
+     // Parse IDs
+     const batchId = new Types.ObjectId(dto.batchId);
+     const itemId  = new Types.ObjectId(dto.itemId);
+     const issuedBy = new Types.ObjectId(dto.issuedBy);
 
-      try {
-        // Convert string IDs to ObjectId
-        const batchId = new Types.ObjectId(dto.batchId);
-        const itemId = new Types.ObjectId(dto.itemId);
-        const issuedBy = new Types.ObjectId(dto.issuedBy);
+     // Load batch + item, ensure not deleted/expired
+     const [batch, item] = await Promise.all([
+       this.stockModel.findOne({
+         _id: batchId, labId, deleted: { $ne: true }, expiryDate: { $gt: new Date() }
+       }).lean(),
+       this.inventoryItemModel.findOne({ _id: itemId, deleted: { $ne: true } }, { unit: 1 }).lean(),
+     ]);
+     if (!batch) throw new BadRequestException('Batch not found or expired');
+     if (!item)  throw new BadRequestException('Item not found');
 
-        // Validate batch exists and has sufficient stock
-        const batch = await this.stockModel.findOne({
-          _id: batchId,
-          labId,
-          expiryDate: { $gt: new Date() },
-          quantity: { $gte: dto.quantity }
-        });
+     // Mode-specific calculations
+     const entryMode = dto.entryMode ?? 'total';
+     const qty = Number(dto.quantity);
+     if (!Number.isFinite(qty) || qty <= 0) throw new BadRequestException('quantity must be > 0');
 
-        if (!batch) {
-          throw new BadRequestException('Batch not found, expired, or insufficient stock');
-        }
+     // for container modes, force integer qty
+     //if (['boxes', 'bottles', 'kits'].includes(entryMode)) qty = Math.floor(qty);
 
-        // Atomically decrement stock
-        const update: any = { $inc: { quantity: -dto.quantity } };
-        if (batch.entryMode === 'boxes' && batch.unitsPerBox) {
-          const boxesIssued = Math.floor(dto.quantity / batch.unitsPerBox);
-          if (boxesIssued > 0) update.$inc.numberOfBoxes = -boxesIssued;
-        }
-        const updatedBatch = await this.stockModel.findOneAndUpdate(
-          {
-            _id: batchId,
-            quantity: { $gte: dto.quantity }
-          },
-          update,
-          { new: true }
-        );
+     let sizePerUnit = 1;
+     switch (entryMode) {
+       case 'boxes':
+         if (!dto.unitsPerBox) throw new BadRequestException('unitsPerBox required for boxes');
+         sizePerUnit = Number(dto.unitsPerBox);
+         break;
+       case 'bottles':
+         if (!dto.volumePerBottle) throw new BadRequestException('volumePerBottle required for bottles');
+         sizePerUnit = Number(dto.volumePerBottle);
+         break;
+       case 'kits':
+         if (!dto.testsPerKit) throw new BadRequestException('testsPerKit required for kits');
+         sizePerUnit = Number(dto.testsPerKit);
+         break;
+       case 'total':
+         sizePerUnit = 1;
+         break;
+     }
+     const totalBaseUnitsIssued = entryMode === 'total' ? qty : qty * sizePerUnit;
 
+     // Atomic decrement: guard and decrement the right counters
+     const cond: any = { _id: batchId, labId, quantity: { $gte: qty } };
+     const inc: any  = { quantity: -qty };
 
-        if (!updatedBatch) {
-          throw new BadRequestException('Failed to update stock quantity');
-        }
+     if (entryMode === 'boxes') {
+       cond.numberOfBoxes = { $gte: qty };
+       inc.numberOfBoxes  = -qty;
+     } else if (entryMode === 'bottles') {
+       cond.numberOfBottles = { $gte: qty };
+       inc.numberOfBottles  = -qty;
+     } else if (entryMode === 'kits') {
+       cond.numberOfKits = { $gte: qty };
+       inc.numberOfKits  = -qty;
+     } else {
+       cond.quantity = { $gte: qty };
+     }
 
-        // Create stock issue record
-        let volumeIssued: number | undefined = undefined;
+     const updatedBatch = await this.stockModel.findOneAndUpdate(cond, { $inc: inc }, { new: true });
+     if (!updatedBatch) throw new BadRequestException('Insufficient stock or concurrent update');
 
-        // Fetch item details (must include 'type' and maybe 'size' field)
-        const item = await this.inventoryItemModel.findById(itemId).select('type').lean();
+     // Create issue (unit from item; snapshot batch)
+     const issue = await this.stockIssueModel.create({
+       labId,
+       batchId,
+       itemId,
+       quantity: qty,
+       unit: item.unit,
+       entryMode,
+       sizePerUnit,
+       totalBaseUnitsIssued,
+       issuedTo: dto.issuedTo,
+       issuedBy,
+       issueDate: dto.issueDate ? new Date(dto.issueDate) : new Date(),
+       batchNumber: batch.batchNumber,
+       batchExpiry: batch.expiryDate,
+       // raw fields for UI display
+       ...(entryMode === 'boxes' && { numberOfBoxes: dto.numberOfBoxes, unitsPerBox: dto.unitsPerBox }),
+       ...(entryMode === 'bottles' && { numberOfBottles: dto.numberOfBottles, volumePerBottle: dto.volumePerBottle }),
+       ...(entryMode === 'kits' && { numberOfKits: dto.numberOfKits, testsPerKit: dto.testsPerKit }),
+       remarks: dto.remarks,
+     });
 
-        if (item && item.type && ['reagent', 'kit'].some(t => item.type.toLowerCase().includes(t))) {
-          let sizeValNum: number | undefined = undefined;
-          if (dto.size !== undefined && dto.size !== null) {
-            if (typeof dto.size === 'string') {
-              const parsed = parseFloat(dto.size.replace(/[^\d.]/g, ''));
-              if (!isNaN(parsed)) sizeValNum = parsed;
-            } else if (typeof dto.size === 'number') {
-              sizeValNum = dto.size;
-            }
-          }
-          if (typeof sizeValNum === 'number' && sizeValNum > 0) {
-            volumeIssued = sizeValNum * dto.quantity;
-          }
-        }
-
-
-        // Create stock issue record
-        const issue = await this.stockIssueModel.create({
-          labId,
-          batchId,
-          itemId,
-          size: dto.size,
-          quantity: dto.quantity,
-          volumeIssued,
-          unit: dto.unit,
-          issuedTo: dto.issuedTo,
-          issuedBy,
-          issueDate: new Date(dto.issueDate),
-          expiryDate: new Date(dto.expiryDate),
-          remarks: dto.remarks,
-          entryMode: dto.entryMode,
-          numberOfBoxes: dto.numberOfBoxes,
-          unitsPerBox: dto.unitsPerBox
-        });
-
-        this.logger.log(`Stock issued successfully: ${issue._id}`);
-        return issue;
-      } catch (error) {
-        this.logger.error(`Stock issue failed: ${error.message}`, error.stack);
-        throw error;
-      }
-    }
+     return issue;
+   }
 
   private validateIssueRequest(dto: CreateStockIssueDto): void {
     if (dto.quantity <= 0) {
@@ -460,6 +452,15 @@ export class StockIssueService {
     if (rejectedQty <= 0 || rejectedQty > issue.quantity) {
       throw new BadRequestException('Invalid rejection quantity');
     }
+
+    // helper: add back function
+      const addBack = async (qty: number) => {
+        const inc: any = { quantity: qty };
+        if (issue.entryMode === 'boxes')   inc.numberOfBoxes   = qty;
+        if (issue.entryMode === 'bottles') inc.numberOfBottles = qty;
+        if (issue.entryMode === 'kits')    inc.numberOfKits    = qty;
+        await this.stockModel.findByIdAndUpdate(issue.batchId, { $inc: inc });
+      };
 
     // ---- PARTIAL REJECTION ----
     if (rejectedQty < issue.quantity) {

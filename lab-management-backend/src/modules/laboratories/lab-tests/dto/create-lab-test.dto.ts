@@ -1,36 +1,13 @@
-import {
-  IsString,
-  IsNumber,
-  IsOptional,
-  IsBoolean,
-  IsArray,
-  ValidateNested,
-  IsMongoId,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import {IsString, IsNumber, IsOptional, IsBoolean, IsArray,ValidateNested,IsMongoId,
+    MaxLength, Min,IsIn, MinLength, } from 'class-validator';
 import { Type } from 'class-transformer';
-
-// ===== DYNAMIC CATEGORY DTO =====
-export class TestCategoryDto {
-
-  @IsOptional()
-  @IsMongoId()
-  id: string;
-
-  @IsString()
-  name: string;
-
-  @IsOptional()
-  @IsString()
-  customType?: string;
-}
 
 // ===== INVENTORY DTO =====
 export class RequiredInventoryDto {
   @IsMongoId()
   itemId: string;
 
+  @Type(() => Number)
   @IsNumber()
   @Min(0.001)
   quantity: number;
@@ -71,14 +48,15 @@ export class CreateLabTestDto {
   @IsString({ each: true })
   shortNames?: string[];
 
-  @ValidateNested()
-  @Type(() => TestCategoryDto)
-  testCategory: TestCategoryDto; // <-- Object with id, name, customType
+  @IsString()
+  @MinLength(1)
+  testCategory: string;
 
   @IsString()
   @MaxLength(50)
   testType: string;
 
+  @Type(() => Number)
   @IsNumber()
   @Min(0)
   price: number;
