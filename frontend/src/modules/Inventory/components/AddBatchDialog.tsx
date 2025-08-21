@@ -725,12 +725,16 @@ export const AddBatchDialog = ({
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            disabled={(date) => date < new Date()}
-                            initialFocus
-                            className="pointer-events-auto"
+                             mode="single"
+                             selected={field.value}
+                             onSelect={field.onChange}
+                             fromYear={new Date().getFullYear()}
+                             toYear={2050}
+                             captionLayout="dropdown"
+                             classNames={{
+                                caption_label: "hidden", // ✅ hides the default month/year title
+                             }}
+                             initialFocus
                           />
                         </PopoverContent>
                       </Popover>
@@ -764,6 +768,7 @@ export const AddBatchDialog = ({
                             disabled={(date) => date > new Date()}
                             initialFocus
                             className="pointer-events-auto"
+
                           />
                         </PopoverContent>
                       </Popover>

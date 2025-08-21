@@ -12,6 +12,8 @@ import {
 import { getExpiryStatus } from "@inventory/util/expiryHelpers";
 import { getVolumeDisplay } from "@inventory/util/parseVolume";
 import { isNew } from "@inventory/util/isNew";
+import dayjs from "dayjs";
+
 import Pagination from "@/components/Pagination";
 
 /* ---------- helpers ---------- */
@@ -32,6 +34,38 @@ const containerLabel = (q: number, unit?: string, entryMode?: string) => {
   const u = (unit || "").toLowerCase() || "unit";
   return pluralize(u, q); // vial/tube/pcs/unit...
 };
+//-------------Set kits as tests per kit----------
+const getAvailabilityUnit = (
+  itemType?: string,
+  itemUnit?: string,
+  entryMode?: string
+) => {
+  const normalizedType = (itemType || "").toLowerCase();
+  const normalizedUnit = (itemUnit || "").toLowerCase();
+  const normalizedEntryMode = (entryMode || "").toLowerCase();
+
+  // Kits → availability base unit = tests
+  if (
+    normalizedType.includes("kit") ||
+    normalizedUnit === "kit" ||
+    normalizedEntryMode === "kits"
+  ) {
+    return "tests";
+  }
+
+  // Reagents / liquids → availability base unit = ml
+  if (
+    normalizedType.includes("reagent") ||
+    isLiquidUnit(normalizedUnit) ||
+    normalizedEntryMode === "bottles"
+  ) {
+    return "ml";
+  }
+
+  // Others → same as item unit (vial/piece/…)
+  return itemUnit || "units";
+};
+
 
 function isLowStock(unitLabel: string, qtyBaseUnits: number) {
   const LIQUID_LOW = 70; // ml
@@ -68,8 +102,9 @@ interface Batch {
   itemId: string;
   itemName: string;
   batchNumber: string;
+  displayUnit?: string;
   quantity: number;              // containers/units issued (count)
-  available?: number;            // ✅ remaining in base units (ml/tests/pcs)
+  //available?: number;            // ✅ remaining in base units (ml/tests/pcs)
   unit: string;                  // "ml" | "tests" | "pcs" | "vial" ...
   entryMode?: "boxes" | "kits" | "bottles" | "direct" | string;
   status: IssueStatus;
@@ -111,6 +146,7 @@ export function LabActiveStockTable() {
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
 
+
   useEffect(() => {
     reloadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,8 +161,14 @@ export function LabActiveStockTable() {
     try {
       const res = await fetchLabActiveStock(page, pageSize);
       const groupMap = new Map<string, GroupedItem>();
+       console.log(res.data)
+
 
       for (const row of res.data as Batch[]) {
+          // NEW: compute display unit once
+            const availabilityUnit = getAvailabilityUnit(row.type, row.unit, row.entryMode);
+            row.displayUnit = availabilityUnit;
+
         const groupKey = String(row.itemId).trim();
         if (!groupKey) continue;
 
@@ -140,22 +182,23 @@ export function LabActiveStockTable() {
             sizeBuckets: {},
             batches: [],
           });
-        }
+        } 
 
         const group = groupMap.get(groupKey)!;
 
         // header buckets: unit => available (base units)
         const bucketKey = row.unit || "unit";
-        if (row.status === "approved" && (row.available ?? 0) > 0) {
-          group.sizeBuckets[bucketKey] = (group.sizeBuckets[bucketKey] || 0) + (row.available ?? 0);
+        //if ((row.status === "approved" || row.status === "partial_rejection") && (row.available ?? 0) > 0) {
+        if (row.status === "approved" && (row.available ?? row.quantity ?? 0) > 0) {
+          group.sizeBuckets[availabilityUnit] = (group.sizeBuckets[availabilityUnit] || 0) + (row.available ?? 0);
           group.totalQuantity += row.available ?? 0;
+          console.log(group.totalQuantity);
         }
 
         // unique push
-        const batchKey =
-          String(row.id || row._id || `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`) ||
-          "";
-        if (!group.batches.some((b) => String(b.id || b._id) === batchKey)) {
+        const batchKey = //`${row.batchId || row.batchNumber}-${row.status}`;
+          String(row.id || row._id || `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`) ||"";
+         if (!group.batches.some((b) => `${b.batchId || b.batchNumber}-${b.status}` === batchKey)) {
           group.batches.push(row);
         }
       }
@@ -224,7 +267,7 @@ export function LabActiveStockTable() {
           batches = batches.filter(
             (b) => b.status === "rejected" || b.status === "partial_rejection"
           );
-        } else {
+        }else {
           batches = batches.filter((b) => b.status === statusFilter);
         }
       }
@@ -443,11 +486,12 @@ export function LabActiveStockTable() {
                             <th className="px-4 py-3 text-left font-medium text-muted-foreground">Issued To</th>
                             <th className="px-4 py-3 text-left font-medium text-muted-foreground">Issued By</th>
                             <th className="px-4 py-3 text-left font-medium text-muted-foreground">Expiry</th>
-                            <th className="px-4 py-3 text-center font-medium text-muted-foreground">Actions</th>
+                            <th className="px-4 py-3 text-center font-medium text-muted-foreground">Issued Date</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/50">
                           {batches.map((batch) => (
+                            
                             <tr
                               key={batch.id || batch._id}
                               className={cn(
@@ -484,7 +528,7 @@ export function LabActiveStockTable() {
                                 ) : (
                                   <div className="leading-tight">
                                     <span className="font-semibold">
-                                      {(batch.available ?? 0)} {batch.unit}
+                                      {(batch.available ?? 0)} {batch.displayUnit || batch.unit}
                                     </span>
                                     {batch.quantity ? (
                                       <div className="text-xs text-muted-foreground">
@@ -497,7 +541,7 @@ export function LabActiveStockTable() {
                               </td>
 
                               <td className="px-4 py-3">
-                                <Badge variant="outline" className="text-xs">{batch.sizePerUnit}{batch.unit}</Badge>
+                                <Badge variant="outline" className="text-xs">{batch.sizePerUnit}{batch.displayUnit}</Badge>
                               </td>
                               <td className="px-4 py-3">
                                 <span className="text-foreground">{batch.issuedTo || "—"}</span>
@@ -505,10 +549,17 @@ export function LabActiveStockTable() {
                               <td className="px-4 py-3">
                                 <span className="text-muted-foreground">{batch.issuedBy || "—"}</span>
                               </td>
-                              <td className="px-4 py-3">{getExpiryStatus(batch.expiryDate || "")}</td>
+                              <td className="px-4 py-3">  {getExpiryStatus(batch.expiryDate)} </td>
+
 
                               <td className="px-4 py-3">
                                 <div className="flex items-center justify-center gap-2">
+                                  <span className="text-muted-foreground">
+                                      {batch.receivedDate
+                                      ? dayjs(batch.receivedDate).format("DD-MMM-YYYY, hh:mm A")
+                                      : "—"}
+                                  </span>
+
                                   {batch.status === "pending" ? (
                                     <>
                                       <Button size="sm" onClick={() => handleApprove(batch.id)}>Approve</Button>

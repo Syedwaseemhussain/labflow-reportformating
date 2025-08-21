@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InventoryItemSelector } from "./InventoryItemSelector";
-import { Plus, Trash2, ArrowLeft, User, Pencil } from "lucide-react";
+import { Plus, Trash2, ArrowLeft, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,32 +50,40 @@ export function SampleCollectionForm({
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
   const { user, token } = useAuth();
   const { formatDate, formatTime } = useLabFormat();
-  const [selectedBatchIds, setSelectedBatchIds] = useState<{ [key: string]: string }>({});
-  const [editIndex, setEditIndex] = useState<number | null>(null);
   const [itemSelector, setItemSelector] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
 
-  //const labStock = await getLabActiveStock(labId);
+  // Helper for batchId string
+  const toStr = (v: any) => (v ? v.toString() : "");
 
+  // Grouped initial items, batchId always string
   const [formData, setFormData] = useState({
-    sampleId: "", // Added missing field
+    sampleId: "",
     collectionDate: new Date().toISOString().split("T")[0],
     collectionTime: new Date().toTimeString().slice(0, 5),
     collectedBy: user?.name || "",
     sampleType: "",
     notes: "",
     items: Array.isArray(inventoryItems)
-      ? inventoryItems.map((it) => ({
-          inventoryId: it.itemId || it._id,
-          name: it.name,
-          batches: it.batches || [],
-          batchId: (it.batches && it.batches[0]?.batchId) || it.batchId || "",
-          batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
-          quantityUsed: it.required || 1,
-          unit: it.unit || "unit",
-          required: it.required,
-        }))
+      ? Object.values(
+          (inventoryItems as any[]).reduce((acc, it) => {
+            const key = it.itemId || it._id;
+            if (!acc[key]) {
+              acc[key] = {
+                inventoryId: key,
+                name: it.name,
+                batches: it.batches || [],
+                batchId: toStr((it.batches && it.batches[0]?.batchId) || it.batchId),
+                batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
+                quantityUsed: it.required || 1,
+                unit: it.unit || "unit",
+                required: it.required,
+              };
+            }
+            return acc;
+          }, {})
+        )
       : [],
   });
 
@@ -85,25 +93,61 @@ export function SampleCollectionForm({
     }
   }, [token]);
 
+  // Remove any duplicate inventory items on mount
+  useEffect(() => {
+    setFormData(prev => {
+      if (!Array.isArray(prev.items)) return prev;
+      const uniqueMap: Record<string, CollectedItem> = {};
+      for (const item of prev.items) {
+        if (!uniqueMap[item.inventoryId]) uniqueMap[item.inventoryId] = item;
+      }
+      return {
+        ...prev,
+        items: Object.values(uniqueMap),
+      };
+    });
+  }, []);
+
   const handleAddInventoryItem = (item: any, quantity: number, batch: any) => {
-    setFormData(prev => ({
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          inventoryId: item.itemId,
-          name: item.name,
-          unit: item.unit,
-          batchId: batch.batchId,
-          batchNo: batch.batchNo,
-          quantityUsed: quantity,
-          required: item.required,
-          batches: item.batches
-        }
-      ]
-    }));
+    // Validate stock is available
+    if (batch.available <= 0) {
+      toast({
+        title: "Error",
+        description: "Selected batch has no available stock",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setFormData(prev => {
+      const exists = prev.items.some(i => i.inventoryId === item.itemId);
+      if (exists) {
+        toast({
+          title: "Already Added",
+          description: `${item.name} pehle se list me hai. Batch ko dropdown se change karein.`,
+          variant: "destructive"
+        });
+        return prev;
+      }
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            inventoryId: item.itemId,
+            name: item.name,
+            unit: item.unit,
+            batchId: toStr(batch.batchId),
+            batchNo: batch.batchNo,
+            quantityUsed: Math.min(quantity, batch.available),
+            required: item.required,
+            batches: item.batches
+          }
+        ]
+      };
+    });
   };
-    //console.log("inventoryId", item.inventoryId );
+
   const removeItem = (index: number) => {
     setFormData((prev) => ({
       ...prev,
@@ -111,16 +155,16 @@ export function SampleCollectionForm({
     }));
   };
 
+  // Set batchId as string, update batchNo too
   const handleBatchChange = (inventoryId: string, batchId: string, itemIdx: number, batches: any[]) => {
-    setSelectedBatchIds((prev) => ({ ...prev, [inventoryId]: batchId }));
     setFormData((prev) => ({
       ...prev,
       items: prev.items.map((it, idx) =>
         idx === itemIdx
           ? {
               ...it,
-              batchId,
-              batchNo: (batches.find((b) => b.batchId === batchId) || {}).batchNo || "",
+              batchId: toStr(batchId),
+              batchNo: (batches.find((b) => toStr(b.batchId) === toStr(batchId)) || {}).batchNo || "",
             }
           : it
       ),
@@ -128,7 +172,6 @@ export function SampleCollectionForm({
   };
 
   const handleSubmit = async () => {
-      //console.log("Selected patient mongoId hai k nai", patient);
     if (!formData.sampleId) {
       toast({
         title: "Error",
@@ -137,7 +180,6 @@ export function SampleCollectionForm({
       });
       return;
     }
-
     if (!formData.sampleType) {
       toast({
         title: "Error",
@@ -146,7 +188,6 @@ export function SampleCollectionForm({
       });
       return;
     }
-
     if (formData.items.length === 0) {
       toast({
         title: "Error",
@@ -155,27 +196,26 @@ export function SampleCollectionForm({
       });
       return;
     }
-
-    const mongoId = patient._id || patient.id; // Make sure this is always the MongoId
+    const mongoId = patient._id || patient.id;
     if (!mongoId || mongoId.length !== 24) {
-        toast({
-          title: "Error",
-          description: "Patient ID is missing or invalid (must be a MongoDB ObjectId).",
-          variant: "destructive",
-        });
-        return;
+      toast({
+        title: "Error",
+        description: "Patient ID is missing or invalid (must be a MongoDB ObjectId).",
+        variant: "destructive",
+      });
+      return;
     }
     setSubmitting(true);
 
     const testIds = multipleOrders && multipleOrders.length > 0
-        ? multipleOrders.map(test => test.testId).filter(Boolean)
-        : patient?.testId
-        ? [patient.testId]
-        : [];
+      ? multipleOrders.map(test => test.testId).filter(Boolean)
+      : patient?.testId
+      ? [patient.testId]
+      : [];
 
     try {
       const payload = {
-         patient: patient._id || patient.id,
+        patient: patient._id || patient.id,
         collectionDate: formData.collectionDate,
         collectionTime: formData.collectionTime,
         sampleType: formData.sampleType,
@@ -190,16 +230,13 @@ export function SampleCollectionForm({
           batchNo: item.batchNo,
           unit: item.unit,
           phase: "sample-collection",
-            // Assign testId: if only one, use that; if multiple, you may need to extend UI later
           testId: Array.isArray(testIds) && testIds.length === 1
-              ? testIds[0]
-              : testIds[0] // (or handle per-item assignment)
-
+            ? testIds[0]
+            : testIds[0]
         })),
       };
-          console.log("Payload", payload)
 
-      await createSampleCollection(payload,token);
+      await createSampleCollection(payload, token);
 
       toast({
         title: "Success",
@@ -210,20 +247,19 @@ export function SampleCollectionForm({
       onClose();
     } catch (error: any) {
       const msg = error?.response?.data?.message || "";
-
-        if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
-                  toast({
-                    title: "Duplicate Test Detected",
-                    description: "One or more tests have already been assigned today.",
-                    variant: "destructive",
-                  });
-        } else {
-               toast({
-                  title: "Test Registration Failed",
-                  description: msg,
-                  variant: "destructive",
-               });
-        }
+      if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
+        toast({
+          title: "Duplicate Test Detected",
+          description: "One or more tests have already been assigned today.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Test Registration Failed",
+          description: msg,
+          variant: "destructive",
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -248,7 +284,7 @@ export function SampleCollectionForm({
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Patient Information Display */}
+          {/* Patient Info */}
           <div className="bg-muted/50 p-4 rounded-lg">
             <div className="flex items-center gap-5 flex-wrap">
               <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
@@ -265,17 +301,12 @@ export function SampleCollectionForm({
                 <span className="text-muted-foreground font-medium">Tests:</span>
                 {multipleOrders && multipleOrders.length > 0
                   ? multipleOrders.slice(0, 5).map((test, idx) => (
-                      <span
-                        key={idx}
-                        className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1 transition-all duration-200"
-                      >
+                      <span key={idx} className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1 transition-all duration-200">
                         {test.testName}
                       </span>
                     ))
                   : (
-                      <span
-                        className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1"
-                      >
+                      <span className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1">
                         {patient.testOrdered}
                       </span>
                     )
@@ -359,30 +390,46 @@ export function SampleCollectionForm({
               </Button>
             </div>
 
-            {formData.items.map((item, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between bg-white/80 dark:bg-muted border border-blue-100 dark:border-blue-900 shadow-md rounded-2xl px-6 py-4 my-2 hover:shadow-lg transition"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="bg-blue-50 text-blue-600 rounded-full w-10 h-10 flex items-center justify-center text-xl font-bold shadow-inner">
-                    {item.name[0]}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-lg text-gray-900 dark:text-white">{item.name}{item._id}</div>
-                    <div className="flex items-center gap-2 text-sm mt-1">
-                      <span className="text-muted-foreground">
-                        <span className="font-medium text-blue-700 dark:text-blue-300">Batch:</span>{" "}
-                        <span className="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
-                          {item.batchNo}
-                        </span>
-                      </span>
-                      <span className="mx-1 text-gray-300 dark:text-gray-700">|</span>
-                      <span>
-                        {editIndex === index ? (
+            {formData.items.map((item, index) => {
+              // Always use string for batchId for correct Select value matching
+              const selectedBatchId = item.batchId?.toString() || (item.batches?.[0]?.batchId?.toString() ?? "");
+              return (
+                <div
+                  key={item.inventoryId}
+                  className="flex items-center justify-between bg-white/80 dark:bg-muted border border-blue-100 dark:border-blue-900 shadow-md rounded-2xl px-6 py-4 my-2 hover:shadow-lg transition"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="bg-blue-50 text-blue-600 rounded-full w-10 h-10 flex items-center justify-center text-xl font-bold shadow-inner">
+                      {item.name[0]}
+                    </div>
+                    <div>
+                      <div className="font-semibold text-lg text-gray-900 dark:text-white">{item.name}</div>
+                      <div className="flex items-center gap-2 text-sm mt-1">
+                        <span className="text-muted-foreground font-medium">Batch:</span>
+                        <Select
+                          value={selectedBatchId}
+                          onValueChange={(batchId) => {
+                            const batches = item.batches || [];
+                            handleBatchChange(item.inventoryId, batchId, index, batches);
+                          }}
+                        >
+                          <SelectTrigger className="w-32">
+                            <SelectValue placeholder="Select batch" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(item.batches || []).map(batch => (
+                              <SelectItem key={batch.batchId} value={toStr(batch.batchId)}>
+                                {batch.batchNo} (Available: {batch.available})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <span className="mx-1 text-gray-300 dark:text-gray-700">|</span>
+                        <span>
                           <input
                             type="number"
                             min={1}
+                            max={(item.batches?.find(b => toStr(b.batchId) === selectedBatchId)?.available || 99)}
                             className="w-14 border rounded px-1 text-right"
                             value={item.quantityUsed}
                             onChange={e => {
@@ -394,60 +441,29 @@ export function SampleCollectionForm({
                                 )
                               }));
                             }}
-                            autoFocus
                           />
-                        ) : (
-                          item.quantityUsed
-                        )}
-                        <span className="text-xs text-muted-foreground ml-1">{item.unit}</span>
-                      </span>
-                      {item.required && (
-                        <span className="ml-2 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-200 text-xs font-semibold">
-                          Required: {item.required} {item.unit}
+                          <span className="text-xs text-muted-foreground ml-1">{item.unit}</span>
                         </span>
-                      )}
+                        {item.required && (
+                          <span className="ml-2 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-200 text-xs font-semibold">
+                            Required: {item.required} {item.unit}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => removeItem(index)}
+                    >
+                      <Trash2 className="h-4 w-4 text-red-500" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  {editIndex === index ? (
-                    <>
-                      <Button
-                        size="sm"
-                        onClick={() => setEditIndex(null)}
-                        variant="secondary"
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => setEditIndex(null)}
-                        variant="outline"
-                      >
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditIndex(index)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => removeItem(index)}
-                      >
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Sample ID */}

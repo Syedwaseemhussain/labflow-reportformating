@@ -82,7 +82,7 @@ export function CorrectionDialog({ open, onClose, onSubmit, issuedRecord }: Prop
     issuedRecord.issuedDate ? format(new Date(issuedRecord.issuedDate), "dd-MMM-yyyy") : "—";
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="p-2 sm:p-6 rounded-lg max-w-full w-full sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-base sm:text-lg">
@@ -95,7 +95,7 @@ export function CorrectionDialog({ open, onClose, onSubmit, issuedRecord }: Prop
 
         {/* Issued info */}
         <div className="text-sm mb-2">
-          <strong>Issued Quantity:</strong> {issuedRecord.quantity} {issuedRecord.unit}
+          <strong>Issued Quantity:</strong> {issuedRecord.quantity} {issuedRecord.entryMode}
           <br />
           <strong>Issued To:</strong> {issuedRecord.issuedTo || "—"}
           <br />
@@ -198,7 +198,7 @@ export function CorrectionDialog({ open, onClose, onSubmit, issuedRecord }: Prop
             />
 
             {/* Hidden unit to satisfy DTO */}
-            <input type="hidden" {...form.register("unit")} value={issuedRecord.unit} />
+            <input type="hidden" {...form.register("unit")}  />
 
             <div className="flex gap-2 pt-2">
               <Button type="button" variant="outline" onClick={onClose} className="flex-1">

@@ -29,6 +29,11 @@ export class TestPerformConsumptionInputDto {
 
   @IsMongoId()
   testId: string; // Corrected to singular, not testIds!
+
+  @IsOptional()
+  @IsMongoId()
+  issuanceId?: string;
+
 }
 
 export class ConsumeTestPerformDto {

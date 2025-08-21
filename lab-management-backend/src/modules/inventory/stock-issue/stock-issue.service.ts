@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger, InternalServerErrorException,NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, BadRequestException, HttpException,  Logger, InternalServerErrorException,NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { StockIssue, StockIssueDocument } from './schemas/stock-issue.schema';
@@ -89,6 +89,10 @@ export class StockIssueService {
 
      const updatedBatch = await this.stockModel.findOneAndUpdate(cond, { $inc: inc }, { new: true });
      if (!updatedBatch) throw new BadRequestException('Insufficient stock or concurrent update');
+        let newSize = await this.calcBatchSize(updatedBatch);        
+        if (updatedBatch.size !== newSize) {
+          await this.stockModel.updateOne({ _id: updatedBatch._id }, { $set: { size: newSize } });
+        }
 
      // Create issue (unit from item; snapshot batch)
      const issue = await this.stockIssueModel.create({
@@ -145,36 +149,17 @@ export class StockIssueService {
 
     return batch;
   }
+      // Update tge size in InventoryStoks on correction & issue
+      private async calcBatchSize(batch) {
+        switch (batch.entryMode) {
+          case 'boxes': return (batch.numberOfBoxes ?? 0) * (batch.unitsPerBox ?? 1);
+          case 'bottles': return (batch.numberOfBottles ?? 0) * (batch.volumePerBottle ?? 1);
+          case 'kits': return (batch.numberOfKits ?? 0) * (batch.testsPerKit ?? 1);
+          case 'total': default: return batch.quantity ?? 0;
+        }
+      }
 
-  private async atomicDecrementStock(
-    batchId: Types.ObjectId,
-    labId: Types.ObjectId,
-    quantity: number,
-    currentVersion: number
-  ) {
-    const updatedBatch = await this.stockModel.findOneAndUpdate(
-      {
-        _id: batchId,
-        labId,
-        quantity: { $gte: quantity },
-        __v: currentVersion // Using Mongoose's built-in version key
-      },
-      {
-        $inc: {
-          quantity: -quantity,
-          __v: 1 // Increment version
-        },
-        $set: { lastIssuedAt: new Date() }
-      },
-      { new: true }
-    );
-
-    if (!updatedBatch) {
-      throw new ConflictException('Stock was modified by another operation. Please try again.');
-    }
-
-    return updatedBatch;
-  }
+      // Update Size with Issue & Correction
 
   private async createIssueRecord(
     dto: Omit<CreateStockIssueDto, 'batchId'|'itemId'|'issuedBy'> & {
@@ -238,106 +223,157 @@ export class StockIssueService {
    */
 
   async addCorrection(
-    stockIssueId: string,
-    dto: AddIssuedStockCorrectionDto & { correctedBy?: string }
-  ): Promise<StockIssueDocument> {
-    const MIN_QUANTITY = 0;
+  stockIssueId: string,
+  dto: AddIssuedStockCorrectionDto & { correctedBy?: string }
+): Promise<StockIssueDocument> {
+  const MIN_QUANTITY = 0;
 
-    if (!Types.ObjectId.isValid(stockIssueId)) {
-      throw new BadRequestException('Invalid Stock Issue ID');
-    }
-
-    if (!dto.quantity || dto.quantity <= MIN_QUANTITY) {
-      throw new BadRequestException('Corrected quantity must be greater than zero');
-    }
-
-    // 1. Fetch the issued stock record (for validation)
-    const issue = await this.stockIssueModel.findById(stockIssueId);
-    if (!issue) {
-      throw new NotFoundException('Issued stock record not found');
-    }
-
-    if (issue.quantity === MIN_QUANTITY) {
-      throw new BadRequestException('No issued quantity left. Further corrections not allowed.');
-    }
-
-    if (dto.quantity > issue.quantity) {
-      throw new BadRequestException(
-        `Correction quantity (${dto.quantity}) cannot exceed currently issued quantity (${issue.quantity})`
-      );
-    }
-
-    // 2. Verify batch exists
-    const batch = await this.stockModel.findById(issue.batchId);
-    if (!batch) {
-      throw new NotFoundException('Batch not found');
-    }
-
-    // 3. Update batch (return quantity to stock, and boxes if needed)
-    const inc: any = { quantity: dto.quantity };
-
-    if (batch.entryMode === "boxes" && batch.unitsPerBox) {
-      // Calculate boxes being returned (jitna possible hai, utna hi)
-      const boxesToAdd = Math.floor(dto.quantity / batch.unitsPerBox);
-      if (boxesToAdd > 0) {
-        inc.numberOfBoxes = boxesToAdd;
-      }
-    }
-
-    const batchUpdate = await this.stockModel.findByIdAndUpdate(
-      issue.batchId,
-      { $inc: inc },
-      { new: true }
-    );
-
-
-    const oldQty = issue.quantity;
-    const correctionQty = dto.quantity;
-    const newQty = oldQty - correctionQty;
-
-    const correctionRecord = {
-      type: dto.type || 'correction',
-      date: new Date(),
-      quantity: correctionQty,
-      unit: issue.unit,
-      oldQuantity: oldQty,
-      newQuantity: newQty,
-      delta: -correctionQty,
-      remarks: dto.remarks,
-      correctedBy: this.getCorrectedBy(dto.correctedBy),
-    };
-
-    // 4. Try to update issued record **only if enough quantity remains**
-    const updatedIssue = await this.stockIssueModel.findOneAndUpdate(
-      {
-        _id: stockIssueId,
-        quantity: { $gte: correctionQty } // Guard: only update if enough remains!
-      },
-      {
-        $set: { quantity: newQty },
-        $push: { corrections: correctionRecord },
-      },
-      { new: true }
-    ).populate([
-      { path: 'batchId' },
-      { path: 'itemId' },
-      { path: 'issuedBy', select: 'name fullName email' },
-      { path: 'corrections.correctedBy', select: 'name' },
-    ]);
-
-    if (!updatedIssue) {
-      // Rollback: revert the batch update if issue update fails
-      await this.stockModel.findByIdAndUpdate(
-        issue.batchId,
-        { $inc: { quantity: -correctionQty } }
-      );
-      throw new ConflictException('Insufficient quantity or concurrent modification');
-    }
-
-    return updatedIssue;
+  // 1. Input Validation
+  if (!Types.ObjectId.isValid(stockIssueId)) {
+    throw new BadRequestException('Invalid Stock Issue ID format');
   }
 
-   private getCorrectedBy(correctedBy?: string | any): string | undefined {
+  if (!dto.quantity || dto.quantity <= MIN_QUANTITY) {
+    throw new BadRequestException('Quantity must be positive');
+  }
+
+  // 2. Fetch Records
+  const issue = await this.stockIssueModel.findById(stockIssueId);
+  if (!issue) throw new NotFoundException('Stock issue not found');
+
+  if (issue.quantity <= MIN_QUANTITY) {
+    throw new BadRequestException('No quantity left to correct');
+  }
+
+  if (dto.quantity > issue.quantity) {
+    throw new BadRequestException(
+      `Cannot correct ${dto.quantity} when only ${issue.quantity} remains`
+    );
+  }
+
+  const batch = await this.stockModel.findById(issue.batchId);
+  if (!batch) throw new NotFoundException('Source batch not found');
+
+  // Ensure entryMode is defined and valid
+  if (!issue.entryMode) {
+    throw new BadRequestException('Entry mode is not defined');
+  }
+
+  // 3. Calculate Batch Updates
+  const inc: any = {};
+  const correctionQty = dto.quantity;
+  const sizePerUnit = issue.sizePerUnit || 1;
+  const baseUnitsToIncrement = correctionQty * sizePerUnit;
+  const newIssueQty = issue.quantity - correctionQty;
+  const newBaseUnitsIssued = (issue.totalBaseUnitsIssued || 0) - baseUnitsToIncrement;
+
+  // Handle different entry modes
+  if (issue.entryMode === 'total') {
+    inc.quantity = correctionQty;
+    inc.totalBaseUnitsIssued = newBaseUnitsIssued;
+  } 
+  else if (['boxes', 'bottles', 'kits'].includes(issue.entryMode)) {
+    if (!issue.sizePerUnit || issue.sizePerUnit <= 0) {
+      throw new BadRequestException(`Invalid sizePerUnit for ${issue.entryMode}`);
+    }
+    
+    const containerField = `numberOf${issue.entryMode.charAt(0).toUpperCase()}${issue.entryMode.slice(1)}`;
+    inc.quantity = correctionQty ;
+    inc[containerField] = correctionQty;
+    inc.totalBaseUnitsIssued = baseUnitsToIncrement;
+  }
+  else {
+    throw new BadRequestException(`Unsupported entryMode: ${issue.entryMode}`);
+  }
+
+  // 4. Update Batch First
+  const updatedBatch = await this.stockModel.findByIdAndUpdate(
+    issue.batchId,
+    { $inc: inc },
+    { new: true }
+  );
+
+  if (!updatedBatch) {
+    throw new ConflictException('Batch update failed');
+  }
+  // ✅ 4b. Recalculate size after correction
+    const newSize = await this.calcBatchSize(updatedBatch);
+    if (updatedBatch.size !== newSize) {
+     await this.stockModel.updateOne({ _id: updatedBatch._id }, { $set: { size: newSize } });
+    }
+
+  // 5. Prepare Correction Record
+  const correctionRecord = {
+    type: dto.type || 'correction',
+    date: new Date(),
+    quantity: correctionQty,
+    unit: issue.unit,
+    oldQuantity: issue.quantity,
+    newQuantity: newIssueQty,
+    delta: -correctionQty,
+    remarks: dto.remarks || '',
+    correctedBy: this.getCorrectedBy(dto.correctedBy),
+  };
+
+  // 6. Update Stock Issue with Rollback Guard
+  try {
+    const updatedIssue = await this.stockIssueModel.findOneAndUpdate(
+      { _id: stockIssueId, quantity: { $gte: correctionQty } },
+      {
+        $set: { quantity: newIssueQty, totalBaseUnitsIssued: newBaseUnitsIssued },
+        $push: { corrections: correctionRecord },
+      },
+      { 
+        new: true,
+        populate: [
+          { path: 'batchId' },
+          { path: 'itemId' },
+          { path: 'issuedBy', select: 'name email' },
+          { path: 'corrections.correctedBy', select: 'name' }
+        ]
+      }
+    );
+
+    if (!updatedIssue) {
+      // Rollback batch update
+      await this.stockModel.findByIdAndUpdate(
+        issue.batchId,
+        { $inc: this.reverseIncrement(inc) }
+      );
+      throw new ConflictException('Stock issue update failed - changes reverted');
+    }
+    if (newIssueQty === 0) {
+    await this.stockIssueModel.updateOne(
+      { _id: stockIssueId },
+      { $set: { status: 'corrected' } }
+    );
+    updatedIssue.status = 'corrected'; // (optional: local value bhi update kr do)
+  }
+
+
+    return updatedIssue;
+  } catch (error) {
+    // If any error occurs during issue update, rollback batch
+    await this.stockModel.findByIdAndUpdate(
+      issue.batchId,
+      { $inc: this.reverseIncrement(inc) }
+    );
+    this.logger.error(`Correction failed: ${error.message}`);
+    
+    if (error instanceof HttpException) {
+      throw error;
+    }
+    throw new InternalServerErrorException('Failed to process correction');
+  }
+}
+  private reverseIncrement(inc: any): any {
+    const reverse: any = {};
+    for (const key in inc) {
+     reverse[key] = -inc[key];
+    }
+    return reverse;
+  }
+  private getCorrectedBy(correctedBy?: string | any): string | undefined {
     if (typeof correctedBy === 'object' && correctedBy && '_id' in correctedBy) {
       return correctedBy._id;
     }
@@ -435,7 +471,7 @@ export class StockIssueService {
     issueId: string,
     actionBy: string,
     dto?: RejectStockIssueDto,
-  ): Promise<StockIssue> {
+  ): Promise<StockIssue[]> {
     if (!Types.ObjectId.isValid(issueId)) {
       throw new BadRequestException('Invalid Stock Issue ID');
     }
@@ -464,28 +500,82 @@ export class StockIssueService {
 
     // ---- PARTIAL REJECTION ----
     if (rejectedQty < issue.quantity) {
-      // 1. Update original: make receivedQty, set status 'approved'
-      issue.quantity = receivedQty;
-      issue.status = 'partial_rejection';
-      issue.actionBy = new Types.ObjectId(actionBy);
-      issue.actionAt = new Date();
-      issue.approvalLog = `Partially received & approved by ${actionBy} at ${issue.actionAt.toISOString()}`;
+  // 1. Update existing as partial_rejection (REJECTED PART)
+  issue.quantity = rejectedQty;
+  issue.available = 0;
+  issue.status = 'partial_rejection';
+  // ---- SET THESE FIELDS: ----
+  if (issue.entryMode === 'kits') issue.numberOfKits = rejectedQty;
+  if (issue.entryMode === 'boxes') issue.numberOfBoxes = rejectedQty;
+  if (issue.entryMode === 'bottles') issue.numberOfBottles = rejectedQty;
+  issue.totalBaseUnitsIssued = rejectedQty * (issue.sizePerUnit || 1);
+  issue.received = [];
+  issue.rejected = [{
+    quantity: rejectedQty,
+    date: new Date(),
+    status: 'partial_rejection',
+    remarks: dto?.remarks || '',
+  }];
+  issue.actionBy = new Types.ObjectId(actionBy);
+  issue.actionAt = new Date();
+  issue.approvalLog = `Partially rejected by ${actionBy} at ${issue.actionAt.toISOString()}`;
+  await issue.save();
 
-      // Add correction entry for missing qty
-      issue.corrections.push({
-        type: 'partial_rejection', // You can use 'rejection' if schema doesn't allow 'partial_rejection'
-        name: dto?.issueType || 'missing',
-        date: new Date(),
-        quantity: rejectedQty,
-        unit: issue.unit,
-        remarks: dto?.remarks || `Only ${receivedQty} out of ${receivedQty + rejectedQty} received, ${rejectedQty} missing.`,
-        correctedBy: new Types.ObjectId(actionBy),
-      });
+  // 2. Create new "approved" record (APPROVED PART)
+  const { _id, ...rest } = issue.toObject();
 
-      await issue.save();
+  // --- Manually set fields for APPROVED doc ---
+    const approvedDocPayload = {
+  labId: issue.labId,
+  batchId: issue.batchId,
+  itemId: issue.itemId,
+  unit: issue.unit,
+  sizePerUnit: issue.sizePerUnit,
+  issueDate: issue.issueDate,
+  issuedBy: issue.issuedBy,
+  issuedTo: issue.issuedTo,
+  entryMode: issue.entryMode,
+  // For boxes:
+  ...(issue.entryMode === "boxes" && {
+    numberOfBoxes: receivedQty,
+    unitsPerBox: issue.unitsPerBox,
+  }),
+  // For bottles:
+  ...(issue.entryMode === "bottles" && {
+    numberOfBottles: receivedQty,
+    volumePerBottle: issue.volumePerBottle,
+  }),
+  // For kits:
+  ...(issue.entryMode === "kits" && {
+    numberOfKits: receivedQty,
+    testsPerKit: issue.testsPerKit,
+  }),
+  quantity: receivedQty,
+  available: receivedQty,
+  totalBaseUnitsIssued: receivedQty * (issue.sizePerUnit || 1),
+  status: "approved",
+  received: [{
+    quantity: receivedQty,
+    date: new Date(),
+    status: "approved",
+    remarks: dto?.remarks || '',
+  }],
+  rejected: [],
+  actionBy: new Types.ObjectId(actionBy),
+  actionAt: new Date(),
+  approvalLog: `Partially approved by ${actionBy} at ${new Date().toISOString()}`,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  corrections: [],
+  type: issue.type,
+};
+const approvedDoc = await this.stockIssueModel.create(approvedDocPayload);
 
-      return issue;
-    }
+
+  return [issue, approvedDoc];
+}
+
+
 
     // ---- FULL REJECTION ----
     // Mark original issue as rejected, qty stays same
@@ -505,7 +595,7 @@ export class StockIssueService {
     });
 
     await issue.save();
-    return issue;
+    return [issue];
   }
 
 

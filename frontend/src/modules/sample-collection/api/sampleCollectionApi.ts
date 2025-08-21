@@ -75,10 +75,17 @@ export async function fetchSampleInventoryForTests({ labId, testIds }: { labId: 
 export async function fetchSampleAndPPEStock(token) {
 
   const res = await apiClient.get('/lab-active-stock/sample-ppe-active-stock', {
-    headers: { Authorization: `Bearer ${token}` }
+    headers: { Authorization: `Bearer ${token}` },
+    params: {
+          minAvailable: 1 // Only return items with available stock > 0
+    }
   });
-  return res.data;
-}
+  // Transform data to group batches under each item
+    return res.data.map(item => ({
+      ...item,
+      batches: item.batches.filter(batch => batch.available > 0) // Filter out empty batches
+    })).filter(item => item.batches.length > 0); // Remove items with no available batches
+  }
 
 export async function fetchSampleCollections(labId: string) {
   const res = await apiClient.get(`/sample-collections?labId=${labId}`);

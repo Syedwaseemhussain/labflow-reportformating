@@ -186,6 +186,7 @@ export default function IssuedStockTable({
     unit: string;
     remarks?: string;
     type?: string;
+    
   }) => {
     if (!onCorrection || !correctionRecord) {
       toast({
@@ -396,7 +397,7 @@ export default function IssuedStockTable({
                               : typeof corr.quantity === "number"
                               ? `Δ ${corr.quantity}`
                               : "—"}{" "}
-                            {corr.unit || iss.unit || ""}
+                            {corr.entryMode || iss.entryMode || ""}
                           </TableCell>
                           <TableCell>
                             {typeof corr.delta === "number" ? corr.delta : "—"}

@@ -16,15 +16,18 @@ import {
   SelectItem,
   SelectValue,
 } from "@/components/ui/select";
-import { Search,Loader } from "lucide-react";
+import { Search, Loader } from "lucide-react";
 import { fetchGroupedAvailableStock } from "@sample-collection/api/sampleCollectionApi";
 
-
 interface InventoryBatch {
+  _id: string;
   batchId: string;
   batchNo: string;
   available: number;
   expiry?: string;
+  unit?: string;
+  size?: number | string;
+  issuanceId?: string;
 }
 
 interface InventoryItem {
@@ -45,7 +48,7 @@ interface InventoryItemSelectorProps {
     batch: InventoryBatch
   ) => void;
   items: InventoryItem[];
-  usedItems?: { inventoryId: string; batchId: string }[];
+  usedItems?: { inventoryId: string; batchId: string; issuanceId?: string }[];
   allowedTypes?: string[];
 }
 
@@ -53,87 +56,114 @@ export function InventoryItemSelector({
   isOpen,
   onClose,
   onSelectItem,
+  items,
   usedItems = [],
   allowedTypes = [],
 }: InventoryItemSelectorProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [selectedBatchKey, setSelectedBatchKey] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [availableItems, setAvailableItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const allowedTypesLower = allowedTypes.map((t) => t.toLowerCase());
+  const sourceItems = (items && items.length > 0) ? items : availableItems;
 
-   const allowedTypesLower = allowedTypes.map(t => t.toLowerCase());
-  // Filter items based on search and available batches
-  const filteredItems = useMemo(() => {
-    return availableItems
-    .filter(item =>
-            (allowedTypes.length === 0 ||
-             allowedTypesLower.includes((item.type || '').toLowerCase()) )
-    )
-    .filter(item => {
-      const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
-      const hasAvailableBatches = item.batches?.some(batch =>
-        batch.available > 0 &&
-        !usedItems.some(used =>
-          used.inventoryId === item.itemId &&
-          used.batchId === batch.batchId
-        )
-      );
-      return matchesSearch && hasAvailableBatches;
+  // 1. Composite key banate hain - always unique
+  /*const getBatchKey = (b) =>
+    b._id ? String(b._id) : b.issuanceId ? `${b.batchId}|${b.issuanceId}` : `${b.batchId}|NOISSUANCE`;*/
+  const getBatchKey = (b, idx) => b._id || b.issuanceId || `${b.batchId}|${idx}`;
+
+
+
+
+
+
+  // 2. Remove duplicate batches per key
+  function uniqueBatches(batches: InventoryBatch[] = []) {
+    const seen = new Set();
+    return (batches || []).filter((b, idx) => {
+      const key = getBatchKey(b, idx);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
-  }, [availableItems, allowedTypes, searchTerm, usedItems]);
+  }
+
+  // 3. Used batch check (issuance-aware)
+  const isBatchUsed = (invId: string, b: InventoryBatch) => {
+    const key = getBatchKey(b);
+    return usedItems.some(u => u.inventoryId === invId && u.issuanceId === b.issuanceId);
+  };
+
+
+  // 4. Filter items
+  const filteredItems = useMemo(() => {
+    return (sourceItems || [])
+      .filter(item =>
+        (allowedTypes.length === 0 ||
+          allowedTypesLower.includes((item.type || "").toLowerCase()))
+      )
+      .filter(item => {
+        const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase());
+        const hasAvailableBatches = uniqueBatches(item.batches).some(batch =>
+          batch.available > 0 && !isBatchUsed(item.itemId, batch)
+        );
+        return matchesSearch && !!hasAvailableBatches;
+      });
+  }, [sourceItems, allowedTypesLower, searchTerm, usedItems]);
 
   useEffect(() => {
     if (!isOpen) return;
-
+    if (items && items.length > 0) return;
     const loadAvailableStock = async () => {
       setLoading(true);
       try {
         const data = await fetchGroupedAvailableStock();
-        setAvailableItems(data);
+        setAvailableItems(data || []);
       } catch (error) {
         console.error("Failed to load inventory:", error);
       } finally {
         setLoading(false);
       }
     };
-
     loadAvailableStock();
-  }, [isOpen]);
+  }, [isOpen, items]);
 
+  // Item select → auto-select pehli available batch
   const handleSelectItem = (item: InventoryItem) => {
-    setSelectedItem(item);
-    // Auto-select first available batch
-    const firstAvailableBatch = item.batches?.find(batch =>
-      batch.available > 0 &&
-      !usedItems.some(used =>
-        used.inventoryId === item.itemId &&
-        used.batchId === batch.batchId
-      )
-    );
-    setSelectedBatchId(firstAvailableBatch?.batchId || null);
-    setQuantity(1);
-  };
+  setSelectedItem(item);
+  const batches = item.batches || [];
+  const firstIdx = batches.findIndex(b => b.available > 0 && !isBatchUsed(item.itemId, b));
+  setSelectedBatchKey(firstIdx !== -1 ? getBatchKey(batches[firstIdx], firstIdx) : null);
+  setQuantity(1);
+};
+
+
+  const selectedBatch = useMemo(() => {
+    if (!selectedItem || !selectedBatchKey) return undefined;
+    return uniqueBatches(selectedItem.batches).find((b, idx) => getBatchKey(b, idx)  === selectedBatchKey);
+  }, [selectedItem, selectedBatchKey]);
 
   const handleAddItem = () => {
-    if (!selectedItem || !selectedBatchId) return;
+    if (!selectedItem || !selectedBatch) return;
+    onSelectItem(selectedItem, quantity, selectedBatch);
+    setSelectedItem(null);
+    setSelectedBatchKey(null);
+    setQuantity(1);
+    setSearchTerm("");
+  };
 
-    const selectedBatch = selectedItem.batches?.find(
-      batch => batch.batchId === selectedBatchId
-    );
-
-    if (selectedBatch) {
-      onSelectItem(selectedItem, quantity, selectedBatch);
+  useEffect(() => {
+    if (!isOpen) {
       setSelectedItem(null);
-      setSelectedBatchId(null);
+      setSelectedBatchKey(null);
       setQuantity(1);
       setSearchTerm("");
     }
-  };
+  }, [isOpen]);
 
-  // Render loading state
   if (loading) {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
@@ -145,6 +175,7 @@ export function InventoryItemSelector({
       </Dialog>
     );
   }
+console.log("Batches:", selectedItem?.batches);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -154,7 +185,7 @@ export function InventoryItemSelector({
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Search Input */}
+          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-3 h-4 w-4" />
             <Input
@@ -165,7 +196,7 @@ export function InventoryItemSelector({
             />
           </div>
 
-          {/* Items List */}
+          {/* Items */}
           <div className="border rounded-lg p-2 max-h-64 overflow-y-auto">
             {filteredItems.length === 0 ? (
               <div className="text-center py-4 text-sm text-muted-foreground">
@@ -190,51 +221,48 @@ export function InventoryItemSelector({
             )}
           </div>
 
-          {/* Batch Selection */}
+          {/* Batch / Issuance selection */}
           {selectedItem && (
             <div className="space-y-3">
               <Select
-                value={selectedBatchId || ""}
-                onValueChange={setSelectedBatchId}
+                value={selectedBatchKey || ""}
+                onValueChange={setSelectedBatchKey}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select batch" />
                 </SelectTrigger>
                 <SelectContent>
-                  {selectedItem.batches
-                    ?.filter(batch =>
-                      batch.available > 0 &&
-                      !usedItems.some(used =>
-                        used.inventoryId === selectedItem.itemId &&
-                        used.batchId === batch.batchId
-                      )
-                    )
-                    .map(batch => (
-                      <SelectItem
-                        key={batch.batchId}
-                        value={batch.batchId}
-                      >
-                        {batch.batchNo} (Available: {batch.available} {batch.unit})
-                        {batch.expiry && ` | Expires: ${new Date(batch.expiry).toLocaleDateString()}`}
-                      </SelectItem>
-                    ))}
+                  {uniqueBatches(selectedItem.batches)
+                    .filter(b => b.available > 0 && !isBatchUsed(selectedItem.itemId, b))
+                    .map((b,idx) => {
+                      const key = getBatchKey(b, idx);
+                      const right = [];
+                      if (b.size) right.push(`(${b.size})`);
+                      else if (b.unit) right.push(`(${b.unit})`);
+                      if (b.expiry) right.push(`Exp: ${new Date(b.expiry).toLocaleDateString()}`);
+                      if (b.issuanceId) right.push(`Iss:${b.issuanceId.slice(-6)}`);
+                      return (
+                        <SelectItem key={key} value={key}>
+                          {b.batchNo} • Avail: {b.available} {b.unit || ""}
+                          {right.length ? ` — ${right.join(" • ")}` : ""}
+                        </SelectItem>
+                      );
+                    })}
                 </SelectContent>
-              </Select>
+              </Select> 
 
-              {/* Quantity Input */}
-              {selectedBatchId && (
+              {/* Quantity */}
+              {selectedBatchKey && selectedBatch && (
                 <div>
                   <Label>Quantity</Label>
                   <Input
                     type="number"
                     min={1}
-                    max={
-                      selectedItem.batches?.find(b => b.batchId === selectedBatchId)?.available || 1
-                    }
+                    max={selectedBatch?.available || 1}
                     value={quantity}
                     onChange={(e) => {
                       const val = Math.max(1, Number(e.target.value));
-                      const max = selectedItem.batches?.find(b => b.batchId === selectedBatchId)?.available || 1;
+                      const max = selectedBatch?.available || 1;
                       setQuantity(Math.min(val, max));
                     }}
                   />
@@ -252,9 +280,10 @@ export function InventoryItemSelector({
               onClick={handleAddItem}
               disabled={
                 !selectedItem ||
-                !selectedBatchId ||
+                !selectedBatchKey ||
+                !selectedBatch ||
                 quantity < 1 ||
-                (selectedItem.batches?.find(b => b.batchId === selectedBatchId)?.available || 0) < quantity
+                (selectedBatch?.available || 0) < quantity
               }
             >
               Add Item

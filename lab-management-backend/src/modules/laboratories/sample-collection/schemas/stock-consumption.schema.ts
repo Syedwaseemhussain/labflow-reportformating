@@ -19,6 +19,9 @@ export class StockConsumption {
   @Prop({ type: Types.ObjectId, ref: 'InventoryItem', required: true })
   itemId: Types.ObjectId;
 
+  @Prop({ type: Types.ObjectId, ref: 'StockIssue', required: true })
+  issuanceId: Types.ObjectId;
+
   @Prop({ required: true, min: 0 })
   quantity: number;
 

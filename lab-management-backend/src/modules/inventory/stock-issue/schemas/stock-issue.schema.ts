@@ -134,14 +134,31 @@ export class StockIssue {
   corrections: CorrectionEntry[];
 
 
-  @Prop({ type: String, enum: ['pending', 'approved', 'rejected', 'partial_rejection'], default: 'pending' })
-  status: 'pending' | 'approved' | 'rejected' | 'partial_rejection';
+  @Prop({ type: String, enum: ['pending', 'approved', 'rejected', 'partial_rejection', 'corrected'], default: 'pending' })
+  status: 'pending' | 'approved' | 'rejected' | 'partial_rejection' | 'corrected';
 
 
   @Prop({ type: String, enum: ['correction', 'adjustment', 'rejection', 'damage', 'missing', 'partial_rejection'], default: 'correction' })
   type: string;
 
+  @Prop({ type: [{ 
+    quantity: Number, 
+    date: Date, 
+    status: String, 
+    remarks: String 
+  }], default: [] })
+  received: Array<{ quantity: number; date: Date; status: string; remarks: string }>;
 
+  @Prop({ type: [{ 
+    quantity: Number, 
+    date: Date, 
+    status: String, 
+    remarks: String 
+  }], default: [] })
+  rejected: Array<{ quantity: number; date: Date; status: string; remarks: string }>;
+
+  @Prop({ type: Number, default: 0 })
+  available: number;
 
   @Prop({ type: Types.ObjectId, ref: 'User' })
   actionBy?: Types.ObjectId;

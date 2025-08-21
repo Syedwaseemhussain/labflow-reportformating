@@ -108,14 +108,28 @@ const testNameMap: Record<string, Record<string, string[]>> = {
   },
 };
 
-function buildInventoryPayload(items, inventoryList, defaultPhase) {
-  return items.map(item => {
-    const info = inventoryList.find(ii => ii._id === item.itemId) || {};
+function buildInventoryPayload(
+  items: Array<{ itemId: string; quantity: number; phase?: string }>,
+  inventoryList: InventoryItem[],
+  defaultPhase: string
+) {
+  return items.map((item) => {
+    const meta = inventoryList.find(ii => ii._id === item.itemId);
+    const type = String(meta?.type || "").toLowerCase();
+
+    // normalize to base-units your backend expects:
+    // - reagents → ml
+    // - kits     → tests
+    // - others   → keep inventory unit (pcs/vial/tube/etc)
+    let unit = String(meta?.unit || "pieces").toLowerCase();
+    if (type.includes("kit")) unit = "tests";
+    else if (type.includes("reagent")) unit = "ml";
+
     return {
       itemId: item.itemId,
-      quantity: item.quantity,
-      unit: info.unit || "pieces",
-      phase: item.phase || defaultPhase
+      quantity: Number(item.quantity || 0),
+      unit,
+      phase: item.phase || defaultPhase,
     };
   });
 }

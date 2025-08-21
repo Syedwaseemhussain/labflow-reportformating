@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { InventoryItemSelector } from "@sample-collection/components/InventoryItemSelector";
 import { fetchGroupedAvailableStock } from "@sample-collection/api/sampleCollectionApi";
 import { fetchTestPerformItems, consumeForTestPerform } from "@labs/api/stockConsumptionsAPI";
@@ -27,48 +28,52 @@ export function TestPerformDialog({ open, onClose, test }) {
   }, [open, token, toast]);
 
   // Fetch and prefill required regents for this test
- useEffect(() => {
-   if (open && test?.testId) {
-     fetchTestPerformItems([test.testId], token)
-       .then(data => {
-         // Group by itemId
-         const grouped = {};
-         data.forEach(item => {
-           if (!grouped[item.itemId]) {
-             grouped[item.itemId] = {
-               inventoryId: item.itemId,
-               name: item.name,
-               unit: item.unit,
-               required: item.required,
-               batches: [],
-               batchId: item.batchId, // will override to first batch below
-               quantity: item.required || 1,
-             };
-           }
-           grouped[item.itemId].batches.push({
-             batchId: item.batchId,
-             batchNo: item.batchNo,
-             available: item.available,
-             size: item.size,
-             expiry: item.expiry,
-             unit: item.unit,
-           });
-         });
+  useEffect(() => {
+    if (open && test?.testId) {
+      fetchTestPerformItems([test.testId], token)
+        .then(data => {
+          // Group by itemId
+          const grouped = {};
+          data.forEach(item => {
+            if (!grouped[item.itemId]) {
+              grouped[item.itemId] = {
+                inventoryId: item.itemId,
+                name: item.name,
+                unit: item.unit,
+                required: item.required,
+                batches: [],
+                batchId: undefined,       // <-- Will set below
+                batchNo: undefined,
+                issuanceId: undefined,
+                quantity: item.required || 1,
+                type: item.type,
+              };
+            }
+            grouped[item.itemId].batches.push({
+              batchId: item.batchId,
+              batchNo: item.batchNo,
+              available: item.available,
+              size: item.size,
+              expiry: item.expiry,
+              unit: item.unit,
+              issuanceId: item.issuanceId,
+            });
+          });
 
-         // Set first batchId as default selected
-         Object.values(grouped).forEach(r => {
-           if (!r.batchId && r.batches.length > 0) {
-             r.batchId = r.batches[0].batchId;
-             r.batchNo = r.batches[0].batchNo;
-           }
-         });
+          // Set first batchId **and** issuanceId as default selected for each regent
+          Object.values(grouped).forEach(r => {
+            if ((!r.batchId || !r.issuanceId) && r.batches.length > 0) {
+              r.batchId = r.batches[0].batchId;
+              r.batchNo = r.batches[0].batchNo;
+              r.issuanceId = r.batches[0].issuanceId ?? "";
+            }
+          });
 
-         setRegents(Object.values(grouped));
-       })
-       .catch(() => toast({ title: "Failed to fetch required items", variant: "destructive" }));
-   }
- }, [open, test?.testId, token, toast]);
-
+          setRegents(Object.values(grouped));
+        })
+        .catch(() => toast({ title: "Failed to fetch required items", variant: "destructive" }));
+    }
+  }, [open, test?.testId, token, toast]);
 
   const allowedTypes = ['Reagent/Kit', 'Reagent', 'Kit'];
   const allowedTypesLower = allowedTypes.map(t => t.toLowerCase());
@@ -81,7 +86,6 @@ export function TestPerformDialog({ open, onClose, test }) {
       !stock.deleted
   );
 
-
   // Add new item (from inventory selector)
   const handleAddItem = (item, quantity, batch) => {
     setRegents(prev => {
@@ -89,7 +93,7 @@ export function TestPerformDialog({ open, onClose, test }) {
       if (idx !== -1) {
         // Already added, update its batches array (add new batch if not exists)
         const regent = prev[idx];
-        const existingBatch = regent.batches?.find(b => b.batchId === batch.batchId);
+        const existingBatch = regent.batches?.find(b => b.batchId === batch.batchId && String(b.issuanceId || "") === String(batch.issuanceId || ""));
         const newBatches = existingBatch
           ? regent.batches
           : [...(regent.batches || []), batch];
@@ -98,9 +102,10 @@ export function TestPerformDialog({ open, onClose, test }) {
             ? {
                 ...r,
                 batches: newBatches,
-                batchId: batch.batchId, // switch to selected batch
+                batchId: batch.batchId,
                 batchNo: batch && batch.batchNo ? String(batch.batchNo) : "-",
-                quantity // or keep previous?
+                issuanceId: batch.issuanceId,
+                quantity
               }
             : r
         );
@@ -112,17 +117,17 @@ export function TestPerformDialog({ open, onClose, test }) {
             inventoryId: item.itemId,
             name: item.name,
             unit: item.unit,
+            type: item.type,
             batches: [batch],
             batchId: batch.batchId,
             batchNo: batch?.batchNo ? String(batch.batchNo) : undefined,
+            issuanceId: batch.issuanceId,
             quantity
           }
         ];
       }
     });
   };
-
-
 
   // Edit regent quantity
   const handleEditQuantity = (idx, val) => {
@@ -136,19 +141,39 @@ export function TestPerformDialog({ open, onClose, test }) {
     setRegents(prev => prev.filter((_, i) => i !== idx));
   };
 
-  // Batch selection handler
-  const handleBatchChange = (idx, batchId) => {
-    setRegents(prev => prev.map((r, i) => {
-      if (i !== idx) return r;
-      const batch = (r.batches || []).find(b => b.batchId === batchId);
-      return {
-        ...r,
-        batchId: batch?.batchId,
-        batchNo: batch?.batchNo ? String(batch.batchNo) : undefined,
-        unit: batch?.unit || r.unit,
-        // Optionally show available/expiry as needed
-      };
-    }));
+  // Batch selection handler (robust)
+  const handleBatchChange = (idx, compositeKey) => {
+    // compositeKey = "batchId|issuanceId"
+    const [batchId, issuanceId = ""] = String(compositeKey).split("|");
+    setRegents(prev =>
+      prev.map((r, i) => {
+        if (i !== idx) return r;
+        // Find batch by BOTH batchId and issuanceId (issuance-aware)
+        let batch = (r.batches || []).find(
+          b =>
+            String(b.batchId) === batchId &&
+            String(b.issuanceId || "") === issuanceId
+        );
+        if (!batch) {
+          // fallback: select by batchId only (if issuanceId empty)
+          batch = (r.batches || []).find(b => String(b.batchId) === batchId);
+        }
+        if (!batch) return r; // no update if not found
+
+        // unit normalize: "tests" -> "test"
+        const nextUnit =
+          (batch.unit || r.unit || "").toLowerCase() === "tests"
+            ? "test"
+            : batch.unit || r.unit;
+        return {
+          ...r,
+          batchId: batch.batchId,
+          batchNo: batch.batchNo ? String(batch.batchNo) : undefined,
+          unit: nextUnit,
+          issuanceId: batch.issuanceId || "",
+        };
+      })
+    );
   };
 
   const canSave = regents.length > 0 && regents.every(r => !!r.batchId && r.quantity > 0);
@@ -156,20 +181,25 @@ export function TestPerformDialog({ open, onClose, test }) {
   const handleSave = async () => {
     try {
       const payload = {
-
-        consumptions: regents.map(r => ({
-          itemId: r.inventoryId,
-          batchId: r.batchId,
-          quantity: r.quantity,
-          unit: r.unit,
-          phase: "test-perform",
-          testId: test.testId,
-          batchNo: r.batchNo || "",
-          patientTestId: test._id,
-        }))
+        consumptions: regents.map(r => {
+          const isKit = (r.type || '').toLowerCase().includes('kit');
+          // normalize 'tests' -> 'test'
+          const normUnit = (r.unit || '').toLowerCase() === 'tests' ? 'test' : r.unit;
+          return {
+            itemId: r.inventoryId,
+            batchId: r.batchId,
+            issuanceId: r.issuanceId,
+            unit: isKit ? 'test' : normUnit,
+            quantity: Number(r.quantity),
+            phase: "test-perform",
+            testId: test.testId,
+            batchNo: r.batchNo || "",
+            patientTestId: test._id,
+          };
+        })
       };
-        console.log("Payload", payload);
-        console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
+      console.log("Payload", payload);
+      console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
       await consumeForTestPerform(payload, token);
       toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
@@ -178,6 +208,8 @@ export function TestPerformDialog({ open, onClose, test }) {
       toast({ title: "Failed to start test", description: e.message, variant: "destructive" });
     }
   };
+
+  // Reset state on dialog close
   useEffect(() => {
     if (!open) {
       setIsSelectorOpen(false);
@@ -185,11 +217,13 @@ export function TestPerformDialog({ open, onClose, test }) {
       setInventoryStocks([]);
     }
   }, [open]);
-  ;
 
-console.log("reagentStocks", reagentStocks); // isme kuch hai ya empty?
-console.log("inventoryStocks", inventoryStocks); // source me data hai?
-
+  // Console debugging (you can comment/remove if not needed)
+  useEffect(() => {
+    console.log("reagentStocks", reagentStocks);
+    console.log("inventoryStocks", inventoryStocks);
+    console.log("regents", regents);
+  }, [reagentStocks, inventoryStocks, regents]);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -244,19 +278,23 @@ console.log("inventoryStocks", inventoryStocks); // source me data hai?
                   {/* Batch Dropdown */}
                   {r.batches && r.batches.length > 1 ? (
                     <Select
-                      value={r.batchId}
+                      value={`${r.batchId}|${r.issuanceId || ''}`}
                       onValueChange={val => handleBatchChange(idx, val)}
                     >
                       <SelectTrigger className="w-28">
                         <SelectValue placeholder="Batch" />
                       </SelectTrigger>
                       <SelectContent>
-                        {r.batches.map(b => {
-                          console.log("Batch for dropdown:", b);
+                        {Array.from(new Map(
+                          (r.batches || []).filter(b => b.available > 0 && (b.status === 'approved' || !b.status))
+                          .map(b => [
+                          `${String(b.batchId)}|${String(b.issuanceId || '')}`, b
+                        ])).values()).map(b => {
+                          const key = `${String(b.batchId)}|${String(b.issuanceId || '')}`;
                           return (
-                            <SelectItem value={b.batchId} key={b.batchId}>
-                              {b.batchNo} {b.size ? `(${b.size})` : `(${b.unit})`}
-                              {b.expiry ? ` - Exp: ${b.expiry.slice(0, 10)}` : ""}
+                            <SelectItem value={key} key={key}>
+                              {b.batchNo} • Avail: {b.available} {b.unit} {b.expiry ? `• Exp: ${b.expiry.slice(0, 10)}` : ""}
+                              {b.issuanceId ? ` • Iss:${String(b.issuanceId).slice(-6)}` : ""}
                             </SelectItem>
                           );
                         })}
@@ -268,14 +306,32 @@ console.log("inventoryStocks", inventoryStocks); // source me data hai?
                       {r.batchNo}
                     </span>
                   )}
-                  <Input
-                    className="w-16"
-                    type="number"
-                    min={1}
-                    value={r.quantity}
-                    onChange={e => handleEditQuantity(idx, e.target.value)}
-                  />
-                  <span className="text-muted-foreground text-xs">{r.unit}</span>
+                  {(r.type || '').toLowerCase().includes('kit') ? (
+  <>
+    <Label className="text-xs">Tests to Use</Label>
+    <Input
+      className="w-16"
+      type="number"
+      min={1}
+      value={r.quantity}
+      onChange={e => handleEditQuantity(idx, e.target.value)}
+    />
+    <span className="text-muted-foreground text-xs">test</span>
+  </>
+) : (
+  <>
+    <Label className="text-xs">Quantity</Label>
+    <Input
+      className="w-16"
+      type="number"
+      min={1}
+      value={r.quantity}
+      onChange={e => handleEditQuantity(idx, e.target.value)}
+    />
+    <span className="text-muted-foreground text-xs">{r.unit}</span>
+  </>
+)}
+
                   <Button
                     variant="ghost"
                     size="icon"
@@ -299,8 +355,9 @@ console.log("inventoryStocks", inventoryStocks); // source me data hai?
           usedItems={regents.map(r => ({
             inventoryId: r.inventoryId,
             batchId: r.batchId,
+            issuanceId: r.issuanceId,
           }))}
-           allowedTypes={['Reagent/Kit', 'Reagent', 'Kit']}
+          allowedTypes={['Reagent/Kit', 'Reagent', 'Kit']}
         />
 
         {/* Save Button */}

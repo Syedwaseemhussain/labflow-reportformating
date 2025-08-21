@@ -608,7 +608,7 @@ export default function Inventory() {
             loading={issuedLoading}
             error={issuedError}
             onCorrection={async (record, correctionData) => {
-              await addIssuedStockCorrection(record.id, {
+              await addIssuedStockCorrection(record._id ||record.id, {
                 quantity: correctionData.quantity,
                 unit: record.unit,
                 remarks: correctionData.remarks,

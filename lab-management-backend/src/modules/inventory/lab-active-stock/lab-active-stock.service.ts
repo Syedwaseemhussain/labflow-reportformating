@@ -13,6 +13,7 @@ export interface InventoryBatch {
   expiry?: string;
   unit?: string;                // base unit for available (ml/tests/pcs/vials)
   size?: number | string;       // optional pack size label (e.g., "20 ml / bottle")
+  issuanceId?: string;
 }
 
 export interface InventoryItem {
@@ -140,13 +141,13 @@ export class LabActiveStockService {
 
 private getActiveStockAfterConsumption = (
   labId: string | Types.ObjectId,
-  options: { batchFilter?: string[]; itemFilter?: string[] } = {}
+  options: { batchFilter?: string[]; itemFilter?: string[]; issuanceId?: string } = {}
 ) => {
   const pipeline = [
     {
       $match: {
         labId: new Types.ObjectId(labId),
-        status: "approved",
+        status: { $in: ["approved", "pending", "rejected", "partial_rejection"] },
         deleted: { $ne: true },
         ...(options.batchFilter?.length
           ? { batchId: { $in: options.batchFilter.map(id => new Types.ObjectId(id)) } }
@@ -154,34 +155,32 @@ private getActiveStockAfterConsumption = (
         ...(options.itemFilter?.length
           ? { itemId: { $in: options.itemFilter.map(id => new Types.ObjectId(id)) } }
           : {}),
+        ...(options.issuanceId
+          ? { _id: new Types.ObjectId(options.issuanceId) }
+          : {}), 
+          
       }
     },
     {
       $project: {
+        _id: 1,
         itemId: 1,
         batchId: 1,
-        quantity: { $ifNull: ["$quantity", 0] },                 // containers
-        totalBaseUnitsIssued: { $ifNull: ["$totalBaseUnitsIssued", 0] }, // base units
+        quantity: 1,                       // containers
+        totalBaseUnitsIssued: 1,      // base units
         testsPerKit: { $ifNull: ["$testsPerKit", 0] },           //testsPerKit
         unit: 1,
         labId: 1,
-        createdAt: 1
+        status: 1,
+        createdAt: 1,
+         sizePerUnit: 1
       }
     },
-    {
-      $group: {
-        _id: { labId: "$labId", itemId: "$itemId", batchId: "$batchId" },
-        totalIssued: { $sum: "$quantity" },                       // containers
-        totalBaseUnitsIssued: { $sum: "$totalBaseUnitsIssued" },  // base units
-        testsPerKit: { $max: { $ifNull: ["$testsPerKit", 0] } },  //kits
-        unit: { $first: "$unit" },
-        firstIssueDate: { $min: "$createdAt" }
-      }
-    },
+    
     {
       $lookup: {
         from: "inventoryitems",
-        localField: "_id.itemId",
+        localField: "itemId",
         foreignField: "_id",
         as: "item",
         pipeline: [{ $project: { name: 1, code: 1, category: 1, type: 1 } }]
@@ -191,7 +190,7 @@ private getActiveStockAfterConsumption = (
     {
       $lookup: {
         from: "inventorystocks",
-        localField: "_id.batchId",
+        localField: "batchId",
         foreignField: "_id",
         as: "batch",
         pipeline: [{ $project: { batchNumber: 1, expiryDate: 1, size: 1 } }]
@@ -201,7 +200,8 @@ private getActiveStockAfterConsumption = (
     {
       $lookup: {
         from: "stockconsumptions",
-        let: { labId: "$_id.labId", batchId: "$_id.batchId", itemId: "$_id.itemId" },
+       //let: { labId: "$_id.labId", batchId: "$_id.batchId", itemId: "$_id.itemId" },
+       let: { labId: "$labId", batchId: "$batchId", itemId: "$itemId", issuanceId: "$_id" },
         pipeline: [
           {
             $match: {
@@ -209,7 +209,8 @@ private getActiveStockAfterConsumption = (
                 $and: [
                   { $eq: ["$labId", "$$labId"] },
                   { $eq: ["$batchId", "$$batchId"] },
-                  { $eq: ["$itemId", "$$itemId"] }
+                  { $eq: ["$itemId", "$$itemId"] },
+                  { $eq: ["$issuanceId", "$$issuanceId"] }
                 ]
               }
             }
@@ -233,20 +234,23 @@ private getActiveStockAfterConsumption = (
     },
     {
       $project: {
-        _id: 0,
-        itemId: "$_id.itemId",
-        batchId: "$_id.batchId",
+        _id: 1,
+        itemId:   1,  //"$itemId", //"$_id.itemId",
+        batchId: 1,  //"$batchId", //"$_id.batchId",
+        status: 1,   //"$status",  //$_id.status",
         itemName: "$item.name",
         itemCode: "$item.code",
         category: "$item.category",
         type: "$item.type",
         batchNumber: "$batch.batchNumber",
-        size: "$batch.size",
+        //size: "$batch.size",
+        quantity: 1,  //"$totalIssued",
         expiryDate: "$batch.expiryDate",
         totalIssued: 1,
         totalBaseUnitsIssued: 1,
         unit: 1,
         firstIssueDate: 1,
+        sizePerUnit: 1,
 
         // ✅ Correct availability logic (volume for reagents/kits, base-units else, fallback to containers)
         available: {
@@ -272,8 +276,8 @@ private getActiveStockAfterConsumption = (
                               "$testsPerKit",
                                 {
                                   $cond: [
-                                    { $gt: ["$totalIssued", 0] },
-                                    { $divide: ["$totalBaseUnitsIssued", "$totalIssued"] },
+                                    { $gt: ["$quantity", 0] },
+                                    { $divide: ["$totalBaseUnitsIssued", "$quantity"] },
                                    0
                                  ]
                                 }
@@ -308,7 +312,7 @@ private getActiveStockAfterConsumption = (
                   $max: [
                     {
                       $subtract: [
-                        "$totalIssued", // ← ❗️dollar sign required
+                        "$quantity", 
                         { $ifNull: [{ $arrayElemAt: ["$consumption.consumed", 0] }, 0] }
                       ]
                     },
@@ -390,11 +394,13 @@ private getActiveStockAfterConsumption = (
 
       availMap = new Map(
         availability.map(a => [
-          `${a.itemId.toString()}_${a.batchId.toString()}`,
+          //`${a.itemId.toString()}_${a.batchId.toString()}`,
+          `${a.itemId.toString()}_${a.batchId.toString()}_${a._id.toString()}`,
           a.available ?? 0
         ])
       );
     }
+    //console.log('Backend keys:', Array.from(availMap.keys()));
 
 
     // Transform data with available quantities
@@ -407,7 +413,15 @@ private getActiveStockAfterConsumption = (
 
       const itemId = item?._id?.toString() || i.itemId?.toString() || "";
       const batchId = batch?._id?.toString() || i.batchId?.toString() || "";
+      //console.log({ batchId, itemId });
+      //const available = availMap.get(`${itemId}_${batchId}`) ?? 0;
+      const available = availMap.get(
+        `${itemId}_${batchId}_${i._id.toString()}`
+      ) ?? 0;
 
+      //console.log(`${itemId}_${batchId}_${i.status}`, "=>", available);
+
+      
       return {
         id: i._id.toString(),
         itemId,
@@ -422,15 +436,16 @@ private getActiveStockAfterConsumption = (
         unit: i.unit,
         entryMode,
         sizePerUnit,
-        available: availMap.get(`${itemId}_${batchId}`) ?? 0,
+        available,        
         issuedTo: i.issuedTo,
         issuedBy: issuedBy?.name || issuedBy || "",
         receivedDate: i.issueDate,
-        expiryDate: i.batchExpiry,
+        expiryDate: batch?.expiryDate,
         status: i.status || "pending",
         remarks: i.remarks || "",
         corrections: i.corrections || [],
-      };
+      }; //console.log(`${itemId}_${batchId}_${i.status}`, "=>", available);
+
     });
 
     return {
@@ -443,13 +458,14 @@ private getActiveStockAfterConsumption = (
   }
 
 //---------- LabActiveStock Export-------------------
-  async getAvailableStock(labId: string, batchId: string, itemId: string): Promise<number> {
+  async getAvailableStock(labId: string, batchId: string, itemId: string, issuanceId?: string): Promise<number> {
     try {
       // 1. Quick existence check first (optimization)
       const exists = await this.issuedStockModel.exists({
         labId: new Types.ObjectId(labId),
         batchId: new Types.ObjectId(batchId),
         itemId: new Types.ObjectId(itemId),
+        ...(issuanceId ? { _id: new Types.ObjectId(issuanceId) } : {}),
         status: "approved",
         deleted: { $ne: true }
       });
@@ -459,16 +475,17 @@ private getActiveStockAfterConsumption = (
       // 2. Use your existing perfect pipeline
       const pipeline = this.getActiveStockAfterConsumption(labId, {
         batchFilter: [batchId],
-        itemFilter: [itemId]
+        itemFilter: [itemId],
+        ...(issuanceId ? { issuanceId } : {}),
       });
 
       // 3. Execute with debug logging
       const [result] = await this.issuedStockModel.aggregate(pipeline);
-      console.debug('Stock calculation result:', {
+      /*console.debug('Stock calculation result:', {
         itemId,
         batchId,
         available: result?.available ?? 0
-      });
+      });*/
 
       return result?.available ?? 0;
     } catch (error) {
@@ -481,50 +498,67 @@ private getActiveStockAfterConsumption = (
 
   async getGroupedAvailableStock(labId: string): Promise<InventoryItem[]> {
     // 1) Pull everything via pipeline
-    const pipeline = this.getActiveStockAfterConsumption(labId);
+    const pipeline = [
+        ...this.getActiveStockAfterConsumption(labId),
+        // Add this additional match stage to ensure we only get valid stock
+        {
+            $match: {
+                $or: [
+                    { available: { $gt: 0 } },
+                    { status: 'approved' } // Include approved items even if available=0
+                ]
+            }
+        }
+    ];
     const result = await this.issuedStockModel.aggregate(pipeline).exec();
 
     // 2) Keep only rows with positive availability
-    const availableStock = result.filter(r => (r?.available ?? 0) > 0);
+    const availableStock = result.filter(r => {
+        return (r?.available ?? 0) > 0 || r?.status === 'approved';
+    });
 
     // 3) Group by item (use string keys!)
     const grouped = new Map<string, InventoryItem>();
 
     for (const curr of availableStock) {
-      const itemKey  = curr?.itemId?.toString?.() ?? String(curr.itemId);
-      const batchKey = curr?.batchId?.toString?.() ?? String(curr.batchId);
+        const itemKey = curr?.itemId?.toString?.() ?? String(curr.itemId);
+        const batchKey = curr?.batchId?.toString?.() ?? String(curr.batchId);
 
-      if (!grouped.has(itemKey)) {
-        grouped.set(itemKey, {
-          itemId: itemKey,
-          name: curr.itemName,
-          unit: curr.unit,   // base unit that matches 'available' (ml/tests/pcs/vials)
-          type: curr.type,
-          batches: []
-        });
-      }
+        if (!grouped.has(itemKey)) {
+            grouped.set(itemKey, {
+                itemId: itemKey,
+                name: curr.itemName || 'Unknown Item',
+                unit: curr.unit || 'units',
+                type: curr.type || '',
+                batches: []
+            });
+        }
 
-      grouped.get(itemKey)!.batches!.push({
-        batchId: batchKey,
-        batchNo: curr.batchNumber,
-        available: curr.available ?? 0,
-        expiry: curr.expiryDate,
-        unit: curr.unit,
-        size: curr.size
-      });
+        // Only add batch if it has available stock
+        if ((curr.available ?? 0) > 0) {
+            grouped.get(itemKey)!.batches!.push({
+                batchId: batchKey,
+                batchNo: curr.batchNumber || 'N/A',
+                available: curr.available ?? 0,
+                expiry: curr.expiryDate,
+                unit: curr.unit,
+                size: curr.sizePerUnit || curr.size,
+                issuanceId: curr._id ?? curr.issuanceId ?? null,
+            });
+        }
     }
 
-    // (optional) sort each item's batches by expiry ascending
+    // Sort batches by expiry (nearest first)
     for (const item of grouped.values()) {
-      item.batches?.sort((a, b) => {
-        const da = a.expiry ? new Date(a.expiry).getTime() : 0;
-        const db = b.expiry ? new Date(b.expiry).getTime() : 0;
-        return da - db;
-      });
+        item.batches?.sort((a, b) => {
+            const da = a.expiry ? new Date(a.expiry).getTime() : Infinity;
+            const db = b.expiry ? new Date(b.expiry).getTime() : Infinity;
+            return da - db; // Nearest expiry first
+        });
     }
 
     return Array.from(grouped.values());
-  }
+}
 
 
 

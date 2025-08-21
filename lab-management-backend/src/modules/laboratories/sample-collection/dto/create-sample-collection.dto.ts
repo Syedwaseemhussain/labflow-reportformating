@@ -28,6 +28,13 @@ export class ConsumptionInputDto {
   @IsOptional()
   @IsString()
   size?: string;
+
+  @IsOptional()
+  @IsString()
+  issuanceId?: string;
+
+
+
 }
 
 export class CreateSampleCollectionDto {

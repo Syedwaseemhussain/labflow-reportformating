@@ -5,6 +5,7 @@ export interface StockCorrectionData {
   quantity: number;
   remarks?: string;
   type?: 'correction' | 'return' | 'adjustment';
+  unit?: string; 
 }
 
 export interface CorrectedStockIssue {
