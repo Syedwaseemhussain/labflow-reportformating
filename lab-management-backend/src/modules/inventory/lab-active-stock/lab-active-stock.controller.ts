@@ -1,12 +1,14 @@
 import { Controller, Req, Post, Body, UseGuards, Request, Get, Query, Patch, Param, UsePipes, ValidationPipe, BadRequestException } from '@nestjs/common';
+import { Types } from 'mongoose';
 import { LabActiveStockService } from './lab-active-stock.service';
 import { CreateLabActiveStockDto } from './dto/create-lab-active-stock.dto';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 
 @Controller('lab-active-stock')
 @UseGuards(JwtAuthGuard)
 export class LabActiveStockController {
-  constructor(private readonly service: LabActiveStockService) {}
+  constructor(private readonly service: LabActiveStockService) { }
 
   // 1. Add new active stock (pending by default)
   @Post()
@@ -54,5 +56,18 @@ export class LabActiveStockController {
     @Query('status') status = 'all',
   ) {
     return this.service.listFromIssuedStock(req.user.labId, +page, +limit, status);
+  }
+
+  @Get('/batches')
+  async getBatchesForItem(
+    @CurrentUser() user,
+    @Query('itemId') itemId: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string
+  ) {
+    const labId = new Types.ObjectId(user.labId);
+    const n = limit ? parseInt(limit, 10) : 20;
+    return this.service.listBatchesForItem(labId, itemId, n, cursor, status);
   }
 }

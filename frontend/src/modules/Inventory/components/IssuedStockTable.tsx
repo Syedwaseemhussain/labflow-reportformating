@@ -5,11 +5,13 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Edit, Search, ChevronDown, ChevronRight } from "lucide-react";
+import { Edit, Search, ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { CorrectionDialog } from "@inventory/components/CorrectionDialog";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/use-toast";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 type EntryMode = "total" | "boxes" | "bottles" | "kits";
 
@@ -89,8 +91,8 @@ const StatusBadge: React.FC<{ status?: string; lastCorrectionName?: string }> = 
         <span className="inline-flex items-center bg-orange-100 text-orange-700 border border-orange-200 rounded-full px-2 py-0.5 text-xs font-bold gap-1">
           <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="6" cy="6" r="5" />
-            <line x1="6" y1="3.5" x2="6" y2="6.5"/>
-            <circle cx="6" cy="8.5" r="0.5"/>
+            <line x1="6" y1="3.5" x2="6" y2="6.5" />
+            <circle cx="6" cy="8.5" r="0.5" />
           </svg>
           Marked Issue
         </span>
@@ -186,7 +188,7 @@ export default function IssuedStockTable({
     unit: string;
     remarks?: string;
     type?: string;
-    
+
   }) => {
     if (!onCorrection || !correctionRecord) {
       toast({
@@ -220,221 +222,237 @@ export default function IssuedStockTable({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle>Issued Stock Log</CardTitle>
-        </div>
-
-        <div className="flex flex-col gap-4 sm:flex-row mt-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by item, batch, issued to, remarks, status, or mode…"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+    <IfHasPermission permission="check_log">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <CardTitle>Issued Stock Log</CardTitle>
           </div>
-        </div>
-      </CardHeader>
 
-      <CardContent>
-        <div className="rounded-md border overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead className="whitespace-nowrap">Batch #</TableHead>
-                <TableHead>Mode</TableHead>
-                <TableHead>Pack</TableHead>
-                <TableHead>Qty</TableHead>
-                <TableHead>Total Issued</TableHead>
-                {/*<TableHead>Unit</TableHead>*/}
-                <TableHead>Issued To</TableHead>
-                <TableHead>Issued Date</TableHead>
-                <TableHead>Expiry</TableHead>
-                <TableHead>Remarks</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
+          <div className="flex flex-col gap-4 sm:flex-row mt-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by item, batch, issued to, remarks, status, or mode…"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          </div>
+        </CardHeader>
 
-            <TableBody>
-              {filtered.map((iss) => {
-                const lastCorr = iss.corrections?.[iss.corrections.length - 1];
-                const sizeLabel =
-                  iss.entryMode === "total"
-                    ? "—"
-                    : `${iss.sizePerUnit ?? "—"} ${iss.unit}${
-                        iss.entryMode === "boxes"
-                          ? " / box"
-                          : iss.entryMode === "bottles"
+        <CardContent>
+          <div className="rounded-md border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead className="whitespace-nowrap">Batch #</TableHead>
+                  <TableHead>Mode</TableHead>
+                  <TableHead>Pack</TableHead>
+                  <TableHead>Qty</TableHead>
+                  <TableHead>Total Issued</TableHead>
+                  {/*<TableHead>Unit</TableHead>*/}
+                  <TableHead>Issued To</TableHead>
+                  <TableHead>Issued Date</TableHead>
+                  <TableHead>Expiry</TableHead>
+                  <TableHead>Remarks</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody>
+                {filtered.map((iss) => {
+                  const lastCorr = iss.corrections?.[iss.corrections.length - 1];
+                  const sizeLabel =
+                    iss.entryMode === "total"
+                      ? "—"
+                      : `${iss.sizePerUnit ?? "—"} ${iss.unit}${iss.entryMode === "boxes"
+                        ? " / box"
+                        : iss.entryMode === "bottles"
                           ? " / bottle"
                           : iss.entryMode === "kits"
-                          ? " / kit"
-                          : ""
+                            ? " / kit"
+                            : ""
                       }`;
 
-                return (
-                  <React.Fragment key={iss._id}>
-                    <TableRow>
-                      <TableCell className="whitespace-nowrap">
-                        {iss.itemName}
-                      </TableCell>
+                  return (
+                    <React.Fragment key={iss._id}>
+                      <TableRow>
+                        <TableCell className="whitespace-nowrap">
+                          {iss.itemName}
+                        </TableCell>
 
-                      <TableCell className="whitespace-nowrap font-mono">
-                        {iss.batchNumber}
-                      </TableCell>
+                        <TableCell className="whitespace-nowrap font-mono">
+                          {iss.batchNumber}
+                        </TableCell>
 
-                      <TableCell className="capitalize whitespace-nowrap">
-                        {iss.entryMode || "total"}
-                      </TableCell>
+                        <TableCell className="capitalize whitespace-nowrap">
+                          {iss.entryMode || "total"}
+                        </TableCell>
 
-                      <TableCell className="whitespace-nowrap">{sizeLabel}</TableCell>
+                        <TableCell className="whitespace-nowrap">{sizeLabel}</TableCell>
 
-                      <TableCell className="whitespace-nowrap">
-                        {iss.quantity}
-                      </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {iss.quantity}
+                        </TableCell>
 
-                      <TableCell className="whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <span className="font-medium">
-                            {iss.totalBaseUnitsIssued}-{iss.unit}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {iss.entryMode === "total"
-                            ? `${iss.quantity} ${iss.unit}`
-                            : `${iss.quantity} × ${iss.sizePerUnit ?? "—"}  ${iss.unit}`}
-                          </span>
-                        </div>
-                      </TableCell>
-
-                      {/*<TableCell className="whitespace-nowrap">{iss.unit}</TableCell>*/}
-
-                      <TableCell className="whitespace-nowrap">
-                        {iss.issuedTo}
-                      </TableCell>
-
-                      <TableCell className="whitespace-nowrap">
-                        {iss.issueDate ? formatDate(iss.issueDate) : "—"}
-                      </TableCell>
-
-                      <TableCell className="whitespace-nowrap">
-                        {iss.expiryDate ? formatDate(iss.expiryDate) : "—"}
-                      </TableCell>
-
-                      <TableCell>
-                        <div className="overflow-x-auto max-w-[220px] whitespace-nowrap text-xs text-muted-foreground">
-                          {iss.remarks || "—"}
-                        </div>
-                      </TableCell>
-
-                      <TableCell>
-                        <StatusBadge
-                          status={iss.status}
-                          lastCorrectionName={lastCorr?.name}
-                        />
-                      </TableCell>
-
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {iss.corrections?.length > 0 && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-expanded={openCorrection === iss._id}
-                              onClick={() =>
-                                setOpenCorrection(
-                                  openCorrection === iss._id ? null : iss._id
-                                )
-                              }
-                              title={
-                                openCorrection === iss._id
-                                  ? "Hide corrections"
-                                  : "Show corrections"
-                              }
-                            >
-                              {openCorrection === iss._id ? (
-                                <ChevronDown />
-                              ) : (
-                                <ChevronRight />
-                              )}
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenCorrection(iss)}
-                            title="Correct Entry"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-
-                    {/* Corrections sub-rows */}
-                    {openCorrection === iss._id &&
-                      (iss.corrections || []).map((corr) => (
-                        <TableRow
-                          key={corr._id || corr.id || `${iss._id}-${corr.date}`}
-                          className="bg-orange-50"
-                        >
-                          <TableCell />
-                          <TableCell colSpan={2} className="font-medium text-orange-900 capitalize">
-                            {corr.type || "correction"}
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-block bg-orange-200 text-orange-800 rounded px-2 py-0.5 text-xs font-semibold">
-                              {corr.name || "—"}
+                        <TableCell className="whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="font-medium">
+                              {iss.totalBaseUnitsIssued}-{iss.unit}
                             </span>
-                          </TableCell>
-                          <TableCell className="text-orange-800 font-semibold">
-                            {typeof corr.oldQuantity === "number" &&
-                            typeof corr.newQuantity === "number"
-                              ? `${corr.oldQuantity} → ${corr.newQuantity}`
-                              : typeof corr.quantity === "number"
-                              ? `Δ ${corr.quantity}`
-                              : "—"}{" "}
-                            {corr.entryMode || iss.entryMode || ""}
-                          </TableCell>
-                          <TableCell>
-                            {typeof corr.delta === "number" ? corr.delta : "—"}
-                          </TableCell>
-                          <TableCell>
-                            {typeof corr.correctedBy === "object"
-                              ? corr.correctedBy?.name || "—"
-                              : "—"}
-                          </TableCell>
-                          <TableCell colSpan={2}>
-                            {corr.date ? formatDate(corr.date) : "—"}
-                          </TableCell>
-                          <TableCell colSpan={3}>{corr.remarks || "—"}</TableCell>
-                        </TableRow>
-                      ))}
-                  </React.Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+                            <span className="text-xs text-muted-foreground">
+                              {iss.entryMode === "total"
+                                ? `${iss.quantity} ${iss.unit}`
+                                : `${iss.quantity} × ${iss.sizePerUnit ?? "—"}  ${iss.unit}`}
+                            </span>
+                          </div>
+                        </TableCell>
 
-        {filtered.length === 0 && rows.length > 0 && (
-          <div className="text-center py-8">
-            <p className="text-muted-foreground">
-              No issued stock matches your search.
-            </p>
+                        {/*<TableCell className="whitespace-nowrap">{iss.unit}</TableCell>*/}
+
+                        <TableCell className="whitespace-nowrap">
+                          {iss.issuedTo}
+                        </TableCell>
+
+                        <TableCell className="whitespace-nowrap">
+                          {iss.issueDate ? formatDate(iss.issueDate) : "—"}
+                        </TableCell>
+
+                        <TableCell className="whitespace-nowrap">
+                          {iss.expiryDate ? formatDate(iss.expiryDate) : "—"}
+                        </TableCell>
+
+                        <TableCell>
+                          <div className="overflow-x-auto max-w-[220px] whitespace-nowrap text-xs text-muted-foreground">
+                            {iss.remarks || "—"}
+                          </div>
+                        </TableCell>
+
+                        <TableCell>
+                          <StatusBadge
+                            status={iss.status}
+                            lastCorrectionName={lastCorr?.name}
+                          />
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {iss.corrections?.length > 0 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-expanded={openCorrection === iss._id}
+                                onClick={() =>
+                                  setOpenCorrection(
+                                    openCorrection === iss._id ? null : iss._id
+                                  )
+                                }
+                                title={
+                                  openCorrection === iss._id
+                                    ? "Hide corrections"
+                                    : "Show corrections"
+                                }
+                              >
+                                {openCorrection === iss._id ? (
+                                  <ChevronDown />
+                                ) : (
+                                  <ChevronRight />
+                                )}
+                              </Button>
+                            )}
+                            <IfHasPermission permission="edit_issue">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenCorrection(iss)}
+                                title="Correct Entry"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </IfHasPermission>
+
+                            <IfHasPermission permission="check_stockconsumption">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                //onClick={() => handleOpenCorrection(iss)}
+                                title="Correct Entry"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </IfHasPermission>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+
+                      {/* Corrections sub-rows */}
+                      {
+                        openCorrection === iss._id &&
+                        (iss.corrections || []).map((corr) => (
+                          <TableRow
+                            key={corr._id || corr.id || `${iss._id}-${corr.date}`}
+                            className="bg-orange-50"
+                          >
+                            <TableCell />
+                            <TableCell colSpan={2} className="font-medium text-orange-900 capitalize">
+                              {corr.type || "correction"}
+                            </TableCell>
+                            <TableCell>
+                              <span className="inline-block bg-orange-200 text-orange-800 rounded px-2 py-0.5 text-xs font-semibold">
+                                {corr.name || "—"}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-orange-800 font-semibold">
+                              {typeof corr.oldQuantity === "number" &&
+                                typeof corr.newQuantity === "number"
+                                ? `${corr.oldQuantity} → ${corr.newQuantity}`
+                                : typeof corr.quantity === "number"
+                                  ? `Δ ${corr.quantity}`
+                                  : "—"}{" "}
+                              {corr.entryMode || iss.entryMode || ""}
+                            </TableCell>
+                            <TableCell>
+                              {typeof corr.delta === "number" ? corr.delta : "—"}
+                            </TableCell>
+                            <TableCell>
+                              {typeof corr.correctedBy === "object"
+                                ? corr.correctedBy?.name || "—"
+                                : "—"}
+                            </TableCell>
+                            <TableCell colSpan={2}>
+                              {corr.date ? formatDate(corr.date) : "—"}
+                            </TableCell>
+                            <TableCell colSpan={3}>{corr.remarks || "—"}</TableCell>
+                          </TableRow>
+                        ))
+                      }
+                    </React.Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
-        )}
 
-        <CorrectionDialog
-          open={showCorrectionDialog}
-          onClose={() => setShowCorrectionDialog(false)}
-          onSubmit={handleSubmitCorrection}
-          issuedRecord={correctionRecord as any}
-        />
-      </CardContent>
-    </Card>
+          {filtered.length === 0 && rows.length > 0 && (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground">
+                No issued stock matches your search.
+              </p>
+            </div>
+          )}
+
+          <CorrectionDialog
+            open={showCorrectionDialog}
+            onClose={() => setShowCorrectionDialog(false)}
+            onSubmit={handleSubmitCorrection}
+            issuedRecord={correctionRecord as any}
+          />
+        </CardContent>
+      </Card>
+    </IfHasPermission >
   );
 }

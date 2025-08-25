@@ -37,7 +37,7 @@ export async function fetchPendingSamplePatientsPaginated({
       }
     });
     // Returns { data, totalPages, totalPatients }
-    console.log("Fetching with params:", { page, limit, search, fromDate, toDate });
+    //console.log("Fetching with params:", { page, limit, search, fromDate, toDate });
 
     return response.data;
   } catch (error: any) {

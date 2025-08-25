@@ -68,4 +68,6 @@ export class CreateSampleCollectionDto {
   @IsArray()
   @IsMongoId({ each: true })
   testIds: string[];
+
+  
 }

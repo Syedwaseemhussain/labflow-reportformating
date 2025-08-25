@@ -7,11 +7,13 @@ export class CreateStockConsumptionDto {
   batchId: string;
 
   @IsMongoId()
+  @IsOptional()
   itemId: string;
 
   @IsInt()
   quantity: number;
 
+  @IsOptional()
   @IsString()
   unit: string;
 
@@ -28,12 +30,22 @@ export class CreateStockConsumptionDto {
   testId?: string;
 
   @IsString()
-  @IsIn(['sample-collection', 'test-perform', 'retest'])
+  @IsIn(['sample-collection', 'test-perform', 'retest', 'quick-consume', 'manual'])
   phase: string;  // <--- required, always send from FE/backend logi
 
+  @IsOptional()
   @IsMongoId()
   consumedBy: string;
 
+  @IsOptional()
   @IsDateString()
   consumptionDate: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @IsOptional()
+  @IsMongoId()
+  issuanceId?: string;
 }

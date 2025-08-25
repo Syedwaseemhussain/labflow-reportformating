@@ -39,13 +39,15 @@ export default function TestsDisplay() {
   const [performDialogOpen, setPerformDialogOpen] = useState(false);
   const [performTest, setPerformTest] = useState(null);
 
+  const [sampleSearch, setSampleSearch] = useState("");
+
   const { data: testsRaw, total, loading } = useFilteredData("/patient-test/by-lab", {
     labId: user?.labId,
     startDate,
     endDate,
     page,
     pageSize,
-     limit: pageSize,
+    limit: pageSize,
   });
 
   // Memoize test transformation to prevent unnecessary recalculations
@@ -82,7 +84,16 @@ export default function TestsDisplay() {
   }, [testsRaw]);
 
 
-console.log("testsRaw==>", testsRaw);
+  //console.log("testsRaw==>", testsRaw);
+  const filteredTests = useMemo(() => {
+    if (!sampleSearch.trim()) return localTests;
+    // Allow partial match, case-insensitive
+    return localTests.filter(
+      t => (t.sampleNumber || "")
+        .toLowerCase()
+        .includes(sampleSearch.trim().toLowerCase())
+    );
+  }, [sampleSearch, localTests]);
 
 
   // Sync mapped tests to local state only when they change
@@ -97,24 +108,24 @@ console.log("testsRaw==>", testsRaw);
 
   // Mark test as in-progress
   const handleStartProcessing = async (test: any) => {
-    if(test.testType?.toLowerCase() === "pathology") {
+    if (test.testType?.toLowerCase() === "pathology" || test.testType?.toLowerCase() === "radiology") {
       setPerformTest(test);
       setPerformDialogOpen(true);
     }
-    else{
-     try {
-      await apiClient.patch(
-        `/patient-test/${test._id}/status`,
-        { status: "in-progress" },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      updateTestStatus(test._id, "in-progress");
-      toast({ title: "Marked as In-Progress" });
+    else {
+      try {
+        await apiClient.patch(
+          `/patient-test/${test._id}/status`,
+          { status: "in-progress" },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        updateTestStatus(test._id, "in-progress");
+        toast({ title: "Marked as In-Progress" });
 
-    } catch (err) {
-      toast({ title: "Failed to start", variant: "destructive" });
+      } catch (err) {
+        toast({ title: "Failed to start", variant: "destructive" });
+      }
     }
-   }
   };
 
 
@@ -154,14 +165,14 @@ console.log("testsRaw==>", testsRaw);
         ...(selectedTest?.testType?.toLowerCase() === "radiology"
           ? { attachments: formattedAttachments, parameters: [] }
           : {
-              parameters: rawParameters.map((p) => ({
-                name: p.name,
-                value: String(p.value).trim(),
-                unit: p.unit || "",
-                normalRange: p.normalRange || "",
-                remarks: p.remarks || "",
-              })),
-            }),
+            parameters: rawParameters.map((p) => ({
+              name: p.name,
+              value: String(p.value).trim(),
+              unit: p.unit || "",
+              normalRange: p.normalRange || "",
+              remarks: p.remarks || "",
+            })),
+          }),
       };
 
       // Save results to API
@@ -209,151 +220,160 @@ console.log("testsRaw==>", testsRaw);
   }
 
   return (
-   <IfHasPermission permission="view_tests_results">
-    <div className="p-6 space-y-8 animate-fade-in">
-      {/* Header Section */}
-      <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Test Management</h1>
-          <p className="text-muted-foreground">Manage and process patient test samples</p>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
-            {total} Tests
-          </Badge>
-          <DateRangeFilterBar
-            rangeOption={rangeOption}
-            setRangeOption={setRangeOption}
-            startDate={startDate}
-            setStartDate={setStartDate}
-            endDate={endDate}
-            setEndDate={setEndDate}
-          />
-        </div>
-      </div>
-
-      {/* Test Results Table */}
-      <Card className="overflow-hidden border-0 shadow-md">
-        <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-white">
-          <h2 className="text-xl font-medium flex items-center gap-2">
-            <Activity className="h-5 w-5" /> Test Status Overview
-          </h2>
-        </div>
-
-        {localTests.length === 0 ? (
-          <CardContent className="p-8 text-center">
-            <p className="text-sm text-muted-foreground">No tests available</p>
-          </CardContent>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead>Test ID</TableHead>
-                  <TableHead>Test</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Sample #</TableHead>
-                  <TableHead>Visit Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {localTests.map((test, index) => (
-                  <TableRow key={test._id} className={index % 2 === 0 ? "bg-card" : "bg-muted"}>
-                    <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell>
-                    <TableCell className="font-medium">{test.name}</TableCell>
-                    <TableCell>{test.patientName}</TableCell>
-                    <TableCell>
-                      {test.sampleNumber
-                        ? <span className="font-mono font-bold">{test.sampleNumber}</span>
-                        : <span className="text-muted-foreground text-xs">Not Collected</span>}
-                    </TableCell>
-                    <TableCell>{formatDate(test.visitDate)}</TableCell>
-                    <TableCell className="min-w-[160px]">
-                      <Badge variant="outline" className={getBadgeStyles(test.status)}>
-                        {test.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {/* Action buttons based on test status */}
-                      {test.status === "pending" && (
-                        <IfHasPermission permission="process_test">
-                        <Button size="sm"
-                         onClick={() => {handleStartProcessing(test) }}
-                             disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
-                             title={
-                               test.testType?.toLowerCase() === "pathology" && !test.sampleNumber
-                                 ? "Sample must be collected first"
-                                 : ""
-                             }
-                           >
-                          Start
-                        </Button>
-                        </IfHasPermission>
-                      )}
-
-                      {test.status === "in-progress" && (
-                        <IfHasPermission permission="complete_test">
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setSelectedTest(test);
-                            setDialogOpen(true);
-                          }}
-                        >
-                          Complete
-                        </Button>
-                       </IfHasPermission>
-                      )}
-
-                      {["completed", "approved"].includes(test.status) && (
-                        <div className="flex gap-2">
-
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setSelectedTest(test);
-                              setDialogOpen(true);
-                            }}
-                          >
-                            View
-                          </Button>
-                          <IfHasPermission permission="write_report">
-                          <Button
-
-                            size="sm"
-                            onClick={() => navigate(`/test-results/report/${test._id}`)}
-                          >
-                            {test.status === "approved" ? "View Report" : "Write Report"}
-                          </Button>
-                          </IfHasPermission>
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <IfHasPermission permission="view_tests_results">
+      <div className="p-6 space-y-8 animate-fade-in">
+        {/* Header Section */}
+        <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Test Management</h1>
+            <p className="text-muted-foreground">Manage and process patient test samples</p>
           </div>
-        )}
-      </Card>
+
+          <div className="flex items-center gap-4">
+            {/* === Sample # Search Bar === */}
+            <input
+              type="text"
+              value={sampleSearch}
+              onChange={e => setSampleSearch(e.target.value)}
+              placeholder="Search Sample #"
+              className="ml-2 px-3 py-1 rounded border text-sm focus:outline-none focus:ring focus:border-primary"
+              style={{ minWidth: 140 }}
+            />
+            <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
+              {total} Tests
+            </Badge>
+            <DateRangeFilterBar
+              rangeOption={rangeOption}
+              setRangeOption={setRangeOption}
+              startDate={startDate}
+              setStartDate={setStartDate}
+              endDate={endDate}
+              setEndDate={setEndDate}
+            />
+          </div>
+        </div>
+
+        {/* Test Results Table */}
+        <Card className="overflow-hidden border-0 shadow-md">
+          <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-white">
+            <h2 className="text-xl font-medium flex items-center gap-2">
+              <Activity className="h-5 w-5" /> Test Status Overview
+            </h2>
+          </div>
+
+          {localTests.length === 0 ? (
+            <CardContent className="p-8 text-center">
+              <p className="text-sm text-muted-foreground">No tests available</p>
+            </CardContent>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead>Test ID</TableHead>
+                    <TableHead>Test</TableHead>
+                    <TableHead>Patient</TableHead>
+                    <TableHead>Sample #</TableHead>
+                    <TableHead>Visit Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTests.map((test, index) => (
+                    <TableRow key={test._id} className={index % 2 === 0 ? "bg-card" : "bg-muted"}>
+                      <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell>
+                      <TableCell className="font-medium">{test.name}</TableCell>
+                      <TableCell>{test.patientName}</TableCell>
+                      <TableCell>
+                        {test.sampleNumber
+                          ? <span className="font-mono font-bold">{test.sampleNumber}</span>
+                          : <span className="text-muted-foreground text-xs">Not Collected</span>}
+                      </TableCell>
+                      <TableCell>{formatDate(test.visitDate)}</TableCell>
+                      <TableCell className="min-w-[160px]">
+                        <Badge variant="outline" className={getBadgeStyles(test.status)}>
+                          {test.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {/* Action buttons based on test status */}
+                        {test.status === "pending" && (
+                          <IfHasPermission permission="process_test">
+                            <Button size="sm"
+                              onClick={() => { handleStartProcessing(test) }}
+                              disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
+                              title={
+                                test.testType?.toLowerCase() === "pathology" && !test.sampleNumber
+                                  ? "Sample must be collected first"
+                                  : ""
+                              }
+                            >
+                              Start
+                            </Button>
+                          </IfHasPermission>
+                        )}
+
+                        {test.status === "in-progress" && (
+                          <IfHasPermission permission="complete_test">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setSelectedTest(test);
+                                setDialogOpen(true);
+                              }}
+                            >
+                              Complete
+                            </Button>
+                          </IfHasPermission>
+                        )}
+
+                        {["completed", "approved"].includes(test.status) && (
+                          <div className="flex gap-2">
+
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setSelectedTest(test);
+                                setDialogOpen(true);
+                              }}
+                            >
+                              View
+                            </Button>
+                            <IfHasPermission permission="write_report">
+                              <Button
+
+                                size="sm"
+                                onClick={() => navigate(`/test-results/report/${test._id}`)}
+                              >
+                                {test.status === "approved" ? "View Report" : "Write Report"}
+                              </Button>
+                            </IfHasPermission>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Card>
 
 
 
-      <TestPerformDialog
-        open={performDialogOpen}
-        onClose={() => setPerformDialogOpen(false)}
-        test={performTest}
-      />
+        <TestPerformDialog
+          open={performDialogOpen}
+          onClose={() => setPerformDialogOpen(false)}
+          test={performTest}
+        />
 
 
-      {/* Add Result Dialog */}
-      <AddResultDialog
-        test={
-          selectedTest
-            ? {
+        {/* Add Result Dialog */}
+        <AddResultDialog
+          test={
+            selectedTest
+              ? {
                 id: selectedTest._id,
                 labTestId: selectedTest.testId,
                 patientId: selectedTest.patientId,
@@ -364,23 +384,23 @@ console.log("testsRaw==>", testsRaw);
                 patientGender: selectedTest.gender,
                 testType: selectedTest.testType,
               }
-            : null
-        }
-        open={isDialogOpen}
-        onOpenChange={setDialogOpen}
-        onSave={handleSaveResult}
-      />
+              : null
+          }
+          open={isDialogOpen}
+          onOpenChange={setDialogOpen}
+          onSave={handleSaveResult}
+        />
 
 
-      {/* Pagination Controls */}
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-    </div>
-   </IfHasPermission>
+        {/* Pagination Controls */}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      </div>
+    </IfHasPermission>
   );
 }

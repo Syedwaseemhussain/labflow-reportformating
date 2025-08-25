@@ -1,15 +1,18 @@
 export const ALL_PERMISSIONS = [
   // Route-level (parent permissions)
   "view_dashboard",
-
-  "view_patients",
   "view_tests_catalog",
+  "view_patients",
+  "view_sample_collections",
   "view_tests_results",
   "view_reports",
   "view_finance",
+  "view_inventory",
+  "view_doctor_referrals",
+  "view_users_management",
   "view_settings",
-  "view_users",
-  "view_referrals",
+  //"view_users",
+  // "view_referrals",
   "view_roles",
 
   // Action-level (children)
@@ -30,7 +33,7 @@ export const ALL_PERMISSIONS = [
   "download_report",
 
   "edit_invoice",
-  "view_transactions",
+  "check_transactions",
   "manage_pricing",
 
   "edit_lab_details",
@@ -44,9 +47,41 @@ export const ALL_PERMISSIONS = [
 
   "add_referral",
   "edit_referral",
-  "view_profile",
+  "check_profile",
 
   "create_role",
-   "update_role",
-    "delete_role",
+  "update_role",
+  "delete_role",
+
+  // Inventory Item Actions
+  "check_lab_items",
+  "add_item",
+  "edit_item",
+  "delete_item",
+
+  // Inventory Stock Actions
+  "check_stocks",
+  "add_stock",
+  "edit_stock",
+  "delete_stock",
+  "issue_stock",
+  "reorder_stock",
+
+  // Inventory Active/Issue Actions
+  "check_active_stock",
+  "approve_stock_issue",
+  "reject_stock_issue",
+  "issue_fromstock",
+
+  // Inventory Logs
+  "check_log",
+  "edit_issue",
+  "check_stockconsumption",
+
+  // Lab FLow Inventory
+  "labflow_inventory",
+
+  // Sample Collections
+  "collect_samples",
+
 ] as const;

@@ -53,7 +53,8 @@ export class StockController { // <--- class name
   async findGrouped(
     @Req() req,
     @Query('page') page = '1',
-    @Query('pageSize') pageSize = '10'
+    @Query('pageSize') pageSize = '10',
+    @Query('search') search?: string
   ) : Promise<PaginatedStockResponse> {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');
@@ -61,7 +62,8 @@ export class StockController { // <--- class name
     return this.stockService.findGroupedStockPaginated(
       labId,
       parseInt(page as string, 10),
-      parseInt(pageSize as string, 10)
+      parseInt(pageSize as string, 10),
+      search || ""   
     );
   }
 

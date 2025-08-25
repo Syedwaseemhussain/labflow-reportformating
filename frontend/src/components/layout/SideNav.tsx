@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {useLabProfile} from "@/hooks/useLabProfile";   
 
 export function SideNav() {
   const location = useLocation();
@@ -14,14 +15,20 @@ export function SideNav() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  // ✅ Get lab type via hook
+  const { lab } = useLabProfile();
+  const labType = lab?.departments;
+  const items = navItems(labType);
+  console.log(labType);
+
   // ✅ Normalize role
   const roleName = normalizeRole(user?.role);
   const permissions =
-    roleName === "owner" ? navItems.map((i) => i.permission).filter(Boolean) : user?.role?.permissions || [];
+    roleName === "owner" ? items.map((i) => i.permission).filter(Boolean) : user?.role?.permissions || [];
 
 
 
-  const filteredNavItems = navItems.filter((item) =>
+  const filteredNavItems = items.filter((item) =>
     !item.permission || permissions.includes(item.permission)
   );
 

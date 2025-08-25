@@ -9,6 +9,7 @@ import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-
 import { LabTest, LabTestDocument } from '@modules/laboratories/lab-tests/schemas/lab-test.schema';
 import { CreateSampleCollectionDto, ConsumptionInputDto } from './dto/create-sample-collection.dto';
 import { TestPerformConsumptionInputDto, ConsumeTestPerformDto } from './dto/consume-test-perform.dto';
+import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
 import { LabActiveStockService } from '@modules/inventory/lab-active-stock/lab-active-stock.service';
 
 import dayjs from 'dayjs';
@@ -824,14 +825,20 @@ export class SampleCollectionService {
       if (dto.consumptions && Array.isArray(dto.consumptions)) {
         for (const cons of dto.consumptions) {
           // Find the specific issuance to consume from (FIFO)
-          const issuance = await this.stockIssueModel.findOne({
-            labId: new Types.ObjectId(labId),
-            batchId: new Types.ObjectId(cons.batchId),
-            itemId: new Types.ObjectId(cons.itemId),
-            status: 'approved',
-            deleted: { $ne: true },
-            //available: { $gt: 0 }
-          }).sort({ createdAt: 1 });
+
+          const issue_Check = cons.issuanceId
+            ? { _id: new Types.ObjectId(cons.issuanceId), labId: new Types.ObjectId(labId), status: 'approved', deleted: { $ne: true } }
+            : {
+              labId: new Types.ObjectId(labId),
+              batchId: new Types.ObjectId(cons.batchId),
+              itemId: new Types.ObjectId(cons.itemId),
+              status: 'approved',
+              deleted: { $ne: true },
+              //available: { $gt: 0 }
+            };
+          const issuance = await this.stockIssueModel
+          .findOne(issue_Check)
+          .sort(cons.issuanceId ? undefined : { createdAt: 1 });
 
           if (!issuance) {
             throw new BadRequestException(`No available stock found for item ${cons.itemId} and batch ${cons.batchId}`);
@@ -997,7 +1004,78 @@ export class SampleCollectionService {
 
     return { success: true };
   }
+  //---------------------- Quick Stock Consumption (Issued to patient, Broken by Techician)
+  async quickConsume(dto: CreateStockConsumptionDto, user: any) {
+    const labId = user.labId;
 
+    // 1. Batch fetch karo (ensure batch exists)
+    const batch = await this.stockIssueModel.findOne(
+      dto.issuanceId
+        ? { _id: new Types.ObjectId(dto.issuanceId), labId: new Types.ObjectId(labId), status: 'approved', deleted: { $ne: true } }
+        : {
+          labId: new Types.ObjectId(labId),
+          batchId: new Types.ObjectId(dto.batchId),
+          itemId: new Types.ObjectId(dto.itemId),
+          status: 'approved',
+          deleted: { $ne: true },
+        }
+    ).sort(dto.issuanceId ? undefined : { createdAt: 1 });
+
+
+    if (!batch) throw new BadRequestException("Batch not found for quick consume");
+
+    // 2. Get inventory item for type logic
+    const inventoryItem = await this.inventoryItemModel.findById(dto.itemId).lean();
+    const type = String(inventoryItem?.type || '').toLowerCase();
+    let unit = String(batch.unit || '').trim().toLowerCase();
+    if (unit === 'tests') unit = 'test';
+    const isKit = type === 'kit';
+    const isTestUnit = unit === 'test';
+
+    // Prepare quantities
+    const qty = Number(dto.quantity ?? 0);
+
+    let quantity = qty;
+    let volumeConsumed = 0;
+
+    if (type === 'reagent' || unit === 'ml') {
+      // REAGENT ya VIAL: ml consume karo
+      volumeConsumed = qty;
+      quantity = 0;
+      unit = 'ml';
+    } else if (isKit || unit === 'kit' || isTestUnit) {
+      if (isTestUnit) {
+        // For kits (slots), quantity → volumeConsumed (test slots)
+        quantity = 0;
+        volumeConsumed = qty;
+        unit = 'test';
+      } else if (unit === 'kit' && qty > 0) {
+        // If trying to minus full kit (should not allow on quick-consume)
+        throw new BadRequestException('Per test perform, consume kit as slots (unit "test"), not full kit.');
+      }
+    }
+    // Guard: dono na aa jayein
+    if ((isKit || type === 'reagent') && quantity > 0 && volumeConsumed > 0) {
+      throw new BadRequestException('Use either quantity (full container) OR volumeConsumed (tests/ml).');
+    }
+
+    // 3. Record consumption
+    const consumption = await this.stockConsumptionModel.create({
+      labId: batch.labId,
+      batchId: batch.batchId,
+      itemId: batch.itemId,
+      issuanceId: batch._id,
+      quantity,
+      volumeConsumed,
+      unit,
+      phase: dto.phase || "quick-consume",
+      consumedBy: user._id,
+      reason: dto.reason,
+      consumptionDate: new Date(),
+    });
+
+    return consumption;
+  }
 
 
 

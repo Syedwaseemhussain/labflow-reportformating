@@ -31,7 +31,7 @@ export class StockConsumption {
   @Prop({ required: true })
   unit: string;
 
-  @Prop({ type: String, required: true, enum: ["sample-collection", "test-perform", "retest"] })
+  @Prop({ type: String, required: true, enum: ["sample-collection", "test-perform", "retest", 'quick-consume', 'manual'] })
   phase: string;   // <<--- ESSENTIAL
 
   @Prop({ type: Types.ObjectId, ref: 'SampleCollection' })
@@ -48,9 +48,13 @@ export class StockConsumption {
 
   @Prop({ required: true })
   consumptionDate: Date;
+
+  @Prop({ type: String })
+  reason?: string;
+
 }
-  export const StockConsumptionSchema = SchemaFactory.createForClass(StockConsumption);
-  export type StockConsumptionDocument = StockConsumption & Document;
+export const StockConsumptionSchema = SchemaFactory.createForClass(StockConsumption);
+export type StockConsumptionDocument = StockConsumption & Document;
 
 StockConsumptionSchema.index({ labId: 1, phase: 1, consumptionDate: -1 }); // Most common filter
 StockConsumptionSchema.index({ itemId: 1 });

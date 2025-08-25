@@ -12,6 +12,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchSampleAndPPEStock, createSampleCollection } from "@sample-collection/api/sampleCollectionApi";
 import { useToast } from "@/components/ui/use-toast";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 interface CollectedItem {
   inventoryId: string;
@@ -224,6 +225,7 @@ export function SampleCollectionForm({
         notes: formData.notes,
         testIds,
         consumptions: formData.items.map(item => ({
+          id: item._id,
           itemId: item.inventoryId,
           batchId: item.batchId,
           quantity: item.quantityUsed,

@@ -16,73 +16,98 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 export class RolesService {
   constructor(
     @InjectModel(Role.name) private roleModel: Model<RoleDocument>,
-  ){}
+  ) { }
   async onModuleInit() {
-      await this.syncOwnerRoles();
-    }
+    await this.syncOwnerRoles();
+  }
 
   // Permission constants
- private readonly VALID_PERMISSIONS = new Set([
-   'view_dashboard',
+  private readonly VALID_PERMISSIONS = new Set([
+    'view_dashboard',
 
-   'view_patients',
-   'add_patient',
-   'edit_patient',
-   'profile_patient',
+    'view_patients',
+    'add_patient',
+    'edit_patient',
+    'profile_patient',
 
-   'view_tests_catalog',
-   'add_test',
-   'edit_test',
-   'delete_test',
-   'toggle_test_status',
+    'view_tests_catalog',
+    'add_test',
+    'edit_test',
+    'delete_test',
+    'toggle_test_status',
 
-   'view_tests_results',
-   'process_test',
-   'complete_test',
-   'write_report',
+    'view_sample_collections',
+    'collect_samples',
 
-   'view_reports',
-   'share_report',
-   'download_report',
+    'view_tests_results',
+    'process_test',
+    'complete_test',
+    'write_report',
 
-   'view_finance',
-   'view_income',
-   'view_expenses',
-   'view_commissions',
-   'view_unpaid',
-   'edit_invoice',
-   'view_transactions',
-   'manage_pricing',
+    'view_reports',
+    'share_report',
+    'download_report',
 
-   'view_inventory',
-   'add_inventory',
-   'edit_inventory',
-   'delete_inventory',
-   'issue_inventory',
-   'view_inventory_logs',
+    'view_finance',
+    'view_income',
+    'view_expenses',
+    'view_commissions',
+    'view_unpaid',
+    'edit_invoice',
+    'view_transactions',
+    'manage_pricing',
 
-   'view_settings',
-   'edit_lab_details',
-   'manage_system_preferences',
-   'payments_methods',
+    'view_inventory',
+    // Inventory Item Actions
+    "check_lab_items",
+    "add_item",
+    "edit_item",
+    "delete_item",
+
+    // Inventory Stock Actions
+    "check_stock",
+    "add_stock",
+    "edit_stock",
+    "delete_stock",
+    "issue_stock",
+    "reorder_stock",
+
+    // Inventory Active/Issue Actions
+    "check_active_stock",
+    "approve_stock_issue",
+    "reject_stock_issue",
+    "issue_fromstock",
+
+    // Inventory Logs
+    "check_log",
+    "edit_issue",
+    "view_stockconsumption",
+
+    "labflow_inventory",
 
 
-   'view_users',
-   'create_user',
-   'update_user',
-   'delete_user',
-   'assign_roles',
+    'view_settings',
+    'edit_lab_details',
+    'manage_system_preferences',
+    'payments_methods',
 
-   'view_referrals',
-   'add_referral',
-   'edit_referral',
-   'view_profile',
+
+    'view_users',
+    'create_user',
+    'update_user',
+    'delete_user',
+    'assign_roles',
+
+    'view_referrals',
+    'add_referral',
+    'edit_referral',
+    'view_profile',
 
     'view_roles',
     'create_role',
-     'update_role',
-     'delete_role',
- ]);
+    'update_role',
+    'delete_role',
+  ]);
 
 
 
@@ -90,14 +115,21 @@ export class RolesService {
   private readonly PERMISSION_HIERARCHY = {
     view_patients: ['add_patient', 'edit_patient', 'profile_patient'],
     view_tests_catalog: ['add_test', 'edit_test', 'delete_test', 'toggle_test_status'],
+    view_sample_collections: ['collect_samples'],
     view_tests_results: ['process_test', 'complete_test', 'write_report'],
     view_reports: ['share_report', 'download_report'],
-    view_finance: ['edit_invoice', 'view_transactions', 'manage_pricing'],
-    view_inventory: ['add_inventory','edit_inventory', 'delete_inventory','issue_inventory','view_inventory_logs'],
-    view_settings: ['edit_lab_details', 'manage_system_preferences','payments_methods'],
+    view_finance: ['edit_invoice', 'check_transactions', 'manage_pricing'],
+    view_inventory: [
+      'check_lab_items', 'add_item', 'edit_item', 'delete_item',
+      'check_stock', 'add_stock', 'edit_stock', 'delete_stock', 'issue_stock', 'reorder_stock',
+      'check_active_stock', 'approve_stock_issue', 'reject_stock_issue', 'issue_fromstock',
+      'check_log','edit_issue', 'check_stockconsumption',
+      'labflow_inventory'
+    ],
+    view_users_management: ['edit_lab_details', 'manage_system_preferences', 'payments_methods'],
     view_users: ['create_user', 'update_user', 'delete_user', 'assign_roles'],
-    view_referrals: ['add_referral', 'edit_referral', 'view_profile'],
-    view_roles: ['create_role','update_role','delete_role'],
+    view_doctor_referrals: ['add_referral', 'edit_referral', 'view_profile'],
+    view_roles: ['create_role', 'update_role', 'delete_role'],
   };
 
 
@@ -131,30 +163,30 @@ export class RolesService {
     }
   }
 
-   // ✅ 1. Create role with lab
+  // ✅ 1. Create role with lab
   async create(dto: CreateRoleDto, labId: string): Promise<Role> {
-      dto.name = dto.name.trim();
-      this.validatePermissions(dto.permissions);
-      this.validatePermissionConsistency(dto.permissions);
+    dto.name = dto.name.trim();
+    this.validatePermissions(dto.permissions);
+    this.validatePermissionConsistency(dto.permissions);
 
-      // Prevent multiple owners
-      if (dto.name.toLowerCase() === 'owner') {
-        const exists = await this.roleModel.findOne({ name: /owner/i, lab: new Types.ObjectId(labId) });
-        if (exists) {
-          throw new BadRequestException('Each lab can only have one "Owner" role');
-        }
-      }
-
-      try {
-        const role = new this.roleModel({ ...dto, lab: new Types.ObjectId(labId) });
-        return await role.save();
-      } catch (error) {
-        if (error.code === 11000) {
-          throw new BadRequestException(`Role "${dto.name}" already exists in your lab`);
-        }
-        throw error;
+    // Prevent multiple owners
+    if (dto.name.toLowerCase() === 'owner') {
+      const exists = await this.roleModel.findOne({ name: /owner/i, lab: new Types.ObjectId(labId) });
+      if (exists) {
+        throw new BadRequestException('Each lab can only have one "Owner" role');
       }
     }
+
+    try {
+      const role = new this.roleModel({ ...dto, lab: new Types.ObjectId(labId) });
+      return await role.save();
+    } catch (error) {
+      if (error.code === 11000) {
+        throw new BadRequestException(`Role "${dto.name}" already exists in your lab`);
+      }
+      throw error;
+    }
+  }
 
   // ✅ 2. Only return roles for current lab or global (lab: null)
   async findAll(labId: string): Promise<Role[]> {
@@ -247,25 +279,25 @@ export class RolesService {
     return await role.save();
   }
 
-   // 🔁 Ensure all Owner roles have latest required permissions
-   async syncOwnerRoles(): Promise<void> {
-     const required = ['view_roles', 'create_role', 'update_role', 'delete_role'];
-     const ownerRoles = await this.roleModel.find({ name: /owner/i });
+  // 🔁 Ensure all Owner roles have latest required permissions
+  async syncOwnerRoles(): Promise<void> {
+    const required = ['view_roles', 'create_role', 'update_role', 'delete_role'];
+    const ownerRoles = await this.roleModel.find({ name: /owner/i });
 
-     for (const role of ownerRoles) {
-       let changed = false;
-       for (const perm of required) {
-         if (!role.permissions.includes(perm)) {
-           role.permissions.push(perm);
-           changed = true;
-         }
-       }
-       if (changed) {
-         await role.save();
-         console.log?.(`🛠 Synced Owner role (${role._id}) with missing permissions.`);
-       }
-     }
-   }
+    for (const role of ownerRoles) {
+      let changed = false;
+      for (const perm of required) {
+        if (!role.permissions.includes(perm)) {
+          role.permissions.push(perm);
+          changed = true;
+        }
+      }
+      if (changed) {
+        await role.save();
+        console.log?.(`🛠 Synced Owner role (${role._id}) with missing permissions.`);
+      }
+    }
+  }
 
 
 }

@@ -101,13 +101,10 @@ export async function deleteInventoryStock(id: string): Promise<void> {
 }
 
 /** Fetch grouped inventory stock by item for current lab (paginated) */
-export async function fetchGroupedInventoryStock(
-  page = 1,
-  pageSize = 10
-): Promise<any> {
+export async function fetchGroupedInventoryStock(page = 1,pageSize = 10, search = ""): Promise<any> {
   try {
     const res = await apiClient.get("/stock/grouped/items", {
-      params: { page, pageSize },
+      params: { page, pageSize , search},
     });
     return res.data;
   } catch (error) {

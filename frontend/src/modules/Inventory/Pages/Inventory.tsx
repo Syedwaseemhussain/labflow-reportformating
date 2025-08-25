@@ -14,19 +14,22 @@ import { AddBatchDialog } from "@inventory/components/AddBatchDialog";
 import { IssueStockDialog } from "@inventory/components/IssueStockDialog";
 import { LabflowInventoryItemsDialog } from "@/labflow-admin/labflow-inventoryitems/components/labflowInventoryItemsTable";
 import { Package, Plus } from "lucide-react";
-import { fetchInventoryStocks, fetchGroupedInventoryStock, fetchBatchesByItem,
+import {
+  fetchInventoryStocks, fetchGroupedInventoryStock, fetchBatchesByItem,
   addInventoryStock, updateInventoryStock, deleteInventoryStock
 } from "@inventory/api/stock";
 import { fetchInventoryItems } from "@inventory/api/inventoryApi";
 import { issueStock, fetchIssuedStocks, addIssuedStockCorrection } from "@inventory/api/stockIssue";
 import { toast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { importInventoryItem, fetchImportedBuiltinItemIds , deleteInventoryItem } from "@inventory/api/inventoryApi";
+import { importInventoryItem, fetchImportedBuiltinItemIds, deleteInventoryItem } from "@inventory/api/inventoryApi";
 import Pagination from "@/components/Pagination";
 import { usePaginatedData } from "@/hooks/usePaginatedData";
 import { LabActiveStockTable } from "@inventory/components/LabActiveStockTable";
-import { fetchLabActiveStock, approveStockIssue, rejectStockIssue  } from "@inventory/api/labActiveStockApi";
+import { fetchLabActiveStock, approveStockIssue, rejectStockIssue } from "@inventory/api/labActiveStockApi";
 import { MarkIssueDialog } from "@inventory/components/MarkIssueDialog";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 // --- Robust helper: consistent error toast ---
 function showErrorToast(title, err) {
@@ -101,6 +104,8 @@ export default function Inventory() {
   const [groupPage, setGroupPage] = useState(1);
   const [groupPageSize, setGroupPageSize] = useState(10);
   const [groupTotal, setGroupTotal] = useState(0);
+  const [stockSearch, setStockSearch] = useState("");
+
 
   const [editBatch, setEditBatch] = useState(null);
   const [isBatchDialogOpen, setIsBatchDialogOpen] = useState(false);
@@ -174,7 +179,7 @@ export default function Inventory() {
     let aborted = false;
     async function loadGroups() {
       try {
-        const result = await fetchGroupedInventoryStock(groupPage, groupPageSize);
+        const result = await fetchGroupedInventoryStock(groupPage, groupPageSize, stockSearch);
         if (aborted) return;
         setGroupSummaries(result.data);
         setGroupTotal(result.total);
@@ -185,7 +190,7 @@ export default function Inventory() {
     }
     loadGroups();
     return () => { aborted = true; };
-  }, [groupPage, groupPageSize]);
+  }, [groupPage, groupPageSize, stockSearch]);
 
   // --- Lab Active Stock with async safety ---
   useEffect(() => {
@@ -461,37 +466,45 @@ export default function Inventory() {
     }
   };
   // Imported Items
-    useEffect(() => {
-      if (showLabflowInventoryDialog) {
-        fetchImportedBuiltinItemIds(token).then(setImportedItemIds);
-      }
-    }, [showLabflowInventoryDialog, token]);
+  useEffect(() => {
+    if (showLabflowInventoryDialog) {
+      fetchImportedBuiltinItemIds(token).then(setImportedItemIds);
+    }
+  }, [showLabflowInventoryDialog, token]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:justify-between items-center gap-4">
-        <div className="flex items-center gap-3">
-          <Package className="h-8 w-8 text-primary" />
-          <div>
-            <h1 className="text-2xl font-bold">Inventory Management</h1>
+    <IfHasPermission permission="view_inventory">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:justify-between items-center gap-4">
+          <div className="flex items-center gap-3">
+            <Package className="h-8 w-8 text-primary" />
+            <div>
+              <h1 className="text-2xl font-bold">Inventory Management</h1>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <IfHasPermission permission="add_stock">
+              <Button onClick={handleAddBatchClick}>
+                <Plus /> Add Stock
+              </Button>
+            </IfHasPermission>
+            <IfHasPermission permission="add_item">
+              <Button onClick={handleAddItemClick}>
+                <Plus /> Add Item
+              </Button>
+            </IfHasPermission>
+            <IfHasPermission permission="labflow_inventory">
+              <Button variant="outline" onClick={() => setShowLabflowInventoryDialog(true)}>
+                Show labflow Inventory
+              </Button>
+            </IfHasPermission>
+
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button  onClick={handleAddBatchClick}>
-            <Plus /> Add Stock
-          </Button>
-          <Button onClick={handleAddItemClick}>
-            <Plus /> Add Item
-          </Button>
-          <Button variant="outline" onClick={() => setShowLabflowInventoryDialog(true)}>
-            Show labflow Inventory
-          </Button>
 
-        </div>
-      </div>
-
-      {/*  LabflowInventoryItemsTable  */}
+        {/*  LabflowInventoryItemsTable  */}
 
         <LabflowInventoryItemsDialog
           open={showLabflowInventoryDialog}
@@ -502,143 +515,162 @@ export default function Inventory() {
 
 
 
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid grid-cols-4">
-          <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
-          <TabsTrigger value="stock"> Lab Store</TabsTrigger>
-          <TabsTrigger value="issued">Issued Items</TabsTrigger>
-          <TabsTrigger value="items">My Lab Items</TabsTrigger>
-        </TabsList>
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid grid-cols-4">
+            <IfHasPermission permission="check_active_stock">
+              <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="check_stocks">
+              <TabsTrigger value="stock"> Lab Store</TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="check_log">
+              <TabsTrigger value="issued">Issued Items</TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="check_lab_items">
+              <TabsTrigger value="items">My Lab Items</TabsTrigger>
+            </IfHasPermission>
+          </TabsList>
 
-        {/* Items Tab */}
-        <TabsContent value="items" className="mt-4">
-          <div className="flex gap-4 mb-4">
-            <Input
-              placeholder="Search..."
-              value={filters.search || ""}
-              onChange={e => {
+          {/* Items Tab */}
+          <TabsContent value="items" className="mt-4">
+            <div className="flex gap-4 mb-4">
+              <Input
+                placeholder="Search..."
+                value={filters.search || ""}
+                onChange={e => {
+                  setItemPage(1);
+                  setFilters({ ...filters, search: e.target.value });
+                }}
+              />
+              <Select
+                value={filters.category || "all"}
+                onValueChange={val => {
+                  setItemPage(1);
+                  setFilters({ ...filters, category: val });
+                }}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  {Array.from(new Set((inventoryItems || []).map(i => i.category)))
+                    .filter(Boolean)
+                    .map(c => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <InventoryTable
+              items={inventoryItems}
+              loading={itemLoading}
+
+              onEdit={item => { setEditItem(item); setIsAddDialogOpen(true); }}
+              onDelete={item => setDeleteDialog({ open: true, item })}
+            />
+            {/* Robust: Empty state */}
+            {!itemLoading && (!inventoryItems || inventoryItems.length === 0) && (
+              <div className="text-center text-muted-foreground py-6">
+                No inventory items found.
+              </div>
+            )}
+            <Pagination
+              page={itemPage}
+              pageSize={itemPageSize}
+              total={itemTotal}
+              onPageChange={setItemPage}
+              onPageSizeChange={size => {
                 setItemPage(1);
-                setFilters({ ...filters, search: e.target.value });
+                setItemPageSize(size);
+              }}
+              pageSizeOptions={[10, 25, 50, 100]}
+            />
+          </TabsContent>
+
+          {/* Stock Tab */}
+          <TabsContent value="stock" className="mt-4">
+            <div className="flex gap-4 mb-4">
+              <Input
+                placeholder="Search item, batch, supplier..."
+                value={stockSearch}
+                onChange={e => {
+                  setGroupPage(1); // search par page reset karo!
+                  setStockSearch(e.target.value);
+                }}
+              />
+            </div>
+
+            <InventoryBatchTable
+              summaries={Array.isArray(groupSummaries) ? groupSummaries : []}
+              batchesMap={batchesMap}
+              expandedGroups={expandedGroups}
+              onToggleGroup={toggleGroup}
+              loadMore={loadMore}
+              onEditBatch={handleEditBatch}
+              onDeleteBatch={handleAskDeleteBatch}
+              onIssueStock={batch => {
+                setBatchToIssue(
+                  { ...batch, name: batch.itemName || batch.batchNumber }
+                );
+                setShowIssueDialog(true);
               }}
             />
-            <Select
-              value={filters.category || "all"}
-              onValueChange={val => {
-                setItemPage(1);
-                setFilters({ ...filters, category: val });
+            {!groupSummaries?.length && (
+              <div className="text-center text-muted-foreground py-6">
+                No stock found for your lab.
+              </div>
+            )}
+            <Pagination
+              page={groupPage}
+              pageSize={groupPageSize}
+              total={groupTotal}
+              onPageChange={setGroupPage}
+              onPageSizeChange={size => {
+                setGroupPage(1); // reset to first page when size changes
+                setGroupPageSize(size);
               }}
-            >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                {Array.from(new Set((inventoryItems || []).map(i => i.category)))
-                  .filter(Boolean)
-                  .map(c => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <InventoryTable
-            items={inventoryItems}
-            loading={itemLoading}
+              pageSizeOptions={[10, 20, 50]}
+            />
+          </TabsContent>
 
-            onEdit={item => { setEditItem(item); setIsAddDialogOpen(true); }}
-            onDelete={item => setDeleteDialog({ open: true, item })}
-          />
-          {/* Robust: Empty state */}
-          {!itemLoading && (!inventoryItems || inventoryItems.length === 0) && (
-            <div className="text-center text-muted-foreground py-6">
-              No inventory items found.
-            </div>
-          )}
-          <Pagination
-            page={itemPage}
-            pageSize={itemPageSize}
-            total={itemTotal}
-            onPageChange={setItemPage}
-            onPageSizeChange={size => {
-              setItemPage(1);
-              setItemPageSize(size);
-            }}
-            pageSizeOptions={[10, 25, 50, 100]}
-          />
-        </TabsContent>
+          {/* Issued Tab */}
+          <TabsContent value="issued" className="mt-4">
+            <IssuedStockTable
+              issuedStocks={issuedStocks}
+              loading={issuedLoading}
+              error={issuedError}
+              onCorrection={async (record, correctionData) => {
+                await addIssuedStockCorrection(record._id || record.id, {
+                  quantity: correctionData.quantity,
+                  unit: record.unit,
+                  remarks: correctionData.remarks,
+                  type: correctionData.type,
+                });
+                await reloadIssued();
+                toast({ title: "Stock correction applied!", variant: "success" });
+              }}
+            />
+            {!issuedLoading && (!issuedStocks || issuedStocks.length === 0) && (
+              <div className="text-center text-muted-foreground py-6">
+                No issued stock found.
+              </div>
+            )}
+            <Pagination
+              page={issuedPage}
+              pageSize={issuedPageSize}
+              total={issuedTotal}
+              onPageChange={setIssuedPage}
+              onPageSizeChange={size => {
+                setIssuedPage(1); // Reset to first page when changing size
+                setIssuedPageSize(size);
+              }}
+              pageSizeOptions={[10, 25, 50, 100]}
+            />
+          </TabsContent>
 
-        {/* Stock Tab */}
-        <TabsContent value="stock" className="mt-4">
-          <InventoryBatchTable
-            summaries={Array.isArray(groupSummaries) ? groupSummaries : []}
-            batchesMap={batchesMap}
-            expandedGroups={expandedGroups}
-            onToggleGroup={toggleGroup}
-            loadMore={loadMore}
-            onEditBatch={handleEditBatch}
-            onDeleteBatch={handleAskDeleteBatch}
-            onIssueStock={batch => {
-              setBatchToIssue(
-                { ...batch, name: batch.itemName || batch.batchNumber }
-              );
-              setShowIssueDialog(true);
-            }}
-          />
-          {!groupSummaries?.length && (
-            <div className="text-center text-muted-foreground py-6">
-              No stock found for your lab.
-            </div>
-          )}
-          <Pagination
-            page={groupPage}
-            pageSize={groupPageSize}
-            total={groupTotal}
-            onPageChange={setGroupPage}
-            onPageSizeChange={size => {
-              setGroupPage(1); // reset to first page when size changes
-              setGroupPageSize(size);
-            }}
-            pageSizeOptions={[10, 20, 50]}
-          />
-        </TabsContent>
-
-        {/* Issued Tab */}
-        <TabsContent value="issued" className="mt-4">
-          <IssuedStockTable
-            issuedStocks={issuedStocks}
-            loading={issuedLoading}
-            error={issuedError}
-            onCorrection={async (record, correctionData) => {
-              await addIssuedStockCorrection(record._id ||record.id, {
-                quantity: correctionData.quantity,
-                unit: record.unit,
-                remarks: correctionData.remarks,
-                type: correctionData.type,
-              });
-              await reloadIssued();
-              toast({ title: "Stock correction applied!", variant: "success" });
-            }}
-          />
-          {!issuedLoading && (!issuedStocks || issuedStocks.length === 0) && (
-            <div className="text-center text-muted-foreground py-6">
-              No issued stock found.
-            </div>
-          )}
-          <Pagination
-            page={issuedPage}
-            pageSize={issuedPageSize}
-            total={issuedTotal}
-            onPageChange={setIssuedPage}
-            onPageSizeChange={size => {
-              setIssuedPage(1); // Reset to first page when changing size
-              setIssuedPageSize(size);
-            }}
-            pageSizeOptions={[10, 25, 50, 100]}
-          />
-        </TabsContent>
-
-        {/* Lab Active Stock */}
-        <TabsContent value="active" className="mt-4">
-          <LabActiveStockTable
+          {/* Lab Active Stock */}
+          <TabsContent value="active" className="mt-4">
+            <LabActiveStockTable
             /*summaries={activeStock}
             batchesMap={activeBatchesMap}
             expandedGroups={expandedGroups}
@@ -649,104 +681,105 @@ export default function Inventory() {
             setSelectedBatch={setSelectedBatch}
             setShowReportDialog={setShowReportDialog}
             actionLoading={actionLoading}*/
-          />
-          {!activeStockLoading && (!activeStock || activeStock.length === 0) && (
-            <div className="text-center text-muted-foreground py-6">
-              No active stock found.
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+            />
+            {!activeStockLoading && (!activeStock || activeStock.length === 0) && (
+              <div className="text-center text-muted-foreground py-6">
+                No active stock found.
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
 
-      {/* Mark Issue Dialog */}
-      <MarkIssueDialog
-        open={showReportDialog}
-        batch={selectedBatch}
-        onClose={() => { setShowReportDialog(false); setSelectedBatch(null); }}
-        loading={activeStockLoading}
-        onSubmit={async (reason, remarks) => {
-          if (!selectedBatch) return;
-          if (actionLoading) return;
-          setActionLoading(true);
-          try {
-            await rejectStockIssue(selectedBatch.id, { reason, remarks });
-            toast({ title: "Issue reported", description: "Batch has been updated." });
-            setShowReportDialog(false);
-            setSelectedBatch(null);
-            setActiveStockLoading(true);
-            const res = await fetchLabActiveStock();
-            const seen = new Set();
-            const unique = [];
-            for (const item of res.data) {
-              if (!seen.has(item.id)) {
-                unique.push(item);
-                seen.add(item.id);
+        {/* Mark Issue Dialog */}
+        <MarkIssueDialog
+          open={showReportDialog}
+          batch={selectedBatch}
+          onClose={() => { setShowReportDialog(false); setSelectedBatch(null); }}
+          loading={activeStockLoading}
+          onSubmit={async (reason, remarks) => {
+            if (!selectedBatch) return;
+            if (actionLoading) return;
+            setActionLoading(true);
+            try {
+              await rejectStockIssue(selectedBatch.id, { reason, remarks });
+              toast({ title: "Issue reported", description: "Batch has been updated." });
+              setShowReportDialog(false);
+              setSelectedBatch(null);
+              setActiveStockLoading(true);
+              const res = await fetchLabActiveStock();
+              const seen = new Set();
+              const unique = [];
+              for (const item of res.data) {
+                if (!seen.has(item.id)) {
+                  unique.push(item);
+                  seen.add(item.id);
+                }
               }
+              const grouped = groupLabActiveStock(unique);
+              const groupedSorted = grouped.sort((a, b) =>
+                (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
+              );
+              setActiveStock(groupedSorted);
+            } catch (e) {
+              showErrorToast("Failed to report issue", e);
+            } finally {
+              setActiveStockLoading(false);
+              setActionLoading(false);
             }
-            const grouped = groupLabActiveStock(unique);
-            const groupedSorted = grouped.sort((a, b) =>
-              (a.itemName || a.name || "").localeCompare(b.itemName || b.name || "")
-            );
-            setActiveStock(groupedSorted);
-          } catch (e) {
-            showErrorToast("Failed to report issue", e);
-          } finally {
-            setActiveStockLoading(false);
-            setActionLoading(false);
-          }
-        }}
-      />
+          }}
+        />
 
-      {/* Inventory Item Add/Edit */}
-      <AddInventoryItemDialog
-        isOpen={isAddDialogOpen}
-        onClose={() => {
-          setIsAddDialogOpen(false);
-          setEditItem(null);
-        }}
-        onAddItem={data => handleItemAddEdit(data, token)}
+        {/* Inventory Item Add/Edit */}
+        <AddInventoryItemDialog
+          isOpen={isAddDialogOpen}
+          onClose={() => {
+            setIsAddDialogOpen(false);
+            setEditItem(null);
+          }}
+          onAddItem={data => handleItemAddEdit(data, token)}
           onUpdateItem={data => handleItemAddEdit(data, token)}
-        editItem={editItem}
-        inventoryItems={inventoryItems}
-      />
+          editItem={editItem}
+          inventoryItems={inventoryItems}
+        />
 
-      {/* Add/Edit Batch dialog */}
-      <AddBatchDialog
-        isOpen={isBatchDialogOpen}
-        onClose={handleBatchDialogClose}
-        onSubmit={handleBatchDialogSubmit}
-        availableItems={[]}
-        editBatch={editBatch}
-      />
+        {/* Add/Edit Batch dialog */}
+        <AddBatchDialog
+          isOpen={isBatchDialogOpen}
+          onClose={handleBatchDialogClose}
+          onSubmit={handleBatchDialogSubmit}
+          availableItems={[]}
+          editBatch={editBatch}
+        />
 
-      {/* Issue Stock */}
-      <IssueStockDialog
-        open={showIssueDialog}
-        onClose={() => setShowIssueDialog(false)}
-        onSubmit={handleIssueStock}
-        batch={batchToIssue}
-        currentUser={currentUser}
-      />
+        {/* Issue Stock */}
+        <IssueStockDialog
+          open={showIssueDialog}
+          onClose={() => setShowIssueDialog(false)}
+          onSubmit={handleIssueStock}
+          batch={batchToIssue}
+          currentUser={currentUser}
+        />
 
-      {/* Delete Inventory Item confirm */}
-      <ConfirmDialog
-        open={deleteDialog.open}
-        title="Delete Item"
-        description={`Delete ${deleteDialog.item?.name}?`}
-        onConfirm={handleItemDelete}
-        loading={deleteLoading}
-        onCancel={() => setDeleteDialog({ open: false, item: null })}
-      />
+        {/* Delete Inventory Item confirm */}
+        <ConfirmDialog
+          open={deleteDialog.open}
+          title="Delete Item"
+          description={`Delete ${deleteDialog.item?.name}?`}
+          onConfirm={handleItemDelete}
+          loading={deleteLoading}
+          onCancel={() => setDeleteDialog({ open: false, item: null })}
+        />
 
-      {/* Delete Batch confirm */}
-      <ConfirmDialog
-        open={deleteBatchDialog.open}
-        title="Delete Batch"
-        description={`Are you sure you want to delete batch ${deleteBatchDialog.batch?.batchNumber}?`}
-        onConfirm={handleDeleteBatch}
-        loading={deleteBatchLoading}
-        onCancel={() => setDeleteBatchDialog({ open: false, batch: null })}
-      />
-    </div>
+        {/* Delete Batch confirm */}
+        <ConfirmDialog
+          open={deleteBatchDialog.open}
+          title="Delete Batch"
+          description={`Are you sure you want to delete batch ${deleteBatchDialog.batch?.batchNumber}?`}
+          onConfirm={handleDeleteBatch}
+          loading={deleteBatchLoading}
+          onCancel={() => setDeleteBatchDialog({ open: false, batch: null })}
+        />
+      </div>
+    </IfHasPermission>
   );
 }

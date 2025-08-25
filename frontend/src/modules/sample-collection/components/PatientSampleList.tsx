@@ -14,6 +14,7 @@ import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -51,15 +52,15 @@ export function PatientSampleList() {
 
 
   useEffect(() => {
-        if (!startDate || !endDate) return;
+    if (!startDate || !endDate) return;
 
     async function loadPatients() {
       setLoading(true);
       try {
 
-        const apiFromDate = startDate ? dayjs(startDate).tz(labTimezone)  .startOf('day') .utc() .toISOString() : undefined;
+        const apiFromDate = startDate ? dayjs(startDate).tz(labTimezone).startOf('day').utc().toISOString() : undefined;
         const apiToDate = endDate ? dayjs(endDate).tz(labTimezone).endOf('day').utc().toISOString() : undefined;
-        console.log('→ API dates:',startDate, endDate);
+        //console.log('→ API dates:',startDate, endDate);
 
         const resp = await fetchPendingSamplePatientsPaginated({
           page,
@@ -68,7 +69,7 @@ export function PatientSampleList() {
           fromDate: apiFromDate,
           toDate: apiToDate,
         });
-       //console.log("API Response", resp);
+        //console.log("API Response", resp);
         if (!resp?.data?.length) {
           console.warn('No data received', {
             params: { page, pageSize, searchTerm, fromDate: apiFromDate, toDate: apiToDate }
@@ -91,55 +92,55 @@ export function PatientSampleList() {
 
 
 
-const mappedPatients = useMemo(() => {
-  const patientsMap = new Map();
+  const mappedPatients = useMemo(() => {
+    const patientsMap = new Map();
 
-  patients.forEach((group) => {
-    // extract Mongo _id & display patientId
-    const mongoId =
-          group.patientMongoId ||            // fallback if _id is id
-          ""; // fallback
+    patients.forEach((group) => {
+      // extract Mongo _id & display patientId
+      const mongoId =
+        group.patientMongoId ||            // fallback if _id is id
+        ""; // fallback
       //console.log("MongoId", mongoId);
 
-    const displayId =
-      group.patientInfo?.patientId ||
-      group.patientId ||
-      group._id?.patientId ||
-      "";
+      const displayId =
+        group.patientInfo?.patientId ||
+        group.patientId ||
+        group._id?.patientId ||
+        "";
 
-    const name =
-      group.patientInfo?.name ||
-      group.patientInfo?.fullName ||
-      group.name ||
-      group.fullName ||
-      "";
+      const name =
+        group.patientInfo?.name ||
+        group.patientInfo?.fullName ||
+        group.name ||
+        group.fullName ||
+        "";
 
-    if (!mongoId) return; // skip bad records
+      if (!mongoId) return; // skip bad records
 
-    if (!patientsMap.has(mongoId)) {
-      patientsMap.set(mongoId, {
-        _id: mongoId,
-        id: mongoId,                        // for React key
-        patientId: displayId,                // ODC-PAT-xxxx
-        name: name,
-        dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
-        gender: group.patientInfo?.gender || group.gender || "",
-        contact: group.patientInfo?.contactNumber || group.contact || "",
-        tubeGroups: [],
-        orders: [],
+      if (!patientsMap.has(mongoId)) {
+        patientsMap.set(mongoId, {
+          _id: mongoId,
+          id: mongoId,                        // for React key
+          patientId: displayId,                // ODC-PAT-xxxx
+          name: name,
+          dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
+          gender: group.patientInfo?.gender || group.gender || "",
+          contact: group.patientInfo?.contactNumber || group.contact || "",
+          tubeGroups: [],
+          orders: [],
+        });
+      }
+
+      patientsMap.get(mongoId).tubeGroups.push({
+        tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
+        collectionDate: group._id?.collectionDate || group.collectionDate || "",
+        tests: group.orders || [],
+        sampleNumber: group.sampleNumber || "",
       });
-    }
-
-    patientsMap.get(mongoId).tubeGroups.push({
-      tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
-      collectionDate: group._id?.collectionDate || group.collectionDate || "",
-      tests: group.orders || [],
-      sampleNumber: group.sampleNumber || "",
     });
-  });
 
-  return Array.from(patientsMap.values());
-}, [patients]);
+    return Array.from(patientsMap.values());
+  }, [patients]);
 
 
   //console.log("Patient", patients);
@@ -155,29 +156,29 @@ const mappedPatients = useMemo(() => {
 
   const handleCollectAllSamples = async (group: any, patient: any) => {
 
-     // All test ids for this tube group
+    // All test ids for this tube group
     const testIds = group.tests.map((t: any) => t.testId);
 
-      // Fetch inventory items required for these tests (from backend)
+    // Fetch inventory items required for these tests (from backend)
     const labId = patient.labId || user?.labId;
     const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
-     //console.log("Inventory Items", inventoryItems);
-     //console.log("Groups",group.tests) ;
+    //console.log("Inventory Items", inventoryItems);
+    //console.log("Groups",group.tests) ;
 
     setSelectedPatient({
-        ...patient,
-        _id: patient._id ,
-        patientId: patient.patientId,
-        multipleOrders: group.tests.map((t: any) => ({
-              testId: t._id || t.id || t.testId,
-              testName: t.testName,
-              orderDate: t.orderDate,
-              sampleStatus: t.sampleStatus,
-            })),
-        tubeType: group.tubeType,
-        collectionDate: group.collectionDate,
-        tests: group.tests,
-        inventoryItems,
+      ...patient,
+      _id: patient._id,
+      patientId: patient.patientId,
+      multipleOrders: group.tests.map((t: any) => ({
+        testId: t._id || t.id || t.testId,
+        testName: t.testName,
+        orderDate: t.orderDate,
+        sampleStatus: t.sampleStatus,
+      })),
+      tubeType: group.tubeType,
+      collectionDate: group.collectionDate,
+      tests: group.tests,
+      inventoryItems,
     });
     setActionType("collect");
     setShowForm(true);
@@ -205,21 +206,21 @@ const mappedPatients = useMemo(() => {
   };
 
   if (showForm && selectedPatient) {
-      console.log("selectedPatient", selectedPatient);
+    // console.log("selectedPatient", selectedPatient);
     return (
       <SampleCollectionForm
-         patient={{
-             _id: selectedPatient._id,
-             patientId: selectedPatient.patientId,
-             name: selectedPatient.name,
-             //dateOfBirth: selectedPatient.dateOfBirth,
-             gender: selectedPatient.gender,
-             //contact: selectedPatient.contact,
-             testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
-             orderDate: selectedPatient.tests?.[0]?.orderDate,
-             sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
-             patientId: selectedPatient.patientId,
-         }}
+        patient={{
+          _id: selectedPatient._id,
+          patientId: selectedPatient.patientId,
+          name: selectedPatient.name,
+          //dateOfBirth: selectedPatient.dateOfBirth,
+          gender: selectedPatient.gender,
+          //contact: selectedPatient.contact,
+          testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
+          orderDate: selectedPatient.tests?.[0]?.orderDate,
+          sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
+          patientId: selectedPatient.patientId,
+        }}
 
         order={selectedPatient.singleOrder}
         multipleOrders={selectedPatient.multipleOrders}
@@ -232,10 +233,10 @@ const mappedPatients = useMemo(() => {
   }
 
   return (
-   <div className="flex flex-col gap-6">
-     <div className="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-4 mb-8">
-       {/* Metrics Cards */}
-       <div className="flex gap-4 flex-1">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-4 mb-8">
+        {/* Metrics Cards */}
+        <div className="flex gap-4 flex-1">
           <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
             <CardContent className="flex flex-col py-4 px-6 items-start">
               <span className="text-xs text-blue-700 mb-1">Total Samples</span>
@@ -249,21 +250,21 @@ const mappedPatients = useMemo(() => {
               <span className="text-xs text-muted-foreground mt-1">in selected date range</span>
             </CardContent>
           </Card>
-       </div>
+        </div>
 
-         {/* Filter Date Range  */}
-       <div className="md:ml-6 flex-shrink-0">
-            <DateRangeFilterBar
-              rangeOption={rangeOption}
-              setRangeOption={setRangeOption}
-              startDate={startDate}
-              setStartDate={setStartDate}
-              endDate={endDate}
-              setEndDate={setEndDate}
-              labTimezone={labTimezone}
-            />
-       </div>
-     </div>
+        {/* Filter Date Range  */}
+        <div className="md:ml-6 flex-shrink-0">
+          <DateRangeFilterBar
+            rangeOption={rangeOption}
+            setRangeOption={setRangeOption}
+            startDate={startDate}
+            setStartDate={setStartDate}
+            endDate={endDate}
+            setEndDate={setEndDate}
+            labTimezone={labTimezone}
+          />
+        </div>
+      </div>
 
       {/* Search Bar */}
       <div className="mb-2">
@@ -391,16 +392,18 @@ const mappedPatients = useMemo(() => {
                           )}
                         </div>
                       ) : (
-                        <Button
-                          variant="primary"
-                          className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
-                          onClick={() => handleCollectAllSamples(group, patient)}
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
-                          </svg>
-                          Collect Samples
-                        </Button>
+                        <IfHasPermission permission="process_test">
+                          <Button
+                            variant="primary"
+                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                            onClick={() => handleCollectAllSamples(group, patient)}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2h6v2M12 3v12" />
+                            </svg>
+                            Collect Samples
+                          </Button>
+                        </IfHasPermission>
                       )}
                     </div>
                   );

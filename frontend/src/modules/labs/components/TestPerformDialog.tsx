@@ -198,8 +198,8 @@ export function TestPerformDialog({ open, onClose, test }) {
           };
         })
       };
-      console.log("Payload", payload);
-      console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
+      //console.log("Payload", payload);
+      //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
       await consumeForTestPerform(payload, token);
       toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
@@ -219,11 +219,11 @@ export function TestPerformDialog({ open, onClose, test }) {
   }, [open]);
 
   // Console debugging (you can comment/remove if not needed)
-  useEffect(() => {
+  /*useEffect(() => {
     console.log("reagentStocks", reagentStocks);
     console.log("inventoryStocks", inventoryStocks);
     console.log("regents", regents);
-  }, [reagentStocks, inventoryStocks, regents]);
+  }, [reagentStocks, inventoryStocks, regents]);*/
 
   return (
     <Dialog open={open} onOpenChange={onClose}>

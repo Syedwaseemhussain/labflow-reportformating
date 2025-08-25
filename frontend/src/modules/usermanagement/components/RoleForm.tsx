@@ -20,28 +20,64 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const VIEW_PERMISSIONS = [
   "view_dashboard",
-  "view_patients",
   "view_tests_catalog",
+  "view_patients",  
+  "view_sample_collections",
   "view_tests_results",
   "view_reports",
   "view_finance",
   "view_inventory",
   "view_settings",
-  "view_users",
-  "view_referrals",
+  "view_users_management",
+  "view_doctor_referrals",
   "view_roles",
 ];
 
+const INVENTORY_ACTION_GROUPS = {
+  "Lab Items": [
+    { key: "check_lab_items", label: "View Lab Item" },
+    { key: "add_item", label: "Add Item" },
+    { key: "edit_item", label: "Edit Item" },
+    { key: "delete_item", label: "Delete Item" },
+    //{ key: "view_inventory_logs", label: "View Inventory Logs" },
+  ],
+  "Lab Store/Stock": [
+    { key: "check_stock", label: "View Lab Stock" },
+    { key: "add_stock", label: "Add Stock" },
+    { key: "edit_stock", label: "Edit Stock" },
+    { key: "delete_stock", label: "Delete Stock" },
+    { key: "issue_stock", label: "Issue Stock" },
+    { key: "reorder_stock", label: "Reorder Stock" },
+  ],
+  "Lab Active Stock": [
+    { key: "check_active_stock", label: "View Active Stock" },
+    { key: "approve_stock_issue", label: "Approve Issued Stock" },
+    { key: "reject_stock_issue", label: "Reject Issued Stock" },
+    { key: "issue_fromstock", label: "Issue from Stock" },
+  ],
+  "Issued Item Log": [
+    { key: "check_log", label: "View Lab Issue Log" },
+    { key: "edit_issue", label: "Edit Issued Stock" },
+    { key: "view_stockconsumption", label: "View Stock Consumption" },
+  ],  
+  "Lab FLow Inventory": [
+    { key: "labflow_inventory", label: "View Labflow Inventory" },
+  ],  
+};
+const INVENTORY_ACTIONS = Object.values(INVENTORY_ACTION_GROUPS).flat().map(({ key }) => key);
+
+
 const ACTION_GROUPS: Record<string, string[]> = {
   view_patients: ["add_patient", "edit_patient", "profile_patient"],
-  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status" ],
-  view_tests_results: [ "process_test", "complete_test","write_report"  ],
+  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status"],
+  view_tests_results: ["process_test", "complete_test", "write_report"],
+  view_sample_collections: ["collect_samples"],
   view_reports: ["view_reports", "share_report", "download_report"],
-  view_finance: [ "view_income", "view_expenses", "view_commissions","view_unpaid"],
-  view_inventory: [ "add_inventory","edit_inventory","delete_inventory","issue_inventory","view_inventory_logs",],
-  view_referrals: ["add_referral", "edit_referral", "view_profile"],
-  view_settings: ["edit_lab_details", "manage_system_preferences","payments_methods"],
-  view_users: ["create_user", "update_user", "delete_user", "assign_roles"],
+  view_finance: ["view_income", "view_expenses", "view_commissions", "view_unpaid"],
+  view_inventory: INVENTORY_ACTIONS,
+  view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
+  view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods"],
+  view_users_management: ["create_user", "update_user", "delete_user", "assign_roles"],
   view_roles: ["create_role", "update_role", "delete_role"],
 
 };
@@ -61,40 +97,40 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
     defaultValues: { name: defaultValues?.name || "" },
   });
 
- const togglePermission = (perm: string) => {
-   setPermissions((prev) => {
-     const isParent = VIEW_PERMISSIONS.includes(perm);
-     const isChecked = prev.includes(perm);
+  const togglePermission = (perm: string) => {
+    setPermissions((prev) => {
+      const isParent = VIEW_PERMISSIONS.includes(perm);
+      const isChecked = prev.includes(perm);
 
-     if (isParent) {
-       // Only toggle the parent permission itself
-       if (isChecked) {
-         // Remove parent and all its children
-         const childPerms = ACTION_GROUPS[perm] || [];
-         return prev.filter(p => p !== perm && !childPerms.includes(p));
-       } else {
-         // Add only the parent
-         return [...prev, perm];
-       }
-     }
+      if (isParent) {
+        // Only toggle the parent permission itself
+        if (isChecked) {
+          // Remove parent and all its children
+          const childPerms = ACTION_GROUPS[perm] || [];
+          return prev.filter(p => p !== perm && !childPerms.includes(p));
+        } else {
+          // Add only the parent
+          return [...prev, perm];
+        }
+      }
 
-     // For child permissions
-     if (isChecked) {
-       // Remove only this child
-       return prev.filter(p => p !== perm);
-     } else {
-       // Add child and ensure parent exists
-       const parent = Object.keys(ACTION_GROUPS).find((key) =>
-         ACTION_GROUPS[key].includes(perm)
-       );
-       const newPerms = [...prev, perm];
-       if (parent && !prev.includes(parent)) {
-         newPerms.push(parent);
-       }
-       return newPerms;
-     }
-   });
- };
+      // For child permissions
+      if (isChecked) {
+        // Remove only this child
+        return prev.filter(p => p !== perm);
+      } else {
+        // Add child and ensure parent exists
+        const parent = Object.keys(ACTION_GROUPS).find((key) =>
+          ACTION_GROUPS[key].includes(perm)
+        );
+        const newPerms = [...prev, perm];
+        if (parent && !prev.includes(parent)) {
+          newPerms.push(parent);
+        }
+        return newPerms;
+      }
+    });
+  };
 
 
   const onSubmitHandler = async (values: { name: string }) => {
@@ -136,7 +172,7 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
   };
 
   return (
-    <Card className="w-full max-w-3xl mx-auto shadow-lg h-[85vh] flex flex-col">
+    <Card className="w-full max-w-4xl mx-auto shadow-lg h-[85vh] flex flex-col">
 
       <CardContent className="pt-6 overflow-y-auto flex-1">
         <form onSubmit={handleSubmit(onSubmitHandler)} className="space-y-6">
@@ -151,7 +187,7 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
             {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 ">
             <Label className="text-md font-semibold text-foreground">Permissions</Label>
             <ScrollArea className="w-full rounded-md border overflow-y-auto max-h-[calc(85vh-250px)]">
               <div className="p-2 sm:p-4 space-y-5">
@@ -172,27 +208,56 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
                         </div>
                       </CardHeader>
 
-                      {permissions.includes(permGroup) && ACTION_GROUPS[permGroup] && (
+                      {permGroup === "view_inventory" && permissions.includes("view_inventory") ? (
+                        // --- Custom grouped UI for inventory
                         <CardContent className="pt-3 pb-4 px-4">
-                          <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">Specific actions:</p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
-                            {ACTION_GROUPS[permGroup].map((action) => (
-                              <div key={action} className="flex items-center space-x-2 py-1 hover:bg-accent/50 px-2 rounded-md">
-                                <Checkbox
-                                  id={action}
-                                  checked={permissions.includes(action)}
-                                  onCheckedChange={() => togglePermission(action)}
-                                  disabled={!permissions.includes(permGroup)}
-                                  className="data-[state=checked]:bg-secondary data-[state=checked]:border-secondary"
-                                />
-                                <Label htmlFor={action} className="text-sm text-foreground cursor-pointer">
-                                  {formatPermissionName(action)}
-                                </Label>
+                          <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">Inventory actions:</p>
+                          {Object.entries(INVENTORY_ACTION_GROUPS).map(([group, perms]) => (
+                            <div key={group} className="mb-6 pb-2">
+                              <div className="font-semibold text-[14px] mb-2">{group}</div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-3 px-4 sm:px-8">
+                                {perms.map(({ key, label }) => (
+                                  <div key={key} className="flex items-center space-x-3 py-2 px-2 hover:bg-accent/40 rounded transition-all">
+                                    <Checkbox
+                                      id={key}
+                                      className="scale-110"
+                                      checked={permissions.includes(key)}
+                                      onCheckedChange={() => togglePermission(key)}
+                                      disabled={!permissions.includes("view_inventory")}
+                                    />
+                                    <Label htmlFor={key} className="text-sm">{label}</Label>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
-                          </div>
+                            </div>
+                          ))}
                         </CardContent>
+                      ) : (
+                        // --- For all other modules, render as before (flat grid)
+                        permissions.includes(permGroup) && ACTION_GROUPS[permGroup] && (
+                          <CardContent className="pt-3 pb-4 px-4">
+                            <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">Specific actions:</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
+                              {ACTION_GROUPS[permGroup].map((action) => (
+                                <div key={action} className="flex items-center space-x-2 py-1 hover:bg-accent/50 px-2 rounded-md">
+                                  <Checkbox
+                                    id={action}
+                                    checked={permissions.includes(action)}
+                                    onCheckedChange={() => togglePermission(action)}
+                                    disabled={!permissions.includes(permGroup)}
+                                  />
+                                  <Label htmlFor={action} className="text-sm text-foreground cursor-pointer">
+                                    {formatPermissionName(action)}
+                                  </Label>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        )
                       )}
+
+
+
                     </Card>
                     {index < VIEW_PERMISSIONS.length - 1 && <Separator className="my-3" />}
                   </div>
