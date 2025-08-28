@@ -35,7 +35,7 @@ import Index from "./pages/Index";
 import UserManagement from "@usermanagement/pages/Usermanagement";
 import AddUserScreen from "./pages/AddUserScreen";
 import TestCreation from "@labs/pages/TestCreation";
-import Inventory from "@inventory/pages/Inventory";
+import Inventory from "@inventory/Pages/Inventory";
 import DoctorReferrals from "@doctor-referrals/pages/DoctorReferrals";
 import GenerateReport from "@labs/pages/TestResults/GenerateReport";
 import ViewPatientResult from "@labs/pages/TestResults/ViewPatientResult";
