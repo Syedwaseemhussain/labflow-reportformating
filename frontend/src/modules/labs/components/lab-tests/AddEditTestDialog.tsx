@@ -198,6 +198,17 @@ export function AddEditTestDialog({
       .catch(() => setInventoryList([]))
       .finally(() => setInventoryLoading(false));
   }, [open]);
+  useEffect(() => {
+  if (
+    editingTest &&
+    selectedDept &&
+    editingTest.testCategory &&
+    (categoryMap[selectedDept] || []).includes(editingTest.testCategory)
+  ) {
+    form.setValue("testCategory", editingTest.testCategory);
+  }
+}, [editingTest, selectedDept, form, categoryMap]);
+
 
   useEffect(() => {
     if (!open) return;

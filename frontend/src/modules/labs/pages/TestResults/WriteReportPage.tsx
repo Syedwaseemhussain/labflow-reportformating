@@ -8,6 +8,7 @@ import { Card, CardTitle, CardContent } from "@/components/ui/card";
 import { calculateAge } from "@/lib/utils";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
+import Quill from "quill";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
@@ -22,6 +23,9 @@ function extractCleanFilename(url: string): string {
   return filenameWithExt.replace(/^\d+-/, ""); // remove leading timestamp
 }
 
+const Size = Quill.import('attributors/style/size');
+Size.whitelist = ['12px', '14px', '16px', '18px', '20px', '24px', '32px'];
+Quill.register(Size, true);
 
 
 
@@ -111,23 +115,23 @@ export default function WriteReportPage() {
   const canSavePathology = !isRadiology && hasFilledParameters && remarks.trim().length > 0;
 
   // Radiology save conditions
-  const canSaveRadiology = isRadiology && remarks.trim().length > 0 &&  (attachments.length > 0 || printedOnly === true);
+  const canSaveRadiology = isRadiology && remarks.trim().length > 0 && (attachments.length > 0 || printedOnly === true);
   const canSave = isRadiology ? canSaveRadiology : canSavePathology;
   // Add this at the top, after isRadiology:
   const isDoctor = user?.role?.name?.toLowerCase() === "doctor"; // Adjust according to your role logic
   const readOnlyAttachments = isRadiology && isDoctor; // Only doctor can't upload/remove
 
   useEffect(() => {
-        if (
-          isRadiology &&
-          !readOnlyAttachments && // means it's not a doctor
-          remarks.trim().length > 0 &&
-          attachments.length === 0 &&
-          !printedOnly
-        ) {
-          setPrintedOnly(true); // ✅ Auto check the box
-        }
-      }, [remarks, attachments, printedOnly, isRadiology, readOnlyAttachments]);
+    if (
+      isRadiology &&
+      !readOnlyAttachments && // means it's not a doctor
+      remarks.trim().length > 0 &&
+      attachments.length === 0 &&
+      !printedOnly
+    ) {
+      setPrintedOnly(true); // ✅ Auto check the box
+    }
+  }, [remarks, attachments, printedOnly, isRadiology, readOnlyAttachments]);
 
 
 
@@ -176,18 +180,18 @@ export default function WriteReportPage() {
       // Save Doctor Remarks / Findings & Attachments
       await apiClient.patch(`/test-results/${testResultId}`, {
 
-            findings: isRadiology ? remarks : undefined,
-            doctorRemarks: !isRadiology ? remarks : undefined,
-            reportedBy: user?._id,
-            attachments: isRadiology ? attachments : undefined,
-            printedOnly: isRadiology ? printedOnly : undefined,
-          });
+        findings: isRadiology ? remarks : undefined,
+        doctorRemarks: !isRadiology ? remarks : undefined,
+        reportedBy: user?._id,
+        attachments: isRadiology ? attachments : undefined,
+        printedOnly: isRadiology ? printedOnly : undefined,
+      });
 
       // Mark test as "approved"
       await apiClient.patch(`/patient-test/${patientTestId}/status`, {
 
-          status: "approved",
-          printedOnly: Boolean(printedOnly),
+        status: "approved",
+        printedOnly: Boolean(printedOnly),
 
       });
 
@@ -327,7 +331,9 @@ export default function WriteReportPage() {
               }
               modules={{
                 toolbar: [
-                  [{ header: [1, 2, false] }],
+                  [{ font: [] }],                 // Font family
+                  [{ size: [] }],                   // Font sizes
+                  [{ header: [1, 2, 3, 4] }], // Heading 1, 2, 3, 4, and normal
                   ["bold", "italic", "underline"],
                   [{ list: "ordered" }, { list: "bullet" }],
                   ["clean"]
@@ -400,13 +406,13 @@ export default function WriteReportPage() {
                 </div>
               )}
 
-            {/* Printed form */}
+              {/* Printed form */}
 
-            {isRadiology && remarks.trim().length > 0 && attachments.length === 0 && !readOnlyAttachments && (
-              <div className="text-sm text-yellow-600 mt-2">
-                No scans uploaded. Scans provided in "Printed Form".
-              </div>
-            )}
+              {isRadiology && remarks.trim().length > 0 && attachments.length === 0 && !readOnlyAttachments && (
+                <div className="text-sm text-yellow-600 mt-2">
+                  No scans uploaded. Scans provided in "Printed Form".
+                </div>
+              )}
 
 
               {/* If doctor, show a message */}

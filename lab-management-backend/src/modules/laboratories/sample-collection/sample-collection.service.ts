@@ -837,8 +837,8 @@ export class SampleCollectionService {
               //available: { $gt: 0 }
             };
           const issuance = await this.stockIssueModel
-          .findOne(issue_Check)
-          .sort(cons.issuanceId ? undefined : { createdAt: 1 });
+            .findOne(issue_Check)
+            .sort(cons.issuanceId ? undefined : { createdAt: 1 });
 
           if (!issuance) {
             throw new BadRequestException(`No available stock found for item ${cons.itemId} and batch ${cons.batchId}`);
@@ -995,7 +995,7 @@ export class SampleCollectionService {
         {
           _id: patientTestId, // Query by the patient-specific test ID
           lab: new Types.ObjectId(labId),
-          sampleStatus: 'collected' // Optional: only update if sample is collected
+          //sampleStatus: 'collected' // Optional: only update if sample is collected
         },
         { $set: { status: "in-progress" } },
         { new: true }

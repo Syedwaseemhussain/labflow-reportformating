@@ -10,7 +10,7 @@ import { Plus, Trash2, ArrowLeft, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchSampleAndPPEStock, createSampleCollection } from "@sample-collection/api/sampleCollectionApi";
+import { createSampleCollection, fetchGroupedAvailableStock } from "@sample-collection/api/sampleCollectionApi";
 import { useToast } from "@/components/ui/use-toast";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
@@ -18,6 +18,7 @@ interface CollectedItem {
   inventoryId: string;
   name: string;
   batchId?: string;
+  issuanceId?: string;
   batchNo: string;
   quantityUsed: number;
   unit: string;
@@ -68,31 +69,35 @@ export function SampleCollectionForm({
     notes: "",
     items: Array.isArray(inventoryItems)
       ? Object.values(
-          (inventoryItems as any[]).reduce((acc, it) => {
-            const key = it.itemId || it._id;
-            if (!acc[key]) {
-              acc[key] = {
-                inventoryId: key,
-                name: it.name,
-                batches: it.batches || [],
-                batchId: toStr((it.batches && it.batches[0]?.batchId) || it.batchId),
-                batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
-                quantityUsed: it.required || 1,
-                unit: it.unit || "unit",
-                required: it.required,
-              };
-            }
-            return acc;
-          }, {})
-        )
+        (inventoryItems as any[]).reduce((acc, it) => {
+          const key = it.itemId || it._id;
+          if (!acc[key]) {
+            acc[key] = {
+              inventoryId: key,
+              name: it.name,
+              batches: it.batches || [],
+              batchId: toStr((it.batches && it.batches[0]?.batchId) || it.batchId),
+              batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
+              quantityUsed: it.required || 1,
+              unit: it.unit || "unit",
+              required: it.required,
+            };
+          }
+          return acc;
+        }, {})
+      )
       : [],
   });
 
   useEffect(() => {
     if (token) {
-      fetchSampleAndPPEStock(token).then(setItemSelector);
+      fetchGroupedAvailableStock(token).then(data => {
+        console.log('Fetched inventory:', data); // Add this!
+        setItemSelector(data);
+      });
     }
   }, [token]);
+
 
   // Remove any duplicate inventory items on mount
   useEffect(() => {
@@ -138,7 +143,8 @@ export function SampleCollectionForm({
             inventoryId: item.itemId,
             name: item.name,
             unit: item.unit,
-            batchId: toStr(batch.batchId),
+            batchId: batch.batchId,
+            issuanceId: batch.issuanceId,
             batchNo: batch.batchNo,
             quantityUsed: Math.min(quantity, batch.available),
             required: item.required,
@@ -157,20 +163,31 @@ export function SampleCollectionForm({
   };
 
   // Set batchId as string, update batchNo too
-  const handleBatchChange = (inventoryId: string, batchId: string, itemIdx: number, batches: any[]) => {
+  const handleBatchChange = (inventoryId: string, value: string, itemIdx: number, batches: any[]) => {
+    const [batchId, issuanceId] = value.split("|");
+    console.log("Available batches for item:", batches);
+    const selectedBatch = batches.find(
+      b =>
+        String(b.batchId) === batchId &&
+        (String(b.issuanceId) === issuanceId || (!b.issuanceId && !issuanceId))
+    );
     setFormData((prev) => ({
       ...prev,
       items: prev.items.map((it, idx) =>
         idx === itemIdx
           ? {
-              ...it,
-              batchId: toStr(batchId),
-              batchNo: (batches.find((b) => toStr(b.batchId) === toStr(batchId)) || {}).batchNo || "",
-            }
+            ...it,
+            batchId,
+            batchNo: selectedBatch?.batchNo || "",
+            issuanceId: selectedBatch?.issuanceId || undefined,
+          }
           : it
       ),
     }));
+    console.log("Batch Changed:", { inventoryId, batchId, issuanceId, selectedBatch });
   };
+
+
 
   const handleSubmit = async () => {
     if (!formData.sampleId) {
@@ -211,8 +228,8 @@ export function SampleCollectionForm({
     const testIds = multipleOrders && multipleOrders.length > 0
       ? multipleOrders.map(test => test.testId).filter(Boolean)
       : patient?.testId
-      ? [patient.testId]
-      : [];
+        ? [patient.testId]
+        : [];
 
     try {
       const payload = {
@@ -228,6 +245,7 @@ export function SampleCollectionForm({
           id: item._id,
           itemId: item.inventoryId,
           batchId: item.batchId,
+          issuanceId: item.issuanceId,
           quantity: item.quantityUsed,
           batchNo: item.batchNo,
           unit: item.unit,
@@ -237,6 +255,7 @@ export function SampleCollectionForm({
             : testIds[0]
         })),
       };
+      console.log("Payload submit hony wala hai:", payload);
 
       await createSampleCollection(payload, token);
 
@@ -303,15 +322,15 @@ export function SampleCollectionForm({
                 <span className="text-muted-foreground font-medium">Tests:</span>
                 {multipleOrders && multipleOrders.length > 0
                   ? multipleOrders.slice(0, 5).map((test, idx) => (
-                      <span key={idx} className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1 transition-all duration-200">
-                        {test.testName}
-                      </span>
-                    ))
+                    <span key={idx} className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1 transition-all duration-200">
+                      {test.testName}
+                    </span>
+                  ))
                   : (
-                      <span className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1">
-                        {patient.testOrdered}
-                      </span>
-                    )
+                    <span className="bg-blue-100 text-blue-700 rounded-xl px-2 py-1 text-xs font-semibold mr-1 mb-1">
+                      {patient.testOrdered}
+                    </span>
+                  )
                 }
                 {multipleOrders && multipleOrders.length > 5 && (
                   <span className="text-xs text-blue-400">+{multipleOrders.length - 5} more</span>
@@ -409,7 +428,7 @@ export function SampleCollectionForm({
                       <div className="flex items-center gap-2 text-sm mt-1">
                         <span className="text-muted-foreground font-medium">Batch:</span>
                         <Select
-                          value={selectedBatchId}
+                          value={`${selectedBatchId}|${item.issuanceId || ''}`}
                           onValueChange={(batchId) => {
                             const batches = item.batches || [];
                             handleBatchChange(item.inventoryId, batchId, index, batches);
@@ -419,12 +438,17 @@ export function SampleCollectionForm({
                             <SelectValue placeholder="Select batch" />
                           </SelectTrigger>
                           <SelectContent>
-                            {(item.batches || []).map(batch => (
-                              <SelectItem key={batch.batchId} value={toStr(batch.batchId)}>
+                            {(item.batches || []).map((batch, idx) => (
+                              <SelectItem
+                                key={`${batch.batchId}|${batch.issuanceId || ''}-${idx}`}
+                                value={`${toStr(batch.batchId)}|${toStr(batch.issuanceId || '')}`}>
                                 {batch.batchNo} (Available: {batch.available})
+                                {batch.issuanceId ? ` | Iss: ${batch.issuanceId.slice(-5)}` : ''}
                               </SelectItem>
                             ))}
                           </SelectContent>
+
+
                         </Select>
                         <span className="mx-1 text-gray-300 dark:text-gray-700">|</span>
                         <span>
@@ -516,6 +540,7 @@ export function SampleCollectionForm({
           inventoryId: i.inventoryId,
           batchId: i.batchId,
         }))}
+        allowedTypes={['Sample Item', 'Radiology Supply']}
       />
     </div>
   );

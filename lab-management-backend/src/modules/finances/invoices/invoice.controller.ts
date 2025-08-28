@@ -33,6 +33,7 @@ export class InvoiceController {
       paymentMethod: body.paymentMethod || null,
       bankName: body.bankName || null,
       paidAmount: body.paidAmount || null,
+      discount: typeof body.discount === "number" ? body.discount : 0,
       user: {
         _id: user._id,
         labId: user.labId,

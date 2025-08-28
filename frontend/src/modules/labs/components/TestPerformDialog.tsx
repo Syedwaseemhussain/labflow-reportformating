@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 
-export function TestPerformDialog({ open, onClose, test }) {
+export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [regents, setRegents] = useState([]);
   const [inventoryStocks, setInventoryStocks] = useState([]);
@@ -75,7 +75,7 @@ export function TestPerformDialog({ open, onClose, test }) {
     }
   }, [open, test?.testId, token, toast]);
 
-  const allowedTypes = ['Reagent/Kit', 'Reagent', 'Kit'];
+  const allowedTypes = ['Reagent/Kit', 'Reagent', 'Kit', 'Radiology Supply'];
   const allowedTypesLower = allowedTypes.map(t => t.toLowerCase());
 
   const reagentStocks = inventoryStocks.filter(
@@ -202,6 +202,7 @@ export function TestPerformDialog({ open, onClose, test }) {
       //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
       await consumeForTestPerform(payload, token);
+       if (onTestStarted) onTestStarted(test._id);
       toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
       onClose();
     } catch (e) {
@@ -357,7 +358,7 @@ export function TestPerformDialog({ open, onClose, test }) {
             batchId: r.batchId,
             issuanceId: r.issuanceId,
           }))}
-          allowedTypes={['Reagent/Kit', 'Reagent', 'Kit']}
+          allowedTypes={['Reagent/Kit', 'Reagent', 'Kit', 'Radiology Supply']}
         />
 
         {/* Save Button */}

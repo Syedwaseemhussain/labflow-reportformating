@@ -30,6 +30,7 @@ export default function TestsDisplay() {
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [localTests, setLocalTests] = useState<any[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [rangeOption, setRangeOption] = useState("7days");
   const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
@@ -48,6 +49,7 @@ export default function TestsDisplay() {
     page,
     pageSize,
     limit: pageSize,
+    refreshKey,
   });
 
   // Memoize test transformation to prevent unnecessary recalculations
@@ -105,6 +107,11 @@ export default function TestsDisplay() {
   const updateTestStatus = (id: string, newStatus: string) => {
     setLocalTests((prev) => prev.map((t) => (t._id === id ? { ...t, status: newStatus } : t)));
   };
+
+  const handleTestStarted = (testId) => {
+    updateTestStatus(testId, "in-progress");
+  };
+
 
   // Mark test as in-progress
   const handleStartProcessing = async (test: any) => {
@@ -187,6 +194,8 @@ export default function TestsDisplay() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       updateTestStatus(selectedTest?._id, "completed");
+      setRefreshKey(prev => prev + 1);
+
 
       toast({ title: "Result Saved" });
       setDialogOpen(false);
@@ -366,6 +375,7 @@ export default function TestsDisplay() {
           open={performDialogOpen}
           onClose={() => setPerformDialogOpen(false)}
           test={performTest}
+          onTestStarted={handleTestStarted}
         />
 
 

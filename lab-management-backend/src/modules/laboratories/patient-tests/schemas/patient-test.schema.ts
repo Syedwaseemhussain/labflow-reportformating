@@ -3,7 +3,7 @@ import { HydratedDocument, Types,  } from 'mongoose';
 import mongoose from 'mongoose';
 import { Doctor } from '@modules/doctors/schemas/doctor.schema';
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true }, })
 export class PatientTest {
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Lab', required: true })
   lab: Types.ObjectId; // Linked to the Lab that owns the patient and test

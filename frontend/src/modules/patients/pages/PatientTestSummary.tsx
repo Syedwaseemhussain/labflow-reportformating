@@ -31,7 +31,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 const PatientTestSummary = ({
   patient, onBack, onSuccess, generatedInvoice,
   setGeneratedInvoice, showInvoice, setShowInvoice,
-  setStep, setRegisteredPatient, setIsAddDialogOpen,}) => {
+  setStep, setRegisteredPatient, setIsAddDialogOpen, }) => {
   const { user, token } = useAuth();
   const { toast } = useToast();
   const { showError } = useErrorToast();
@@ -224,82 +224,95 @@ const PatientTestSummary = ({
         }));
 
       let response;
-          if (generatedInvoice && generatedInvoice._id) {
-            // --- PATCH for update ---
-            response = await apiClient.patch(
-              `/invoices/${generatedInvoice._id}`,
-              {
-                patientId: patient._id,
-                tests: testPayloads,
-                discount,
-                paymentStatus: status,
-                paymentMethod,
-                bankName,
-                paidAmount:
-                  status === "Paid"
-                    ? totalAmount
-                    : status === "Partially Paid"
-                      ? Number(paidAmount)
-                      : 0,
+      if (generatedInvoice && generatedInvoice._id) {
+        // --- PATCH for update ---
+        response = await apiClient.patch(
+          `/invoices/${generatedInvoice._id}`,
+          {
+            patientId: patient._id,
+            tests: testPayloads,
+            discount: discount ?? 0,
+            paymentStatus: status,
+            paymentMethod,
+            bankName,
+            paidAmount:
+              status === "Paid"
+                ? totalAmount
+                : status === "Partially Paid"
+                  ? Number(paidAmount)
+                  : 0,
 
-              },
-              {
-                headers: { Authorization: `Bearer ${token}` },
-              }
-            );
-          } else {
-            // --- POST for create ---
-            response = await apiClient.post(
-              "/invoices/create",
-              {
-                patientId: patient._id,
-                tests: testPayloads,
-                discount,
-                paymentStatus: status,
-                paymentMethod,
-                bankName,
-                paidAmount:
-                  status === "Paid"
-                    ? totalAmount
-                    : status === "Partially Paid"
-                      ? Number(paidAmount)
-                      : 0,
-
-              },
-              {
-                headers: { Authorization: `Bearer ${token}` },
-              }
-            );
+          },
+          {
+            headers: { Authorization: `Bearer ${token}` },
           }
+        );
+      } else {
+        // --- POST for create ---
+        response = await apiClient.post(
+          "/invoices/create",
+          {
+            patientId: patient._id,
+            tests: testPayloads,
+            discount: discount ?? 0,
+            paymentStatus: status,
+            paymentMethod,
+            bankName,
+            paidAmount:
+              status === "Paid"
+                ? totalAmount
+                : status === "Partially Paid"
+                  ? Number(paidAmount)
+                  : 0,
 
-          const { invoice, accessPin } = response.data;
-          setGeneratedInvoice({ ...invoice, accessPin });
-
-          toast({
-            title: (generatedInvoice && generatedInvoice._id) ? "Invoice Updated" : "Invoice Registered",
-            description: `Invoice #: ${invoice.invoiceNumber}`,
-          });
-
-          setShowInvoice(true);
-        } catch (error) {
-          const msg = error?.response?.data?.message || "";
-
-          if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
-            toast({
-              title: "Duplicate Test Detected",
-              description: "One or more tests have already been assigned today.",
-              variant: "destructive",
-            });
-          } else {
-            showError("Test Registration Failed", error);
+          },
+          {
+            headers: { Authorization: `Bearer ${token}` },
           }
-        }
+        );
+      }
+
+
+      const { invoice, accessPin } = response.data;
+      setGeneratedInvoice({ ...invoice, accessPin });
+
+      toast({
+        title: (generatedInvoice && generatedInvoice._id) ? "Invoice Updated" : "Invoice Registered",
+        description: `Invoice #: ${invoice.invoiceNumber}`,
+      });
+
+      setShowInvoice(true);
+    } catch (error) {
+      const msg = error?.response?.data?.message || "";
+
+      if (msg.includes("E11000 duplicate key error") || msg.includes("already assigned")) {
+        toast({
+          title: "Duplicate Test Detected",
+          description: "One or more tests have already been assigned today.",
+          variant: "destructive",
+        });
+      } else {
+        showError("Test Registration Failed", error);
+      }
+    }
   };
 
   const handleInvoiceClose = () => {
     setShowInvoice(false);
     onSuccess?.();
   };
+  const handleBackToEdit = () => {
+    setShowInvoice(false);  // ✅ InvoiceDialog close karo
+    setStep(2);             // ✅ Wapas PatientTestSummary pe jao
+  };
+  const handleFullClose = () => {
+    setShowInvoice(false);
+    setStep(1);
+    setRegisteredPatient(null);
+    setIsAddDialogOpen(false);
+  };
+
+
 
   const onRegisterInvoice = async () => {
     if (!selectedTests.some((t) => t._id)) {
@@ -320,12 +333,6 @@ const PatientTestSummary = ({
     age: patient?.dateOfBirth ? calculateAge(patient.dateOfBirth) : "N/A",
   };
 
-  const handleFullClose = () => {
-    setShowInvoice(false);
-    setStep(1);
-    setRegisteredPatient(null);
-    setIsAddDialogOpen(false);
-  };
 
   return (
     <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
@@ -443,7 +450,7 @@ const PatientTestSummary = ({
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Paid" id="paid" />
-                   <label htmlFor="paid">Paid</label>
+                  <label htmlFor="paid">Paid</label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Unpaid" id="unpaid" />
@@ -553,7 +560,11 @@ const PatientTestSummary = ({
                   min="0"
                   placeholder="Discount"
                   value={discount === 0 ? "" : discount}
-                  onChange={(e) => setDiscount(Number(e.target.value))}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDiscount(val === "" ? undefined : Number(val));
+                  }}
+
                 />
               </div>
 
@@ -607,7 +618,8 @@ const PatientTestSummary = ({
           <InvoiceDialog
             open={showInvoice}
             onClose={handleFullClose}
-              onSuccess={handleFullClose}
+            onBackToEdit={handleBackToEdit}
+            onSuccess={handleFullClose}
             patient={normalizedPatient}
             tests={selectedTests}
             discount={discount}

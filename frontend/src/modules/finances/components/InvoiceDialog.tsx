@@ -40,6 +40,8 @@ import { apiClient } from "@/lib/api";
 interface InvoiceDialogProps {
   open: boolean;
   onClose: () => void;
+  onBackToEdit?: () => void;   // ✅ Yahan optional prop add karo
+  onSuccess?: () => void;
   patient: any;
   tests: any[];
   discount: number;
@@ -97,17 +99,17 @@ const styles = StyleSheet.create({
     transform: "rotate(-20deg)",
   },
   logo: {
-      height: 50,
-      marginBottom: 6,
-      alignSelf: "center",
-    },
-watermarkLogo: {
-      position: "absolute",
-      right: 32,
-      bottom: 45,   // Place above footer
-      width: 50,    // Adjust size as needed
-      opacity: 0.85,
-    },
+    height: 50,
+    marginBottom: 6,
+    alignSelf: "center",
+  },
+  watermarkLogo: {
+    position: "absolute",
+    right: 32,
+    bottom: 45,   // Place above footer
+    width: 50,    // Adjust size as needed
+    opacity: 0.85,
+  },
 });
 
 const InvoicePDF = ({
@@ -122,7 +124,7 @@ const InvoicePDF = ({
   layout,
   logoBase64,
 }: InvoiceDialogProps & {
-   accessPin?: string;
+  accessPin?: string;
   formatCurrency: (amount: number) => string;
   formatDate: (date: Date | string) => string;
   layout: "A5" | "receipt";
@@ -134,16 +136,16 @@ const InvoicePDF = ({
   const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
   const pageSize = layout === "A5" ? "A5" : { width: 226.77, height: 600 };
 
-    const API_BASE_URL =" http://localhost:8080";
-    const baseUrl = import.meta.env.VITE_FRONTEND_URL  || API_BASE_URL;
+  const API_BASE_URL = " http://localhost:8080";
+  const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
 
-    // Link Print
-    const accessLink = `${baseUrl}/patient-login`;
+  // Link Print
+  const accessLink = `${baseUrl}/patient-login`;
 
 
-    // ✅ QR code for secure access
-    const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
-    const qrImageBase64 =  generateQRCodeBase64(qrString);
+  // ✅ QR code for secure access
+  const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
+  const qrImageBase64 = generateQRCodeBase64(qrString);
 
   return (
     <Document>
@@ -255,7 +257,7 @@ const InvoicePDF = ({
 
 // Instead of absolute, use a fixed footer block:
 
-         {/* ✅ QR Barcode */}
+        {/* ✅ QR Barcode */}
         {qrImageBase64 && (
           <View style={{ alignItems: "center", marginTop: 10 }}>
             <Image src={qrImageBase64} style={{ width: 100, height: 100 }} />
@@ -275,7 +277,7 @@ const InvoicePDF = ({
             opacity: 0.85,
           }}
         >
-          <Image src={NurisLogoBase64} style={{ width: 45}} />
+          <Image src={NurisLogoBase64} style={{ width: 45 }} />
         </View>
 
 
@@ -288,6 +290,7 @@ const InvoicePDF = ({
 const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   open,
   onClose,
+  onBackToEdit,
   patient,
   tests,
   discount,
@@ -302,56 +305,77 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const [selectedLayout, setSelectedLayout] = useState<"A5" | "receipt">("receipt");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
 
-    const [accessPin, setAccessPin] = useState("");
-    const API_BASE_URL = "http://localhost:8080";
-    const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
+  const [accessPin, setAccessPin] = useState("");
+  const API_BASE_URL = "http://localhost:8080";
+  const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
 
-    //  Track whether invoice has been printed
-    const [printed, setPrinted] = useState(false);
+  //  Track whether invoice has been printed
+  const [printed, setPrinted] = useState(false);
 
   //  Control confirmation dialog visibility
-    const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   // 👇 This replaces onClose, will handle confirmation logic
-    const handleClose = () => {
-        if (!printed) {
-            setShowCloseConfirm(true); // Show confirmation dialog
-        } else {
-        onClose();
-         }
+  const handleClose = () => {
+    if (!printed) {
+      setShowCloseConfirm(true); // Show confirmation dialog
+    } else {
+      onClose();
+    }
+  };
+
+
+  useEffect(() => {
+    const fetchAccessPin = async () => {
+      if (!invoice?._id) return;
+      try {
+        const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
+        setAccessPin(res.data.accessPin);
+      } catch (err) {
+        console.error("Error fetching access pin", err);
+      }
     };
 
-
-    useEffect(() => {
-      const fetchAccessPin = async () => {
-        if (!invoice?._id) return;
-        try {
-          const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
-          setAccessPin(res.data.accessPin);
-        } catch (err) {
-          console.error("Error fetching access pin", err);
-        }
-      };
-
-      fetchAccessPin();
-    }, [invoice?._id]);
+    fetchAccessPin();
+  }, [invoice?._id]);
 
 
-    useEffect(() => {
-      const fetchLogo = async () => {
-        if (!branding?.logoUrl) return;
-        try {
-          const res = await fetch(branding.logoUrl);
-          const blob = await res.blob();
-          const reader = new FileReader();
-          reader.onloadend = () => setLogoBase64(reader.result as string);
-          reader.readAsDataURL(blob);
-        } catch (err) {
-          console.error("Failed to load logo", err);
-        }
-      };
-      fetchLogo();
-    }, [branding?.logoUrl]);
+  useEffect(() => {
+    const fetchLogo = async () => {
+      if (!branding?.logoUrl) return;
+      try {
+        const res = await fetch(branding.logoUrl);
+        const blob = await res.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => setLogoBase64(reader.result as string);
+        reader.readAsDataURL(blob);
+      } catch (err) {
+        console.error("Failed to load logo", err);
+      }
+    };
+    fetchLogo();
+  }, [branding?.logoUrl]);
+
+  const handleWhatsAppShare = () => {
+    // Pakistani mobile number format: 03XX..., WhatsApp requires 92...
+    const number = patient.contactNumber
+      ?.replace(/^\+?92/, "92")   // If already 92
+      ?.replace(/^0/, "92");      // 03xx... → 923xx...
+
+    // Message template
+    const message = encodeURIComponent(
+      `Assalam o Alaikum Dear ${patient.fullName},
+      \n ${branding?.name || "Lab"} visit krany ka shukriya
+      \nAap ka test successfully register ho chuka hai (${branding?.name || "Lab"}).
+      \nAap apni report download ya dekh sakte hain:
+      \n🔗 Patient Portal: https://labflow.com/patient-login\nLogin ID: ${patient.patientId}\nPIN: ${accessPin}
+      \nAap Invoice par diye gaye QR code ko scan kar ke bhi report access kar sakte hain.`
+    );
+
+    // WhatsApp Click-to-Chat link
+    window.open(`https://wa.me/${number}?text=${message}`, "_blank");
+  };
+
 
   return (
     <>
@@ -411,29 +435,29 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogContent>
       </Dialog>
       {/* 👇 Confirmation Dialog before closing */}
-            <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Close Invoice?</DialogTitle>
-                </DialogHeader>
-                <div className="py-4">
-                  Are you sure you want to close? <br />
-                  <b>Invoice hasn't been printed yet.</b>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>Cancel</Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => {
-                      setShowCloseConfirm(false);
-                      onClose();
-                    }}
-                  >
-                    Yes, Close Anyway
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
+      <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Close Invoice?</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            Are you sure you want to close? <br />
+            <b>Invoice hasn't been printed yet.</b>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setShowCloseConfirm(false);
+                onClose();
+              }}
+            >
+              Yes, Close Anyway
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ✅ Main Dialog */}
       <Dialog open={open} onOpenChange={(val) => { if (!val) handleClose(); }}>
@@ -446,13 +470,13 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 size="sm"
                 className="mb-6 px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-black transition-all font-medium shadow-none border border-gray-200"
 
-                onClick={onClose}
+                onClick={() => onBackToEdit?.()}
               >
                 <ArrowLeft className="w-5 h-5" />
                 <span>Back to Edit</span>
               </Button>
             </div>
-           <DialogTitle className="text-center font-bold text-2xl">Invoice Summary</DialogTitle>
+            <DialogTitle className="text-center font-bold text-2xl">Invoice Summary</DialogTitle>
           </DialogHeader>
 
           {/* Patient Info */}
@@ -529,7 +553,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               <p className="font-medium">QR Code</p>
               <QRCodeCanvas value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`} size={80} />
             </div>
-           { /* <div>
+            { /* <div>
              <p className="font-medium">Barcode</p>
               <Barcode value={patient.patientId} height={50} width={1.5} displayValue={false} />
             </div>*/}
@@ -554,8 +578,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                     invoice={invoice}
                     formatCurrency={formatCurrency}
                     formatDate={formatDate}
-                    layout={selectedLayout}
-                     logoBase64={logoBase64}
+                    layout="A5"
+                    logoBase64={logoBase64}
                   />
                 ).toBlob();
                 const link = document.createElement("a");
@@ -580,7 +604,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                     invoice={invoice}
                     formatCurrency={formatCurrency}
                     formatDate={formatDate}
-                    layout={selectedLayout}
+                    layout="A5"
                     logoBase64={logoBase64}
                   />
                 ).toBlob();
@@ -600,6 +624,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             >
               <Share2 className="w-4 h-4 mr-2" /> Share
             </Button>
+
+            <Button onClick={handleWhatsAppShare}>
+              Share via WhatsApp
+            </Button>
+
           </div>
         </DialogContent>
       </Dialog>

@@ -40,10 +40,9 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           logoUrl: lab.logoUrl || "",
           address: lab.address || "",
           contact: lab.contact || "",
-          footerNote:
-            lab.footerNote?.trim() ||
+          footerNote:lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",
-          poweredBy: "Powered by LabFlow by Nurix",
+  
         };
 
         setBranding(labBranding);

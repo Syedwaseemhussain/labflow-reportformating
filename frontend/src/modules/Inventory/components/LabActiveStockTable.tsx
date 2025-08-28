@@ -180,62 +180,88 @@ export function LabActiveStockTable() {
   }, [statusFilter, showNewOnly, search]);
 
   async function reloadData() {
-    setLoading(true);
-    try {
-      const res = await fetchLabActiveStock(page, pageSize);
-      const groupMap = new Map<string, GroupedItem>();
+  setLoading(true);
+  try {
+    const res = await fetchLabActiveStock(page, pageSize);
+    const groupMap = new Map<string, GroupedItem>();
 
-      for (const row of res.data as Batch[]) {
-        const availabilityUnit = getAvailabilityUnit(row.type, row.unit, row.entryMode);
-        row.displayUnit = availabilityUnit;
-        const groupKey = String(row.itemId).trim();
-        if (!groupKey) continue;
+    for (const row of res.data as Batch[]) {
+      const availabilityUnit = getAvailabilityUnit(row.type, row.unit, row.entryMode);
+      row.displayUnit = availabilityUnit;
 
-        if (!groupMap.has(groupKey)) {
-          groupMap.set(groupKey, {
-            itemId: groupKey,
-            itemName: row.itemName || (row as any).name || "",
-            color: (row as any).color || "",
-            type: row.type || "",
-            totalQuantity: 0,
-            sizeBuckets: {},
-            batches: [],
-          });
-        }
+      const groupKey = String(row.itemId).trim();
+      if (!groupKey) continue;
 
-        const group = groupMap.get(groupKey)!;
-        if (row.status === "approved" && (row.available ?? row.quantity ?? 0) > 0) {
-          group.sizeBuckets[availabilityUnit] = (group.sizeBuckets[availabilityUnit] || 0) + (row.available ?? 0);
-          group.totalQuantity += row.available ?? 0;
-        }
-
-        const batchKey = String(row.id || row._id || `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`) || "";
-        if (!group.batches.some((b) => `${b.batchId || b.batchNumber}-${b.status}` === batchKey)) {
-          group.batches.push(row);
-        }
-      }
-
-      groupMap.forEach((g) => {
-        g.batches.sort((a, b) => {
-          const order = (s: IssueStatus) =>
-            s === "pending" ? 0 : s === "approved" ? 1 : s === "partial_rejection" ? 2 : 3;
-          return order(a.status) - order(b.status);
+      // ✅ Initialize group if not present
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, {
+          itemId: groupKey,
+          itemName: row.itemName || (row as any).name || "",
+          color: (row as any).color || "",
+          type: row.type || "",
+          totalQuantity: 0,
+          sizeBuckets: {},
+          batches: [],
         });
-      });
-
-      setSummaries(Array.from(groupMap.values()));
-      setTotal(res.total ?? 0);
-
-      if (statusFilter === "pending") {
-        const hasPending = Array.from(groupMap.values()).some((g) =>
-          g.batches.some((b) => b.status === "pending")
-        );
-        if (!hasPending) setStatusFilter("approved");
       }
-    } finally {
-      setLoading(false);
+
+      const group = groupMap.get(groupKey)!;
+
+      // ✅ Accumulate quantities only for approved batches
+      if (row.status === "approved" && (row.available ?? row.quantity ?? 0) > 0) {
+        group.sizeBuckets[availabilityUnit] =
+          (group.sizeBuckets[availabilityUnit] || 0) + (row.available ?? 0);
+        group.totalQuantity += row.available ?? 0;
+      }
+
+      // ✅ Make batchKey completely unique
+      const batchKey = `${row.itemId}-${row.batchNumber}-${row.status}-${row.issuedTo || ""}`;
+      //const batchKey = `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`;
+
+      // ✅ Check existence using the same batchKey structure
+      const batchExists = group.batches.some(
+        (b) =>
+          `${b.itemId}-${b.batchNumber}-${b.status}-${b.issuedTo || ""}` ===
+          //`${b.itemId}-${b.batchNumber}-${b.issuedTo || ""}`===
+          batchKey
+      );
+
+      if (!batchExists) {
+        group.batches.push(row);
+      }
     }
+
+    // ✅ Sort batches by status priority
+    groupMap.forEach((g) => {
+      g.batches.sort((a, b) => {
+        const order = (s: IssueStatus) =>
+          s === "pending"
+            ? 0
+            : s === "approved"
+            ? 1
+            : s === "partial_rejection"
+            ? 2
+            : 3;
+        return order(a.status) - order(b.status);
+      });
+    });
+
+    
+
+    setSummaries(Array.from(groupMap.values()));
+    setTotal(res.total ?? 0);
+
+    // ✅ Auto-adjust filter if no pending exists
+    if (statusFilter === "pending") {
+      const hasPending = Array.from(groupMap.values()).some((g) =>
+        g.batches.some((b) => b.status === "pending")
+      );
+      if (!hasPending) setStatusFilter("approved");
+    }
+  } finally {
+    setLoading(false);
   }
+}
 
   async function handleExpandGroup(itemId: string) {
     //console.log('🔍 Expanding group for itemId:', itemId);

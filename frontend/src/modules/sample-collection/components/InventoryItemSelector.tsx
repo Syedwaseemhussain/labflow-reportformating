@@ -175,7 +175,7 @@ export function InventoryItemSelector({
       </Dialog>
     );
   }
-console.log("Batches:", selectedItem?.batches);
+//console.log("Batches:", selectedItem?.batches);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
