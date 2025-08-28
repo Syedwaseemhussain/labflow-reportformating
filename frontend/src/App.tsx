@@ -24,7 +24,7 @@ import Reports from "@labs/pages/Reports";
 import Patients from "@patients/pages/Patients";
 import PatientRegistration from "@patients/pages/PatientRegistration";
 import PatientProfile from "@patients/pages/PatientProfile";
-import SampleCollection from "@sample-collection/pages/SampleCollection";
+import SampleCollection from "@sample-collection/Pages/SampleCollection";
 import Appointments from "./pages/Appointments";
 import Finance from "@finances/pages/Finance";
 import Notifications from "./pages/Notifications";
