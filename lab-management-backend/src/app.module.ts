@@ -19,6 +19,7 @@ import { LabTestsModule } from '@modules/laboratories/lab-tests/lab-tests.module
 import { SampleCollectionModule } from '@modules/laboratories/sample-collection/sample-collection.module';
 import { TestResultsModule } from '@modules/laboratories/test-results/test-results.module';
 import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settings.module';
+import { LabStaffDoctorModule } from '@modules/labstaff_doctor/labstaff_doctor.module';
 
 // 💳 Finance Modules
 import { InvoiceModule } from '@modules/finances/invoices/invoice.module';
@@ -73,6 +74,7 @@ import { LabflowInventoryItemsModule } from '@labflow-admin/labflow-inventoryite
     SampleCollectionModule,
     TestResultsModule,
     LabSettingsModule,
+    LabStaffDoctorModule,
 
     InvoiceModule,
     ExpenseModule,

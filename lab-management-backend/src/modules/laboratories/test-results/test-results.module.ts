@@ -7,6 +7,8 @@ import { PatientTest } from '@modules/laboratories/patient-tests/schemas/patient
 import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.guard';
 import { SharedAuthModule } from '@/shared/common/shared-auth.module';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
+import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
+
 
 
 @Module({
@@ -15,6 +17,7 @@ import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema
       { name: TestResult.name, schema: TestResultSchema },
       { name: PatientTest.name, schema: PatientTest },
       { name: Patient.name, schema: PatientSchema },
+      { name: 'SampleCollection', schema: SampleCollectionSchema },
 
     ]),
      SharedAuthModule,

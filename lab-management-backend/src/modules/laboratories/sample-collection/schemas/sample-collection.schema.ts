@@ -22,6 +22,9 @@ export class SampleCollection {
   @Prop({ type: String, required: true })
   collectionTime: string;
 
+  @Prop({ type: String, required: true, enum: ["OPD", "Ward", "ICU", "Home", "Lab", "Other"] })
+  collectionSpot: string;
+
   @Prop({ type: String, required: true })
   sampleType: string;
 
@@ -34,7 +37,7 @@ export class SampleCollection {
   @Prop({ type: String, default: "" })
   notes?: string;
 
-    // Reference to all stock issues (for audit)
+  // Reference to all stock issues (for audit)
   @Prop({ type: [Types.ObjectId], ref: 'StockConsumption', default: [] })
   stockConsumptions: Types.ObjectId[];
 
@@ -45,5 +48,6 @@ export const SampleCollectionSchema = SchemaFactory.createForClass(SampleCollect
 SampleCollectionSchema.index({ labId: 1, patient: 1 });
 SampleCollectionSchema.index({ testIds: 1 });
 SampleCollectionSchema.index({ collectionDate: -1 });
-SampleCollectionSchema.index({ sampleNumber: 1 }, { unique: true });
+SampleCollectionSchema.index({ labId: 1, sampleNumber: 1 }, { unique: true });
+
 

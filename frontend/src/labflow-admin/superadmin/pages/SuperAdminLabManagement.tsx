@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ const labsData = [
 ];
 
 export default function SuperAdminLabManagement() {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedLab, setSelectedLab] = useState(null);
@@ -107,7 +109,7 @@ export default function SuperAdminLabManagement() {
   };
 
   return (
-    <DashboardLayout>
+    
       <div className="space-y-6">
         {/* Header */}
         <div className="flex justify-between items-center">
@@ -115,7 +117,10 @@ export default function SuperAdminLabManagement() {
             <h1 className="text-3xl font-bold text-gray-900">Lab Management</h1>
             <p className="text-gray-600">Manage all laboratories on the platform</p>
           </div>
-          <Button className="bg-[#0A2463] hover:bg-[#0A2463]/90">
+          <Button className="bg-[#0A2463] hover:bg-[#0A2463]/90"
+          onClick={() => navigate('/admin/signup')}
+          >
+
             <Building className="h-4 w-4 mr-2" />
             Add New Lab
           </Button>
@@ -278,6 +283,6 @@ export default function SuperAdminLabManagement() {
           </Card>
         </div>
       </div>
-    </DashboardLayout>
+    
   );
 }

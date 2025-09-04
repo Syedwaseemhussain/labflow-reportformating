@@ -1,3 +1,4 @@
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -23,11 +24,11 @@ export default defineConfig({
       "@sample-collection": path.resolve(__dirname, "./src/modules/sample-collection"),
       "@finances": path.resolve(__dirname, "./src/modules/finances"),
       "@doctor-referrals": path.resolve(__dirname, "./src/modules/staff/referal-doctors"),
-      "@inventory" : path.resolve(__dirname, "./src/modules/inventory"),
+      "@inventory": path.resolve(__dirname, "./src/modules/inventory"),
       "@clinic": path.resolve(__dirname, "./src/modules/clinic"),
-      "@superadmin": path.resolve(__dirname, "./src/modules/superadmin"),
       "@usermanagement": path.resolve(__dirname, "./src/modules/usermanagement"),
-      "@labflow-inventoryitems" : path.resolve(__dirname, "./src/labflow-admin/labflow-inventoryitems"),
+      "@superadmin": path.resolve(__dirname, "./src/labflow-admin/superadmin"),
+      "@labflow-inventoryitems": path.resolve(__dirname, "./src/labflow-admin/labflow-inventoryitems"),
     },
   },
   // Add these for production routing

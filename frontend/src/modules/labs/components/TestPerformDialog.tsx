@@ -10,11 +10,14 @@ import { fetchTestPerformItems, consumeForTestPerform } from "@labs/api/stockCon
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
-export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
+
+export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [regents, setRegents] = useState([]);
   const [inventoryStocks, setInventoryStocks] = useState([]);
+  const { getFullCollectionDateTime } = useLabFormat();
   const { token } = useAuth();
   const { toast } = useToast();
 
@@ -100,13 +103,13 @@ export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
         return prev.map((r, i) =>
           i === idx
             ? {
-                ...r,
-                batches: newBatches,
-                batchId: batch.batchId,
-                batchNo: batch && batch.batchNo ? String(batch.batchNo) : "-",
-                issuanceId: batch.issuanceId,
-                quantity
-              }
+              ...r,
+              batches: newBatches,
+              batchId: batch.batchId,
+              batchNo: batch && batch.batchNo ? String(batch.batchNo) : "-",
+              issuanceId: batch.issuanceId,
+              quantity
+            }
             : r
         );
       } else {
@@ -202,7 +205,7 @@ export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
       //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
       await consumeForTestPerform(payload, token);
-       if (onTestStarted) onTestStarted(test._id);
+      if (onTestStarted) onTestStarted(test._id);
       toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
       onClose();
     } catch (e) {
@@ -244,13 +247,9 @@ export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
         <div className="mb-3">
           <span className="text-sm text-muted-foreground">Sample Collected Time:</span>
           <span className="font-mono ml-2">
-            {test?.collectedAt
-              ? new Date(test.collectedAt).toLocaleString()
-              : test?.collectionTime
-                ? new Date(test.collectionTime).toLocaleString()
-                : test?.sampleCollection?.collectionTime
-                  ? new Date(test.sampleCollection.collectionTime).toLocaleString()
-                  : "-"}
+            {test?.collectionDate && test?.collectionTime
+              ? getFullCollectionDateTime(test.collectionDate, test.collectionTime).toLocaleString()
+              : "-"}
           </span>
         </div>
 
@@ -288,17 +287,17 @@ export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
                       <SelectContent>
                         {Array.from(new Map(
                           (r.batches || []).filter(b => b.available > 0 && (b.status === 'approved' || !b.status))
-                          .map(b => [
-                          `${String(b.batchId)}|${String(b.issuanceId || '')}`, b
-                        ])).values()).map(b => {
-                          const key = `${String(b.batchId)}|${String(b.issuanceId || '')}`;
-                          return (
-                            <SelectItem value={key} key={key}>
-                              {b.batchNo} • Avail: {b.available} {b.unit} {b.expiry ? `• Exp: ${b.expiry.slice(0, 10)}` : ""}
-                              {b.issuanceId ? ` • Iss:${String(b.issuanceId).slice(-6)}` : ""}
-                            </SelectItem>
-                          );
-                        })}
+                            .map(b => [
+                              `${String(b.batchId)}|${String(b.issuanceId || '')}`, b
+                            ])).values()).map(b => {
+                              const key = `${String(b.batchId)}|${String(b.issuanceId || '')}`;
+                              return (
+                                <SelectItem value={key} key={key}>
+                                  {b.batchNo} • Avail: {b.available} {b.unit} {b.expiry ? `• Exp: ${b.expiry.slice(0, 10)}` : ""}
+                                  {b.issuanceId ? ` • Iss:${String(b.issuanceId).slice(-6)}` : ""}
+                                </SelectItem>
+                              );
+                            })}
 
                       </SelectContent>
                     </Select>
@@ -308,30 +307,30 @@ export function TestPerformDialog({ open, onClose, test,onTestStarted  }) {
                     </span>
                   )}
                   {(r.type || '').toLowerCase().includes('kit') ? (
-  <>
-    <Label className="text-xs">Tests to Use</Label>
-    <Input
-      className="w-16"
-      type="number"
-      min={1}
-      value={r.quantity}
-      onChange={e => handleEditQuantity(idx, e.target.value)}
-    />
-    <span className="text-muted-foreground text-xs">test</span>
-  </>
-) : (
-  <>
-    <Label className="text-xs">Quantity</Label>
-    <Input
-      className="w-16"
-      type="number"
-      min={1}
-      value={r.quantity}
-      onChange={e => handleEditQuantity(idx, e.target.value)}
-    />
-    <span className="text-muted-foreground text-xs">{r.unit}</span>
-  </>
-)}
+                    <>
+                      <Label className="text-xs">Tests to Use</Label>
+                      <Input
+                        className="w-16"
+                        type="number"
+                        min={1}
+                        value={r.quantity}
+                        onChange={e => handleEditQuantity(idx, e.target.value)}
+                      />
+                      <span className="text-muted-foreground text-xs">test</span>
+                    </>
+                  ) : (
+                    <>
+                      <Label className="text-xs">Quantity</Label>
+                      <Input
+                        className="w-16"
+                        type="number"
+                        min={1}
+                        value={r.quantity}
+                        onChange={e => handleEditQuantity(idx, e.target.value)}
+                      />
+                      <span className="text-muted-foreground text-xs">{r.unit}</span>
+                    </>
+                  )}
 
                   <Button
                     variant="ghost"

@@ -28,6 +28,31 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { getLabDayRange } from "@/lib/dateUtils";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
+// --- Age helpers (DOB or birthYear) ---
+function normalizeDob(dob: any): Date | undefined {
+  if (!dob) return undefined;
+  if (typeof dob === "string") {
+    const dt = new Date(dob);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  if (dob && typeof dob === "object" && "$date" in dob) {
+    const dt = new Date(dob.$date);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  return undefined;
+}
+
+function computeAgeLabel(dobLike?: any, birthYear?: number): string {
+  const dob = normalizeDob(dobLike);
+  if (dob) return calculateAge(dob); // your util returns "x days/months/years"
+  if (typeof birthYear === "number" && birthYear > 0) {
+    const years = new Date().getFullYear() - birthYear;
+    return `${years} ${years === 1 ? "year" : "years"}`;
+  }
+  return "N/A";
+}
+
+
 const PatientTestSummary = ({
   patient, onBack, onSuccess, generatedInvoice,
   setGeneratedInvoice, showInvoice, setShowInvoice,
@@ -310,6 +335,7 @@ const PatientTestSummary = ({
     setStep(1);
     setRegisteredPatient(null);
     setIsAddDialogOpen(false);
+    onSuccess?.();
   };
 
 
@@ -330,7 +356,8 @@ const PatientTestSummary = ({
     patientId: patient?.patientId || "N/A",
     dateOfBirth: patient?.dateOfBirth || null,
     _id: patient?._id || null,
-    age: patient?.dateOfBirth ? calculateAge(patient.dateOfBirth) : "N/A",
+    age: computeAgeLabel(patient?.dateOfBirth, patient?.birthYear),
+
   };
 
 

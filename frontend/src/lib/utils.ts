@@ -25,15 +25,20 @@ export function debounce<T extends (...args: any[]) => any>(
 }
 
 
-// ✅ Age calculator
-export function calculateAge(dobString?: string): string {
-  if (!dobString) return "-";
+// ✅ Helper: normalize to Date
+function toDate(value?: string | Date): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : d;
+}
 
-  const dob = new Date(dobString);
+// ✅ Age label from DOB (works for Date or ISO string)
+export function calculateAge(dobInput?: string | Date): string {
+  const dob = toDate(dobInput);
+  if (!dob) return "-";
+
   const today = new Date();
-
-  if (isNaN(dob.getTime())) return "-";
-
   let years = today.getFullYear() - dob.getFullYear();
   let months = today.getMonth() - dob.getMonth();
   let days = today.getDate() - dob.getDate();
@@ -43,21 +48,46 @@ export function calculateAge(dobString?: string): string {
     const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
     days += prevMonth.getDate();
   }
-
   if (months < 0) {
     years -= 1;
     months += 12;
   }
 
-  if (years > 0) {
-    return `${years} year${years > 1 ? "s" : ""}`;
-  } else if (months > 0) {
-    return `${months} month${months > 1 ? "s" : ""}${days > 0 ? ` ${days} day${days > 1 ? "s" : ""}` : ""}`;
-  } else if (days > 0) {
-    return `${days} day${days > 1 ? "s" : ""}`;
-  } else {
-    return "Newborn";
+  if (years > 0) return `${years} year${years > 1 ? "s" : ""}`;
+  if (months > 0) {
+    return `${months} month${months > 1 ? "s" : ""}${days > 0 ? ` ${days} day${days > 1 ? "s" : ""}` : ""
+      }`;
   }
+  if (days > 0) return `${days} day${days > 1 ? "s" : ""}`;
+  return "Newborn";
+}
+// ✅ Convert age to approximate DOB
+// utils.ts
+export function birthYearFromAge(ageYears: number): number {
+  const now = new Date();
+  const safeYears = Math.max(0, Math.floor(ageYears || 0)); // 2.9 -> 2
+  return now.getFullYear() - safeYears;
+}
+
+
+// ✅ Get numeric years/months from DOB
+export function ageFromDob(dobInput: string | Date): { years: number; months: number } {
+  const dob = toDate(dobInput) ?? new Date();
+  const now = new Date();
+
+  let years = now.getFullYear() - dob.getFullYear();
+  let months = now.getMonth() - dob.getMonth();
+
+  if (now.getDate() < dob.getDate()) months -= 1;
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  if (years < 0) {
+    years = 0;
+    months = 0;
+  }
+  return { years, months };
 }
 
 
@@ -84,7 +114,7 @@ export function formatCurrency(amount: number): string {
     style: 'currency',
     currency: 'USD',
   }).format(amount);
-  }
+}
 
 
 

@@ -814,6 +814,7 @@ export class SampleCollectionService {
         testIds: dto.testIds.map(id => new Types.ObjectId(id)),
         collectionDate: new Date(dto.collectionDate),
         collectionTime: dto.collectionTime,
+        collectionSpot: dto.collectionSpot, 
         sampleType: dto.sampleType,
         sampleNumber: dto.sampleNumber,
         collectedBy: new Types.ObjectId(dto.collectedBy),

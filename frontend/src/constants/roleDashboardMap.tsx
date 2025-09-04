@@ -2,6 +2,8 @@ import {ReceptionistDashboard} from "@/components/dashboard/ReceptionistDashboar
 import {TechnicianDashboard} from "@/components/dashboard/TechnicianDashboard";
 import {ManagerDashboard} from "@/components/dashboard/ManagerDashboard";
 import {OwnerDashboard} from "@/components/dashboard/OwnerDashboard";
+import SuperAdminDashboard from '@superadmin/pages/SuperAdminDashboard';
+
 
 // Fallback component
 const DefaultDashboard = () => <div className="p-4">No Dashboard Configured</div>;
@@ -11,6 +13,7 @@ export const roleDashboardMap: Record<string, React.FC> = {
   technician: TechnicianDashboard,
   manager: ManagerDashboard,
   owner: OwnerDashboard,
+  superadmin: SuperAdminDashboard,
 };
 
 export { DefaultDashboard };

@@ -9,7 +9,7 @@ export function navItems(labType: string) {
     { label: "Dashboard", path: "/dashboard", icon: Home },
     { label: "Test Creation", path: "/test-creation", icon: FlaskConical, permission: "view_tests_catalog" },
     { label: "Patients", path: "/patients", icon: Users, permission: "view_patients" },
-     ...(Array.isArray(labType) && (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
+    ...(Array.isArray(labType) && (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
       ? [{
         label: "Sample Collection",
         path: "/sample-collection",
@@ -31,3 +31,15 @@ export function navItems(labType: string) {
 
   ];
 }
+
+//----------------------- Super/LabFlow Admin-----------------------------
+// SUPERADMIN NAV ITEMS (Const)
+export const superAdminNavItems = [
+  { label: "Dashboard", path: "/super-admin/dashboard", icon: Home, permission: "super_admin_access" },
+  { label: "Lab Management", path: "/super-admin/labs", icon: FlaskConical, permission: "super_admin_access" },
+  { label: "User Management", path: "/super-admin/users", icon: Users, permission: "super_admin_access" },
+  { label: "Billing", path: "/super-admin/billing", icon: DollarSign, permission: "super_admin_access" },
+  { label: "Referrals", path: "/super-admin/referrals", icon: ClipboardList, permission: "super_admin_access" },
+  { label: "Support", path: "/super-admin/support", icon: Bell, permission: "super_admin_access" },
+  { label: "Settings", path: "/super-admin/settings", icon: Settings, permission: "super_admin_access" },
+];

@@ -12,7 +12,13 @@ export class Lab {
   uniqueId: string;
 
   @Prop({ required: true, unique: true })
-  shortCode: string;
+  shortCode: string;     
+
+  @Prop()
+  clinicRegNumber?: string;      
+
+  @Prop({ default: false })
+  showClinicRegOnReport: boolean;
 
   @Prop()
   logoUrl?: string;

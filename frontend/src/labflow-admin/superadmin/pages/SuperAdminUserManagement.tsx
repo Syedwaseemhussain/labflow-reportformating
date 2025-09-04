@@ -107,7 +107,7 @@ export default function SuperAdminUserManagement() {
   };
 
   return (
-    <DashboardLayout>
+    
       <div className="space-y-6">
         {/* Header */}
         <div className="flex justify-between items-center">
@@ -302,6 +302,6 @@ export default function SuperAdminUserManagement() {
           </CardContent>
         </Card>
       </div>
-    </DashboardLayout>
+    
   );
 }

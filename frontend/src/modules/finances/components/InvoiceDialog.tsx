@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa";
 import {
   Table,
   TableBody,
@@ -34,6 +35,23 @@ import { Label } from "@/components/ui/label";
 import { NurisLogoBase64 } from "@/constants/NurisLogo";
 import { generateBarcodeBase64, generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
+
+
+// 🔸 add once in file (component ke top pe)
+function WhatsAppIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" {...props}>
+      <path
+        d="M19.11 17.48c-.3-.15-1.76-.86-2.03-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.95 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.47.13-.62.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.57-.49-.5-.67-.5h-.57c-.2 0-.52.08-.8.37-.27.3-1.05 1.03-1.05 2.5 0 1.47 1.07 2.9 1.22 3.1.15.2 2.1 3.2 5.1 4.49.71.31 1.27.5 1.7.64.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.08-.12-.27-.2-.57-.35z"
+        fill="currentColor"
+      />
+      <path
+        d="M16 3.2A12.77 12.77 0 0 0 3.2 16c0 2.24.6 4.43 1.74 6.36L3 29l6.81-1.76A12.7 12.7 0 0 0 16 28.8 12.77 12.77 0 0 0 28.8 16 12.77 12.77 0 0 0 16 3.2zm0 22.93c-2.2 0-4.25-.64-6-1.86l-.43-.28-4 .99 1.06-3.9-.3-.45A10.7 10.7 0 1 1 26.7 16 10.72 10.72 0 0 1 16 26.13z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
 
 
 
@@ -355,6 +373,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     };
     fetchLogo();
   }, [branding?.logoUrl]);
+  const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
+  console.log(PATIENT_PORTAL_URL);
+  console.log("VITE_API_URL:", import.meta.env.VITE_API_URL);
+  console.log("VITE_PATIENT_PORTAL_URL:", import.meta.env.VITE_PATIENT_PORTAL_URL);
+
 
   const handleWhatsAppShare = () => {
     // Pakistani mobile number format: 03XX..., WhatsApp requires 92...
@@ -368,7 +391,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       \n ${branding?.name || "Lab"} visit krany ka shukriya
       \nAap ka test successfully register ho chuka hai (${branding?.name || "Lab"}).
       \nAap apni report download ya dekh sakte hain:
-      \n🔗 Patient Portal: https://labflow.com/patient-login\nLogin ID: ${patient.patientId}\nPIN: ${accessPin}
+      \n🔗 Patient Portal: ${PATIENT_PORTAL_URL}\nLogin ID: ${patient.patientId}\nPIN: ${accessPin}
       \nAap Invoice par diye gaye QR code ko scan kar ke bhi report access kar sakte hain.`
     );
 
@@ -486,7 +509,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <p><strong>Patient ID:</strong> {patient.patientId}</p>
             <p><strong>Name:</strong> {patient.fullName}</p>
             <p><strong>Age:</strong> {patient.age}</p>
-            <p><strong>Gender:</strong> {patient.gender}</p>
+            <p><strong>Gender:</strong> {patient.gender?.[0].toUpperCase() + patient.gender?.slice(1)}</p>
             <p><strong>Contact:</strong> {patient.contactNumber}</p>
           </div>
 
@@ -622,11 +645,16 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 }
               }}
             >
-              <Share2 className="w-4 h-4 mr-2" /> Share
+              <Share2 className="w-4 h-4 mr-2" /> Share Invoice
             </Button>
 
-            <Button onClick={handleWhatsAppShare}>
-              Share via WhatsApp
+            <Button
+              onClick={handleWhatsAppShare}
+              className="bg-[#25D366] hover:bg-[#20b954] text-white gap-2 rounded-xl shadow-md px-4 py-2"
+              aria-label="Share invoice via WhatsApp"
+            >
+              <WhatsAppIcon />
+              <span>Share via WhatsApp</span>
             </Button>
 
           </div>

@@ -156,12 +156,12 @@ export default function Login() {
                 {isLoading ? "Signing in..." : "Sign In"}
               </Button>
 
-              <p className="text-sm text-muted-foreground text-center">
+              {/*<p className="text-sm text-muted-foreground text-center">
                 Don't have an account?{" "}
                 <Link to="/signup" className="text-lab-blue hover:underline">
                   Create an account
                 </Link>
-              </p>
+              </p>*/}
             </CardFooter>
           </form>
         </Card>

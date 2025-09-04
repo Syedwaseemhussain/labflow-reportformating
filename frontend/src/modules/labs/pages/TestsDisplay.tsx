@@ -25,7 +25,7 @@ export default function TestsDisplay() {
   const { toast } = useToast();
   const { token, user } = useAuth();
   const navigate = useNavigate();
-  const { formatDate } = useLabFormat();
+  const { formatDate, getFullCollectionDateTime } = useLabFormat();
 
   const [selectedTest, setSelectedTest] = useState<any>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
@@ -55,27 +55,23 @@ export default function TestsDisplay() {
   // Memoize test transformation to prevent unnecessary recalculations
   const mappedTests = useMemo(() => {
     if (!Array.isArray(testsRaw)) return [];
-
-    return testsRaw
-      .map((t: any) => {
-        // Mongoose document: root fields + _doc fields mix
-        const main = t._doc || t;
-
-        return {
-          _id: main._id || t._id,
-          testId: (main.test?._id || t.test?._id),
-          testType: (main.test?.testType || t.test?.testType || "pathology"),
-          name: (main.test?.testName || t.test?.testName || main.testName || t.testName || "-"),
-          patientName: (main.patient?.fullName || t.patient?.fullName || "-"),
-          patientId: (main.patient?._id || t.patient?._id || ""),
-          visitDate: (main.visitDate || t.visitDate),
-          status: (main.status || t.status || "pending"),
-          gender: (main.patient?.gender || t.patient?.gender || "male"),
-          sampleNumber: t.sampleNumber ?? main.sampleNumber ?? null,
-          _isSampleValid: t._isSampleValid ?? main._isSampleValid ?? null,
-        }
-      })
-      .filter(t => t._id) // Ignore any empty entries
+    return testsRaw.map((test) => ({
+      _id: test._id,
+      testId: test.test?._id,
+      testType: test.test?.testType || "pathology",
+      name: test.test?.testName || "-",
+      patientName: test.patient?.fullName || "-",
+      patient: test.patient?._id || "",
+      patientId: test.patient?.patientId || "",
+      visitDate: test.visitDate,
+      status: test.status || test.sampleStatus || "pending",
+      gender: test.patient?.gender || "male",
+      sampleNumber: test.sampleNumber,
+      collectionSpot: test.collectionSpot ?? "-",
+      collectionDate: test.collectionDate ?? null,
+      collectionTime: test.collectionTime ?? "",
+    }))
+      .filter(t => t._id)
       .sort((a, b) => {
         if (!a._id || !b._id) return 0;
         return (
@@ -104,8 +100,8 @@ export default function TestsDisplay() {
   }, [mappedTests]);
 
   // Update test status in local state
-  const updateTestStatus = (id: string, newStatus: string) => {
-    setLocalTests((prev) => prev.map((t) => (t._id === id ? { ...t, status: newStatus } : t)));
+  const updateTestStatus = (_id: string, newStatus: string) => {
+    setLocalTests((prev) => prev.map((t) => (t._id === _id ? { ...t, status: newStatus } : t)));
   };
 
   const handleTestStarted = (testId) => {
@@ -168,7 +164,7 @@ export default function TestsDisplay() {
       const payload = {
         test: selectedTest?.testId,
         patientTest: selectedTest?._id,
-        patient: selectedTest?.patientId,
+        patient: selectedTest?.patient,
         ...(selectedTest?.testType?.toLowerCase() === "radiology"
           ? { attachments: formattedAttachments, parameters: [] }
           : {
@@ -217,6 +213,8 @@ export default function TestsDisplay() {
         return "bg-yellow-100 text-yellow-800 border-yellow-200";
     }
   };
+
+
 
   // Loading state
   if (loading) {
@@ -279,11 +277,12 @@ export default function TestsDisplay() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
-                    <TableHead>Test ID</TableHead>
+                    <TableHead>Sample ID</TableHead>
                     <TableHead>Test</TableHead>
                     <TableHead>Patient</TableHead>
-                    <TableHead>Sample #</TableHead>
-                    <TableHead>Visit Date</TableHead>
+                    {/* <TableHead>Sample #</TableHead> */}
+                    <TableHead>Collection Spot</TableHead>
+                    <TableHead>Collection Date/Time</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -291,15 +290,23 @@ export default function TestsDisplay() {
                 <TableBody>
                   {filteredTests.map((test, index) => (
                     <TableRow key={test._id} className={index % 2 === 0 ? "bg-card" : "bg-muted"}>
-                      <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell>
-                      <TableCell className="font-medium">{test.name}</TableCell>
-                      <TableCell>{test.patientName}</TableCell>
                       <TableCell>
                         {test.sampleNumber
                           ? <span className="font-mono font-bold">{test.sampleNumber}</span>
                           : <span className="text-muted-foreground text-xs">Not Collected</span>}
                       </TableCell>
-                      <TableCell>{formatDate(test.visitDate)}</TableCell>
+                      {/* <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell> */}
+                      <TableCell className="font-medium">{test.name}</TableCell>
+                      <TableCell>{test.patientName}</TableCell>
+
+                      <TableCell>
+                        {test.collectionSpot || "-"}
+                      </TableCell>
+                      <TableCell>
+                        {getFullCollectionDateTime(test.collectionDate, test.collectionTime)}
+                      </TableCell>
+
+
                       <TableCell className="min-w-[160px]">
                         <Badge variant="outline" className={getBadgeStyles(test.status)}>
                           {test.status}
@@ -386,7 +393,8 @@ export default function TestsDisplay() {
               ? {
                 id: selectedTest._id,
                 labTestId: selectedTest.testId,
-                patientId: selectedTest.patientId,
+                patient: selectedTest.patient,  
+                patientId: selectedTest.patient,
                 patientName: selectedTest.patientName,
                 testName: selectedTest.name,
                 visitDate: selectedTest.visitDate,

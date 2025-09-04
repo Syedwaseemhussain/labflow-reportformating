@@ -25,6 +25,8 @@ export class ConsumptionInputDto {
   @IsMongoId()
   testId: string;
 
+  
+
   @IsOptional()
   @IsString()
   size?: string;
@@ -48,6 +50,10 @@ export class CreateSampleCollectionDto {
   collectionTime: string;
 
   @IsString()
+  @IsIn(["OPD", "Ward", "ICU", "Home", "Lab", "Other"])
+  collectionSpot: string;
+
+  @IsString()
   sampleType: string;
 
   @IsString()
@@ -69,5 +75,5 @@ export class CreateSampleCollectionDto {
   @IsMongoId({ each: true })
   testIds: string[];
 
-  
+
 }

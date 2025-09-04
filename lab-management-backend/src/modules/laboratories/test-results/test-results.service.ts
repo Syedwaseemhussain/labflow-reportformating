@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException  } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
@@ -6,10 +6,7 @@ import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
 import { Patient, PatientDocument } from '@modules/patients/schemas/patient.schema';
-
-
-
-
+import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 
 
 @Injectable()
@@ -24,8 +21,11 @@ export class TestResultsService {
     @InjectModel(Patient.name)
     private readonly patientModel: Model<PatientDocument>,
 
+    @InjectModel('SampleCollection')
+    private readonly sampleCollectionModel: Model<SampleCollectionDocument>,
 
-  ) {}
+
+  ) { }
 
   /**
    * Shared status computation logic
@@ -80,9 +80,9 @@ export class TestResultsService {
       status: dto.status || "pending",
       findings: dto.findings || undefined,
       parameters: (dto.parameters || []).map((p) => ({
-            ...p,
-            value: p.value ?? "",
-          })),
+        ...p,
+        value: p.value ?? "",
+      })),
       attachments: dto.attachments || [],
       printedOnly: dto.printedOnly ?? false,
     };
@@ -101,11 +101,12 @@ export class TestResultsService {
    * Get by patient test (single)
    */
   async getByPatientTest(patientTestId: string, labId: string) {
+    // Result fetch with all population
     const result = await this.resultModel
       .findOne({
-           patientTest: new Types.ObjectId(patientTestId),
-            lab: new Types.ObjectId(labId)
-           })
+        patientTest: new Types.ObjectId(patientTestId),
+        lab: new Types.ObjectId(labId)
+      })
       .populate({
         path: 'patientTest',
         populate: [
@@ -125,17 +126,20 @@ export class TestResultsService {
       })
       .lean();
 
-    const populatedResult = result as any;
+    // Sample collection fetch
+    const sample = await this.sampleCollectionModel.findOne({
+      testIds: { $in: [new Types.ObjectId(patientTestId)] },
+      labId: new Types.ObjectId(labId)
+    }).lean();
 
-    if (
-      populatedResult?.patientTest?.patient?.dateOfBirth &&
-      !populatedResult.patientTest.patient.dob
-    ) {
-      populatedResult.patientTest.patient.dob = populatedResult.patientTest.patient.dateOfBirth;
-    }
 
-    return populatedResult;
+    // Return combined result
+    return {
+      ...result,
+      sampleCollection: sample || null
+    };
   }
+
 
   /**
    * Update test result
@@ -169,7 +173,7 @@ export class TestResultsService {
    */
   async getReportablePatientTests(labId: string) {
 
-      // 1. Patient tests fetch
+    // 1. Patient tests fetch
     const patientTests = await this.patientTestModel
       .find({ lab: new Types.ObjectId(labId) })
       .populate('patient')
@@ -189,7 +193,7 @@ export class TestResultsService {
 
     const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
 
-     // 4. Map each test with status & sample info
+    // 4. Map each test with status & sample info
     return patientTests.map(pt => {
       const result = resultMap.get(pt._id.toString());
       const test = pt && (pt as any).test;
@@ -212,7 +216,7 @@ export class TestResultsService {
         else status = "pending";
       }
 
-        // ✅ Only include sampleNumber for Pathology
+      // ✅ Only include sampleNumber for Pathology
 
 
       return {
@@ -282,7 +286,7 @@ export class TestResultsService {
       .sort({ createdAt: -1 })
       .lean();
 
-   // console.log('Results found to Lab Attendant:', results.length);
+    // console.log('Results found to Lab Attendant:', results.length);
     return this.computeStatuses(results);
   }
 
@@ -294,17 +298,17 @@ export class TestResultsService {
     const patientDoc = await this.patientModel.findOne({
       patientId,
       $or: [
-         { lab: new Types.ObjectId(labId) },
-         { labId: new Types.ObjectId(labId) }
+        { lab: new Types.ObjectId(labId) },
+        { labId: new Types.ObjectId(labId) }
       ]
     }).exec() as PatientDocument | null;
-  //  console.log("Result of patient lookup:", patientDoc);
+    //  console.log("Result of patient lookup:", patientDoc);
     if (!patientDoc) throw new NotFoundException("Patient not found");
 
     // Mongoose ObjectId to string (guaranteed non-null after above check)
     const patientIdStr = patientDoc._id!.toString();
 
-   // console.log('Looking for results with patient:', patientIdStr, typeof patientIdStr);
+    // console.log('Looking for results with patient:', patientIdStr, typeof patientIdStr);
 
     const results = await this.resultModel.find({
       patient: new Types.ObjectId(patientIdStr),
@@ -325,7 +329,7 @@ export class TestResultsService {
 
   async getSelfReportById(reportId: string, patientId: string, labId: string) {
 
-        //console.log('getSelfReportById params:', { reportId, patientId, labId });
+    //console.log('getSelfReportById params:', { reportId, patientId, labId });
     // 1. Find the patient using patientId and lab (always returns _id as ObjectId)
     const patientDoc = await this.patientModel.findOne({
       patientId,
@@ -356,7 +360,7 @@ export class TestResultsService {
       .populate('reportedBy', 'name email')
       .lean();
 
-      console.log("report found:", report);
+    console.log("report found:", report);
 
     if (!report) throw new NotFoundException("Report not found");
 
@@ -403,14 +407,14 @@ export class TestResultsService {
 
     const searchedResults = search
       ? computedResults.filter((r) => {
-          const q = search.toLowerCase();
-          return (
-            r.patientTest?.patient?.fullName?.toLowerCase().includes(q) ||
-            r.patientTest?.patient?.patientId?.toLowerCase().includes(q) ||
-            r.patientTest?.test?.testName?.toLowerCase().includes(q) ||
-            r.patientTest?.test?.testType?.toLowerCase().includes(q)
-          );
-        })
+        const q = search.toLowerCase();
+        return (
+          r.patientTest?.patient?.fullName?.toLowerCase().includes(q) ||
+          r.patientTest?.patient?.patientId?.toLowerCase().includes(q) ||
+          r.patientTest?.test?.testName?.toLowerCase().includes(q) ||
+          r.patientTest?.test?.testType?.toLowerCase().includes(q)
+        );
+      })
       : computedResults;
 
     const normalizedStatus = status?.toLowerCase();

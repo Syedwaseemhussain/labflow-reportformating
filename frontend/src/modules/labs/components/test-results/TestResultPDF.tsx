@@ -14,6 +14,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { NurisLogoBase64 } from "@/constants/NurisLogo";
 import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
+import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 
 // Font registrations
@@ -73,41 +74,45 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 18,
-    padding: 12,
+    padding: 16,
     border: "1 solid #e3e8ef",
-    borderRadius: 6,
+    borderRadius: 10,
     backgroundColor: "#f9fbfd",
+    boxShadow: "0 1px 4px rgba(44,62,80,0.04)", // subtle shadow
   },
   sectionTitle: {
     fontSize: 13,
     fontWeight: "bold",
-    marginBottom: 7,
+    marginBottom: 9,
     color: "#223366",
     letterSpacing: 1,
     borderBottom: "1 solid #e2e2e2",
     paddingBottom: 3,
   },
   patientGrid: {
-    display: "flex",
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 2,
+    width: "100%",
+    marginBottom: 9,   // Row gap
+    alignItems: "center",
   },
   patientItem: {
     flex: 1,
-    minWidth: "44%",
+    minWidth: "32%",
     marginBottom: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
   },
   label: {
     fontWeight: "bold",
     color: "#374151",
     fontSize: 11,
+    marginRight: 2,
   },
   value: {
     fontSize: 11,
     color: "#1a222e",
     marginLeft: 3,
+    fontWeight: 400,
   },
   table: {
     marginTop: 14,
@@ -187,7 +192,11 @@ const styles = StyleSheet.create({
     width: 50,
     opacity: 0.85,
   },
+
+
 });
+
+
 
 const Header = ({ branding }: { branding: any }) => (
   <View style={styles.header} fixed>
@@ -195,8 +204,31 @@ const Header = ({ branding }: { branding: any }) => (
     <Text style={styles.labName}>{branding.name}</Text>
     {!!branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
     {!!branding.address && <Text style={styles.address}>{branding.address}</Text>}
+    {!!branding.city && <Text style={styles.address}>{branding.city}</Text>}
     {!!branding.contact && (
       <Text style={styles.contact}>Contact: {branding.contact}</Text>
+    )}
+    {/* Clinic Registration Number (conditionally show) */}
+    {branding.showClinicRegOnReport && branding.clinicRegNumber && (
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "flex-end",
+          width: "100%",
+          marginTop: 2,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 11,
+            color: "#347ab7",
+            fontWeight: "bold",
+            textDecoration: "underline",
+          }}
+        >
+          Registration #: {branding.clinicRegNumber}
+        </Text>
+      </View>
     )}
   </View>
 );
@@ -225,36 +257,121 @@ const PageNumber = () => (
 const WatermarkLogo = () => (
   <Image src={NurisLogoBase64} style={styles.watermarkLogo} fixed />
 );
+const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }> }) => (
+  <View
+    style={{
+      position: "absolute",
+      //   //left: 30,
+      //   //right: 30,
+      //  // bottom: FOOTER_HEIGHT + 12, // thora footer line se upar (footer ki height + gap)
+      marginTop: 150,
+      flexDirection: "row",
+      justifyContent: "flex-start",
+      //   alignItems: "flex-start",
+      //   width: "auto",
+      //   gap: 44, // spacing between doctors
+    }}
+    fixed // 👈 React-PDF ka prop, page ke bottom pe chipka deta hai
+  >
+    {doctors.map((doc, idx) => (
+      <View
+        key={`${doc.name}-${idx}`}
+        style={{
+          minWidth: 120,
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ fontSize: 12, fontWeight: "bold", textAlign: "center" }}>
+          {doc.name}
+        </Text>
+        {doc.qualification?.length > 0 && (
+          <Text style={{ fontSize: 11, textAlign: "center", marginTop: 2 }}>
+            {doc.qualification.join(", ")}
+          </Text>
+        )}
+        {doc.pmdcNumber && (
+          <Text style={{ fontSize: 10, textAlign: "center", color: "#204080", marginTop: 1 }}>
+            PMDC: {doc.pmdcNumber}
+          </Text>
+        )}
+      </View>
+    ))}
+  </View>
+);
+// ... existing imports and styles remain the same ...
 
-export const TestResultPDF = ({
-  result,
-  branding,
-  plainMode = false,
-}: {
+interface TestResultPDFProps {
   result: any;
+  previousResult?: any;
   branding?: {
     name?: string;
     tagline?: string;
     logoUrl?: string;
     address?: string;
+    city?: string;
     contact?: string;
     footerNote?: string;
     poweredBy?: string;
+    clinicRegNumber?: string;
+    showClinicRegOnReport?: boolean;
   } | null;
   plainMode?: boolean;
-}) => {
+  doctors?: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }>;
+  showComparison?: boolean; // Add this prop to control comparison display
+}
+
+export const TestResultPDF = ({
+  result,
+  previousResult,
+  branding,
+  plainMode = false,
+  doctors = [],
+  showComparison = true, // Default to true
+}: TestResultPDFProps) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
-  const { formatDate } = useLabFormat();
+  const sample = result?.sampleCollection || {};
+  const sampleCollectionDate = sample?.collectionDate || null;
+  const sampleCollectionTime = sample?.collectionTime || null;
+  const collectionSpot = sample?.collectionSpot || "-";
+  const reportedAt = result?.updatedAt || null;
+
+  console.log("Report Data", sampleCollectionDate, sampleCollectionTime, collectionSpot, reportedAt);
+  const { formatDate, formatTime, formatDateTime, getFullCollectionDateTime } = useLabFormat();
+  const { doctors: signatoryDoctors } = useSignatoryDoctors();
+  const finalDoctors = (doctors && doctors.length > 0
+    ? doctors
+    : (signatoryDoctors || [])
+  ).filter(doc => !!doc.showOnReport);
 
   const safeBranding = {
     name: branding?.name || "AI Shahbaz Diagnostic Center",
     tagline: branding?.tagline || "",
     logoUrl: branding?.logoUrl || "",
-    address: branding?.address || "Main Bazar Kashmir Road Nara",
-    contact: branding?.contact || "Contact: 03005098765",
+    address: branding?.address || "",
+    city: branding?.city || "",
+    contact: branding?.contact || "",
     footerNote: branding?.footerNote || "",
     poweredBy: branding?.poweredBy || "",
+    clinicRegNumber: branding?.clinicRegNumber || "",
+    showClinicRegOnReport: branding?.showClinicRegOnReport ?? false,
+  };
+
+  const getTrendIndicator = (currentParam: any, previousParam: any) => {
+    if (!previousParam || !currentParam) return null;
+
+    try {
+      const currentVal = parseFloat(currentParam.value);
+      const previousVal = parseFloat(previousParam.value);
+
+      if (isNaN(currentVal) || isNaN(previousVal)) return null;
+
+      if (currentVal > previousVal) return "↑"; // Increased
+      if (currentVal < previousVal) return "↓"; // Decreased
+      return "→"; // No change
+    } catch (e) {
+      return null;
+    }
   };
 
   const dob =
@@ -280,11 +397,20 @@ export const TestResultPDF = ({
       ? `Dr. ${result?.reportedBy?.name}`
       : result?.reportedBy?.name || result?.reportedBy?.email || "Unknown";
 
+  // Check if we should show comparison (only if previous result exists and showComparison is true)
+  const shouldShowComparison = showComparison &&
+    previousResult &&
+    previousResult.parameters &&
+    Array.isArray(previousResult.parameters) &&
+    previousResult.parameters.length > 0;
+
   const renderContent = () => (
     <>
       {/* Patient Information */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
+
+        {/* Row 1 */}
         <View style={styles.patientGrid}>
           <View style={styles.patientItem}>
             <Text>
@@ -300,15 +426,17 @@ export const TestResultPDF = ({
           </View>
           <View style={styles.patientItem}>
             <Text>
-              <Text style={styles.label}>Gender:</Text>
+              <Text style={styles.label}>Sample Time:</Text>
               <Text style={styles.value}>
-                {patient?.gender
-                  ? patient.gender.charAt(0).toUpperCase() +
-                  patient.gender.slice(1)
-                  : "-"}
+                {sampleCollectionDate ? getFullCollectionDateTime(sampleCollectionDate, sampleCollectionTime) : "-"}
               </Text>
             </Text>
+
           </View>
+        </View>
+
+        {/* Row 2 */}
+        <View style={styles.patientGrid}>
           <View style={styles.patientItem}>
             <Text>
               <Text style={styles.label}>Age:</Text>
@@ -317,14 +445,60 @@ export const TestResultPDF = ({
           </View>
           <View style={styles.patientItem}>
             <Text>
+              <Text style={styles.label}>Gender:</Text>
+              <Text style={styles.value}>
+                {patient?.gender
+                  ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
+                  : "-"}
+              </Text>
+            </Text>
+          </View>
+          <View style={styles.patientItem}>
+            <Text>
+              <Text style={styles.label}> Collected At:</Text>
+              <Text style={styles.value}>{collectionSpot || "-"}</Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 3 */}
+        <View style={styles.patientGrid}>
+          <View style={styles.patientItem}>
+            <Text>
+              <Text style={styles.label}>Referred By:</Text>
+              <Text style={styles.value}>
+                {result?.patientTest?.referredBy?.name ||
+                  result?.patientTest?.referredBy ||
+                  "-"}
+              </Text>
+            </Text>
+          </View>
+          <View style={styles.patientItem}>
+            <Text>
               <Text style={styles.label}>Visit Date:</Text>
               <Text style={styles.value}>
-                {result?.createdAt ? formatDate(result.createdAt) : "-"}
+                {result?.patientTest?.visitDate
+                  ? formatDate(result.patientTest.visitDate)
+                  : "-"}
+              </Text>
+            </Text>
+          </View>
+          <View style={styles.patientItem}>
+            <Text>
+              <Text style={styles.label}>Reporting Time:</Text>
+              <Text style={styles.value}>
+                {result?.reportedAt
+                  ? formatDateTime(result.reportedAt)
+                  : result?.updatedAt
+                    ? formatDateTime(result.updatedAt)
+                    : "-"}
               </Text>
             </Text>
           </View>
         </View>
       </View>
+
+
 
       {/* Test Information */}
       <View style={styles.section}>
@@ -347,32 +521,85 @@ export const TestResultPDF = ({
         </View>
       </View>
 
-      {/* Test Parameters Table */}
+      {/* Current Test Parameters Table */}
       {Array.isArray(result?.parameters) && result?.parameters.length > 0 && (
         <View style={styles.table}>
           <View style={[styles.tableRow, styles.tableHeader]}>
-            <Text style={styles.cell}>Parameter</Text>
-            <Text style={styles.cell}>Result</Text>
-            <Text style={styles.cell}>Normal Range</Text>
+            <Text style={{ ...styles.cell, width: '40%' }}>Parameter</Text>
+            <Text style={{ ...styles.cell, width: '30%' }}>Current Result</Text>
+            <Text style={{ ...styles.cell, width: '30%' }}>Normal Range</Text>
           </View>
           {result.parameters.map((p: any, i: number) => {
             const { arrow, isOutOfRange } = getResultIndicator(p.value, p.normalRange);
+
             return (
               <View style={styles.tableRow} key={i}>
-                <Text style={styles.cell}>{p.name}</Text>
+                <Text style={{ ...styles.cell, width: '40%' }}>{p.name}</Text>
                 <Text
-                  style={[
-                    styles.cell,
-                    isOutOfRange && { fontFamily: "DejaVu", fontWeight: "bold", color: "#b91c1c" },
-                  ]}
+                  style={{
+                    ...styles.cell,
+                    width: '30%',
+                    ...(isOutOfRange && {
+                      fontFamily: "DejaVu",
+                      fontWeight: "bold",
+                      color: "#b91c1c"
+                    }),
+                  }}
                 >
-                  {arrow ? `${arrow} ` : ""}
+                  {arrow ? `${arrow} ` : ''}
                   {p.value} {p.unit}
                 </Text>
-                <Text style={styles.cell}>{p.normalRange}</Text>
+                <Text style={{ ...styles.cell, width: '30%' }}>{p.normalRange}</Text>
               </View>
             );
           })}
+        </View>
+      )}
+
+      {/* Previous Test Parameters Table (only show if previous result exists) */}
+      {shouldShowComparison && (
+        <View style={{ marginTop: 24 }}>
+          <Text style={{
+            fontSize: 13,
+            fontWeight: "bold",
+            marginBottom: 8,
+            color: "#223366",
+            borderBottom: "1 solid #e2e2e2",
+            paddingBottom: 3,
+          }}>
+            Previous Test Values ({formatDateTime(previousResult.createdAt)})
+          </Text>
+          <View style={styles.table}>
+            <View style={[styles.tableRow, styles.tableHeader]}>
+              <Text style={{ ...styles.cell, width: '40%' }}>Parameter</Text>
+              <Text style={{ ...styles.cell, width: '30%' }}>Previous Result</Text>
+              <Text style={{ ...styles.cell, width: '30%' }}>Normal Range</Text>
+            </View>
+            {previousResult.parameters.map((p: any, i: number) => {
+              const { arrow, isOutOfRange } = getResultIndicator(p.value, p.normalRange);
+
+              return (
+                <View style={styles.tableRow} key={i}>
+                  <Text style={{ ...styles.cell, width: '40%' }}>{p.name}</Text>
+                  <Text
+                    style={{
+                      ...styles.cell,
+                      width: '30%',
+                      ...(isOutOfRange && {
+                        fontFamily: "DejaVu",
+                        fontWeight: "bold",
+                        color: "#b91c1c"
+                      }),
+                    }}
+                  >
+                    {arrow ? `${arrow} ` : ''}
+                    {p.value} {p.unit}
+                  </Text>
+                  <Text style={{ ...styles.cell, width: '30%' }}>{p.normalRange}</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
       )}
 
@@ -392,7 +619,7 @@ export const TestResultPDF = ({
       )}
 
       {/* Reported By */}
-      <View style={{ marginTop: 16 }}>
+      <View style={{ marginTop: 22 }}>
         <Text>
           <Text style={styles.label}>Reported By:</Text>{" "}
           <Text style={styles.value}>{reporter}</Text>
@@ -400,17 +627,20 @@ export const TestResultPDF = ({
       </View>
 
       {/* Signature line for doctor if applicable */}
-      {result?.reportedBy?.role?.name === "doctor" && (
-        <View style={{ marginTop: 40, borderTop: "1px solid #000", width: 200, paddingTop: 5 }}>
-          <Text style={{ fontSize: 10 }}>Signature</Text>
-        </View>
-      )}
+      {/* {Array.isArray(finalDoctors) && finalDoctors.length > 0 && (
+        <DoctorsRow doctors={finalDoctors} />
+      )} */}
+      {/* {finalDoctors.length > 0 && (
+      <View >
+        <DoctorsRow doctors={finalDoctors} />
+      </View>
+    )} */}
     </>
   );
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? HEADER_SPACE : 0,  // Only when plainMode!
+    paddingTop: plainMode ? HEADER_SPACE : 10,
   });
 
   return (
@@ -420,9 +650,15 @@ export const TestResultPDF = ({
         {renderContent()}
         {!plainMode && <Footer branding={safeBranding} />}
         {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
+        {finalDoctors.length > 0 && (
+          <View >
+            <DoctorsRow doctors={finalDoctors} />
+          </View>
+        )}
         <WatermarkLogo />
         <PageNumber />
       </Page>
+
     </Document>
   );
 };

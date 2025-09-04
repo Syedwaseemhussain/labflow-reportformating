@@ -1,36 +1,43 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { navItems } from "@/constants/navItems";
-import { normalizeRole } from "@/lib/normalizeRole"; // ✅ Make sure this is imported
+import { navItems, superAdminNavItems } from "@/constants/navItems";
 import { LogOut, Activity } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {useLabProfile} from "@/hooks/useLabProfile";   
+import { useLabProfile } from "@/hooks/useLabProfile";
+import { normalizeRole } from "@/lib/normalizeRole";
 
 export function SideNav() {
   const location = useLocation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-
-  // ✅ Get lab type via hook
   const { lab } = useLabProfile();
   const labType = lab?.departments;
-  const items = navItems(labType);
-  console.log(labType);
 
-  // ✅ Normalize role
+  // Super admin logic
+  const rolePermissions = user?.role?.permissions || [];
+  const isSuperAdmin = rolePermissions.includes("super_admin_access");
+  const navToRender = isSuperAdmin ? superAdminNavItems : navItems(labType);
+
+  // Owner logic — sari nav permissions do, baqi sab ko backend se
   const roleName = normalizeRole(user?.role);
   const permissions =
-    roleName === "owner" ? items.map((i) => i.permission).filter(Boolean) : user?.role?.permissions || [];
+    roleName === "owner"
+      ? navToRender.map(i => i.permission).filter(Boolean)
+      : rolePermissions;
 
-
-
-  const filteredNavItems = items.filter((item) =>
-    !item.permission || permissions.includes(item.permission)
+  // Filter nav items based on permissions
+  const filteredNavItems = navToRender.filter(
+    (item) => !item.permission || permissions.includes(item.permission)
   );
+// console.log("user:", user);
+// console.log("isSuperAdmin:", isSuperAdmin);
+// console.log("navToRender:", navToRender);
+// console.log("permissions:", permissions);
+// console.log("filteredNavItems:", filteredNavItems);
 
   const handleLogout = () => {
     logout();

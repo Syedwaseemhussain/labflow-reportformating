@@ -7,6 +7,9 @@ export interface LabBranding {
   tagline?: string;
   logoUrl?: string;
   address?: string;
+  city?: string;
+  clinicRegNumber?: string;
+  showClinicRegOnReport?: boolean;
   contact?: string;
   footerNote: string;
   poweredBy: string;
@@ -39,11 +42,15 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           tagline: lab.tagline || "",
           logoUrl: lab.logoUrl || "",
           address: lab.address || "",
+          city: lab.city || "",
+          clinicRegNumber: lab.clinicRegNumber || "",
+          showClinicRegOnReport: !!lab.showClinicRegOnReport,   // <-- CHANGE HERE
           contact: lab.contact || "",
-          footerNote:lab.footerNote?.trim() ||
+          footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",
-  
-        };
+
+        };//console.log('branding:', branding)
+
 
         setBranding(labBranding);
         localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(labBranding));

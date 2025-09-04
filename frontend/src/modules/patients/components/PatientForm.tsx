@@ -4,43 +4,32 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { calculateAge } from "@/lib/utils"; // Utility function for runtime age
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { CalendarIcon } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
-import { formatCnic, validateMobile } from "@/lib/validators";
+import { calculateAge } from "@/lib/utils";
+import { formatCnic } from "@/lib/validators";
 
-
-
+// ---- Schema ----
 const formSchema = z.object({
   fullName: z.string().min(2, { message: "Name must be at least 2 characters" }),
   dob: z.string().refine((val) => {
     if (!val) return false;
     const inputDate = new Date(val);
-    const today = new Date();
-    today.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0,0,0,0);
     return inputDate <= today;
   }, { message: "Date of birth cannot be in the future." }),
   gender: z.string({ required_error: "Please select a gender" }),
   contact: z.string().regex(/^03\d{2}-?\d{7}$/, { message: "Mobile must be in 03XX-XXXXXXX format" }),
 
-  // CNIC: Only required for adults (isChild: false)
   cnic: z.string().optional().or(z.literal("")),
-
-  // Parent CNIC: Only required for child (isChild: true)
   parentCnic: z.string().optional().or(z.literal("")),
-
   isChild: z.boolean().default(false),
   email: z.string().email({ message: "Invalid email address" }).optional().or(z.literal("")),
-})
-.superRefine((data, ctx) => {
+}).superRefine((data, ctx) => {
+  const CNIC_REGEX = /^\d{5}-\d{7}-\d{1}$/;
+
   if (data.isChild) {
-    // Child: parentCnic required and valid pattern
-    if (!data.parentCnic || !/^\d{5}-\d{7}-\d{1}$/.test(data.parentCnic)) {
+    if (!data.parentCnic || !CNIC_REGEX.test(data.parentCnic)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Parent CNIC is required for child patients in 12345-1234567-1 format.",
@@ -48,8 +37,7 @@ const formSchema = z.object({
       });
     }
   } else {
-    // Adult: cnic required and valid pattern
-    if (!data.cnic || !/^\d{5}-\d{7}-\d{1}$/.test(data.cnic)) {
+    if (!data.cnic || !CNIC_REGEX.test(data.cnic)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "CNIC is required for adults in 12345-1234567-1 format.",
@@ -59,17 +47,15 @@ const formSchema = z.object({
   }
 });
 
-
-type FormValues = z.infer<typeof formSchema>;
+export type FormValues = z.infer<typeof formSchema>;
 
 interface PatientFormProps {
   initialData?: Partial<FormValues>;
   onSubmit: (data: FormValues) => void;
   isSubmitting?: boolean;
   submitLabel?: string;
-  showCalculatedAge?: boolean; // Extra prop to display calculated age from DOB
+  showCalculatedAge?: boolean;
 }
-
 
 export function PatientForm({
   initialData,
@@ -89,42 +75,51 @@ export function PatientForm({
       parentCnic: initialData?.parentCnic || "",
       isChild: initialData?.isChild || false,
       email: initialData?.email || "",
-
     },
   });
-  const onSubmitForm = (data) => {
-      console.log("🧪 SUBMIT CLICKED! Data:", data);
-      onSubmit(data);
 
+  const onSubmitForm = (data: FormValues) => {
+    // Normalize formatted inputs (safety – though mapping edit dialog me bhi ho raha)
+    const payload: FormValues = {
+      ...data,
+      cnic: data.isChild ? "" : (data.cnic ? formatCnic(data.cnic) : ""),
+      parentCnic: data.isChild ? (data.parentCnic ? formatCnic(data.parentCnic) : "") : "",
+      contact: autoDashContact(data.contact),
+      email: data.email || "", // keep empty string (aap dialog me undefined clean kar rahe ho)
     };
+    onSubmit(payload);
+  };
 
-   useEffect(() => {
-      form.reset({
-        fullName: initialData?.fullName || "",
-        dob: initialData?.dob || "",
-        gender: initialData?.gender || "",
-        contact: initialData?.contact || "",
-        cnic: initialData?.cnic || "",
-        parentCnic: initialData?.parentCnic || "",
-        isChild: initialData?.isChild || false,
-        email: initialData?.email || "",
+  // Reset on initialData change
+  useEffect(() => {
+    form.reset({
+      fullName: initialData?.fullName || "",
+      dob: initialData?.dob || "",
+      gender: initialData?.gender || "",
+      contact: initialData?.contact || "",
+      cnic: initialData?.cnic || "",
+      parentCnic: initialData?.parentCnic || "",
+      isChild: initialData?.isChild || false,
+      email: initialData?.email || "",
+    });
+  }, [initialData]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      });
-    }, [initialData, form]);
-//console.log("🧪 CNIC in initialData:", initialData.cnic);
-
-
-  // Watch DOB for age calculation
+  // Watchers
+  const isChild = form.watch("isChild");
   const dobValue = form.watch("dob");
   const calculatedAge = dobValue ? calculateAge(dobValue) : "";
 
-console.log("Form Errors:", form.formState.errors);
-console.log("Form Values:", form.getValues());
-
+  // Toggle cleaning: child/adult switch par opposite field clear
+  useEffect(() => {
+    if (isChild) {
+      form.setValue("cnic", "");
+    } else {
+      form.setValue("parentCnic", "");
+    }
+  }, [isChild]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Form {...form}>
-
       <form onSubmit={form.handleSubmit(onSubmitForm)} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Full Name */}
@@ -141,7 +136,8 @@ console.log("Form Values:", form.getValues());
               </FormItem>
             )}
           />
-          {/* DOB (Date of Birth)*/}
+
+          {/* DOB */}
           <FormField
             control={form.control}
             name="dob"
@@ -151,23 +147,24 @@ console.log("Form Values:", form.getValues());
                 <FormControl>
                   <Input type="date" max={new Date().toISOString().slice(0, 10)} {...field} />
                 </FormControl>
-               {field.value && (
-                            <span className="text-sm text-muted-foreground mt-1">
-                              Age: {calculateAge(field.value)}
-                            </span>
-                          )}
-                          <FormMessage />
-                      </FormItem>
-            )} />
+                {showCalculatedAge && field.value && (
+                  <span className="text-sm text-muted-foreground mt-1">
+                    Age: {calculateAge(field.value)}
+                  </span>
+                )}
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-          {/* Gender */}
+          {/* Gender (controlled Select) */}
           <FormField
             control={form.control}
             name="gender"
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Gender *</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select gender" />
@@ -183,7 +180,8 @@ console.log("Form Values:", form.getValues());
               </FormItem>
             )}
           />
-          {/* Contact */}
+
+          {/* Contact (auto-dash) */}
           <FormField
             control={form.control}
             name="contact"
@@ -191,12 +189,19 @@ console.log("Form Values:", form.getValues());
               <FormItem>
                 <FormLabel>Contact Number *</FormLabel>
                 <FormControl>
-                  <Input placeholder="03XX-XXXXXXX" {...field} />
+                  <Input
+                    placeholder="03XX-XXXXXXX"
+                    value={field.value}
+                    onChange={(e) => field.onChange(autoDashContact(e.target.value))}
+                    maxLength={12} // 03XX-XXXXXXX (12 incl dash)
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
+
+          {/* Is Child? */}
           <FormField
             control={form.control}
             name="isChild"
@@ -207,7 +212,7 @@ console.log("Form Values:", form.getValues());
                     id="isChild"
                     type="checkbox"
                     checked={field.value}
-                    onChange={e => field.onChange(e.target.checked)}
+                    onChange={(e) => field.onChange(e.target.checked)}
                     className="form-checkbox h-5 w-5 text-blue-600 rounded focus:ring-0 border-gray-300"
                   />
                   <label htmlFor="isChild" className="font-medium text-base cursor-pointer select-none">
@@ -219,25 +224,30 @@ console.log("Form Values:", form.getValues());
             )}
           />
 
-
-          {/* CNIC (adults only) */}
-          {!form.watch("isChild") && (
-              <FormField control={form.control} name="cnic" render={({ field }) => (
+          {/* CNIC (adults) */}
+          {!isChild && (
+            <FormField
+              control={form.control}
+              name="cnic"
+              render={({ field }) => (
                 <FormItem>
                   <FormLabel>CNIC *</FormLabel>
                   <FormControl>
-                    <Input placeholder="12345-1234567-1"
-                    value={field.value}
-                    onChange={(e) => field.onChange(formatCnic(e.target.value))}
-                    maxLength={15}  />
+                    <Input
+                      placeholder="12345-1234567-1"
+                      value={field.value}
+                      onChange={(e) => field.onChange(formatCnic(e.target.value))}
+                      maxLength={15}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
           )}
-          {/* Parent CNIC (children only) */}
-          {form.watch("isChild") && (
+
+          {/* Parent CNIC (children) */}
+          {isChild && (
             <FormField
               control={form.control}
               name="parentCnic"
@@ -245,10 +255,12 @@ console.log("Form Values:", form.getValues());
                 <FormItem>
                   <FormLabel>Parent CNIC *</FormLabel>
                   <FormControl>
-                    <Input placeholder="12345-1234567-1"
-                     value={field.value}
-                     onChange={(e) => field.onChange(formatCnic(e.target.value))}
-                     maxLength={15}/>
+                    <Input
+                      placeholder="12345-1234567-1"
+                      value={field.value}
+                      onChange={(e) => field.onChange(formatCnic(e.target.value))}
+                      maxLength={15}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -270,14 +282,20 @@ console.log("Form Values:", form.getValues());
               </FormItem>
             )}
           />
-
         </div>
 
-
-    <Button type="submit" as="button" disabled={isSubmitting} className="w-full">
+        <Button type="submit" disabled={isSubmitting} className="w-full">
           {submitLabel}
-       </Button>
+        </Button>
       </form>
     </Form>
   );
+}
+
+/** Helpers */
+function autoDashContact(raw: string) {
+  // Normalize non-digits
+  const digits = raw.replace(/\D/g, "").slice(0, 11); // 11 digits max (03 + 2 + 7)
+  if (digits.length <= 4) return digits;              // 03XX
+  return `${digits.slice(0,4)}-${digits.slice(4)}`;   // 03XX-XXXXXXX
 }

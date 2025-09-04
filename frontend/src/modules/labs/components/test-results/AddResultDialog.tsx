@@ -253,11 +253,11 @@ export function AddResultDialog({
           parameters: cleanParameters,
         });
       }
-          console.log(payload);
+          //console.log(payload);
 
-      console.log("PATCHING patient test status...");
+      //console.log("PATCHING patient test status...");
       const patchResp = await apiClient.patch(`/patient-test/${test?.id}/status`, { status: "completed" });
-      console.log("Status Patch Response:", patchResp.data);
+      //console.log("Status Patch Response:", patchResp.data);
       onOpenChange(false);
 
     } catch (error) {

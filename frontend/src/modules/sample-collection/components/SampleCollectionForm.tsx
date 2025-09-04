@@ -54,6 +54,7 @@ export function SampleCollectionForm({
   const { formatDate, formatTime } = useLabFormat();
   const [itemSelector, setItemSelector] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [collectionSpot, setCollectionSpot] = useState("Lab");
   const { toast } = useToast();
 
   // Helper for batchId string
@@ -67,37 +68,34 @@ export function SampleCollectionForm({
     collectedBy: user?.name || "",
     sampleType: "",
     notes: "",
-    items: Array.isArray(inventoryItems)
-      ? Object.values(
-        (inventoryItems as any[]).reduce((acc, it) => {
-          const key = it.itemId || it._id;
-          if (!acc[key]) {
-            acc[key] = {
-              inventoryId: key,
-              name: it.name,
-              batches: it.batches || [],
-              batchId: toStr((it.batches && it.batches[0]?.batchId) || it.batchId),
-              batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
-              quantityUsed: it.required || 1,
-              unit: it.unit || "unit",
-              required: it.required,
-            };
-          }
-          return acc;
-        }, {})
-      )
-      : [],
+    items: [],
   });
 
   useEffect(() => {
-    if (token) {
-      fetchGroupedAvailableStock(token).then(data => {
-        console.log('Fetched inventory:', data); // Add this!
-        setItemSelector(data);
-      });
+    if (Array.isArray(inventoryItems) && inventoryItems.length > 0) {
+      setFormData(prev => ({
+        ...prev,
+        items: Object.values(
+          (inventoryItems as any[]).reduce((acc, it) => {
+            const key = it.itemId || it._id;
+            if (!acc[key]) {
+              acc[key] = {
+                inventoryId: key,
+                name: it.name,
+                batches: it.batches || [],
+                batchId: (it.batches && it.batches[0]?.batchId?.toString()) || (it.batchId?.toString() ?? ''),
+                batchNo: (it.batches && it.batches[0]?.batchNo) || it.batchNo || "",
+                quantityUsed: it.required || 1,
+                unit: it.unit || "unit",
+                required: it.required,
+              };
+            }
+            return acc;
+          }, {})
+        ),
+      }));
     }
-  }, [token]);
-
+  }, [inventoryItems]);
 
   // Remove any duplicate inventory items on mount
   useEffect(() => {
@@ -236,6 +234,7 @@ export function SampleCollectionForm({
         patient: patient._id || patient.id,
         collectionDate: formData.collectionDate,
         collectionTime: formData.collectionTime,
+        collectionSpot,
         sampleType: formData.sampleType,
         sampleNumber: formData.sampleId,
         collectedBy: user?._id,
@@ -255,7 +254,7 @@ export function SampleCollectionForm({
             : testIds[0]
         })),
       };
-      console.log("Payload submit hony wala hai:", payload);
+      //console.log("Payload submit hony wala hai:", payload);
 
       await createSampleCollection(payload, token);
 
@@ -379,22 +378,49 @@ export function SampleCollectionForm({
           </div>
 
           {/* Sample Type */}
-          <div className="space-y-2">
-            <Label htmlFor="sampleType">Sample Type</Label>
-            <Select value={formData.sampleType} onValueChange={(value) => updateFormField("sampleType", value)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select sample type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="blood">🩸 Blood</SelectItem>
-                <SelectItem value="urine">💧 Urine</SelectItem>
-                <SelectItem value="stool">💩 Stool</SelectItem>
-                <SelectItem value="saliva">👅 Saliva</SelectItem>
-                <SelectItem value="tissue">🧬 Tissue</SelectItem>
-                <SelectItem value="other">❓ Other</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="flex gap-4 w-full">
+            {/* Collection Spot */}
+            <div className="flex-1">
+              <Label htmlFor="collectionSpot">Collection Spot / Location</Label>
+              <Select
+                value={collectionSpot}
+                onValueChange={setCollectionSpot}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Spot" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Lab">Lab</SelectItem>
+                  <SelectItem value="Home">Home Collection</SelectItem>
+                  <SelectItem value="OPD">OPD</SelectItem>
+                  <SelectItem value="Ward">Ward</SelectItem>
+                  <SelectItem value="ICU">ICU</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {/* Sample Type */}
+            <div className="flex-1">
+              <Label htmlFor="sampleType">Sample Type</Label>
+              <Select
+                value={formData.sampleType}
+                onValueChange={(value) => updateFormField("sampleType", value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select sample type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="blood">🩸 Blood</SelectItem>
+                  <SelectItem value="urine">💧 Urine</SelectItem>
+                  <SelectItem value="stool">💩 Stool</SelectItem>
+                  <SelectItem value="saliva">👅 Saliva</SelectItem>
+                  <SelectItem value="tissue">🧬 Tissue</SelectItem>
+                  <SelectItem value="other">❓ Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+
 
           {/* Items Used */}
           <div className="space-y-4">

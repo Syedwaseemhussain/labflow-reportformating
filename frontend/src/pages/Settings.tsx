@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabProfile } from "@/hooks/useLabProfile"; // ✅ custom hook
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
 
 
 const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "payments"];
@@ -34,9 +35,9 @@ export default function Settings({ isOnboarding = false }) {
   const [showBanner, setShowBanner] = useState(true);
 
   useEffect(() => {
-        const timeout = setTimeout(() => setShowBanner(false), 100000);
-        return () => clearTimeout(timeout);
-      }, []);
+    const timeout = setTimeout(() => setShowBanner(false), 100000);
+    return () => clearTimeout(timeout);
+  }, []);
 
   const toggleDepartment = (dept: string, checked: boolean) => {
     const updated = checked
@@ -151,47 +152,49 @@ export default function Settings({ isOnboarding = false }) {
 
   const onboardingTabProps = isOnboarding
     ? {
-        value: activeTab,
-        onValueChange: (val: any) => {
-          const idx = TABS.indexOf(val);
-          if (idx <= unlockedTabIndex) setActiveTab(val);
-        },
-      }
+      value: activeTab,
+      onValueChange: (val: any) => {
+        const idx = TABS.indexOf(val);
+        if (idx <= unlockedTabIndex) setActiveTab(val);
+      },
+    }
     : { value: activeTab, onValueChange: setActiveTab };
 
   if (labLoading || !lab) {
-    return <LoadingScreen/>;
+    return <LoadingScreen />;
   }
 
 
   return (
     <div className="animate-fade-in px-4 sm:px-0">
 
-          {isOnboarding && showBanner && (
-            <div className="fixed top-0 left-0 right-0 z-50 px-4 py-3 bg-lab-blue text-white text-sm text-center shadow-md">
-              🎉 Welcome to LabFlow, <strong>{user?.name?.split(" ")[0]}</strong>! Let's complete your lab setup.
-            </div>
-          )}
+      {isOnboarding && showBanner && (
+        <div className="fixed top-0 left-0 right-0 z-50 px-4 py-3 bg-lab-blue text-white text-sm text-center shadow-md">
+          🎉 Welcome to LabFlow, <strong>{user?.name?.split(" ")[0]}</strong>! Let's complete your lab setup.
+        </div>
+      )}
       <h1 className="font-bold text-3xl mb-6">Settings</h1>
       <Tabs {...onboardingTabProps} className="space-y-4">
         <TabsList>
-         <IfHasPermission permission="edit_lab_details">
-          <TabsTrigger value="profile" disabled={isOnboarding && unlockedTabIndex < 0}>
-            Lab Profile
-          </TabsTrigger>
-         </IfHasPermission>
+          <IfHasPermission permission="edit_lab_details">
+            <TabsTrigger value="profile" disabled={isOnboarding && unlockedTabIndex < 0}>
+              Lab Profile
+            </TabsTrigger>
+          </IfHasPermission>
 
-         <IfHasPermission permission="manage_system_preferences">
-          <TabsTrigger value="system" disabled={isOnboarding && unlockedTabIndex < 1}>
-            System
-          </TabsTrigger>
-         </IfHasPermission>
+          <TabsTrigger value="doctors">Doctors</TabsTrigger>
 
-         <IfHasPermission permission="payments_methods">
-          <TabsTrigger value="payments" disabled={isOnboarding && unlockedTabIndex < 2}>
-            Payments & Cards
-          </TabsTrigger>
-         </IfHasPermission>
+          <IfHasPermission permission="manage_system_preferences">
+            <TabsTrigger value="system" disabled={isOnboarding && unlockedTabIndex < 1}>
+              System
+            </TabsTrigger>
+          </IfHasPermission>
+
+          <IfHasPermission permission="payments_methods">
+            <TabsTrigger value="payments" disabled={isOnboarding && unlockedTabIndex < 2}>
+              Payments & Cards
+            </TabsTrigger>
+          </IfHasPermission>
         </TabsList>
 
         {/* === PROFILE TAB === */}
@@ -224,6 +227,31 @@ export default function Settings({ isOnboarding = false }) {
                   <Input id="shortcode" value={lab.shortCode} readOnly className="bg-muted cursor-not-allowed" />
                 </div>
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+
+                {/* Clinic Reg Field */}
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="clinicRegNumber" className="font-semibold">Clinic Registration Number</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="clinicRegNumber"
+                      value={lab.clinicRegNumber || ""}
+                      placeholder="e.g. REG-987654"
+                      onChange={e => handleChange("clinicRegNumber", e.target.value)}
+                    />
+                    <Checkbox
+                      id="showClinicRegOnReport"
+                      checked={!!lab.showClinicRegOnReport}
+                      onCheckedChange={checked => handleChange("showClinicRegOnReport", checked)}
+                    />
+                    <Label htmlFor="showClinicRegOnReport" className="ml-1 text-xs text-muted-foreground">
+                      Show on Report
+                    </Label>
+                  </div>
+                </div>
+              </div>
+
+
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -301,6 +329,9 @@ export default function Settings({ isOnboarding = false }) {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ------Lab Doctors-------------- */}
+        <TabsContent value="doctors"><DoctorsTab /></TabsContent>
 
         {/* === SYSTEM ===*/}
         <TabsContent value="system">

@@ -6,19 +6,25 @@ import { TestResultPDF } from "@labs/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermission } from "@/hooks/usePermission"; // ✅ added
+import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
+
 
 export function useReportActions() {
   const { toast } = useToast();
   const { branding } = useLabBranding();
   const { token } = useAuth();
   const { hasPermission } = usePermission();
+  const { doctors } = useSignatoryDoctors();
 
 
   const fetchFullReportById = async (patientTestId: string) => {
     try {
-      const res = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // Directly test-results endpoint use karein
+      const res = await apiClient.get(
+        `/test-results/by-patient-test/${patientTestId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
       return res.data;
     } catch (err) {
       toast({
@@ -30,14 +36,23 @@ export function useReportActions() {
     }
   };
 
-  const generateAndDownloadPDF = async (result: any, fileName: string, printMode?: "plain" | "letterhead") => {
+
+
+
+
+  const generateAndDownloadPDF = async (result: any, previousResult: any, fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      <TestResultPDF
+        result={result}
+        previousResult={previousResult}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        doctors={doctors} />
     ).toBlob();
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any, printMode?: "plain" | "letterhead") => {
+  const generateAndOpenPDF = async (result: any, previousResult: any, printMode?: "plain" | "letterhead") => {
     if (typeof window === "undefined") return;
 
     const pdfWindow = window.open("", "_blank");
@@ -55,7 +70,9 @@ export function useReportActions() {
     );
 
     const blob = await pdf(
-      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      <TestResultPDF result={result} previousResult={previousResult} branding={branding}
+        plainMode={printMode === "plain"}
+        doctors={doctors} />
     ).toBlob();
 
     const url = URL.createObjectURL(blob);
@@ -63,9 +80,10 @@ export function useReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-  const generateAndSharePDF = async (result: any, printMode?: "plain" | "letterhead") => {
+  const generateAndSharePDF = async (result: any, previousResult: any, printMode?: "plain" | "letterhead") => {
+
     const blob = await pdf(
-      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      <TestResultPDF result={result} previousResult={previousResult} branding={branding} plainMode={printMode === "plain"} doctors={doctors} />
     ).toBlob();
 
     const file = new File([blob], "report.pdf", { type: "application/pdf" });
@@ -126,6 +144,7 @@ export function useReportActions() {
     }
 
     const fullReportData = await fetchFullReportById(patientTestId);
+    console.log("Full report data from API:", fullReportData);
     if (!fullReportData) return;
 
     let computedStatus: string = fullReportData.status || "pending";
@@ -143,22 +162,39 @@ export function useReportActions() {
 
     const finalReportPayload = { ...fullReportData, status: computedStatus };
 
+    let latest, previous;
+    if (fullReportData && (fullReportData.latest || fullReportData.previous)) {
+      latest = fullReportData.latest;
+      previous = fullReportData.previous;
+    } else if (Array.isArray(fullReportData)) {
+      // Agar array hai (kabhi testId nahi diya), pehle test ka latest/previous le lo
+      latest = fullReportData[0]?.latest;
+      previous = fullReportData[0]?.previous;
+    } else {
+      latest = fullReportData;
+      previous = null;
+    }
+
+
     switch (action) {
       case "download":
         await generateAndDownloadPDF(
-          finalReportPayload,
-          `Report-${finalReportPayload.patientTest?.patient?.patientId || report._id}.pdf`,
+          latest,
+          previous,
+          `Report-${latest?.patientTest?.patient?.patientId || report._id}.pdf`,
           printMode
         );
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(finalReportPayload, printMode);
+        await generateAndOpenPDF(latest, previous, printMode);
         break;
       case "share":
-        await generateAndSharePDF(finalReportPayload, printMode);
+        await generateAndSharePDF(latest, previous, printMode);
         break;
     }
+
+
   };
 
   return { handleReportAction };

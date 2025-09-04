@@ -3,7 +3,8 @@
     "@google-cloud/storage": "^7.16.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^3.0.1",
-    "nestjs-rate-limiter": "^3.1.0"
+    "nestjs-rate-limiter": "^3.1.0",
+    "react-icons": "^5.5.0"
   },
   "devDependencies": {
     "ts-node": "^10.9.2"

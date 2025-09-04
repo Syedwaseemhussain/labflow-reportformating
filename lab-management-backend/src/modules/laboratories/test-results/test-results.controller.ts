@@ -18,29 +18,28 @@ import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.gua
 
 @Controller('test-results')
 export class TestResultsController {
-  constructor(private readonly testResultsService: TestResultsService) {}
+  constructor(private readonly testResultsService: TestResultsService) { }
 
 
   @UseGuards(PatientJwtAuthGuard)
-    @Get('by-patient-self')
-    async getPatientOwnResults(@Req() req) {
-      console.log("Decoded patient user:", req.user);
-      return this.testResultsService.getReportsSelfPatient(req.user.id, req.user.labId);
-    }
+  @Get('by-patient-self')
+  async getPatientOwnResults(@Req() req) {
+    console.log("Decoded patient user:", req.user);
+    return this.testResultsService.getReportsSelfPatient(req.user.id, req.user.labId);
+  }
 
   @UseGuards(PatientJwtAuthGuard)
   @Get('self/:id')
-    async getSelfReportById(
-      @Param('id') reportId: string,
-      @Req() req: any
-    ) {
-      return this.testResultsService.getSelfReportById(
-        reportId,
-        req.user.id,
-        req.user.labId
-      );
-    }
-
+  async getSelfReportById(
+    @Param('id') reportId: string,
+    @Req() req: any
+  ) {
+    return this.testResultsService.getSelfReportById(
+      reportId,
+      req.user.id,
+      req.user.labId
+    );
+  }
 
   @UseGuards(JwtAuthGuard)
   @Post()
@@ -51,20 +50,20 @@ export class TestResultsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('/reports')
-    async getPaginatedReports(
-      @Req() req,
-      @Query('page') page: number = 1,
-      @Query('limit') limit: number = 20,
-      @Query('status') status?: string,
-      @Query('search') search?: string,
-      @Query('startDate') startDate?: string,
-      @Query('endDate') endDate?: string,
-    ) {
-      return this.testResultsService.getReportsPaginated(
-        req.user.labId,
-        { page, limit, status, search, startDate, endDate }
-      );
-    }
+  async getPaginatedReports(
+    @Req() req,
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 20,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.testResultsService.getReportsPaginated(
+      req.user.labId,
+      { page, limit, status, search, startDate, endDate }
+    );
+  }
 
   @UseGuards(JwtAuthGuard)
   @Get('by-patient-test/:id')
@@ -74,8 +73,8 @@ export class TestResultsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('by-patient/:patientId')
-    async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
-      return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
+  async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
+    return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
   }
 
   @UseGuards(JwtAuthGuard)

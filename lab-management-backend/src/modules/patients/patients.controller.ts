@@ -11,55 +11,64 @@ import { CurrentUser } from '@modules/authentication/auth/current-user.decorator
 
 @Controller('patients')
 export class PatientController {
-  constructor(private readonly patientService: PatientService) {}
+  constructor(private readonly patientService: PatientService) { }
 
   // --------------- Patient Portal -------------
-        @UseGuards(PatientJwtAuthGuard)
-          @Get('self')
-          async getSelfPatientProfile(@Req() req) {
-            return this.patientService.findByPatientId(req.user.id, req.user.labId);
-          }
+  @UseGuards(PatientJwtAuthGuard)
+  @Get('self')
+  async getSelfPatientProfile(@Req() req) {
+    return this.patientService.findByPatientId(req.user.id, req.user.labId);
+  }
 
 
 
 
   @UseGuards(JwtAuthGuard)
   @Post()
-async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
-{
-  const { labId, labShortCode } = user;
+  async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any) {
+    const { labId, labShortCode } = user;
 
     if (!labId) {
       throw new Error('Missing labId from JWT!');
     }
 
-    // Check for duplicate CNIC within same lab
-    if (body.cnic) {
-      const existing = await this.patientService.findByCnicAndLab(body.cnic, labId);
-      if (existing) {
-          throw new BadRequestException(`Patient with CNIC ${body.cnic} already exists in this lab.`);
-      }
-    }
-
     const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
     const { patientId: _patientId, ...safeBody } = body;
 
+    // LabFlow SaaS convention: field name should be labId
     const finalPayload = {
-      ...body,
-      lab:user.labId,               // ✅ labId injected
-      patientId, // ✅ generated ID
+      ...safeBody,
+      labId: user.labId, // ✅ (not "lab")
+      patientId,         // ✅ generated
     };
 
-    //console.log('✅ Final Payload Sent to DB:', finalPayload);
-
-    return this.patientService.create(finalPayload, labId);
+    // Service me sari duplicate checking ho rahi hai
+    return this.patientService.create(finalPayload);
   }
+
 
   @UseGuards(JwtAuthGuard)
   @Get('by-lab/:labId')
-  async getPatients(@Req() req) {
-    return this.patientService.getByLabId(req.user.labId);
+  async getPatients(
+    @Req() req,
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '25',
+    @Query('search') search = '',
+    @Query('sort') sort = 'fullName',
+    @Query('order') order: 'asc' | 'desc' = 'asc',
+  ) {
+    return this.patientService.getByLabPaginated(
+      req.user.labId,
+      Number(page),
+      Number(pageSize),
+      search,
+      sort,
+      order,
+    );
   }
+
+
+
   @UseGuards(JwtAuthGuard)
   @Get('search')
   async searchPatient(@Query('query') query: string, @Req() req) {
@@ -70,29 +79,29 @@ async registerPatient(@Body() body: CreatePatientDto, @CurrentUser() user: any)
   suggestPatients(@Query('q') query: string, @Req() req) {
     return this.patientService.suggestPatients(query, req.user.labId);
   }
-    @UseGuards(JwtAuthGuard)
-   @Get('by-patient-id/:id')
-     async findByPatientId(@Param('id') id: string, @Req() req) {
-       const patient = await this.patientService.findByPatientId(id, req.user.labId);
-       if (!patient) {
-         throw new NotFoundException("Patient not found");
-       }
-       return patient;
-     }
-
-
-    // --------------- Update Patient Dialog -------------
-    @Patch(':id')
-    @UseGuards(JwtAuthGuard)
-    async updatePatient(
-      @Param('id') id: string,
-      @Body() updatePatientDto: UpdatePatientDto,
-      @Req() req,
-    ) {
-       // console.log("✅ req.user.labId:", req.user.labId);
-
-      return this.patientService.updatePatient(id, updatePatientDto, req.user.labId);
+  @UseGuards(JwtAuthGuard)
+  @Get('by-patient-id/:id')
+  async findByPatientId(@Param('id') id: string, @Req() req) {
+    const patient = await this.patientService.findByPatientId(id, req.user.labId);
+    if (!patient) {
+      throw new NotFoundException("Patient not found");
     }
+    return patient;
+  }
+
+
+  // --------------- Update Patient Dialog -------------
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  async updatePatient(
+    @Param('id') id: string,
+    @Body() updatePatientDto: UpdatePatientDto,
+    @Req() req,
+  ) {
+    // console.log("✅ req.user.labId:", req.user.labId);
+
+    return this.patientService.updatePatient(id, updatePatientDto, req.user.labId);
+  }
 
 
 

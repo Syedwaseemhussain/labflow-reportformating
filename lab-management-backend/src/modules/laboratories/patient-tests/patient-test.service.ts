@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Type } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model , Types, PipelineStage} from 'mongoose';
+import { Model, Types, PipelineStage } from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
@@ -17,10 +17,10 @@ dayjs.extend(timezone);
 
 const LAB_TIMEZONE = 'Asia/Karachi';
 
-  export interface PatientTestWithSample extends PatientTest {
-    sampleNumber?: string | null;
-    _isSampleValid?: boolean | null;
-  }
+export interface PatientTestWithSample extends PatientTest {
+  sampleNumber?: string | null;
+  _isSampleValid?: boolean | null;
+}
 
 
 @Injectable()
@@ -38,7 +38,7 @@ export class PatientTestService {
     @InjectModel(SampleCollection.name)
     private readonly sampleCollectionModel: Model<SampleCollectionDocument>,
 
-  ) {}
+  ) { }
 
   private calculateCommission(price: number, commissionRate: number = 15): number {
     return (price * commissionRate) / 100;
@@ -59,7 +59,7 @@ export class PatientTestService {
       lab: new Types.ObjectId(labId),
       patient: new Types.ObjectId(testDto.patient),
       test: new Types.ObjectId(testDto.testId),
-      visitDate: visitDate,
+      status: { $in: ["pending", "in-progress"] }
     });
 
     if (alreadyExists) {
@@ -69,15 +69,15 @@ export class PatientTestService {
     // ✅ Create test within lab scope
     const newTest = await this.testModel.create({
       patient: new Types.ObjectId(testDto.patient),
-        test: new Types.ObjectId(testDto.testId),
-        lab: new Types.ObjectId(labId),
-        testName: testDto.testName,
-        price: testDto.price,
-        assignedBy: testDto.assignedBy ? new Types.ObjectId(testDto.assignedBy) : undefined,
-        visitDate,
-        referredDoctorId: testDto.referredDoctorId ? new Types.ObjectId(testDto.referredDoctorId) : undefined,
-        status: testDto.status ?? "pending",
-        sampleStatus: testDto.sampleStatus ?? "pending",
+      test: new Types.ObjectId(testDto.testId),
+      lab: new Types.ObjectId(labId),
+      testName: testDto.testName,
+      price: testDto.price,
+      assignedBy: testDto.assignedBy ? new Types.ObjectId(testDto.assignedBy) : undefined,
+      visitDate,
+      referredDoctorId: testDto.referredDoctorId ? new Types.ObjectId(testDto.referredDoctorId) : undefined,
+      status: testDto.status ?? "pending",
+      sampleStatus: testDto.sampleStatus ?? "pending",
     });
 
     // 🔐 Validate doctor lab ownership before updating referrals
@@ -122,57 +122,57 @@ export class PatientTestService {
 
 
   //--------------------Fetch sample Number------------------------
-      async attachSampleNumbersToTests(
-        patientTests: PatientTest[],
-        labId: string
-      ): Promise<PatientTestWithSample[]> {
-        if (!patientTests?.length) return [];
-        if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid labId');
+  async attachSampleNumbersToTests(
+    patientTests: PatientTest[],
+    labId: string
+  ): Promise<PatientTestWithSample[]> {
+    if (!patientTests?.length) return [];
+    if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid labId');
 
-        const testIds = patientTests.map(pt => (pt as any)._id);
-        const samples = await this.sampleCollectionModel.find(
-          {
-            testIds: { $in: testIds },
-            labId: new Types.ObjectId(labId)
-          },
-          { sampleNumber: 1, testIds: 1 }
-        ).lean();
+    const testIds = patientTests.map(pt => (pt as any)._id);
+    const samples = await this.sampleCollectionModel.find(
+      {
+        testIds: { $in: testIds },
+        labId: new Types.ObjectId(labId)
+      },
+      { sampleNumber: 1, testIds: 1 }
+    ).lean();
 
-        const sampleMap = new Map<string, string>();
-        samples.forEach(sample => {
-          sample.testIds.forEach(tid => {
-            sampleMap.set(tid.toString(), sample.sampleNumber);
-          });
-        });
+    const sampleMap = new Map<string, string>();
+    samples.forEach(sample => {
+      sample.testIds.forEach(tid => {
+        sampleMap.set(tid.toString(), sample.sampleNumber);
+      });
+    });
 
-        return patientTests.map(pt => {
-          const isCollected = pt.sampleStatus === "collected";
-          const sampleNumber = isCollected ? sampleMap.get((pt as any)._id.toString()) : null;
+    return patientTests.map(pt => {
+      const isCollected = pt.sampleStatus === "collected";
+      const sampleNumber = isCollected ? sampleMap.get((pt as any)._id.toString()) : null;
 
-          // Instead of logger, use standard error for orphan detection (dev only)
-          if (isCollected && !sampleNumber) {
-            // You can remove this line in prod, or replace with a comment.
-            // console.error(`Collected status but no sampleNumber for test: ${pt._id} (lab: ${labId})`);
-          }
-
-          return {
-            ...pt,
-            sampleNumber,
-            _isSampleValid: isCollected ? !!sampleNumber : null
-          } as PatientTestWithSample;
-        });
+      // Instead of logger, use standard error for orphan detection (dev only)
+      if (isCollected && !sampleNumber) {
+        // You can remove this line in prod, or replace with a comment.
+        // console.error(`Collected status but no sampleNumber for test: ${pt._id} (lab: ${labId})`);
       }
+
+      return {
+        ...pt,
+        sampleNumber,
+        _isSampleValid: isCollected ? !!sampleNumber : null
+      } as PatientTestWithSample;
+    });
+  }
 
   /**
    * ✅ Get tests for the current lab, filtered optionally by date
    */
   async getTestsByLab(labId: string, startDate?: string, endDate?: string): Promise<PatientTest[]> {
     try {
-      const query: any = { lab: new Types.ObjectId(labId)  };
+      const query: any = { lab: new Types.ObjectId(labId) };
 
       if (startDate && endDate) {
         const start = dayjs(startDate).tz(LAB_TIMEZONE).startOf('day').utc().toDate();
-          const end = dayjs(endDate).tz(LAB_TIMEZONE).endOf('day').utc().toDate();
+        const end = dayjs(endDate).tz(LAB_TIMEZONE).endOf('day').utc().toDate();
 
         if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
           query.visitDate = {
@@ -196,7 +196,7 @@ export class PatientTestService {
    * ✅ Update test status securely under current lab
    */
   async updateStatus(id: string, status: string, labId: string, printedOnly?: boolean) {
-    const pt = await this.testModel.findOne({ _id:  new Types.ObjectId(id), lab: new Types.ObjectId(labId) }).populate('test');
+    const pt = await this.testModel.findOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) }).populate('test');
     if (!pt) throw new NotFoundException('Patient test not found');
 
     const testType = (pt.test as any)?.testType?.toLowerCase() || 'pathology';
@@ -208,7 +208,7 @@ export class PatientTestService {
     ) {
       const testResult = await this.resultModel.findOne({ patientTest: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
       const hasFilledParams = (testResult?.parameters || []).some(
-       (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
+        (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
       );
       if (!hasFilledParams) {
         throw new BadRequestException(
@@ -240,7 +240,7 @@ export class PatientTestService {
     );
   }
 
-//---------------Displaying Data at Test Management tab--------------------
+  //---------------Displaying Data at Test Management tab--------------------
 
   async getPaginatedTestsByLab(
     labId: string,
@@ -314,7 +314,14 @@ export class PatientTestService {
                 labId: new Types.ObjectId(labId)
               }
             },
-            { $project: { sampleNumber: 1 } }
+            {
+              $project: {
+                sampleNumber: 1,
+                collectionSpot: 1,
+                collectionDate: 1,
+                collectionTime: 1
+              }
+            }
           ],
           as: "samples"
         }
@@ -335,6 +342,9 @@ export class PatientTestService {
           createdAt: 1,
           visitDate: 1,
           sampleNumber: { $arrayElemAt: ["$samples.sampleNumber", 0] },
+          collectionSpot: { $arrayElemAt: ["$samples.collectionSpot", 0] },
+          collectionDate: { $arrayElemAt: ["$samples.collectionDate", 0] },
+          collectionTime: { $arrayElemAt: ["$samples.collectionTime", 0] },
           sampleStatus: 1,
           _isSampleValid: {
             $and: [

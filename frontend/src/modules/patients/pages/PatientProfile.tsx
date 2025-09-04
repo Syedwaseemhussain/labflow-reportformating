@@ -4,21 +4,17 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  User,
   Phone,
   Mail,
   MapPin,
   Calendar,
   FileText,
-  Activity,
-  Clock,
   AlertCircle,
   ChevronLeft,
 } from "lucide-react";
@@ -37,7 +33,9 @@ interface Patient {
   _id: string;
   fullName: string;
   gender: string;
-  dateOfBirth: string;
+  dateOfBirth?: string | { $date: string };
+  birthYear?: number;
+  age?: string;                   // ← make age a string label
   contactNumber?: string;
   email?: string;
   address?: string;
@@ -50,8 +48,35 @@ interface Patient {
   doctorReferrals?: any[];
 }
 
-export default function PatientProfile() {
+// Normalize various DOB shapes to a Date or undefined
+function normalizeDob(dob: any): Date | undefined {
+  if (!dob) return undefined;
+  if (typeof dob === "string") {
+    const dt = new Date(dob);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  if (dob && typeof dob === "object" && "$date" in dob) {
+    const dt = new Date(dob.$date);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  return undefined;
+}
 
+// Build a label from DOB (preferred) or birthYear (fallback)
+function computeAgeLabel(dobLike?: any, birthYear?: number): string {
+  const dob = normalizeDob(dobLike);
+  if (dob) {
+    // calculateAge(Date) in your utils already returns "8 days", "3 months", "15 years", etc.
+    return calculateAge(dob);
+  }
+  if (typeof birthYear === "number" && birthYear > 0) {
+    const years = new Date().getFullYear() - birthYear;
+    return `${years} ${years === 1 ? "year" : "years"}`;
+  }
+  return "N/A";
+}
+
+export default function PatientProfile() {
   const { patientId } = useParams<{ patientId: string }>();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [testReports, setTestReports] = useState<any[]>([]);
@@ -66,9 +91,12 @@ export default function PatientProfile() {
       const res = await apiClient.get(`/patients/by-patient-id/${patientId}`);
       const data = res.data;
 
+      const normalizedDob = normalizeDob(data.dateOfBirth);
+
       const formattedPatient: Patient = {
         ...data,
-        age: calculateAge(data.dateOfBirth),
+        dateOfBirth: normalizedDob ? normalizedDob.toISOString() : undefined,
+        age: computeAgeLabel(data.dateOfBirth, data.birthYear), // ← label with units
         allTests: data.allTests || [],
         medicalHistory: data.medicalHistory || [],
         doctorReferrals: data.doctorReferrals || [],
@@ -82,34 +110,22 @@ export default function PatientProfile() {
     }
   };
 
-  const fetchPatientReports = async () => {
+  const fetchPatientReports = async (id: string) => {
     try {
-      const res = await apiClient.get(`/test-results/by-patient/${patient._id}`);
-      const patientReports = res.data;
-      setTestReports(patientReports);
-          } catch (err) {
+      const res = await apiClient.get(`/test-results/by-patient/${id}`);
+      setTestReports(res.data);
+    } catch (err) {
       showError("Error loading reports", err);
     }
   };
 
-
-
   useEffect(() => {
-    if (patientId) {
-      fetchPatient();
-      }
+    if (patientId) fetchPatient();
   }, [patientId]);
 
-
   useEffect(() => {
-    if (patient && patient._id) {
-      fetchPatientReports(patient._id); // always use _id
-    }
-  }, [patient]);
-
-
-
-
+    if (patient?._id) fetchPatientReports(patient._id);
+  }, [patient?._id]);
 
   const getInitials = (name: string) =>
     name
@@ -181,13 +197,13 @@ export default function PatientProfile() {
               <p className="text-sm text-muted-foreground">Patient ID: {patient.patientId}</p>
               <div className="flex items-center mt-2">
                 <Badge variant="outline">
-                {patient?.gender
-                                  ? patient.gender.charAt(0).toUpperCase() +
-                                    patient.gender.slice(1)
-                                  : "-"}
+                  {patient?.gender
+                    ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
+                    : "-"}
                 </Badge>
                 <Separator orientation="vertical" className="mx-2 h-4" />
-                <Badge variant="outline">{calculateAge(patient.dateOfBirth)} </Badge>
+                {/* Age label always with units */}
+                <Badge variant="outline">{patient.age ?? "N/A"}</Badge>
                 <Separator orientation="vertical" className="mx-2 h-4" />
                 <Badge variant="secondary">{patient.bloodGroup || "N/A"}</Badge>
               </div>
@@ -274,8 +290,8 @@ export default function PatientProfile() {
                         <ReportItem
                           key={report._id}
                           report={report}
-                          isSelected={false} // or use selection if you add that later
-                          onToggleSelection={() => {}} // no-op or implement selection logic if you need
+                          isSelected={false}
+                          onToggleSelection={() => {}}
                           onAction={handleReportAction}
                           index={idx}
                           getStatusColor={getStatusColor}
@@ -288,28 +304,23 @@ export default function PatientProfile() {
                       <p className="mt-2 text-muted-foreground">No test reports yet.</p>
                     </div>
                   )}
-
-
                 </CardContent>
               </Card>
 
-              {/* Test Dialog as before */}
               <Dialog open={isTestDialogOpen} onOpenChange={setIsTestDialogOpen}>
                 <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                   <PatientTestSummary
                     patient={patient}
                     onBack={() => setIsTestDialogOpen(false)}
                     onSuccess={() => {
-                      fetchPatient();      // refresh profile data
-                      fetchPatientReports(); // refresh reports!
+                      fetchPatient();
+                      if (patient?._id) fetchPatientReports(patient._id);
                       setIsTestDialogOpen(false);
                     }}
                   />
                 </DialogContent>
               </Dialog>
             </TabsContent>
-
-
           </Tabs>
         </div>
       </div>

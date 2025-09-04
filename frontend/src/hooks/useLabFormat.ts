@@ -79,6 +79,30 @@ export function useLabFormat() {
       .tz(settings?.timeZone || "Asia/Karachi")
       .format(settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A");
 
+  const formatDateTime = (date: Date | string) =>
+    dayjs(date)
+      .tz(settings?.timeZone || "Asia/Karachi")
+      .format(
+        (settings?.dateFormat || "DD/MM/YYYY") +
+        ", " +
+        (settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A")
+      );
+
+  // Utils:
+  const getFullCollectionDateTime = (date, time) => {
+    if (!date || !time) return "-";
+    // date = "2025-09-04T00:00:00.000Z"
+    // time = "13:17"
+    // Combine to one Date object:
+    const isoString = dayjs(date).format("YYYY-MM-DD") + "T" + time + ":00";
+    return dayjs(isoString)
+      .tz(settings?.timeZone || "Asia/Karachi")
+      .format((settings?.dateFormat || "DD/MM/YYYY") + ", " +
+        (settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A"));
+  };
+
+
+
   return {
     settings,
     hydrated,
@@ -87,5 +111,7 @@ export function useLabFormat() {
     formatCurrency,
     formatDate,
     formatTime,
+    formatDateTime,
+    getFullCollectionDateTime,
   };
 }

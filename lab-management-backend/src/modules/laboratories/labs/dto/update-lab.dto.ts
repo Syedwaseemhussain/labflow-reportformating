@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray, IsBoolean  } from 'class-validator';
 
 export class UpdateLabDto {
   @IsOptional()
@@ -8,6 +8,14 @@ export class UpdateLabDto {
   @IsOptional()
   @IsString()
   email?: string;
+
+  @IsOptional()
+  @IsString()
+  clinicRegNumber?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  showClinicRegOnReport?: boolean;
 
   @IsOptional()
   @IsString()
