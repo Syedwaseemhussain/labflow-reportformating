@@ -92,13 +92,14 @@ export class RolesService {
     'payments_methods',
 
 
+    'view_users_management',
     'view_users',
     'create_user',
     'update_user',
     'delete_user',
     'assign_roles',
 
-    'view_referrals',
+    'view_doctor_referrals',
     'add_referral',
     'edit_referral',
     'view_profile',
@@ -123,7 +124,7 @@ export class RolesService {
       'check_lab_items', 'add_item', 'edit_item', 'delete_item',
       'check_stock', 'add_stock', 'edit_stock', 'delete_stock', 'issue_stock', 'reorder_stock',
       'check_active_stock', 'approve_stock_issue', 'reject_stock_issue', 'issue_fromstock',
-      'check_log','edit_issue', 'check_stockconsumption',
+      'check_log', 'edit_issue', 'check_stockconsumption',
       'labflow_inventory'
     ],
     view_users_management: ['edit_lab_details', 'manage_system_preferences', 'payments_methods'],

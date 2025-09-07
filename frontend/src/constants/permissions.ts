@@ -11,8 +11,6 @@ export const ALL_PERMISSIONS = [
   "view_doctor_referrals",
   "view_users_management",
   "view_settings",
-  //"view_users",
-  // "view_referrals",
   "view_roles",
 
   // Action-level (children)
@@ -47,7 +45,7 @@ export const ALL_PERMISSIONS = [
 
   "add_referral",
   "edit_referral",
-  "check_profile",
+  "view_profile",         // <-- Was 'check_profile', backend expects 'view_profile'
 
   "create_role",
   "update_role",
@@ -60,7 +58,7 @@ export const ALL_PERMISSIONS = [
   "delete_item",
 
   // Inventory Stock Actions
-  "check_stocks",
+  "check_stock",         // <-- Was 'check_stocks', backend expects 'check_stock'
   "add_stock",
   "edit_stock",
   "delete_stock",
@@ -76,12 +74,12 @@ export const ALL_PERMISSIONS = [
   // Inventory Logs
   "check_log",
   "edit_issue",
-  "check_stockconsumption",
+  "view_stockconsumption", // <-- Was 'check_stockconsumption', backend expects 'view_stockconsumption'
 
-  // Lab FLow Inventory
+  // LabFlow Inventory
   "labflow_inventory",
 
   // Sample Collections
   "collect_samples",
-
 ] as const;
+

@@ -110,7 +110,7 @@ export class TestResultsService {
       .populate({
         path: 'patientTest',
         populate: [
-          { path: 'patient', select: 'fullName gender dateOfBirth patientId' },
+          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId' },
           { path: 'test', select: 'testName testType domain testCategory' },
         ],
       })
@@ -353,7 +353,7 @@ export class TestResultsService {
       .populate({
         path: 'patientTest',
         populate: [
-          { path: 'patient', select: 'fullName gender dateOfBirth patientId' },
+          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId' },
           { path: 'test', select: 'testName testType' },
         ],
       })

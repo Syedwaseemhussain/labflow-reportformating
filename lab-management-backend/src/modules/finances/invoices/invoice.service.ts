@@ -88,7 +88,7 @@ export class InvoiceService
      discount,
    }: {
      patientId: string;
-     tests: { test: string; testName: string; price: number, referredDoctorId?: string }[];
+     tests: { test: string; testName: string; price: number, referredDoctorId?: string,  referredByName?: string; }[];
      visitDate?: string;
      user: {
        _id: string;
@@ -139,6 +139,7 @@ export class InvoiceService
          visitDate: finalVisitDate,
          invoiceNumber,
          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+         referredByName: test.referredByName || "",
        }))
      );
 
@@ -230,7 +231,7 @@ export class InvoiceService
      invoiceId: string,
      data: {
        patientId: string;
-       tests: { test: string; testName: string; price: number; referredDoctorId?: string }[];
+       tests: { test: string; testName: string; price: number; referredDoctorId?: string, referredByName?: string; }[];
        discount?: number;
        paymentStatus?: string;
        paymentMethod?: string;
@@ -268,6 +269,7 @@ export class InvoiceService
            visitDate: invoice.visitDate,
            invoiceNumber: invoice.invoiceNumber,
            referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+            referredByName: test.referredByName || "",
          });
        }
        syncedTestIds.push(patientTest._id);

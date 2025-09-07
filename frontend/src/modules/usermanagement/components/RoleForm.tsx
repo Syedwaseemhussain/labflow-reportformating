@@ -21,7 +21,7 @@ import { useAuth } from "@/contexts/AuthContext";
 const VIEW_PERMISSIONS = [
   "view_dashboard",
   "view_tests_catalog",
-  "view_patients",  
+  "view_patients",
   "view_sample_collections",
   "view_tests_results",
   "view_reports",
@@ -59,10 +59,10 @@ const INVENTORY_ACTION_GROUPS = {
     { key: "check_log", label: "View Lab Issue Log" },
     { key: "edit_issue", label: "Edit Issued Stock" },
     { key: "view_stockconsumption", label: "View Stock Consumption" },
-  ],  
+  ],
   "Lab FLow Inventory": [
     { key: "labflow_inventory", label: "View Labflow Inventory" },
-  ],  
+  ],
 };
 const INVENTORY_ACTIONS = Object.values(INVENTORY_ACTION_GROUPS).flat().map(({ key }) => key);
 
@@ -77,7 +77,10 @@ const ACTION_GROUPS: Record<string, string[]> = {
   view_inventory: INVENTORY_ACTIONS,
   view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
   view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods"],
-  view_users_management: ["create_user", "update_user", "delete_user", "assign_roles"],
+  view_users_management: [
+    "edit_lab_details", "manage_system_preferences", "payments_methods",
+    "create_user", "update_user", "delete_user", "assign_roles"
+  ],
   view_roles: ["create_role", "update_role", "delete_role"],
 
 };

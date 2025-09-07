@@ -17,13 +17,13 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [regents, setRegents] = useState([]);
   const [inventoryStocks, setInventoryStocks] = useState([]);
-  const { getFullCollectionDateTime } = useLabFormat();
+  const { getFullCollectionDateTime, inventoryEnabled } = useLabFormat();
   const { token } = useAuth();
   const { toast } = useToast();
 
   // Fetch inventory stocks when dialog opens
   useEffect(() => {
-    if (open) {
+    if (open && inventoryEnabled) {
       fetchGroupedAvailableStock(token)
         .then(data => setInventoryStocks(data))
         .catch(() => toast({ title: "Failed to fetch inventory", variant: "destructive" }));
@@ -32,7 +32,7 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
 
   // Fetch and prefill required regents for this test
   useEffect(() => {
-    if (open && test?.testId) {
+    if (open && test?.testId && inventoryEnabled) {
       fetchTestPerformItems([test.testId], token)
         .then(data => {
           // Group by itemId
@@ -182,29 +182,39 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
   const canSave = regents.length > 0 && regents.every(r => !!r.batchId && r.quantity > 0);
 
   const handleSave = async () => {
+    if (inventoryEnabled && (!regents.length || !regents.every(r => !!r.batchId && r.quantity > 0))) {
+      toast({
+        title: "Please select at least one valid stock batch before starting the test.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
-      const payload = {
-        consumptions: regents.map(r => {
-          const isKit = (r.type || '').toLowerCase().includes('kit');
-          // normalize 'tests' -> 'test'
-          const normUnit = (r.unit || '').toLowerCase() === 'tests' ? 'test' : r.unit;
-          return {
-            itemId: r.inventoryId,
-            batchId: r.batchId,
-            issuanceId: r.issuanceId,
-            unit: isKit ? 'test' : normUnit,
-            quantity: Number(r.quantity),
-            phase: "test-perform",
-            testId: test.testId,
-            batchNo: r.batchNo || "",
-            patientTestId: test._id,
-          };
-        })
-      };
-      //console.log("Payload", payload);
-      //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
+      if (inventoryEnabled) {
+        const payload = {
+          consumptions: regents.map(r => {
+            const isKit = (r.type || '').toLowerCase().includes('kit');
+            // normalize 'tests' -> 'test'
+            const normUnit = (r.unit || '').toLowerCase() === 'tests' ? 'test' : r.unit;
+            return {
+              itemId: r.inventoryId,
+              batchId: r.batchId,
+              issuanceId: r.issuanceId,
+              unit: isKit ? 'test' : normUnit,
+              quantity: Number(r.quantity),
+              phase: "test-perform",
+              testId: test.testId,
+              batchNo: r.batchNo || "",
+              patientTestId: test._id,
+              //patientId: test.patientId || test.patient?._id,
+            };
+          })
+        };
+        // console.log("Payload", payload);
+        //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
-      await consumeForTestPerform(payload, token);
+        await consumeForTestPerform(payload, token);
+      }
       if (onTestStarted) onTestStarted(test._id);
       toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
       onClose();
@@ -253,117 +263,123 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
           </span>
         </div>
 
-        <div className="mb-2">
-          <div className="flex justify-between items-center mb-1">
-            <span className="text-sm text-muted-foreground">Reagent(s) Used:</span>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => setIsSelectorOpen(true)}
-              className="ml-auto"
-            >
-              + Add Item
-            </Button>
-          </div>
-          {regents.length === 0 ? (
-            <div className="text-muted-foreground text-xs mt-2">No items selected</div>
-          ) : (
-            <ul className="space-y-2 mt-2">
-              {regents.map((r, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 shadow-sm"
-                >
-                  <Badge className="text-xs px-2 py-1">{r.name}</Badge>
-                  {/* Batch Dropdown */}
-                  {r.batches && r.batches.length > 1 ? (
-                    <Select
-                      value={`${r.batchId}|${r.issuanceId || ''}`}
-                      onValueChange={val => handleBatchChange(idx, val)}
-                    >
-                      <SelectTrigger className="w-28">
-                        <SelectValue placeholder="Batch" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from(new Map(
-                          (r.batches || []).filter(b => b.available > 0 && (b.status === 'approved' || !b.status))
-                            .map(b => [
-                              `${String(b.batchId)}|${String(b.issuanceId || '')}`, b
-                            ])).values()).map(b => {
-                              const key = `${String(b.batchId)}|${String(b.issuanceId || '')}`;
-                              return (
-                                <SelectItem value={key} key={key}>
-                                  {b.batchNo} • Avail: {b.available} {b.unit} {b.expiry ? `• Exp: ${b.expiry.slice(0, 10)}` : ""}
-                                  {b.issuanceId ? ` • Iss:${String(b.issuanceId).slice(-6)}` : ""}
-                                </SelectItem>
-                              );
-                            })}
+        {inventoryEnabled && (
+          <div className="mb-2">
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-sm text-muted-foreground">Reagent(s) Used:</span>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setIsSelectorOpen(true)}
+                className="ml-auto"
+              >
+                + Add Item
+              </Button>
+            </div>
 
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <span className="text-xs font-mono bg-blue-50 rounded px-2">
-                      {r.batchNo}
-                    </span>
-                  )}
-                  {(r.type || '').toLowerCase().includes('kit') ? (
-                    <>
-                      <Label className="text-xs">Tests to Use</Label>
-                      <Input
-                        className="w-16"
-                        type="number"
-                        min={1}
-                        value={r.quantity}
-                        onChange={e => handleEditQuantity(idx, e.target.value)}
-                      />
-                      <span className="text-muted-foreground text-xs">test</span>
-                    </>
-                  ) : (
-                    <>
-                      <Label className="text-xs">Quantity</Label>
-                      <Input
-                        className="w-16"
-                        type="number"
-                        min={1}
-                        value={r.quantity}
-                        onChange={e => handleEditQuantity(idx, e.target.value)}
-                      />
-                      <span className="text-muted-foreground text-xs">{r.unit}</span>
-                    </>
-                  )}
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleRemoveRegent(idx)}
-                    className="ml-1"
+            {regents.length === 0 ? (
+              <div className="text-muted-foreground text-xs mt-2">No items selected</div>
+            ) : (
+              <ul className="space-y-2 mt-2">
+                {regents.map((r, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 shadow-sm"
                   >
-                    <span className="sr-only">Remove</span>✕
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                    <Badge className="text-xs px-2 py-1">{r.name}</Badge>
+                    {/* Batch Dropdown */}
+                    {r.batches && r.batches.length > 1 ? (
+                      <Select
+                        value={`${r.batchId}|${r.issuanceId || ''}`}
+                        onValueChange={val => handleBatchChange(idx, val)}
+                      >
+                        <SelectTrigger className="w-28">
+                          <SelectValue placeholder="Batch" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from(new Map(
+                            (r.batches || []).filter(b => b.available > 0 && (b.status === 'approved' || !b.status))
+                              .map(b => [
+                                `${String(b.batchId)}|${String(b.issuanceId || '')}`, b
+                              ])).values()).map(b => {
+                                const key = `${String(b.batchId)}|${String(b.issuanceId || '')}`;
+                                return (
+                                  <SelectItem value={key} key={key}>
+                                    {b.batchNo} • Avail: {b.available} {b.unit} {b.expiry ? `• Exp: ${b.expiry.slice(0, 10)}` : ""}
+                                    {b.issuanceId ? ` • Iss:${String(b.issuanceId).slice(-6)}` : ""}
+                                  </SelectItem>
+                                );
+                              })}
+
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <span className="text-xs font-mono bg-blue-50 rounded px-2">
+                        {r.batchNo}
+                      </span>
+                    )}
+                    {(r.type || '').toLowerCase().includes('kit') ? (
+                      <>
+                        <Label className="text-xs">Tests to Use</Label>
+                        <Input
+                          className="w-16"
+                          type="number"
+                          min={1}
+                          value={r.quantity}
+                          onChange={e => handleEditQuantity(idx, e.target.value)}
+                        />
+                        <span className="text-muted-foreground text-xs">test</span>
+                      </>
+                    ) : (
+                      <>
+                        <Label className="text-xs">Quantity</Label>
+                        <Input
+                          className="w-16"
+                          type="number"
+                          min={1}
+                          value={r.quantity}
+                          onChange={e => handleEditQuantity(idx, e.target.value)}
+                        />
+                        <span className="text-muted-foreground text-xs">{r.unit}</span>
+                      </>
+                    )}
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleRemoveRegent(idx)}
+                      className="ml-1"
+                    >
+                      <span className="sr-only">Remove</span>✕
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
 
         {/* Inventory Selector Dialog */}
-        <InventoryItemSelector
-          isOpen={isSelectorOpen}
-          onClose={() => setIsSelectorOpen(false)}
-          onSelectItem={handleAddItem}
-          items={reagentStocks}
-          usedItems={regents.map(r => ({
-            inventoryId: r.inventoryId,
-            batchId: r.batchId,
-            issuanceId: r.issuanceId,
-          }))}
-          allowedTypes={['Reagent/Kit', 'Reagent', 'Kit', 'Radiology Supply']}
-        />
+        {inventoryEnabled && (
+          <InventoryItemSelector
+            isOpen={isSelectorOpen}
+            onClose={() => setIsSelectorOpen(false)}
+            onSelectItem={handleAddItem}
+            items={reagentStocks}
+            usedItems={regents.map(r => ({
+              inventoryId: r.inventoryId,
+              batchId: r.batchId,
+              issuanceId: r.issuanceId,
+            }))}
+            allowedTypes={['Reagent/Kit', 'Reagent', 'Kit', 'Radiology Supply']}
+          />
+        )}
 
         {/* Save Button */}
         <div className="flex justify-end gap-2 mt-6">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={!canSave}>
+          <Button onClick={handleSave} >
             Save & Start
           </Button>
         </div>

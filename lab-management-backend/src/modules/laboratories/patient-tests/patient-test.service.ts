@@ -65,6 +65,15 @@ export class PatientTestService {
     if (alreadyExists) {
       throw new BadRequestException('This test is already assigned to the patient.');
     }
+    let referredByName = testDto.referredByName;
+    if (!referredByName && testDto.referredDoctorId) {
+      // Doctor ki ID hai, naam nikaal lo backend se
+      const doctor = await this.doctorModel.findById(testDto.referredDoctorId).lean();
+      referredByName = doctor?.doctorName || "";
+    }
+
+    console.log("🟩 Received DTO:", testDto);
+
 
     // ✅ Create test within lab scope
     const newTest = await this.testModel.create({
@@ -76,9 +85,11 @@ export class PatientTestService {
       assignedBy: testDto.assignedBy ? new Types.ObjectId(testDto.assignedBy) : undefined,
       visitDate,
       referredDoctorId: testDto.referredDoctorId ? new Types.ObjectId(testDto.referredDoctorId) : undefined,
+      referredByName,
       status: testDto.status ?? "pending",
       sampleStatus: testDto.sampleStatus ?? "pending",
-    });
+    }); console.log("🟩 newTest:", newTest);
+
 
     // 🔐 Validate doctor lab ownership before updating referrals
     if (testDto.referredDoctorId) {
@@ -129,7 +140,10 @@ export class PatientTestService {
     if (!patientTests?.length) return [];
     if (!Types.ObjectId.isValid(labId)) throw new BadRequestException('Invalid labId');
 
-    const testIds = patientTests.map(pt => (pt as any)._id);
+    const testIds = patientTests.map(pt => pt.test?.toString?.() ?? pt.test);
+
+    console.log('>> Attaching samples:', testIds);
+
     const samples = await this.sampleCollectionModel.find(
       {
         testIds: { $in: testIds },
@@ -147,13 +161,8 @@ export class PatientTestService {
 
     return patientTests.map(pt => {
       const isCollected = pt.sampleStatus === "collected";
-      const sampleNumber = isCollected ? sampleMap.get((pt as any)._id.toString()) : null;
-
-      // Instead of logger, use standard error for orphan detection (dev only)
-      if (isCollected && !sampleNumber) {
-        // You can remove this line in prod, or replace with a comment.
-        // console.error(`Collected status but no sampleNumber for test: ${pt._id} (lab: ${labId})`);
-      }
+      const labTestId = pt.test?.toString?.() ?? pt.test;
+      const sampleNumber = isCollected ? sampleMap.get(labTestId) : null;
 
       return {
         ...pt,
@@ -161,6 +170,7 @@ export class PatientTestService {
         _isSampleValid: isCollected ? !!sampleNumber : null
       } as PatientTestWithSample;
     });
+
   }
 
   /**
@@ -302,16 +312,24 @@ export class PatientTestService {
         }
       }] : []),
 
-      // STAGE 6: Join samples
+      // STAGE 6: Join samples - FIXED ✅
       {
         $lookup: {
           from: "samplecollections",
-          let: { testId: "$_id" },
+          let: {
+            patientId: "$patient._id",
+            testId: "$test._id"
+          },
           pipeline: [
             {
               $match: {
-                $expr: { $in: ["$$testId", { $ifNull: ["$testIds", []] }] },
-                labId: new Types.ObjectId(labId)
+                $expr: {
+                  $and: [
+                    { $eq: [{ $toString: "$patient" }, { $toString: "$$patientId" }] }, // ✅ FIXED
+                    { $in: ["$$testId", "$testIds"] }, // ✅ Test match
+                    { $eq: [{ $toString: "$labId" }, { $toString: new Types.ObjectId(labId) }] } // ✅ Lab match
+                  ]
+                }
               }
             },
             {

@@ -206,7 +206,7 @@ export function InventoryBatchTable({
   }
 
   return (
-    <IfHasPermission permission="check_stocks">
+    <IfHasPermission permission="check_stock">
       <div className="space-y-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">Inventory Items</h2>
@@ -330,20 +330,26 @@ export function InventoryBatchTable({
                               </td>
                               <td className="px-2 py-2 text-center">
                                 <div className="hidden min-[480px]:flex gap-1 justify-center">
-                                  <Button size="sm" variant="ghost" aria-label="Edit Batch"
-                                    onClick={e => { e.stopPropagation(); onEditBatch?.(batch); }} className="p-0 h-7 w-7">
-                                    <Edit className="h-4 w-4" />
-                                  </Button>
-                                  <Button size="sm" variant="ghost" aria-label="Delete Batch"
-                                    onClick={e => { e.stopPropagation(); onDeleteBatch?.(batch); }} className="p-0 h-7 w-7">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                  <Button size="sm" variant="ghost" aria-label="Issue Stock"
-                                    onClick={() => onIssueStock?.(batch)} disabled={isOutOfStock}
-                                    className={isOutOfStock ? "opacity-50 cursor-not-allowed" : ""}
-                                    title={isOutOfStock ? "Cannot issue: Out of stock" : ""}>
-                                    <Truck className="h-4 w-4" />
-                                  </Button>
+                                  <IfHasPermission permission="edit_stock">
+                                    <Button size="sm" variant="ghost" aria-label="Edit Batch"
+                                      onClick={e => { e.stopPropagation(); onEditBatch?.(batch); }} className="p-0 h-7 w-7">
+                                      <Edit className="h-4 w-4" />
+                                    </Button>
+                                  </IfHasPermission>
+                                  <IfHasPermission permission="delete_stock">
+                                    <Button size="sm" variant="ghost" aria-label="Delete Batch"
+                                      onClick={e => { e.stopPropagation(); onDeleteBatch?.(batch); }} className="p-0 h-7 w-7">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </IfHasPermission>
+                                  <IfHasPermission permission="issue_stock">
+                                    <Button size="sm" variant="ghost" aria-label="Issue Stock"
+                                      onClick={() => onIssueStock?.(batch)} disabled={isOutOfStock}
+                                      className={isOutOfStock ? "opacity-50 cursor-not-allowed" : ""}
+                                      title={isOutOfStock ? "Cannot issue: Out of stock" : ""}>
+                                      <Truck className="h-4 w-4" />
+                                    </Button>
+                                  </IfHasPermission>
                                 </div>
                                 <div className="min-[480px]:hidden flex justify-center">
                                   <DropdownMenu>
@@ -352,7 +358,7 @@ export function InventoryBatchTable({
                                         <MoreVertical className="h-4 w-4" />
                                       </Button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
+                                    <DropdownMenuContent align="end" >
                                       <IfHasPermission permission="edit_stock">
                                         <DropdownMenuItem onClick={e => { e.stopPropagation(); onEditBatch?.(batch); }}>
                                           <Edit className="h-4 w-4 mr-2" /> Edit

@@ -23,6 +23,8 @@ export function useLabFormat() {
   const { token, user, hydrated: authHydrated } = useAuth();
   const [settings, setSettings] = useState<LabSettings | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const inventoryEnabled = settings?.inventoryEnabled ?? false;
+
 
   const fetchSettings = async () => {
     try {
@@ -112,6 +114,8 @@ export function useLabFormat() {
     formatDate,
     formatTime,
     formatDateTime,
+    inventoryEnabled,
     getFullCollectionDateTime,
+
   };
 }

@@ -163,14 +163,15 @@ export function PatientSampleList() {
     const labId = patient.labId || user?.labId;
     const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
     //console.log("Inventory Items", inventoryItems);
-    //console.log("Groups",group.tests) ;
+    console.log("Groups",group.tests) ;
 
     setSelectedPatient({
       ...patient,
       _id: patient._id,
       patientId: patient.patientId,
       multipleOrders: group.tests.map((t: any) => ({
-        testId: t._id || t.id || t.testId,
+        testId: t.test || t.testId,
+        patientTestId: t._id || t.id, 
         testName: t.testName,
         orderDate: t.orderDate,
         sampleStatus: t.sampleStatus,

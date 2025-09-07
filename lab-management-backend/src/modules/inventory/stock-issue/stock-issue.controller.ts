@@ -1,6 +1,6 @@
 // src/modules/inventory/stock-issue/stock-issue.controller.ts
 
-import { Controller, Post, Query, Param, Patch, Body, UseGuards, Req, Get,ParseUUIDPipe, ValidationPipe, UsePipes, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Query, Param, Patch, Body, UseGuards, Req, Get, ParseUUIDPipe, ValidationPipe, UsePipes, BadRequestException } from '@nestjs/common';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { StockIssueService } from './stock-issue.service';
 import { CreateStockIssueDto, AddIssuedStockCorrectionDto } from './dto/create-stock-issue.dto';
@@ -12,7 +12,7 @@ import { Types } from 'mongoose';
 @Controller('stock-issue')
 @UseGuards(JwtAuthGuard)
 export class StockIssueController {
-  constructor(private readonly service: StockIssueService) {}
+  constructor(private readonly service: StockIssueService) { }
 
   @Post()
   async issue(@Body() dto: CreateStockIssueDto, @CurrentUser() user: any) {
@@ -36,31 +36,44 @@ export class StockIssueController {
   @Post(':id/corrections')
   @UsePipes(new ValidationPipe({ transform: true }))
   async addCorrection(
-        @Param('id') id: string,
-        @Body() dto: AddIssuedStockCorrectionDto,
-        @CurrentUser('sub') userId: string,
-      ) {
-        if (!Types.ObjectId.isValid(id)) {
-          throw new BadRequestException('Invalid stock-issue ID');
-        }
-        return this.service.addCorrection(id, { ...dto, correctedBy: userId });
-      }
+    @Param('id') id: string,
+    @Body() dto: AddIssuedStockCorrectionDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid stock-issue ID');
+    }
+    return this.service.addCorrection(id, { ...dto, correctedBy: userId });
+  }
 
   @Patch(':id/approve')
-    async approve(
-      @Param('id') id: string,
-      @CurrentUser() user: any,
-    ) {
-      return this.service.approveStockIssue(id, user._id || user.id);
+  async approve(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.service.approveStockIssue(id, user._id || user.id);
   }
 
   @Patch(':id/reject')
   @UsePipes(new ValidationPipe({ transform: true }))
-    async reject(
-      @Param('id') id: string,
-      @Body() body: RejectStockIssueDto,
-      @CurrentUser() user: any,
-    ) {
-      return this.service.rejectStockIssue(id, user._id || user.id, body);
+  async reject(
+    @Param('id') id: string,
+    @Body() body: RejectStockIssueDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.service.rejectStockIssue(id, user._id || user.id, body);
   }
+
+  //----------------Stock Consumption View-----------------
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @Get('issuance/:issuanceId/consumption-trace')
+  async getIssuedConsumptionTrace(
+    @Param('issuanceId') issuanceId: string,
+    @Req() req
+  ) {
+    const labId = req.user.labId;
+    return this.service.getIssuedConsumptionTrace(issuanceId, labId);
+  }
+
+
 }

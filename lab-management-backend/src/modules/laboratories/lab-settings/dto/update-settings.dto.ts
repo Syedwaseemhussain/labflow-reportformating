@@ -1,6 +1,6 @@
 // src/settings/dto/update-settings.dto.ts
 
-import { IsOptional, IsString, IsIn, IsNumber, IsArray, IsBoolean  } from 'class-validator';
+import { IsOptional, IsString, IsIn, IsNumber, IsArray, IsBoolean } from 'class-validator';
 
 export class UpdateSettingsDto {
   @IsOptional()
@@ -56,8 +56,12 @@ export class UpdateSettingsDto {
 
 
   @IsOptional()
-   @IsBoolean()
-   settingsCompleted?: boolean;
+  @IsBoolean()
+  settingsCompleted?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  inventoryEnabled?: boolean;
 
 
 

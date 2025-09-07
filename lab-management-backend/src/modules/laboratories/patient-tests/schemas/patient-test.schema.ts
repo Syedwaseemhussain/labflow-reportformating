@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types,  } from 'mongoose';
+import { HydratedDocument, Types, } from 'mongoose';
 import mongoose from 'mongoose';
 import { Doctor } from '@modules/doctors/schemas/doctor.schema';
 
@@ -14,8 +14,8 @@ export class PatientTest {
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'LabTest', required: true })
   test: Types.ObjectId; // Reference to the Test (from Test collection)
 
- @Prop({ required: true })
-   testName: string;
+  @Prop({ required: true })
+  testName: string;
 
   @Prop()
   price: number; // Optional override (can be fetched from Test schema if not provided)
@@ -34,7 +34,11 @@ export class PatientTest {
   status: string;
 
   @Prop({ type: Types.ObjectId, ref: Doctor.name, required: false })
-    referredDoctorId?: Types.ObjectId; // ✅ NEW FIELD
+  referredDoctorId?: Types.ObjectId; // ✅ NEW FIELD
+
+  @Prop({ type: String, required: false })
+  referredByName?: string;
+
 }
 
 

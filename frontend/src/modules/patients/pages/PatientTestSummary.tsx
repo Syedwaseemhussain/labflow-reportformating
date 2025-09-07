@@ -246,7 +246,9 @@ const PatientTestSummary = ({
           price: test.price,
           visitDate: todayLabRange.start,
           referredDoctorId: selectedDoctorId || undefined,
-        }));
+          referredByName: (!selectedDoctorId && searchDoctor) ? searchDoctor : undefined,
+          
+        }));console.log(testPayloads);
 
       let response;
       if (generatedInvoice && generatedInvoice._id) {
@@ -320,7 +322,7 @@ const PatientTestSummary = ({
         showError("Test Registration Failed", error);
       }
     }
-  };
+  }; 
 
   const handleInvoiceClose = () => {
     setShowInvoice(false);

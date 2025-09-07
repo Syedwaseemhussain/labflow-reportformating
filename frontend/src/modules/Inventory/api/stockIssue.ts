@@ -5,7 +5,7 @@ export interface StockCorrectionData {
   quantity: number;
   remarks?: string;
   type?: 'correction' | 'return' | 'adjustment';
-  unit?: string; 
+  unit?: string;
 }
 
 export interface CorrectedStockIssue {
@@ -39,10 +39,17 @@ export async function issueStock(data) {
 }
 
 /** Fetch all issued stock records (GET) */
-export async function fetchIssuedStocks(page = 1, pageSize = 10) {
-  const res = await apiClient.get(`/stock-issue?page=${page}&pageSize=${pageSize}`);
+export async function fetchIssuedStocks(page = 1, pageSize = 10, search = "") {
+  const res = await apiClient.get("/stock-issue", {
+    params: {
+      page,
+      pageSize,
+      ...(search && { search }),
+    }
+  });
   return res.data;
 }
+
 
 //----------------Adds a correction to an issued stock item------------ //
 
@@ -64,3 +71,23 @@ export async function addIssuedStockCorrection(
   );
   return res.data;
 }
+
+/** Fetch batch consumption trace (GET) */
+export async function fetchIssuedConsumptionTrace(issuanceId: string) {
+  if (!issuanceId || typeof issuanceId !== "string" || issuanceId.length < 8) {
+    throw new Error("Invalid issuance ID");
+  }
+  const res = await apiClient.get(`/stock-issue/issuance/${issuanceId}/consumption-trace`);
+  return res.data;
+}
+
+export async function fetchAvailableForBatch({ issuanceId }) {
+  const params = new URLSearchParams();
+  if (issuanceId) params.append('issuanceId', issuanceId);
+  const res = await apiClient.get(`/lab-active-stock/available/batch?${params.toString()}`);
+  return res.data;
+}
+
+
+
+

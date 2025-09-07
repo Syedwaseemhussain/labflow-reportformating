@@ -412,7 +412,7 @@ export class LabActiveStockService {
         itemId: itemObjId,
         deleted: { $ne: true }
       };
-      
+
       //  Status filter 
       if (status && status !== 'all') {
         if (status === 'issues') {
@@ -572,6 +572,43 @@ export class LabActiveStockService {
     return Array.from(grouped.values());
   }
 
+
+  //---------------------For view in Stock Consumption------------
+  async getAvailableStockByIssuanceId(labId: string, issuanceId: string): Promise<number> {
+    try {
+      // Pehle validate input (future proofing)
+      if (!labId || !issuanceId) return 0;
+
+      // 1. Directly get the issuedStock record (minimal projection for perf)
+      const issued = await this.issuedStockModel.findOne(
+        {
+          _id: new Types.ObjectId(issuanceId),
+          labId: new Types.ObjectId(labId),
+          status: "approved",
+          deleted: { $ne: true },
+        },
+        { itemId: 1, batchId: 1 }
+      );
+
+      console.log("issued", issued);
+
+      if (!issued?.itemId || !issued?.batchId) {
+        console.error("itemId/batchId missing in issuedStock", { issued });
+        return 0;
+      }
+
+      // 2. Call your main function using those IDs
+      return this.getAvailableStock(
+        labId,
+        issued.batchId.toString(),
+        issued.itemId.toString(),
+        issuanceId
+      );
+    } catch (error) {
+      console.error("Stock check by issuanceId failed:", { labId, issuanceId, error });
+      return 0;
+    }
+  }
 
 
 }

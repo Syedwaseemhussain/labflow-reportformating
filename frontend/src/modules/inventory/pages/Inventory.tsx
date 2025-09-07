@@ -521,7 +521,7 @@ export default function Inventory() {
             <IfHasPermission permission="check_active_stock">
               <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
             </IfHasPermission>
-            <IfHasPermission permission="check_stocks">
+            <IfHasPermission permission="check_stock">
               <TabsTrigger value="stock"> Lab Store</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_log">

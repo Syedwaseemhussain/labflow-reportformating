@@ -16,12 +16,11 @@ import { InjectModel as InjectLabModel } from '@nestjs/mongoose';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { generateSmartShortCode } from '@shared/common/utils/generateShortCode';
-import { Role, RoleDocument } from 'src/modules/user-management/roles/schemas/role.schema'; // ✅ needed for create()
+import { Role, RoleDocument } from 'src/modules/user-management/roles/schemas/role.schema';
 import { LabSettings, LabSettingsDocument } from 'src/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { MailerService } from '@modules/notifications/mailer/mailer.service';
 import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailHtml';
 import { RolesService } from 'src/modules/user-management/roles/roles.service';
-
 
 interface AuthenticatedUser {
   _id: string;
@@ -33,7 +32,6 @@ interface AuthenticatedUser {
   labShortCode: string;
 }
 
-
 @Injectable()
 export class UsersService {
   constructor(
@@ -42,18 +40,14 @@ export class UsersService {
     @InjectLabModel(Lab.name) private labModel: Model<LabDocument>,
     @InjectModel(LabSettings.name) private labSettingsModel: Model<LabSettingsDocument>,
     private readonly mailerService: MailerService,
-     private readonly rolesService: RolesService,
-
-  ) {}
+    private readonly rolesService: RolesService,
+  ) { }
 
   // Owner signup with lab creation
   async create(createUserDto: CreateUserDto): Promise<User> {
-
-      // Check user exists
-    const existing = await this.userModel.findOne({ email: createUserDto.email});
+    const existing = await this.userModel.findOne({ email: createUserDto.email });
     if (existing) throw new ConflictException('Email already registered');
 
-    // Generate Lab details
     const shortCode = await generateSmartShortCode(createUserDto.labName, this.labModel);
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
     const uniqueId = `LAB-${Date.now().toString(36).toUpperCase()}`;
@@ -67,22 +61,20 @@ export class UsersService {
       departments: createUserDto.departments,
     });
 
-    // 2. Create LabSettings (with settingsCompleted: false)
-      await this.labSettingsModel.create({
-        labId: lab._id,
-        currency: 'PKR', // Default or use from dto if present
-        dateFormat: 'DD/MM/YYYY',
-        timeFormat: '12hr',
-        language: 'en',
-        timezone: 'Asia/Karachi',
-        themePreference: 'system',
-        settingsCompleted: false,   // This is the KEY for wizard gating
-        // Add more defaults as needed
-      });
+    // 2. Create LabSettings
+    await this.labSettingsModel.create({
+      labId: lab._id,
+      currency: 'PKR',
+      dateFormat: 'DD/MM/YYYY',
+      timeFormat: '12hr',
+      language: 'en',
+      timezone: 'Asia/Karachi',
+      themePreference: 'system',
+      settingsCompleted: false,
+    });
 
-    // ✅ Lookup 'owner' role ID
+    // 3. Create Owner Role
     const ownerRole = await this.rolesService.createDefaultOwnerRole(lab.id);
-
 
     // 4. Create User
     const createdUser = new this.userModel({
@@ -99,7 +91,7 @@ export class UsersService {
     return createdUser.save();
   }
 
-  //Email Verification
+  // Email Verification
   async sendEmailVerificationOtp(userId: string, email: string) {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiry = new Date(Date.now() + 10 * 60 * 1000);
@@ -109,39 +101,29 @@ export class UsersService {
       otpExpiry: expiry,
     });
 
-    // 📨 Setup Nodemailer transport
-    const transporter = nodemailer.createTransport({
-      service: 'gmail', // or 'smtp.mailtrap.io' etc
-      auth: {
-        user: process.env.SMTP_EMAIL,
-        pass: process.env.SMTP_PASS,
-      },
-    });
-
     const html = generateOtpEmailHtml(otp);
-        await this.mailerService.sendEmail(
-          email,
-          'Verify your Email - LabFlow',
-          `Your OTP is ${otp}. It will expire in 10 minutes.`,
-          html
-        );
+    await this.mailerService.sendEmail(
+      email,
+      'Verify your Email - LabFlow',
+      `Your OTP is ${otp}. It will expire in 10 minutes.`,
+      html
+    );
 
     return { message: 'Verification OTP sent to email.' };
   }
 
-  //Verification of OTP
-  async verifyEmailOtp(email: string, otp: string) {
-    const user = await this.userModel.findOne({ email });
+  // Verification of OTP - FIXED ✅
+  async verifyEmailOtp(email: string, otp: string, labId: string) {
+    const user = await this.userModel.findOne({
+      email,
+      lab: new Types.ObjectId(labId)
+    });
     if (!user) throw new NotFoundException("User not found");
 
     const now = new Date();
-    const expiry = user.otpExpiry; // ✅ expiry
+    const expiry = user.otpExpiry;
 
-    if (
-      user.emailVerificationOtp !== otp ||
-      !expiry ||
-      expiry < now // ✅ expiry ka sahi check
-    ) {
+    if (user.emailVerificationOtp !== otp || !expiry || expiry < now) {
       throw new BadRequestException("Invalid or expired OTP");
     }
 
@@ -153,13 +135,11 @@ export class UsersService {
     return { message: "✅ Email verified successfully" };
   }
 
-
-
-  async findByEmail(email: string): Promise<User | null> {
-    return this.userModel.findOne({email})
-    .populate('lab')
-    .populate('role')
-    .exec();
+  async findByEmail(email: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({ email })
+      .populate('lab')
+      .populate('role')
+      .exec();
   }
 
   async getUsersByLab(labId: string): Promise<User[]> {
@@ -168,7 +148,6 @@ export class UsersService {
     }
 
     const objectLabId = new Types.ObjectId(labId);
-    //console.log("🧪 Fetching users for lab:", objectLabId);
     const users = await this.userModel
       .find({ lab: objectLabId })
       .populate('role', 'name')
@@ -179,7 +158,10 @@ export class UsersService {
   }
 
   async createStaff(createStaffDto: CreateStaffDto, owner: AuthenticatedUser): Promise<User> {
-    const existing = await this.userModel.findOne({ email: createStaffDto.email, lab: owner.labId });
+    const existing = await this.userModel.findOne({ 
+      email: createStaffDto.email, 
+      lab: owner.labId 
+    });
     if (existing) throw new ConflictException('Email already in use');
 
     const hashedPassword = await bcrypt.hash(createStaffDto.password, 10);
@@ -202,11 +184,8 @@ export class UsersService {
   }
 
   async updateUser(id: string, dto: UpdateUserDto, labId: string): Promise<User> {
-    //console.log("🛠 updateUser()", id);
-
     const updateData: any = {};
 
-    // Only include non-empty values
     if (dto.name) updateData.name = dto.name;
     if (dto.email) updateData.email = dto.email;
     if (dto.mobile) updateData.mobile = dto.mobile;
@@ -221,13 +200,11 @@ export class UsersService {
       updateData.password = await bcrypt.hash(dto.password, 10);
     }
 
-   // console.log("🚀 Final update payload:", updateData);
-
-   const updated = await this.userModel.findOneAndUpdate(
-       { _id: id, lab: new Types.ObjectId(labId) },
-       updateData,
-       { new: true }
-       );
+    const updated = await this.userModel.findOneAndUpdate(
+      { _id: id, lab: new Types.ObjectId(labId) },
+      updateData,
+      { new: true }
+    );
     if (!updated) throw new NotFoundException('User not found');
     return updated;
   }
@@ -245,14 +222,11 @@ export class UsersService {
       updateData.password = await bcrypt.hash(password, 10);
     }
 
-    // ❌ Remove fields you never want to be updated by user
     delete dto.role;
     delete dto.status;
 
-    // ✅ Safeguard: labId should be ObjectId (convert if string)
     const labObjId = typeof labId === 'string' ? new Types.ObjectId(labId) : labId;
 
-    // ✅ Update only if both _id and lab match
     const updated = await this.userModel
       .findOneAndUpdate(
         { _id: id, lab: labObjId },
@@ -264,8 +238,6 @@ export class UsersService {
     if (!updated) throw new NotFoundException('User not found');
     return updated;
   }
-
-
 
   async deleteUser(id: string, currentUser: UserDocument, labId: string) {
     const user = await this.userModel.findOne({ _id: id, lab: labId });
@@ -285,12 +257,10 @@ export class UsersService {
   }
 
   async findById(id: string, labId?: string) {
-
-      const query: any = { _id: id };
-        if (labId && Types.ObjectId.isValid(labId)) {
-          query.lab = new Types.ObjectId(labId);
-        }
-    //console.log("findById called", query);
+    const query: any = { _id: id };
+    if (labId && Types.ObjectId.isValid(labId)) {
+      query.lab = new Types.ObjectId(labId);
+    }
 
     return this.userModel
       .findById(query)
@@ -299,13 +269,17 @@ export class UsersService {
       .lean();
   }
 
-
-  // 📩 Step 1: Send OTP
-  async sendPasswordResetOtp(email: string) {
-
-    const user = await this.userModel.findOne({ email });
-    if (!user) return { message: "OTP sent if user exists." };
-
+  // 📩 Step 1: Send OTP - FIXED ✅
+  async sendPasswordResetOtp(email: string, labId: string) {
+    const user = await this.userModel.findOne({ 
+      email, 
+      lab: new Types.ObjectId(labId) 
+    });
+    
+    // ✅ Prevent user enumeration - always return same message
+    if (!user) {
+      return { message: "If this email is registered, you'll receive an OTP." };
+    }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiry = new Date(Date.now() + 10 * 60 * 1000);
@@ -314,37 +288,48 @@ export class UsersService {
     user.resetPasswordOtpExpiry = expiry;
     await user.save();
 
-   const html = generateOtpEmailHtml(otp);
-       await this.mailerService.sendEmail(
-         user.email,
-         'LabFlow Password Reset',
-         `Your OTP is ${otp}. It expires in 10 minutes.`,
-         html
-       );
+    const html = generateOtpEmailHtml(otp);
+    await this.mailerService.sendEmail(
+      user.email,
+      'LabFlow Password Reset',
+      `Your OTP is ${otp}. It expires in 10 minutes.`,
+      html
+    );
 
     return { message: "Password reset OTP sent." };
   }
 
-  // 🔐 Step 2: Verify OTP
-  async verifyPasswordResetOtp(email: string, otp: string) {
-    const user = await this.userModel.findOne({ email});
-    if (!user || user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
+  // 🔐 Step 2: Verify OTP - FIXED ✅
+  async verifyPasswordResetOtp(email: string, otp: string, labId: string) {
+    const user = await this.userModel.findOne({ 
+      email, 
+      lab: new Types.ObjectId(labId) 
+    });
+    
+    if (!user || user.resetPasswordOtp !== otp || 
+        !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
       throw new BadRequestException("Invalid or expired OTP");
     }
-    return { message: "OTP verified" }; // ✅ only verification
+    
+    return { message: "OTP verified" };
   }
-  //Step 3: Verify Password
-  async resetPassword(email: string, otp: string, newPassword: string, oldPassword?: string) {
-    const user = await this.userModel.findOne({ email});
+
+  // Step 3: Reset Password - FIXED ✅
+  async resetPassword(email: string, otp: string, newPassword: string, labId: string, oldPassword?: string) {
+    const user = await this.userModel.findOne({
+      email,
+      lab: new Types.ObjectId(labId)
+    });
+    
     if (!user) throw new NotFoundException("User not found");
 
-    // Optional old password check (for extra security if needed)
     if (oldPassword && !(await bcrypt.compare(oldPassword, user.password))) {
       throw new BadRequestException("Old password is incorrect");
     }
 
-    if (user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
-      throw new BadRequestException("Invalid or OTP has expired ");
+    if (user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || 
+        user.resetPasswordOtpExpiry < new Date()) {
+      throw new BadRequestException("Invalid or expired OTP");
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
@@ -354,7 +339,4 @@ export class UsersService {
 
     return { message: "Password has been reset successfully." };
   }
-
-
-
 }

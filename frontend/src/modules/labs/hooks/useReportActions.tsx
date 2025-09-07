@@ -144,7 +144,7 @@ export function useReportActions() {
     }
 
     const fullReportData = await fetchFullReportById(patientTestId);
-    console.log("Full report data from API:", fullReportData);
+    //console.log("Full report data from API:", fullReportData);
     if (!fullReportData) return;
 
     let computedStatus: string = fullReportData.status || "pending";

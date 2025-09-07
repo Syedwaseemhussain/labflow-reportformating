@@ -70,4 +70,18 @@ export class LabActiveStockController {
     const n = limit ? parseInt(limit, 10) : 20;
     return this.service.listBatchesForItem(labId, itemId, n, cursor, status);
   }
+
+  @Get('available/batch')
+  //@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  async getAvailableForBatch(
+    @Req() req,
+    @Query('issuanceId') issuanceId?: string,
+  ) { 
+    const labId = req.user.labId;
+   
+    if (!labId) throw new BadRequestException('Lab ID missing');
+    if (!issuanceId) throw new BadRequestException('Issuance ID required');
+    return await this.service.getAvailableStockByIssuanceId(labId,issuanceId);
+  }
+
 }

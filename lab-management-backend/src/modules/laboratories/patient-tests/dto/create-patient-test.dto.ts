@@ -29,6 +29,10 @@ export class CreatePatientTestDto {
   @IsMongoId()
   referredDoctorId?: string; // ✅ NEW FIELD
 
+  @IsString()
+  @IsOptional()
+  referredByName?: string;
+
   @IsOptional()
   @IsEnum(['pending', 'completed', 'cancelled'])
   status?: 'pending' | 'completed' | 'cancelled';

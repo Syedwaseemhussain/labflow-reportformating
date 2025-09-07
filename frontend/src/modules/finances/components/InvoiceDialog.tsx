@@ -32,7 +32,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { NurisLogoBase64 } from "@/constants/NurisLogo";
+import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { generateBarcodeBase64, generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
 
@@ -295,7 +295,7 @@ const InvoicePDF = ({
             opacity: 0.85,
           }}
         >
-          <Image src={NurisLogoBase64} style={{ width: 45 }} />
+          <Image src={NurrixLogoBase64} style={{ width: 45 }} />
         </View>
 
 

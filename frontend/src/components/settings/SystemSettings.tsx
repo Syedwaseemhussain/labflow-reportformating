@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
+import { Switch } from "@/components/ui/switch";
 import {
   Form, FormItem, FormLabel, FormControl, FormMessage, FormField,
 } from "@/components/ui/form";
@@ -28,7 +28,9 @@ const schema = z.object({
   roundingPrecision: z.coerce.number().min(0),
   reportDecimalPlaces: z.coerce.number().min(0),
   timezone: z.string(),
- // themePreference: z.enum(['light', 'dark', 'system']),
+  inventoryEnabled: z.boolean().default(false),
+
+  // themePreference: z.enum(['light', 'dark', 'system']),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -57,6 +59,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       roundingPrecision: 0,
       reportDecimalPlaces: 1,
       timezone: "Asia/Karachi",
+      inventoryEnabled: false,
       //themePreference: 'system',
     },
   });
@@ -74,20 +77,20 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
         roundingPrecision: 0,
         reportDecimalPlaces: 1,
         timezone: "Asia/Karachi",
-       // themePreference: "system",
+        // themePreference: "system",
         ...res.data,
       };
       form.reset(safeDefaults);
-     // setTheme(safeDefaults.themePreference);
+      // setTheme(safeDefaults.themePreference);
     })
-        .catch((err) => {
-             console.error("❌ Failed to fetch settings:", err);
-             toast({
-               title: "Error",
-               description: "Failed to load system settings. Please re-login or try again.",
-               variant: "destructive",
-             });
+      .catch((err) => {
+        console.error("❌ Failed to fetch settings:", err);
+        toast({
+          title: "Error",
+          description: "Failed to load system settings. Please re-login or try again.",
+          variant: "destructive",
         });
+      });
   }, [form]);
 
 
@@ -100,9 +103,9 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       toast({ title: "Updated", description: "System settings saved." });
 
       // ✅ Only during onboarding, move to Payments
-          if (isOnboarding && typeof onContinue === "function") {
-            onContinue();
-          }
+      if (isOnboarding && typeof onContinue === "function") {
+        onContinue();
+      }
 
     } catch (err) {
       console.error("❌ Save failed:", err.response?.data || err.message);
@@ -111,76 +114,76 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
   };
 
   return (
-   <Card>
-   <CardHeader>
-                 <CardTitle>Lab System</CardTitle>
-                 <CardDescription>
-                   Manage your laboratory's general settings.
-                 </CardDescription>
-               </CardHeader>
-    <div className="px-4 sm:px-6 space-y-6">
-         <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-          <div className="grid grid-cols-2 gap-4">
-            <FormField name="currency" control={form.control} render={({ field }) => (
-              <FormItem>
-                <FormLabel>Currency</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="PKR">PKR</SelectItem>
-                    <SelectItem value="USD">USD</SelectItem>
-                    <SelectItem value="EUR">EUR</SelectItem>
-                    <SelectItem value="SAR">SAR</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
+    <Card>
+      <CardHeader>
+        <CardTitle>Lab System</CardTitle>
+        <CardDescription>
+          Manage your laboratory's general settings.
+        </CardDescription>
+      </CardHeader>
+      <div className="px-4 sm:px-6 space-y-6">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <FormField name="currency" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Currency</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="PKR">PKR</SelectItem>
+                      <SelectItem value="USD">USD</SelectItem>
+                      <SelectItem value="EUR">EUR</SelectItem>
+                      <SelectItem value="SAR">SAR</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
 
-            <FormField name="dateFormat" control={form.control} render={({ field }) => (
-              <FormItem>
-                <FormLabel>Date Format</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="DD/MM/YYYY">DD/MM/YYYY</SelectItem>
-                    <SelectItem value="MM/DD/YYYY">MM/DD/YYYY</SelectItem>
-                    <SelectItem value="YYYY-MM-DD">YYYY-MM-DD</SelectItem>
-                    <SelectItem value="D-MMM-YYYY">6-May-2025</SelectItem>
-                    <SelectItem value="MMM D, YYYY">May 6, 2025</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
-          </div>
+              <FormField name="dateFormat" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date Format</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="DD/MM/YYYY">DD/MM/YYYY</SelectItem>
+                      <SelectItem value="MM/DD/YYYY">MM/DD/YYYY</SelectItem>
+                      <SelectItem value="YYYY-MM-DD">YYYY-MM-DD</SelectItem>
+                      <SelectItem value="D-MMM-YYYY">6-May-2025</SelectItem>
+                      <SelectItem value="MMM D, YYYY">May 6, 2025</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
+            </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <FormField name="timeFormat" control={form.control} render={({ field }) => (
-              <FormItem>
-                <FormLabel>Time Format</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    <SelectItem value="12hr">12hr</SelectItem>
-                    <SelectItem value="24hr">24hr</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField name="timeFormat" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Time Format</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="12hr">12hr</SelectItem>
+                      <SelectItem value="24hr">24hr</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormItem>
+              )} />
 
-            <FormField name="language" control={form.control} render={({ field }) => (
-              <FormItem>
-                <FormLabel>Language</FormLabel>
-                <FormControl><Input {...field} /></FormControl>
-              </FormItem>
-            )} />
-          </div>
+              <FormField name="language" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Language</FormLabel>
+                  <FormControl><Input {...field} /></FormControl>
+                </FormItem>
+              )} />
+            </div>
 
-         {/* <FormField name="themePreference" control={form.control} render={({ field }) => (
+            {/* <FormField name="themePreference" control={form.control} render={({ field }) => (
             <FormItem>
               <FormLabel>Theme Preference</FormLabel>
               <Select value={field.value} onValueChange={field.onChange}>
@@ -196,36 +199,50 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
             </FormItem>
           )} /> */}
 
-          <FormField name="timezone" control={form.control} render={({ field }) => (
-            <FormItem>
-              <FormLabel>Timezone</FormLabel>
-              <FormControl><Input {...field} /></FormControl>
-            </FormItem>
-          )} />
-
-          <div className="grid grid-cols-2 gap-4">
-            <FormField name="roundingPrecision" control={form.control} render={({ field }) => (
+            <FormField name="timezone" control={form.control} render={({ field }) => (
               <FormItem>
-                <FormLabel>Rounding Precision</FormLabel>
-                <FormControl><Input type="number" {...field} /></FormControl>
+                <FormLabel>Timezone</FormLabel>
+                <FormControl><Input {...field} /></FormControl>
               </FormItem>
             )} />
 
-            <FormField name="reportDecimalPlaces" control={form.control} render={({ field }) => (
+            {/* -----------Inventory Switch------------------- */}
+            <FormField name="inventoryEnabled" control={form.control} render={({ field }) => (
               <FormItem>
-                <FormLabel>Decimal Places</FormLabel>
-                <FormControl><Input type="number" {...field} /></FormControl>
+                <div className="py-6 px-6 border bg-white rounded-xl shadow mb-6 flex items-center justify-between">
+                  <span className="text-lg font-semibold text-foreground">
+                    Enable Inventory Management
+                  </span>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+
               </FormItem>
             )} />
-          </div>
 
-          <FormField name="invoiceFooter" control={form.control} render={({ field }) => (
-            <FormItem>
-              <FormLabel>Invoice Footer</FormLabel>
-              <FormControl><Textarea rows={3} {...field} /></FormControl>
-            </FormItem>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField name="roundingPrecision" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Rounding Precision</FormLabel>
+                  <FormControl><Input type="number" {...field} /></FormControl>
+                </FormItem>
+              )} />
+
+              <FormField name="reportDecimalPlaces" control={form.control} render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Decimal Places</FormLabel>
+                  <FormControl><Input type="number" {...field} /></FormControl>
+                </FormItem>
+              )} />
+            </div>
+
+            <FormField name="invoiceFooter" control={form.control} render={({ field }) => (
+              <FormItem>
+                <FormLabel>Invoice Footer</FormLabel>
+                <FormControl><Textarea rows={3} {...field} /></FormControl>
+              </FormItem>
             )}
-          />
+            />
 
             <div className="pt-4 flex">
               <Button type="submit" disabled={isSaving}>
@@ -235,9 +252,9 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
 
 
 
-        </form>
-      </Form>
-    </div>
-  </Card>
+          </form>
+        </Form>
+      </div>
+    </Card>
   );
 }

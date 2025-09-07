@@ -8,8 +8,8 @@ export class TestPerformConsumptionInputDto {
   @IsMongoId()
   batchId: string;
 
-  @IsString()
-  patientTestId : string;
+  @IsMongoId()
+  patientTestId: string;
 
   @IsString()
   unit: string;
@@ -34,6 +34,7 @@ export class TestPerformConsumptionInputDto {
   @IsMongoId()
   issuanceId?: string;
 
+  
 }
 
 export class ConsumeTestPerformDto {

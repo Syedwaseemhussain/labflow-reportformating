@@ -11,7 +11,7 @@ import {
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
 import { useLabFormat } from "@/hooks/useLabFormat";
-import { NurisLogoBase64 } from "@/constants/NurisLogo";
+import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
@@ -29,7 +29,7 @@ const FOOTER_HEIGHT = 50;
 
 const styles = StyleSheet.create({
   page: {
-    padding: 30,
+    padding: 20,
     fontSize: 11,
     paddingTop: HEADER_SPACE,
     paddingBottom: FOOTER_HEIGHT, // Always give footer space (even in plain)
@@ -38,42 +38,70 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   header: {
-    textAlign: "center",
-    marginBottom: 22,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "flex-start",
+    textAlign: "left",
+    marginBottom: 15,
     borderBottom: "1 solid #eee",
-    paddingBottom: 10,
+    paddingBottom: 8,
+    paddingTop: 10,
+    width: "100%",
   },
   logo: {
     width: 54,
     height: 54,
-    marginBottom: 4,
-    alignSelf: "center",
+    marginRight: 18,
+    alignSelf: "flex-start",
+  },
+  headerTextCol: {
+    flex: 4,
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "flex-start",
+    maxWidth: "100%",
+  },
+  headerRightCol: {
+    flex: 1,
+    alignItems: "flex-end",
+    justifyContent: "flex-start",
   },
   labName: {
     fontSize: 20,
     fontWeight: "bold",
-    marginBottom: 2,
+    marginBottom: 4,
     color: "#1e295b",
     letterSpacing: 0.8,
+    width: "100%",
   },
   tagline: {
     fontSize: 12,
     fontStyle: "italic",
     color: "#497ca9",
-    marginBottom: 2,
+    marginBottom: 3,
+    width: "100%",
   },
   address: {
     fontSize: 10,
     color: "#777",
-    marginBottom: 1,
+    marginBottom: 2,
+    width: "100%",
   },
   contact: {
     fontSize: 10,
     color: "#777",
-    marginBottom: 1,
+    marginBottom: 2,
+    width: "100%",
+  },
+  clinicReg: {
+    fontSize: 10,
+    color: "#0f766e",
+    fontWeight: "bold",
+    textDecoration: "underline",
+    textAlign: "right",
   },
   section: {
-    marginBottom: 18,
+    marginBottom: 10,
     padding: 16,
     border: "1 solid #e3e8ef",
     borderRadius: 10,
@@ -83,24 +111,32 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: "bold",
-    marginBottom: 9,
+    marginBottom: 4,
     color: "#223366",
     letterSpacing: 1,
     borderBottom: "1 solid #e2e2e2",
     paddingBottom: 3,
   },
   patientGrid: {
-    flexDirection: "row",
-    width: "100%",
-    marginBottom: 9,   // Row gap
+    display: "flex",
+    flexDirection: "column",
+    gap: 0,
+
+  },
+  patientRow: {
+    flexDirection: "row",         // 3 columns per row
+    marginBottom: 5,
     alignItems: "center",
+    paddingVertical: 1,
+  },
+  patientColumn: {
+    flex: 1,                      // equal width columns
+    paddingRight: 15,
   },
   patientItem: {
-    flex: 1,
-    minWidth: "32%",
-    marginBottom: 2,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
+    marginBottom: 1,
+    flexDirection: "row",
+    alignItems: "baseline",
   },
   label: {
     fontWeight: "bold",
@@ -114,8 +150,15 @@ const styles = StyleSheet.create({
     marginLeft: 3,
     fontWeight: 400,
   },
+  testInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 50,
+  },
+
+
   table: {
-    marginTop: 14,
+    marginTop: 2,
     border: "1 solid #ccc",
     borderRadius: 4,
     overflow: "hidden",
@@ -133,13 +176,13 @@ const styles = StyleSheet.create({
     borderBottom: "2 solid #e0e6ed",
   },
   cell: {
-    width: "33%",
+    width: "25%",
     fontSize: 11,
     paddingRight: 3,
   },
   remarksBlock: {
-    marginTop: 22,
-    fontSize: 12,
+    marginTop: 12,
+    fontSize: 11,
     lineHeight: 1.7,
     backgroundColor: "#f5f7fb",
     border: "1 solid #e2e2e2",
@@ -152,6 +195,15 @@ const styles = StyleSheet.create({
     color: "#41558B",
     marginBottom: 6,
     textDecoration: "underline",
+  },
+  doctorsRow: {
+    position: "absolute",
+    left: 30,
+    right: 30,
+    bottom: FOOTER_HEIGHT + 0, // No gap, ya 4, 8 as required
+    flexDirection: "row",
+    justifyContent: "flex-start",
+    gap: 44,
   },
   footer: {
     position: "absolute",
@@ -201,35 +253,23 @@ const styles = StyleSheet.create({
 const Header = ({ branding }: { branding: any }) => (
   <View style={styles.header} fixed>
     {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
-    <Text style={styles.labName}>{branding.name}</Text>
-    {!!branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
-    {!!branding.address && <Text style={styles.address}>{branding.address}</Text>}
-    {!!branding.city && <Text style={styles.address}>{branding.city}</Text>}
-    {!!branding.contact && (
-      <Text style={styles.contact}>Contact: {branding.contact}</Text>
-    )}
-    {/* Clinic Registration Number (conditionally show) */}
+
+    <View style={styles.headerTextCol}>
+      <Text style={styles.labName}>{branding.name}</Text>
+      {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
+      {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
+      {branding.contact && (
+        <Text style={styles.contact}>Contact: {branding.contact}</Text>
+      )}
+    </View>
+
+
     {branding.showClinicRegOnReport && branding.clinicRegNumber && (
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "flex-end",
-          width: "100%",
-          marginTop: 2,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 11,
-            color: "#347ab7",
-            fontWeight: "bold",
-            textDecoration: "underline",
-          }}
-        >
-          Registration #: {branding.clinicRegNumber}
-        </Text>
-      </View>
+      <Text style={styles.clinicReg}>
+        Registration #: {branding.clinicRegNumber}
+      </Text>
     )}
+
   </View>
 );
 
@@ -255,24 +295,10 @@ const PageNumber = () => (
 );
 
 const WatermarkLogo = () => (
-  <Image src={NurisLogoBase64} style={styles.watermarkLogo} fixed />
+  <Image src={NurrixLogoBase64} style={styles.watermarkLogo} fixed />
 );
 const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }> }) => (
-  <View
-    style={{
-      position: "absolute",
-      //   //left: 30,
-      //   //right: 30,
-      //  // bottom: FOOTER_HEIGHT + 12, // thora footer line se upar (footer ki height + gap)
-      marginTop: 150,
-      flexDirection: "row",
-      justifyContent: "flex-start",
-      //   alignItems: "flex-start",
-      //   width: "auto",
-      //   gap: 44, // spacing between doctors
-    }}
-    fixed // 👈 React-PDF ka prop, page ke bottom pe chipka deta hai
-  >
+  <>
     {doctors.map((doc, idx) => (
       <View
         key={`${doc.name}-${idx}`}
@@ -296,7 +322,7 @@ const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?
         )}
       </View>
     ))}
-  </View>
+  </>
 );
 // ... existing imports and styles remain the same ...
 
@@ -335,8 +361,10 @@ export const TestResultPDF = ({
   const sampleCollectionTime = sample?.collectionTime || null;
   const collectionSpot = sample?.collectionSpot || "-";
   const reportedAt = result?.updatedAt || null;
+  const status = result?.patientTest?.status || result?.status || "-";
 
-  console.log("Report Data", sampleCollectionDate, sampleCollectionTime, collectionSpot, reportedAt);
+
+  //console.log("Report Data", sampleCollectionDate, sampleCollectionTime, collectionSpot, reportedAt);
   const { formatDate, formatTime, formatDateTime, getFullCollectionDateTime } = useLabFormat();
   const { doctors: signatoryDoctors } = useSignatoryDoctors();
   const finalDoctors = (doctors && doctors.length > 0
@@ -375,11 +403,11 @@ export const TestResultPDF = ({
   };
 
   const dob =
-    patient?.dob ||
-    patient?.dateOfBirth ||
-    patient?.dateofbirth ||
-    patient?.DOB ||
-    "";
+    patient?.dateOfBirth
+      ? patient.dateOfBirth
+      : patient?.dobPrecision === "year" && patient?.birthYear
+        ? new Date(`${patient.birthYear}-01-01T00:00:00.000Z`).toISOString()
+        : "";
 
   const mainRemark =
     result?.doctorRemarks || result?.findings || result?.remarks || "";
@@ -395,7 +423,7 @@ export const TestResultPDF = ({
   const reporter =
     result?.reportedBy?.role?.name === "doctor" && result?.reportedBy?.name
       ? `Dr. ${result?.reportedBy?.name}`
-      : result?.reportedBy?.name || result?.reportedBy?.email || "Unknown";
+      : result?.reportedBy?.name || result?.reportedBy?.email || "Lab Tech";
 
   // Check if we should show comparison (only if previous result exists and showComparison is true)
   const shouldShowComparison = showComparison &&
@@ -409,101 +437,104 @@ export const TestResultPDF = ({
       {/* Patient Information */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
-
-        {/* Row 1 */}
         <View style={styles.patientGrid}>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Patient ID:</Text>
-              <Text style={styles.value}>{patient?.patientId || "-"}</Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Name:</Text>
-              <Text style={styles.value}>{patient?.fullName || "-"}</Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Sample Time:</Text>
-              <Text style={styles.value}>
-                {sampleCollectionDate ? getFullCollectionDateTime(sampleCollectionDate, sampleCollectionTime) : "-"}
+          {/* Row 1 */}
+          <View style={styles.patientRow}>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Patient ID:</Text>
+                <Text style={styles.value}>{patient?.patientId || "-"}</Text>
               </Text>
-            </Text>
-
-          </View>
-        </View>
-
-        {/* Row 2 */}
-        <View style={styles.patientGrid}>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Age:</Text>
-              <Text style={styles.value}>{calculateAge(dob)}</Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Gender:</Text>
-              <Text style={styles.value}>
-                {patient?.gender
-                  ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
-                  : "-"}
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Name:</Text>
+                <Text style={styles.value}>{patient?.fullName || "-"}</Text>
               </Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}> Collected At:</Text>
-              <Text style={styles.value}>{collectionSpot || "-"}</Text>
-            </Text>
-          </View>
-        </View>
-
-        {/* Row 3 */}
-        <View style={styles.patientGrid}>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Referred By:</Text>
-              <Text style={styles.value}>
-                {result?.patientTest?.referredBy?.name ||
-                  result?.patientTest?.referredBy ||
-                  "-"}
-              </Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Visit Date:</Text>
-              <Text style={styles.value}>
-                {result?.patientTest?.visitDate
-                  ? formatDate(result.patientTest.visitDate)
-                  : "-"}
-              </Text>
-            </Text>
-          </View>
-          <View style={styles.patientItem}>
-            <Text>
-              <Text style={styles.label}>Reporting Time:</Text>
-              <Text style={styles.value}>
-                {result?.reportedAt
-                  ? formatDateTime(result.reportedAt)
-                  : result?.updatedAt
-                    ? formatDateTime(result.updatedAt)
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Sample Time:</Text>
+                <Text style={styles.value}>
+                  {result?.sampleCollectionDate && result?.sampleCollectionTime
+                    ? `${formatDate(result.sampleCollectionDate)}, ${result.sampleCollectionTime}`
                     : "-"}
+                </Text>
               </Text>
-            </Text>
+            </View>
+          </View>
+          {/* Row 2 */}
+          <View style={styles.patientRow}>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Age:</Text>
+                <Text style={styles.value}>{calculateAge(dob) || "-"}</Text>
+              </Text>
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Gender:</Text>
+                <Text style={styles.value}>
+                  {patient?.gender
+                    ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
+                    : "-"}
+                </Text>
+              </Text>
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Collected At:</Text>
+                <Text style={styles.value}>
+                  {result?.collectionSpot || result?.sampleCollectionLocation || "Lab"}
+                </Text>
+              </Text>
+            </View>
+          </View>
+          {/* Row 3 */}
+          <View style={styles.patientRow}>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Referred By:</Text>
+                <Text style={styles.value}>
+                  {result?.patientTest?.referredByName || "-"}
+                </Text>
+              </Text>
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Visit Date:</Text>
+                <Text style={styles.value}>
+                  {result?.patientTest?.visitDate
+                    ? formatDate(result.patientTest.visitDate)
+                    : result?.createdAt
+                      ? formatDate(result.createdAt)
+                      : "-"}
+                </Text>
+              </Text>
+            </View>
+            <View style={styles.patientColumn}>
+              <Text style={styles.patientItem}>
+                <Text style={styles.label}>Reporting Time:</Text>
+                <Text style={styles.value}>
+                  {result?.reportedAt
+                    ? formatDate(result.reportedAt)
+                    : result?.updatedAt
+                      ? formatDate(result.updatedAt)
+                      : "-"}
+                </Text>
+              </Text>
+            </View>
           </View>
         </View>
       </View>
 
 
 
+
       {/* Test Information */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Test Information</Text>
-        <View style={styles.patientGrid}>
+        <View style={styles.testInfoRow}>
           <View style={styles.patientItem}>
             <Text>
               <Text style={styles.label}>Test Name:</Text>
@@ -612,11 +643,14 @@ export const TestResultPDF = ({
       )}
 
       {/* Watermark if unverified */}
-      {result?.status === "completed" && !result?.doctorRemarks && (
-        <Text style={styles.watermark} fixed>
-          UNVERIFIED
-        </Text>
-      )}
+      {status === "completed" &&
+        ![result?.doctorRemarks, result?.findings, result?.remarks]
+          .some(x => typeof x === "string" && x.trim().length > 0) && (
+          <Text style={styles.watermark} fixed>
+            UNVERIFIED
+          </Text>
+        )}
+
 
       {/* Reported By */}
       <View style={{ marginTop: 22 }}>
@@ -643,6 +677,7 @@ export const TestResultPDF = ({
     paddingTop: plainMode ? HEADER_SPACE : 10,
   });
 
+
   return (
     <Document>
       <Page style={getPageStyle(plainMode)} wrap>
@@ -651,7 +686,7 @@ export const TestResultPDF = ({
         {!plainMode && <Footer branding={safeBranding} />}
         {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
         {finalDoctors.length > 0 && (
-          <View >
+          <View style={styles.doctorsRow} >
             <DoctorsRow doctors={finalDoctors} />
           </View>
         )}

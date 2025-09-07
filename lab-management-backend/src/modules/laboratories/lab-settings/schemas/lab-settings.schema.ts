@@ -43,6 +43,9 @@ export class LabSettings {
   @Prop({ default: false })
   settingsCompleted: boolean;
 
+  @Prop({ default: false })
+  inventoryEnabled: boolean;  // ✅ Inventory Toggle
+
 
 
 

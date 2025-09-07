@@ -196,22 +196,42 @@ export class SampleCollectionService {
       },
       { $unwind: { path: "$test", preserveNullAndEmptyArrays: false } },
 
-      // buildBasePipeline mein add karo
       {
+        // Instead of mapping all, filter to include only consumables
         $addFields: {
           tubeRequirements: {
             $filter: {
-              input: "$test.requiredInventory",
-              as: "ri",
+              input: {
+                $map: {
+                  input: "$test.requiredInventory",
+                  as: "tr",
+                  in: {
+                    itemId: {
+                      $cond: [
+                        { $eq: [{ $type: "$$tr.itemId" }, "objectId"] },
+                        "$$tr.itemId",
+                        { $toObjectId: "$$tr.itemId" }
+                      ]
+                    },
+                    quantity: "$$tr.quantity",
+                    phase: "$$tr.phase",
+                    type: "$$tr.type"  // <-- IF YOU STORE type in requiredInventory!
+                  }
+                }
+              },
+              as: "tube",
               cond: {
                 $and: [
-                  { $eq: ["$$ri.phase", "sample-collection"] },
-                  { $ifNull: ["$$ri.itemId", false] }
+                  { $eq: ["$$tube.phase", "sample-collection"] },
+                  // Only allow type undefined, "consumable", "tube", "container", "needle", "syringe", "swab", etc.
+                  // Exclude reagents/kits/slides
+                  { $not: [{ $in: [{ $toLower: "$$tube.type" }, ["reagent", "kit", "slide"]] }] }
                 ]
               }
             }
           }
         }
+
       },
 
       // Sample tube mapping (sample-collection phase)
@@ -238,15 +258,15 @@ export class SampleCollectionService {
       {
         $lookup: {
           from: "inventoryitems",
-          let: { itemId: "$sampleTubeItem.itemId" },
+          let: { itemIds: "$tubeRequirements.itemId" },
           pipeline: [
             {
               $match: {
-                $expr: { $eq: ["$_id", "$$itemId"] },
+                $expr: { $in: ["$_id", "$$itemIds"] },
                 //isActive: true
               }
             },
-            { $project: { _id: 0, name: 1 } }
+            { $project: { _id: 1, name: 1 } }
           ],
           as: "tubeInfo"
         }
@@ -256,18 +276,26 @@ export class SampleCollectionService {
         $addFields: {
           tubeType: {
             $cond: [
+              { $gt: [{ $size: "$tubeInfo" }, 0] },
               {
-                $and: [
-                  { $gt: [{ $size: "$tubeInfo" }, 0] },
-                  { $ifNull: ["$tubeInfo.name", false] }
-                ]
+                $reduce: {
+                  input: "$tubeInfo",
+                  initialValue: "",
+                  in: {
+                    $concat: [
+                      "$$value",
+                      { $cond: [{ $eq: ["$$value", ""] }, "", " + "] },
+                      "$$this.name"
+                    ]
+                  }
+                }
               },
-              { $arrayElemAt: ["$tubeInfo.name", 0] },
               "Unlabeled Tube"
             ]
           }
         }
       },
+
 
       // Lookup patient info
       {
@@ -371,7 +399,7 @@ export class SampleCollectionService {
           from: "samplecollections",
           let: {
             patientId: "$patientInfo._id",
-            orderIds: "$orders.id"
+            orderIds: "$orders.testId"
           },
           pipeline: [
             {
@@ -422,7 +450,7 @@ export class SampleCollectionService {
                                 input: "$sampleCollections",
                                 as: "sc",
                                 cond: {
-                                  $in: ["$$order.id", "$$sc.testIds"] // Match PatientTest._id with testIds
+                                  $in: ["$$order.testId", "$$sc.testIds"] // Match PatientTest._id with testIds
                                 }
                               }
                             }
@@ -440,7 +468,7 @@ export class SampleCollectionService {
                                 input: "$sampleCollections",
                                 as: "sc",
                                 cond: {
-                                  $in: ["$$order.id", "$$sc.testIds"]
+                                  $in: ["$$order.testId", "$$sc.testIds"]
                                 }
                               }
                             }
@@ -688,7 +716,8 @@ export class SampleCollectionService {
         name: stock.name,
         type: stock.type,
         itemId: stock.itemId,
-        unit: b.unit
+        unit: b.unit,
+
       }));
 
       // Flatten (each batch will be a separate selection row)
@@ -814,7 +843,7 @@ export class SampleCollectionService {
         testIds: dto.testIds.map(id => new Types.ObjectId(id)),
         collectionDate: new Date(dto.collectionDate),
         collectionTime: dto.collectionTime,
-        collectionSpot: dto.collectionSpot, 
+        collectionSpot: dto.collectionSpot,
         sampleType: dto.sampleType,
         sampleNumber: dto.sampleNumber,
         collectedBy: new Types.ObjectId(dto.collectedBy),
@@ -874,15 +903,20 @@ export class SampleCollectionService {
       }
 
       // 4. Update patientTest sampleStatus
-      if (dto.testIds && Array.isArray(dto.testIds)) {
-        await this.patientTestModel.updateMany(
-          {
-            _id: { $in: dto.testIds.map(id => new Types.ObjectId(id)) },
-            lab: new Types.ObjectId(labId)
-          },
-          { $set: { sampleStatus: "collected" } }
-        );
-      }
+      const patientTests = await this.patientTestModel.find({
+        test: { $in: dto.testIds.map(id => new Types.ObjectId(id)) },
+        patient: new Types.ObjectId(dto.patient),
+        lab: new Types.ObjectId(labId)
+      }).select("_id");
+
+      const patientTestIds = patientTests.map(pt => pt._id);
+      //console.log('patientTestIds', patientTestIds);
+
+      await this.patientTestModel.updateMany(
+        { _id: { $in: patientTestIds } },
+        { $set: { sampleStatus: "collected", sampleNumber: dto.sampleNumber } }
+      );
+
 
       return this.sampleCollectionModel.findById(sample._id)
         .populate('stockConsumptions')
@@ -968,6 +1002,15 @@ export class SampleCollectionService {
       quantity = Math.floor(Math.max(0, quantity));
       if (quantity <= 0 && volumeConsumed <= 0) continue;
 
+      //-----Fetch Patient Name
+      const foundPatientTest = item.patientTestId
+        ? await this.patientTestModel.findById(item.patientTestId).lean()
+        : null;
+      const patientId = foundPatientTest?.patient?.toString?.() || undefined;
+
+
+
+
       // ---- Write consumption row ----
       const consumptionData: ConsumptionData = {
         labId: new Types.ObjectId(labId),
@@ -982,6 +1025,7 @@ export class SampleCollectionService {
         consumptionDate: new Date(),
         batchNo: item.batchNo || '',
         ...(volumeConsumed > 0 ? { volumeConsumed } : {}),
+        ...(patientId ? { patientId: new Types.ObjectId(patientId) } : {}),
       };
 
       // Create Data in Consumption Table
@@ -1005,6 +1049,8 @@ export class SampleCollectionService {
 
     return { success: true };
   }
+
+
   //---------------------- Quick Stock Consumption (Issued to patient, Broken by Techician)
   async quickConsume(dto: CreateStockConsumptionDto, user: any) {
     const labId = user.labId;

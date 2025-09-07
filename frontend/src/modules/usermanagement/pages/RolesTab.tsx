@@ -29,6 +29,7 @@ import { apiClient } from "@/lib/api";
 import { RoleForm } from "@usermanagement/components/RoleForm";
 import { ALL_PERMISSIONS } from "@/constants/permissions";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { Role } from "@/types/permissions";
 
 
 export default function RolesTab() {

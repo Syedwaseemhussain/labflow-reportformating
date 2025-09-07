@@ -202,6 +202,9 @@ export default function PatientRegistrationForm({
         parentCnic: values.parentCnic ? formatCnic(values.parentCnic) : undefined,
         guardianName: values.guardianName,
       };
+       if (!payload.email || payload.email.trim() === "") {
+        delete payload.email;
+      }
 
       const { patient, loginPassword } = await createPatient(payload, token);
       toast({

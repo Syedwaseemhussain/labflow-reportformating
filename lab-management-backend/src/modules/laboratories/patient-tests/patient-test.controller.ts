@@ -12,6 +12,8 @@ export class PatientTestController {
   @Post()
   @UseGuards(JwtAuthGuard)
   async create(@Body() test: CreatePatientTestDto, @Req() req): Promise<PatientTest> {
+      //console.log("🔥 Controller create hit hua:", test, req.user);
+
     return this.testService.create(test, req.user);
   }
 

@@ -31,40 +31,43 @@ export class User {
   lab: Types.ObjectId;
 
   // ✅ Email verification fields
-    @Prop({ default: false })
-    emailVerified: boolean;
+  @Prop({ default: false })
+  emailVerified: boolean;
 
-    @Prop()
-    emailVerificationOtp?: string;
+  @Prop()
+  emailVerificationOtp?: string;
 
-    @Prop()
-    otpExpiry?: Date;
+  @Prop()
+  otpExpiry?: Date;
 
-    //Password reset
+  //Password reset
 
-    @Prop()
-    resetPasswordOtp?: string;
+  @Prop()
+  resetPasswordOtp?: string;
 
-    @Prop()
-    resetPasswordOtpExpiry?: Date;
+  @Prop()
+  resetPasswordOtpExpiry?: Date;
 
-    @Prop()
-    refreshToken?: string;
+  @Prop()
+  refreshToken?: string;
 
-    @Prop()
-    patientId?: string;
+  @Prop()
+  patientId?: string;
 
-
-
-    @Prop({ type: Types.ObjectId, ref: 'Patient' })
-    linkedPatient?: Types.ObjectId;
-
-
-
+  @Prop({ type: Types.ObjectId, ref: 'Patient' })
+  linkedPatient?: Types.ObjectId;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
 // ✅ Compound index: (email + lab must be unique together)
 UserSchema.index({ email: 1, lab: 1 }, { unique: true });
-UserSchema.index({ patientId: 1, lab: 1 }, { unique: true, sparse: true });
+UserSchema.index(
+  { patientId: 1, lab: 1 },
+  {
+    unique: true,
+    sparse: true,
+    partialFilterExpression: { patientId: { $exists: true, $type: "string", $ne: "" } }
+  }
+);
+
 
