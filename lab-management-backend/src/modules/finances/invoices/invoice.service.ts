@@ -3,6 +3,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Invoice, InvoiceDocument } from './schemas/invoice.schema';
+import { InvoiceCounterSchema } from './schemas/invoice-counter.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
@@ -12,10 +13,9 @@ import { PatientAccessService } from '@/modules/patient-access/patient-access.se
 
 
 
-@Injectable()
-export class InvoiceService
 
-{
+@Injectable()
+export class InvoiceService {
   constructor(
     @InjectModel(Invoice.name)
     private invoiceModel: Model<InvoiceDocument>,
@@ -29,10 +29,13 @@ export class InvoiceService
     @InjectModel(Patient.name)
     private patientModel: Model<PatientDocument>,
 
+    @InjectModel('InvoiceCounter')
+    private invoiceCounterModel: Model<any>,
+
     private readonly patientAccessService: PatientAccessService,
 
 
-  ) {}
+  ) { }
 
   async getInvoicesByLabWithFilters(labId: string, query: any) {
     const filter: any = { labId: new Types.ObjectId(labId) };
@@ -76,140 +79,154 @@ export class InvoiceService
 
 
 
-   async createInvoice({
-     patientId,
-     tests,
-     visitDate,
-     user,
-     paymentStatus,
-     paymentMethod,
-     bankName,
-     paidAmount,
-     discount,
-   }: {
-     patientId: string;
-     tests: { test: string; testName: string; price: number, referredDoctorId?: string,  referredByName?: string; }[];
-     visitDate?: string;
-     user: {
-       _id: string;
-       labId: string;
-       labShortCode: string;
-     };
-     paymentStatus: string;
-     paymentMethod?: string;
-     bankName?: string;
-     paidAmount?: number;
-     discount?: number;
-   }) {
-     if (!tests || tests.length === 0) {
-       throw new BadRequestException("No tests provided");
-     }
+  async createInvoice({
+    patientId,
+    tests,
+    visitDate,
+    user,
+    paymentStatus,
+    paymentMethod,
+    bankName,
+    paidAmount,
+    discount,
+  }: {
+    patientId: string;
+    tests: { test: string; testName: string; price: number, referredDoctorId?: string, referredByName?: string; }[];
+    visitDate?: string;
+    user: {
+      _id: string;
+      labId: string;
+      labShortCode: string;
+    };
+    paymentStatus: string;
+    paymentMethod?: string;
+    bankName?: string;
+    paidAmount?: number;
+    discount?: number;
+  }) {
+    if (!tests || tests.length === 0) {
+      throw new BadRequestException("No tests provided");
+    }
 
-     const finalVisitDate = visitDate || new Date().toDateString();
+    const finalVisitDate = visitDate || new Date().toDateString();
 
-     const invoiceNumber = await generateInvoiceNumber(
-       user.labShortCode,
-       user.labId,
-       this.patientTestModel
-     );
+    const invoiceNumber = await generateInvoiceNumber(
+      user.labShortCode,
+      user.labId,
+      this.invoiceCounterModel
+    );
+    let insertedTests;
+
+    try {
 
       for (const test of tests) {
         const exists = await this.patientTestModel.findOne({
           lab: new Types.ObjectId(user.labId),
-            patient: new Types.ObjectId(patientId),
-            test: new Types.ObjectId(test.test),
-            visitDate: finalVisitDate,
+          patient: new Types.ObjectId(patientId),
+          test: new Types.ObjectId(test.test),
+          visitDate: finalVisitDate,
+          status: { $in: ["pending", "in-progress"] }
         });
 
         if (exists) {
-          throw new BadRequestException(`Test "${test.testName}" already exists for this patient and visit date.`);
+          throw new BadRequestException(`Test "${test.testName}" already exists for this patient, wait for report.`);
         }
       }
 
 
 
-     const insertedTests = await this.patientTestModel.insertMany(
-       tests.map((test) => ({
-         lab: new Types.ObjectId(user.labId),
-         patient: new Types.ObjectId(patientId),
-         assignedBy: new Types.ObjectId(user._id),
-         test: new Types.ObjectId(test.test),
-         testName: test.testName,
-         price: test.price,
-         visitDate: finalVisitDate,
-         invoiceNumber,
-         referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-         referredByName: test.referredByName || "",
-       }))
-     );
+      insertedTests = await this.patientTestModel.insertMany(
+        tests.map((test) => ({
+          lab: new Types.ObjectId(user.labId),
+          patient: new Types.ObjectId(patientId),
+          assignedBy: new Types.ObjectId(user._id),
+          test: new Types.ObjectId(test.test),
+          testName: test.testName,
+          price: test.price,
+          visitDate: finalVisitDate,
+          invoiceNumber,
+          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+          referredByName: test.referredByName || "",
+        }))
+      );
 
- // ✅ After insertion, update doctor referrals
- for (const test of insertedTests) {
-   if (test.referredDoctorId) {
-  const doctor = await this.doctorModel.findOne({ _id: new Types.ObjectId(test.referredDoctorId), labId: new Types.ObjectId(user.labId) });
-     if (doctor) {
-       const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+      // ✅ After insertion, update doctor referrals
+      for (const test of insertedTests) {
+        if (test.referredDoctorId) {
+          const doctor = await this.doctorModel.findOne({ _id: new Types.ObjectId(test.referredDoctorId), labId: new Types.ObjectId(user.labId) });
+          if (doctor) {
+            const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
 
-       await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
-         $push: {
-           patients: {
-             patient: test.patient,
-             test: test.test,
-             testName: test.testName,
-             testPrice: test.price,
-             visitDate: test.visitDate,
-             commissionEarned,
-           },
-         },
-       });
-     }
-   }
- }
+            await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+              $push: {
+                patients: {
+                  patient: test.patient,
+                  test: test.test,
+                  testName: test.testName,
+                  testPrice: test.price,
+                  visitDate: test.visitDate,
+                  commissionEarned,
+                },
+              },
+            });
+          }
+        }
+      }
+    } catch (err) {
+      // DUPLICATE error (E11000, code: 11000)
+      if (err?.code === 11000) {
+        throw new BadRequestException(
+          "Pending Report! Please wait for previous report. Patient already registered for this test (pending). "
+        );
+      }
+      throw err; // any other error
+    }
 
 
-     const testIds = insertedTests.map((t) => t._id);
-     const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
-     const discountAmount = (typeof discount === 'number' && discount > 0)
-       ? Math.round(subtotal * (discount / 100))
-       : 0;
-     const totalAmount = subtotal - discountAmount;
 
-     let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-     let finalPaidAmount = 0;
+    const testIds = insertedTests.map((t) => t._id);
+    const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
+    const discountAmount = (typeof discount === 'number' && discount > 0)
+      ? Math.round(subtotal * (discount / 100))
+      : 0;
+    const totalAmount = subtotal - discountAmount;
 
-     if (paymentStatus === 'Paid') {
-       status = 'Paid';
-       finalPaidAmount = totalAmount;
-     } else if (paymentStatus === 'Partially Paid') {
-       if (!paidAmount || paidAmount <= 0) {
-         throw new BadRequestException("Partial payment must include a valid amount.");
-       }
-       if (paidAmount >= totalAmount) {
-         status = 'Paid';
-         finalPaidAmount = totalAmount;
-       } else {
-         status = 'Partially Paid';
-         finalPaidAmount = paidAmount;
-       }
-     }
+    let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+    let finalPaidAmount = 0;
 
-     const invoice: InvoiceDocument  =  new this.invoiceModel({
-       invoiceNumber,
-       patientId: new Types.ObjectId(patientId),
-       testIds: testIds.map(tid => new Types.ObjectId(tid)),
-       visitDate: finalVisitDate,
-       subtotal,
-       discount: discount || 0,
-       totalAmount,
-       paidAmount: finalPaidAmount,
-       createdBy: new Types.ObjectId(user._id),
-       paymentStatus: status,
-       paymentMethod,
-       bankName,
-       labId: new Types.ObjectId(user.labId),
-     });
+    if (paymentStatus === 'Paid') {
+      status = 'Paid';
+      finalPaidAmount = totalAmount;
+    } else if (paymentStatus === 'Partially Paid') {
+      if (!paidAmount || paidAmount <= 0) {
+        throw new BadRequestException("Partial payment must include a valid amount.");
+      }
+      if (paidAmount >= totalAmount) {
+        status = 'Paid';
+        finalPaidAmount = totalAmount;
+      } else {
+        status = 'Partially Paid';
+        finalPaidAmount = paidAmount;
+      }
+    }
 
-     await invoice.save();
+    const invoice: InvoiceDocument = new this.invoiceModel({
+      invoiceNumber,
+      patientId: new Types.ObjectId(patientId),
+      testIds: testIds.map(tid => new Types.ObjectId(tid)),
+      visitDate: finalVisitDate,
+      subtotal,
+      discount: discount || 0,
+      totalAmount,
+      paidAmount: finalPaidAmount,
+      createdBy: new Types.ObjectId(user._id),
+      paymentStatus: status,
+      paymentMethod,
+      bankName,
+      labId: new Types.ObjectId(user.labId),
+    });
+
+    await invoice.save();
     await this.patientAccessService.generateAccessPin(
       patientId,
       user.labId,
@@ -217,122 +234,122 @@ export class InvoiceService
     );
 
 
-     return {
-       invoice,
-       tests: insertedTests,
-     };
-   }
+    return {
+      invoice,
+      tests: insertedTests,
+    };
+  }
 
-   //--------------------------------------Update Invoice----------------------------
+  //--------------------------------------Update Invoice----------------------------
 
-   // src/modules/finances/invoices/invoice.service.ts
+  // src/modules/finances/invoices/invoice.service.ts
 
-   async updateInvoice(
-     invoiceId: string,
-     data: {
-       patientId: string;
-       tests: { test: string; testName: string; price: number; referredDoctorId?: string, referredByName?: string; }[];
-       discount?: number;
-       paymentStatus?: string;
-       paymentMethod?: string;
-       bankName?: string;
-       paidAmount?: number;
-     },
-     user: { _id: string; labId: string; labShortCode: string }
-   ) {
-     // 1. Fetch the invoice for the lab & patient
-     const invoice = await this.invoiceModel.findOne({
-       _id: new Types.ObjectId(invoiceId),
-       labId: new Types.ObjectId(user.labId),
-     });
-     if (!invoice) throw new BadRequestException('Invoice not found');
+  async updateInvoice(
+    invoiceId: string,
+    data: {
+      patientId: string;
+      tests: { test: string; testName: string; price: number; referredDoctorId?: string, referredByName?: string; }[];
+      discount?: number;
+      paymentStatus?: string;
+      paymentMethod?: string;
+      bankName?: string;
+      paidAmount?: number;
+    },
+    user: { _id: string; labId: string; labShortCode: string }
+  ) {
+    // 1. Fetch the invoice for the lab & patient
+    const invoice = await this.invoiceModel.findOne({
+      _id: new Types.ObjectId(invoiceId),
+      labId: new Types.ObjectId(user.labId),
+    });
+    if (!invoice) throw new BadRequestException('Invoice not found');
 
-     // 2. Sync PatientTests: For each sent test, ensure a PatientTest exists (or create it)
-     const syncedTestIds: Types.ObjectId[] = [];
-     for (const test of data.tests) {
-       let patientTest = await this.patientTestModel.findOne({
-         lab: new Types.ObjectId(user.labId),
-         patient: new Types.ObjectId(data.patientId),
-         test: new Types.ObjectId(test.test),
-         visitDate: invoice.visitDate, // Always use current invoice's visitDate
-       });
+    // 2. Sync PatientTests: For each sent test, ensure a PatientTest exists (or create it)
+    const syncedTestIds: Types.ObjectId[] = [];
+    for (const test of data.tests) {
+      let patientTest = await this.patientTestModel.findOne({
+        lab: new Types.ObjectId(user.labId),
+        patient: new Types.ObjectId(data.patientId),
+        test: new Types.ObjectId(test.test),
+        visitDate: invoice.visitDate, // Always use current invoice's visitDate
+      });
 
-       // If not found, create a new PatientTest
-       if (!patientTest) {
-         patientTest = await this.patientTestModel.create({
-           lab: new Types.ObjectId(user.labId),
-           patient: new Types.ObjectId(data.patientId),
-           assignedBy: new Types.ObjectId(user._id),
-           test: new Types.ObjectId(test.test),
-           testName: test.testName,
-           price: test.price,
-           visitDate: invoice.visitDate,
-           invoiceNumber: invoice.invoiceNumber,
-           referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-            referredByName: test.referredByName || "",
-         });
-       }
-       syncedTestIds.push(patientTest._id);
-     }
+      // If not found, create a new PatientTest
+      if (!patientTest) {
+        patientTest = await this.patientTestModel.create({
+          lab: new Types.ObjectId(user.labId),
+          patient: new Types.ObjectId(data.patientId),
+          assignedBy: new Types.ObjectId(user._id),
+          test: new Types.ObjectId(test.test),
+          testName: test.testName,
+          price: test.price,
+          visitDate: invoice.visitDate,
+          invoiceNumber: invoice.invoiceNumber,
+          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+          referredByName: test.referredByName || "",
+        });
+      }
+      syncedTestIds.push(patientTest._id);
+    }
 
-     // 3. Remove any PatientTests that are no longer part of this invoice
-     const prevTestIds = (invoice.testIds as Types.ObjectId[]).map((t) => t.toString());
-     const newTestIdStrings = syncedTestIds.map((t) => t.toString());
-     const toRemove = prevTestIds.filter((id) => !newTestIdStrings.includes(id));
-     if (toRemove.length > 0) {
-       await this.patientTestModel.deleteMany({
-         _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) },
-         patient: new Types.ObjectId(data.patientId),
-         lab: new Types.ObjectId(user.labId),
-         visitDate: invoice.visitDate,
-       });
-     }
+    // 3. Remove any PatientTests that are no longer part of this invoice
+    const prevTestIds = (invoice.testIds as Types.ObjectId[]).map((t) => t.toString());
+    const newTestIdStrings = syncedTestIds.map((t) => t.toString());
+    const toRemove = prevTestIds.filter((id) => !newTestIdStrings.includes(id));
+    if (toRemove.length > 0) {
+      await this.patientTestModel.deleteMany({
+        _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) },
+        patient: new Types.ObjectId(data.patientId),
+        lab: new Types.ObjectId(user.labId),
+        visitDate: invoice.visitDate,
+      });
+    }
 
-     // 4. Fetch all current PatientTests for the invoice for correct calculation
-     const currentPatientTests = await this.patientTestModel.find({
-       _id: { $in: syncedTestIds },
-     });
+    // 4. Fetch all current PatientTests for the invoice for correct calculation
+    const currentPatientTests = await this.patientTestModel.find({
+      _id: { $in: syncedTestIds },
+    });
 
-     // 5. Calculate amounts
-     const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
-     const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
-     const discountAmount = Math.round(subtotal * (discount / 100));
-     const totalAmount = subtotal - discountAmount;
+    // 5. Calculate amounts
+    const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
+    const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
+    const discountAmount = Math.round(subtotal * (discount / 100));
+    const totalAmount = subtotal - discountAmount;
 
-     // 6. Payment & status logic
-     let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-     let finalPaidAmount = 0;
-     if (data.paymentStatus === 'Paid') {
-       status = 'Paid';
-       finalPaidAmount = totalAmount;
-     } else if (data.paymentStatus === 'Partially Paid') {
-       if (!data.paidAmount || data.paidAmount <= 0) throw new BadRequestException("Partial payment must include a valid amount.");
-       if (data.paidAmount >= totalAmount) {
-         status = 'Paid';
-         finalPaidAmount = totalAmount;
-       } else {
-         status = 'Partially Paid';
-         finalPaidAmount = data.paidAmount;
-       }
-     }
+    // 6. Payment & status logic
+    let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+    let finalPaidAmount = 0;
+    if (data.paymentStatus === 'Paid') {
+      status = 'Paid';
+      finalPaidAmount = totalAmount;
+    } else if (data.paymentStatus === 'Partially Paid') {
+      if (!data.paidAmount || data.paidAmount <= 0) throw new BadRequestException("Partial payment must include a valid amount.");
+      if (data.paidAmount >= totalAmount) {
+        status = 'Paid';
+        finalPaidAmount = totalAmount;
+      } else {
+        status = 'Partially Paid';
+        finalPaidAmount = data.paidAmount;
+      }
+    }
 
-     // 7. Update invoice document
-     invoice.testIds = syncedTestIds;
-     invoice.subtotal = subtotal;
-     invoice.discount = discount;
-     invoice.totalAmount = totalAmount;
-     invoice.paidAmount = finalPaidAmount;
-     invoice.paymentStatus = status;
-     invoice.paymentMethod = data.paymentMethod;
-     invoice.bankName = data.bankName;
-     await invoice.save();
+    // 7. Update invoice document
+    invoice.testIds = syncedTestIds;
+    invoice.subtotal = subtotal;
+    invoice.discount = discount;
+    invoice.totalAmount = totalAmount;
+    invoice.paidAmount = finalPaidAmount;
+    invoice.paymentStatus = status;
+    invoice.paymentMethod = data.paymentMethod;
+    invoice.bankName = data.bankName;
+    await invoice.save();
 
-     // 8. Return updated invoice and synced tests
-     return {
-       invoice,
-       tests: currentPatientTests,
-     };
-   }
+    // 8. Return updated invoice and synced tests
+    return {
+      invoice,
+      tests: currentPatientTests,
+    };
+  }
 
 
 
@@ -370,7 +387,7 @@ export class InvoiceService
     labId: string;
   }) {
 
-    const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId( dto.labId) });
+    const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(dto.labId) });
     if (!invoice) throw new BadRequestException("Invoice not found");
 
     const { paidAmount, paymentMethod, bankName } = dto;
@@ -418,7 +435,7 @@ export class InvoiceService
 
 
   async getInvoiceById(id: string, labId: string) {
-    const invoice = await this.invoiceModel.findOne({  _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) })
+    const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) })
       .populate('patientId', 'fullName contactNumber')
       .populate('createdBy', 'name');
 

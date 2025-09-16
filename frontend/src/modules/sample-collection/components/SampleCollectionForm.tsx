@@ -36,7 +36,7 @@ interface SampleCollectionFormProps {
     sampleStatus: string;
     patientId?: string;
   };
-  multipleOrders?: { testId: string; testName: string; orderDate?: string }[];
+  multipleOrders?: {id :string; testId: string; testName: string; orderDate?: string }[];
   inventoryItems?: any[];
   actionType: "collect" | "collected";
   onClose: () => void;
@@ -229,12 +229,20 @@ export function SampleCollectionForm({
         ? [patient.testId]
         : [];
 
+    const patientTestIds= multipleOrders && multipleOrders.length > 0
+          ? multipleOrders.map(test => test.id).filter(Boolean) // YEH LINE ADD KARO
+          : patient?.id
+            ? [patient.id]
+            : [];
+
+       console.log('Test+PatientId', testIds, patientTestIds )     
+
 
 
     //console.log("Patient: ", patient)
     //console.log("multipleOrders: ", multipleOrders)
 
-    
+
     if (!testIds || !Array.isArray(testIds) || testIds.length === 0 || !testIds[0]) {
       toast({
         title: "Error",
@@ -258,6 +266,7 @@ export function SampleCollectionForm({
         collectedBy: user?._id,
         notes: formData.notes,
         testIds,
+        patientTestIds,        
         consumptions: formData.items.map((item, idx) => ({
           id: item._id,
           itemId: item.inventoryId,

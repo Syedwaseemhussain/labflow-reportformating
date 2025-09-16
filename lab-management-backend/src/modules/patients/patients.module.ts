@@ -6,14 +6,26 @@ import { Patient, PatientSchema } from './schemas/patient.schema';
 import { UsersModule } from '@/modules/user-management/users/users.module';
 import { SharedAuthModule } from '@shared/common/shared-auth.module';
 import { PatientJwtAuthGuard } from '@shared/common/guards/patient-jwt-auth.guard';
+import { Invoice, InvoiceSchema } from '@modules/finances/invoices/schemas/invoice.schema';
+import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
+import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
+import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
+import { PatientAccessModule } from '@/modules/patient-access/patient-access.module'; 
+
 
 @Module({
   imports: [
-      MongooseModule.forFeature([{ name: Patient.name, schema: PatientSchema }]),
-      UsersModule,SharedAuthModule,
+    MongooseModule.forFeature([
+      { name: Patient.name, schema: PatientSchema },
+      { name: PatientTest.name, schema: PatientTestSchema },
+      { name: Doctor.name, schema: DoctorSchema },
+      { name: Invoice.name, schema: InvoiceSchema },
+      { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
+    ]),
+    UsersModule, SharedAuthModule,PatientAccessModule,
   ],
   controllers: [PatientController],
-   providers: [PatientService],
+  providers: [PatientService],
 
 })
-export class PatientsModule {}
+export class PatientsModule { }

@@ -1,0 +1,140 @@
+import { useState, useCallback } from "react";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { apiClient } from "@/lib/api";
+import { useToast } from "@/components/ui/use-toast";
+import { formatCnic } from "@/lib/validators";
+
+// Schema
+export const PatientRegistrationSchema = z.object({
+  fullName: z.string().min(2, "Name must be at least 2 characters"),
+  gender: z.enum(["male", "female", "other"]),
+  dobMode: z.enum(["dob", "age"]).default("dob"),
+  dateOfBirth: z.date().optional(),
+  //ageYears: z.coerce.number().int().min(0).max(120).optional(),
+  contactNumber: z.string().regex(/^03\d{9}$/, "Invalid mobile number"),
+  email: z.string().email().optional().or(z.literal("")),
+  idType: z.enum(["none", "cnic", "bform", "passport", "nicop"]).default("none"),
+  idNumber: z.string().optional(),
+  parentCnic: z.string().optional(),
+  guardianName: z.string().optional(),
+//   address: z.string().optional(),
+//   referredBy: z.string().optional(),
+}).superRefine((data, ctx) => {
+  if (data.dobMode === "dob") {
+    if (!data.dateOfBirth) {
+      ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth is required" });
+    } else if (data.dateOfBirth > new Date()) {
+      ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "DOB cannot be in the future" });
+    }
+  // } else {
+  //   if (!data.ageYears || data.ageYears <= 0) {
+  //     ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Age in years is required" });
+  //   }
+  }
+
+  if (data.idType !== "none") {
+    if (!data.idNumber?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["idNumber"], message: "ID Number is required for selected ID Type" });
+    } else if (
+      (data.idType === "cnic" || data.idType === "bform") &&
+      !/^\d{5}-\d{7}-\d{1}$/.test(data.idNumber)
+    ) {
+      ctx.addIssue({ code: "custom", path: ["idNumber"], message: "Invalid CNIC/B-Form format (#####-#######-#)" });
+    }
+  }
+
+  if (data.idType === "bform") {
+    const hasParent = !!data.parentCnic?.trim();
+    const hasGuardian = !!data.guardianName?.trim();
+    if (!hasParent && !hasGuardian) {
+      ctx.addIssue({ code: "custom", path: ["parentCnic"], message: "Provide Parent CNIC or Guardian Name for B-Form" });
+    }
+  }
+});
+
+export type PatientFormValues = z.infer<typeof PatientRegistrationSchema>;
+
+// Utility
+function cleanPayload(obj: any) {
+  return Object.fromEntries(
+    Object.entries(obj).filter(
+      ([, v]) => v !== "" && v !== undefined && v !== null
+    )
+  );
+}
+
+// Hook
+export function usePatientRegistration() {
+  const [isLoading, setIsLoading] = useState(false);
+  const [lastPatient, setLastPatient] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const registerPatient = useCallback(async (data: PatientFormValues, token?: string) => {
+    setIsLoading(true);
+    setError(null);
+
+    // Frontend validation
+    const parse = PatientRegistrationSchema.safeParse(data);
+    if (!parse.success) {
+      const msg = parse.error.issues.map(i => i.message).join(", ");
+      setError(msg);
+      setIsLoading(false);
+      throw new Error(msg);
+    }
+
+    // Payload formatting
+    const usingDob = data.dobMode === "dob";
+    const payload = cleanPayload({
+      fullName: data.fullName,
+      gender: data.gender,
+      contactNumber: data.contactNumber,
+      email: data.email || undefined,
+    //   address: data.address,
+    //   referredBy: data.referredBy,
+      dobPrecision: usingDob ? "date" : "year",
+      dateOfBirth: usingDob && data.dateOfBirth ? data.dateOfBirth.toISOString() : undefined,
+      //birthYear: !usingDob && data.ageYears ? new Date().getFullYear() - Math.floor(data.ageYears) : undefined,
+      idType: data.idType,
+      idNumber: (data.idType === "cnic" || data.idType === "bform") && data.idNumber 
+        ? formatCnic(data.idNumber) 
+        : data.idNumber,
+      parentCnic: data.parentCnic ? formatCnic(data.parentCnic) : undefined,
+      guardianName: data.guardianName,
+    });
+
+    try {
+      const res = await apiClient.post(
+        "/patients",
+        payload,
+        token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+      );
+      const patientData = res.data?.patient || res.data;
+      setLastPatient(patientData);
+      setIsLoading(false);
+      return patientData;
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || err.message || "Registration failed";
+      setError(errorMsg);
+      setIsLoading(false);
+      
+      toast({
+        title: "Registration Failed",
+        description: errorMsg,
+        variant: "destructive",
+      });
+      
+      throw err;
+    }
+  }, [toast]);
+
+  return {
+    registerPatient,
+    isLoading,
+    error,
+    lastPatient,
+    resolver: zodResolver(PatientRegistrationSchema),
+    PatientRegistrationSchema,
+  };
+}

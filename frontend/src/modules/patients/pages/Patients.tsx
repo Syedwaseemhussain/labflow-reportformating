@@ -20,6 +20,7 @@ import { PatientCard } from "@patients/components/PatientCard";
 import { PatientEditDialog } from "@patients/components/PatientEditDialog";
 import PatientRegistrationForm from "@patients/pages/PatientRegistrationForm";
 import PatientTestSummary from "@patients/pages/PatientTestSummary";
+import TestFirstFlow from "@patients/components/TestFirstFlow";
 
 // 🧩 UI Kit (ShadCN)
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,8 @@ export default function Patients() {
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
+  const [isTestFirstDialogOpen, setIsTestFirstDialogOpen] = useState(false);
+
 
   // Search (debounced)
   const [rawSearch, setRawSearch] = useState("");
@@ -177,50 +180,76 @@ export default function Patients() {
               </Badge>
             </div>
           </div>
+          <div className="flex gap-2 items-center">
+            <IfHasPermission permission="add_patient">
+              <Dialog open={isTestFirstDialogOpen} onOpenChange={setIsTestFirstDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    onClick={() => setIsTestFirstDialogOpen(true)}
+                    className="text-sm sm:text-base px-3 sm:px-4 py-2"
+                  >
+                    <Plus className="" />
+                    Quick Test
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  // className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+                  <TestFirstFlow
+                    onComplete={() => setIsTestFirstDialogOpen(false)}
+                    onPatientAdded={(patient) => {
+                      setPatients((prev) => [patient, ...prev]);
+                    }}
+                  />
+                </DialogContent>
+              </Dialog>
+            </IfHasPermission>
 
-          {/* New Patient */}
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <IfHasPermission permission="add_patient">
-                <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add New Patient
-                </Button>
-              </IfHasPermission>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-              {step === 1 || !registeredPatient ? (
-                <PatientRegistrationForm
-                  onSubmitSuccess={(patient) => {
-                    setRegisteredPatient(patient);
-                    setPatients((prev) => {
-                      if (prev.some((p) => p._id === patient._id)) return prev;
-                      return [patient, ...prev];
-                    });
-                    setStep(2);
-                  }}
-                  defaultValues={registeredPatient || undefined}
-                />
-              ) : (
-                <PatientTestSummary
-                  patient={registeredPatient}
-                  onBack={() => setStep(1)}
-                  onSuccess={() => {
-                    setIsAddDialogOpen(false);
-                    setGeneratedInvoice(null);
-                  }}
-                  onRegisterInvoice={() => setShowInvoice(true)}
-                  showInvoice={showInvoice}
-                  setShowInvoice={setShowInvoice}
-                  generatedInvoice={generatedInvoice}
-                  setGeneratedInvoice={setGeneratedInvoice}
-                  setIsAddDialogOpen={setIsAddDialogOpen}
-                  setStep={setStep}
-                  setRegisteredPatient={setRegisteredPatient}
-                />
-              )}
-            </DialogContent>
-          </Dialog>
+
+
+            {/* New Patient */}
+            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+              <DialogTrigger asChild>
+                <IfHasPermission permission="add_patient">
+                  <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add New Patient
+                  </Button>
+                </IfHasPermission>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                {step === 1 || !registeredPatient ? (
+                  <PatientRegistrationForm
+                    onSubmitSuccess={(patient) => {
+                      setRegisteredPatient(patient);
+                      setPatients((prev) => {
+                        if (prev.some((p) => p._id === patient._id)) return prev;
+                        return [patient, ...prev];
+                      });
+                      setStep(2);
+                    }}
+                    defaultValues={registeredPatient || undefined}
+                  />
+                ) : (
+                  <PatientTestSummary
+                    patient={registeredPatient}
+                    onBack={() => setStep(1)}
+                    onSuccess={() => {
+                      setIsAddDialogOpen(false);
+                      setGeneratedInvoice(null);
+                    }}
+                    onRegisterInvoice={() => setShowInvoice(true)}
+                    showInvoice={showInvoice}
+                    setShowInvoice={setShowInvoice}
+                    generatedInvoice={generatedInvoice}
+                    setGeneratedInvoice={setGeneratedInvoice}
+                    setIsAddDialogOpen={setIsAddDialogOpen}
+                    setStep={setStep}
+                    setRegisteredPatient={setRegisteredPatient}
+                  />
+                )}
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
 
         {/* Search + View toggle */}

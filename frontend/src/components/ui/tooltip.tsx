@@ -25,4 +25,19 @@ const TooltipContent = React.forwardRef<
 ));
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+function TooltipWrapper({ children, tooltip }) {
+  return (
+    <div className="relative group">
+      {children}
+      <span className="absolute left-1/2 translate-x-[-50%] top-full mt-2 z-50
+        px-2 py-1 rounded text-xs bg-black/90 text-white whitespace-nowrap
+        opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-150"
+      >
+        {tooltip}
+      </span>
+    </div>
+  );
+}
+
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, TooltipWrapper };

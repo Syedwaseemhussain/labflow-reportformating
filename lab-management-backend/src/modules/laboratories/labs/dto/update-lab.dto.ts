@@ -19,6 +19,14 @@ export class UpdateLabDto {
 
   @IsOptional()
   @IsString()
+  legalDisclaimer?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  showLegalDisclaimer?: boolean;
+
+  @IsOptional()
+  @IsString()
   @IsMobilePhone('en-PK', {}, { message: 'Invalid Pakistani mobile number' })
   phone?: string;
 

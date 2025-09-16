@@ -64,7 +64,7 @@ export default function TestsDisplay() {
       patient: test.patient?._id || "",
       patientId: test.patient?.patientId || "",
       visitDate: test.visitDate,
-      status: test.status || test.sampleStatus || "pending",
+      status: test.status,
       gender: test.patient?.gender || "male",
       sampleNumber: test.sampleNumber,
       collectionSpot: test.collectionSpot ?? "-",
@@ -189,12 +189,14 @@ export default function TestsDisplay() {
         { status: "completed" },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      updateTestStatus(selectedTest?._id, "completed");
+      
       setRefreshKey(prev => prev + 1);
+      updateTestStatus(selectedTest?._id, "completed");
 
 
       toast({ title: "Result Saved" });
       setDialogOpen(false);
+      setSelectedTest(null);
     } catch (err) {
       toast({ title: "Failed to Save Result", variant: "destructive" });
     }
@@ -393,7 +395,7 @@ export default function TestsDisplay() {
               ? {
                 id: selectedTest._id,
                 labTestId: selectedTest.testId,
-                patient: selectedTest.patient,  
+                patient: selectedTest.patient,
                 patientId: selectedTest.patient,
                 patientName: selectedTest.patientName,
                 testName: selectedTest.name,
@@ -405,7 +407,10 @@ export default function TestsDisplay() {
               : null
           }
           open={isDialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) setSelectedTest(null); 
+          }}
           onSave={handleSaveResult}
         />
 

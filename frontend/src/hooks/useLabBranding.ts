@@ -10,6 +10,8 @@ export interface LabBranding {
   city?: string;
   clinicRegNumber?: string;
   showClinicRegOnReport?: boolean;
+  legalDisclaimer?: string;
+  showLegalDisclaimer?: boolean;
   contact?: string;
   footerNote: string;
   poweredBy: string;
@@ -45,6 +47,8 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           city: lab.city || "",
           clinicRegNumber: lab.clinicRegNumber || "",
           showClinicRegOnReport: !!lab.showClinicRegOnReport,   // <-- CHANGE HERE
+          legalDisclaimer: lab.legalDisclaimer || "",
+          showLegalDisclaimer: !!lab.showLegalDisclaimer,
           contact: lab.contact || "",
           footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",

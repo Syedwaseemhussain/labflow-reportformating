@@ -80,6 +80,7 @@ export function AddResultDialog({
         ]);
         const testMeta = metaRes.data;
         const savedResult = resultRes.data;
+        
         const gender = test.patientGender || "male";
         setTestResultId(savedResult?._id || null);
 

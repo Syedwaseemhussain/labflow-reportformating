@@ -22,11 +22,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatCnic, validateMobile } from "@/lib/validators";
 import { calculateAge } from "@/lib/utils";
 import { createPatient } from "@patients/utils/createPatient";
+import { usePatientRegistration, patientFormSchema, PatientFormValues } from "@patients/hooks/usePatientRegistration";
 
-// -------------------- Constants --------------------
-const IdTypeEnum = z.enum(["none", "cnic", "bform", "passport", "nicop"]);
-const CNIC_REGEX = /^\d{5}-\d{7}-\d{1}$/;
-
+// Constants
 const ID_OPTIONS = [
   { value: "none", label: "None" },
   { value: "cnic", label: "CNIC" },
@@ -35,190 +33,96 @@ const ID_OPTIONS = [
   { value: "nicop", label: "NICOP" },
 ];
 
-// -------------------- Schema --------------------
-const formSchema = z
-  .object({
-    fullName: z.string().min(2, "Name must be at least 2 characters"),
-
-    dobMode: z.enum(["dob", "age"]).default("dob"),
-    dateOfBirth: z.date().optional(),
-    ageYears: z.coerce.number().int().min(0).max(120).optional(),
-
-    gender: z.string().min(1, "Please select a gender"),
-    contactNumber: z.string().refine(validateMobile, "Invalid mobile number"),
-    email: z.string().email().optional().or(z.literal("")),
-    address: z.string().optional(),
-    referredBy: z.string().optional(),
-
-    idType: IdTypeEnum.default("none"),
-    idNumber: z.string().optional(),
-
-    parentCnic: z.string().optional(),
-    guardianName: z.string().optional(),
-
-    cnic: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.dobMode === "dob") {
-      if (!data.dateOfBirth) {
-        ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth is required" });
-      } else if (data.dateOfBirth > new Date()) {
-        ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "DOB cannot be in the future" });
-      }
-    } else {
-      if (!data.ageYears || data.ageYears <= 0) {
-        ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Age in years is required" });
-      }
-    }
-
-    if (data.idType !== "none") {
-      if (!data.idNumber?.trim()) {
-        ctx.addIssue({ code: "custom", path: ["idNumber"], message: "ID Number is required for selected ID Type" });
-      } else if ((data.idType === "cnic" || data.idType === "bform") && !CNIC_REGEX.test(data.idNumber)) {
-        ctx.addIssue({ code: "custom", path: ["idNumber"], message: "Invalid CNIC/B-Form format (#####-#######-#)" });
-      }
-    }
-
-    if (data.idType === "bform") {
-      const hasParent = !!data.parentCnic?.trim();
-      const hasGuardian = !!data.guardianName?.trim();
-      if (!hasParent && !hasGuardian) {
-        ctx.addIssue({ code: "custom", path: ["parentCnic"], message: "Provide Parent CNIC or Guardian Name for B-Form" });
-      }
-    }
-  });
-
-export type FormValues = z.infer<typeof formSchema>;
-
 type Props = {
   onSubmitSuccess?: (p: any) => void;
-  defaultValues?: Partial<FormValues>;
-  onSubmit?: (values: FormValues) => Promise<void>;
+  defaultValues?: Partial<PatientFormValues>;
+  onSubmit?: (values: PatientFormValues) => Promise<void>;
   submitLabel?: string;
   isSubmitting?: boolean;
+  submitTrigger?: number;
+  showSubmitButton?: boolean;
+  onChange?: (values: PatientFormValues) => void;
 };
 
-// -------------------- Component --------------------
 export default function PatientRegistrationForm({
+  submitTrigger,
   onSubmitSuccess,
   defaultValues,
   onSubmit,
   submitLabel,
-  isSubmitting,
+  isSubmitting = false,
+  showSubmitButton = true,
+  onChange,
 }: Props) {
   const { token } = useAuth();
-  const { toast } = useToast();
-  const { showError } = useErrorToast();
+  const { registerPatient, isLoading, resolver } = usePatientRegistration();
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<PatientFormValues>({
+    resolver,
     defaultValues: {
       fullName: "",
       dobMode: "dob",
-      dateOfBirth: undefined as unknown as Date,
-      ageYears: undefined,
-      gender: "",
+      dateOfBirth: undefined,
+      gender: "" as any,
       contactNumber: "",
       email: "",
-      address: "",
-      referredBy: "",
       idType: "none",
       idNumber: "",
       parentCnic: "",
       guardianName: "",
-      cnic: "",
       ...defaultValues,
     },
   });
 
-  const internalSubmitting = form.formState.isSubmitting;
-  const busy = typeof isSubmitting === "boolean" ? isSubmitting : internalSubmitting;
+  const formValues = form.watch();
+  useEffect(() => {
+    if (onChange) onChange(formValues);
+    // eslint-disable-next-line
+  }, [formValues, onChange]);
 
   const idType = form.watch("idType");
   const dobMode = form.watch("dobMode");
   const isCnicLike = idType === "cnic" || idType === "bform";
 
-  // ---- DOB mode cleaning (skip first run) ----
-  const prevDobModeRef = useRef<string | null>(null);
+  // Handle external submit trigger
   useEffect(() => {
-    const prev = prevDobModeRef.current;
-    prevDobModeRef.current = dobMode;
-    if (prev === null) return;
-
-    if (dobMode === "dob") {
-      form.setValue("ageYears", undefined);
-      form.clearErrors("ageYears");
-    } else {
-      form.setValue("dateOfBirth", undefined as unknown as Date);
-      form.clearErrors("dateOfBirth");
+    if (submitTrigger && submitTrigger > 0) {
+      form.handleSubmit(handleSubmit)();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dobMode]);
+  }, [submitTrigger]);
 
-  // ---- ID type cleaning (skip first run; only when user changes type) ----
-  const prevIdTypeRef = useRef<string | null>(null);
-  useEffect(() => {
-    const prev = prevIdTypeRef.current;
-    prevIdTypeRef.current = idType;
-    if (prev === null) return;
-    if (prev === idType) return;
+  const handleSubmit = async (values: PatientFormValues) => {
+    // Prepare data for submission - remove ageYears if present
+    const submissionData = { ...values };
 
-    form.setValue("idNumber", "");
-    form.clearErrors("idNumber");
-
-    if (idType !== "bform") {
-      form.setValue("parentCnic", "");
-      form.setValue("guardianName", "");
-      form.clearErrors(["parentCnic", "guardianName"] as any);
+    if (values.dobMode === 'age' && values.ageYears) {
+      // Calculate actual date from age
+      const birthYear = new Date().getFullYear() - Math.floor(values.ageYears);
+      submissionData.dateOfBirth = new Date(birthYear, 0, 1);
+      delete submissionData.ageYears; // Remove the temporary field
+    } else if (values.dobMode === 'age') {
+      delete submissionData.ageYears; // Remove if empty
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idType]);
 
-  const handleSubmit = async (values: FormValues) => {
     if (onSubmit) {
-      await onSubmit(values);
+      await onSubmit(submissionData);
       return;
     }
 
     try {
-      const usingDob = values.dobMode === "dob";
-      const birthYear = usingDob
-        ? values.dateOfBirth!.getFullYear()
-        : new Date().getFullYear() - Math.floor(Number(values.ageYears || 0));
+      const result = await registerPatient(submissionData, token);
 
-      const payload = {
-        fullName: values.fullName,
-        gender: values.gender,
-        contactNumber: values.contactNumber,
-        email: values.email,
-        dobPrecision: usingDob ? "date" : "year",
-        dateOfBirth: usingDob ? values.dateOfBirth : undefined,
-        birthYear,
-        idType: values.idType,
-        idNumber:
-          values.idType === "cnic" || values.idType === "bform"
-            ? formatCnic(values.idNumber || "")
-            : values.idNumber?.trim(),
-        parentCnic: values.parentCnic ? formatCnic(values.parentCnic) : undefined,
-        guardianName: values.guardianName,
-      };
-       if (!payload.email || payload.email.trim() === "") {
-        delete payload.email;
+      if (result) {
+        onSubmitSuccess?.(result);
+        form.reset();
       }
-
-      const { patient, loginPassword } = await createPatient(payload, token);
-      toast({
-        title: "Patient Registered",
-        description: `${patient.fullName} added. ${loginPassword ? `Password: ${loginPassword}` : ""}`,
-      });
-
-      onSubmitSuccess?.(patient);
-      form.reset();
     } catch (err) {
-      console.error(err);
-      showError("Registration Failed", err);
+      // Error is already handled in the hook
+      console.error("Registration error:", err);
     }
   };
+
+  const busy = isLoading || isSubmitting;
 
   return (
     <div className="animate-fade-in">
@@ -341,7 +245,13 @@ export default function PatientRegistrationForm({
                     <FormItem>
                       <FormLabel>Age (Years)</FormLabel>
                       <FormControl>
-                        <Input type="number" min={0} placeholder="e.g. 5" {...field} />
+                        <Input
+                          type="number"
+                          min={0}
+                          placeholder="e.g. 5"
+                          value={field.value || ""}
+                          onChange={(e) => field.onChange(e.target.valueAsNumber)}
+                        />
                       </FormControl>
                       {birthYear && (
                         <span className="text-sm text-muted-foreground mt-1">
@@ -464,11 +374,13 @@ export default function PatientRegistrationForm({
             )}
           </div>
 
-          <div className="flex justify-center sm:justify-end">
-            <Button type="submit" disabled={busy}>
-              {submitLabel ?? (busy ? "Registering..." : "Register Patient")}
-            </Button>
-          </div>
+          {showSubmitButton && (
+            <div className="flex justify-center sm:justify-end">
+              <Button type="submit" disabled={busy}>
+                {submitLabel ?? (busy ? "Registering..." : "Register Patient")}
+              </Button>
+            </div>
+          )}
         </form>
       </Form>
     </div>

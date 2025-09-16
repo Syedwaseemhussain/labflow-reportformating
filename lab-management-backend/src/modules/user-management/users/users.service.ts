@@ -21,6 +21,8 @@ import { LabSettings, LabSettingsDocument } from 'src/modules/laboratories/lab-s
 import { MailerService } from '@modules/notifications/mailer/mailer.service';
 import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailHtml';
 import { RolesService } from 'src/modules/user-management/roles/roles.service';
+import { NurrixLogoUrl } from 'src/shared/common/NurrixLogo';
+
 
 interface AuthenticatedUser {
   _id: string;
@@ -101,7 +103,20 @@ export class UsersService {
       otpExpiry: expiry,
     });
 
-    const html = generateOtpEmailHtml(otp);
+    
+    const html = `
+    <div style="text-align:center;">
+      <img src="${NurrixLogoUrl}" alt="LabFlow Logo" style="width:120px; margin-bottom:16px;" />
+      <h2 style="margin:0;">LabFlow Password Reset</h2>
+      <p style="font-size:16px;">
+        <b>Your OTP:</b> <span style="font-size:20px; letter-spacing:3px;">${otp}</span>
+      </p>
+      <p style="color: #555; font-size:13px;">
+        This OTP will expire in 10 minutes.<br/>
+      </p>
+    </div>
+  `;
+
     await this.mailerService.sendEmail(
       email,
       'Verify your Email - LabFlow',
@@ -158,9 +173,9 @@ export class UsersService {
   }
 
   async createStaff(createStaffDto: CreateStaffDto, owner: AuthenticatedUser): Promise<User> {
-    const existing = await this.userModel.findOne({ 
-      email: createStaffDto.email, 
-      lab: owner.labId 
+    const existing = await this.userModel.findOne({
+      email: createStaffDto.email,
+      lab: owner.labId
     });
     if (existing) throw new ConflictException('Email already in use');
 
@@ -270,12 +285,12 @@ export class UsersService {
   }
 
   // 📩 Step 1: Send OTP - FIXED ✅
-  async sendPasswordResetOtp(email: string, labId: string) {
-    const user = await this.userModel.findOne({ 
-      email, 
-      lab: new Types.ObjectId(labId) 
+  async sendPasswordResetOtp(email: string) {
+    const user = await this.userModel.findOne({
+      email,
+      //lab: new Types.ObjectId(labId) 
     });
-    
+
     // ✅ Prevent user enumeration - always return same message
     if (!user) {
       return { message: "If this email is registered, you'll receive an OTP." };
@@ -288,11 +303,27 @@ export class UsersService {
     user.resetPasswordOtpExpiry = expiry;
     await user.save();
 
-    const html = generateOtpEmailHtml(otp);
+    // ✅ Email mein lab name bhi include karo for context
+    const lab = await this.labModel.findById(user.lab);
+    const labName = lab ? lab.name : 'Your Lab';
+
+    const html = `
+    <div style="text-align:center;">
+      <img src="${NurrixLogoUrl}" alt="LabFlow Logo" style="width:120px; margin-bottom:16px;" />
+      <h2 style="margin:0;">LabFlow Password Reset</h2>
+      <p style="font-size:16px;">
+        <b>Your OTP:</b> <span style="font-size:20px; letter-spacing:3px;">${otp}</span>
+      </p>
+      <p style="color: #555; font-size:13px;">
+        This OTP will expire in 10 minutes.<br/>
+        Lab: <b>${labName}</b>
+      </p>
+    </div>
+  `;
     await this.mailerService.sendEmail(
       user.email,
-      'LabFlow Password Reset',
-      `Your OTP is ${otp}. It expires in 10 minutes.`,
+      `LabFlow Password Reset - ${labName}`,
+      `Your OTP for ${labName} is ${otp}. It expires in 10 minutes.`,
       html
     );
 
@@ -300,35 +331,35 @@ export class UsersService {
   }
 
   // 🔐 Step 2: Verify OTP - FIXED ✅
-  async verifyPasswordResetOtp(email: string, otp: string, labId: string) {
-    const user = await this.userModel.findOne({ 
-      email, 
-      lab: new Types.ObjectId(labId) 
+  async verifyPasswordResetOtp(email: string, otp: string) {
+    const user = await this.userModel.findOne({
+      email,
+      //lab: new Types.ObjectId(labId)
     });
-    
-    if (!user || user.resetPasswordOtp !== otp || 
-        !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
+
+    if (!user || user.resetPasswordOtp !== otp ||
+      !user.resetPasswordOtpExpiry || user.resetPasswordOtpExpiry < new Date()) {
       throw new BadRequestException("Invalid or expired OTP");
     }
-    
+
     return { message: "OTP verified" };
   }
 
   // Step 3: Reset Password - FIXED ✅
-  async resetPassword(email: string, otp: string, newPassword: string, labId: string, oldPassword?: string) {
+  async resetPassword(email: string, otp: string, newPassword: string, oldPassword?: string) {
     const user = await this.userModel.findOne({
       email,
-      lab: new Types.ObjectId(labId)
+      //lab: new Types.ObjectId(labId)
     });
-    
+
     if (!user) throw new NotFoundException("User not found");
 
     if (oldPassword && !(await bcrypt.compare(oldPassword, user.password))) {
       throw new BadRequestException("Old password is incorrect");
     }
 
-    if (user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry || 
-        user.resetPasswordOtpExpiry < new Date()) {
+    if (user.resetPasswordOtp !== otp || !user.resetPasswordOtpExpiry ||
+      user.resetPasswordOtpExpiry < new Date()) {
       throw new BadRequestException("Invalid or expired OTP");
     }
 

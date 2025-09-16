@@ -384,7 +384,7 @@ export class SampleCollectionService {
           tubeInfo: { $first: "$tubeInfo" },
           orders: {
             $push: {
-              id: "$_id",
+              id: "$_id",              //patienttestID
               testId: "$test._id",
               testName: "$test.testName",
               orderDate: "$visitDate",
@@ -399,7 +399,7 @@ export class SampleCollectionService {
           from: "samplecollections",
           let: {
             patientId: "$patientInfo._id",
-            orderIds: "$orders.testId"
+            orderIds: "$orders.id"
           },
           pipeline: [
             {
@@ -412,7 +412,7 @@ export class SampleCollectionService {
                         {
                           $size: {
                             $setIntersection: [
-                              { $ifNull: ["$testIds", []] },
+                              { $ifNull: ["$patientTestIds", []] },
                               { $ifNull: ["$$orderIds", []] }
                             ]
                           }
@@ -424,7 +424,7 @@ export class SampleCollectionService {
                 }
               }
             },
-            { $project: { sampleNumber: 1, testIds: 1, collectionDate: 1 } }
+            { $project: { sampleNumber: 1, patientTestIds: 1, collectionDate: 1 } }
           ],
           as: "sampleCollections"
         }
@@ -450,7 +450,7 @@ export class SampleCollectionService {
                                 input: "$sampleCollections",
                                 as: "sc",
                                 cond: {
-                                  $in: ["$$order.testId", "$$sc.testIds"] // Match PatientTest._id with testIds
+                                  $in: ["$$order.id", "$$sc.patientTestIds"] // Match PatientTest._id with testIds
                                 }
                               }
                             }
@@ -468,7 +468,7 @@ export class SampleCollectionService {
                                 input: "$sampleCollections",
                                 as: "sc",
                                 cond: {
-                                  $in: ["$$order.testId", "$$sc.testIds"]
+                                  $in: ["$$order.id", "$$sc.patientTestIds"]
                                 }
                               }
                             }
@@ -840,6 +840,7 @@ export class SampleCollectionService {
       const sample = await this.sampleCollectionModel.create({
         labId: new Types.ObjectId(labId),
         patient: new Types.ObjectId(dto.patient),
+        patientTestIds: dto.patientTestIds.map(id => new Types.ObjectId(id)),
         testIds: dto.testIds.map(id => new Types.ObjectId(id)),
         collectionDate: new Date(dto.collectionDate),
         collectionTime: dto.collectionTime,
@@ -913,7 +914,10 @@ export class SampleCollectionService {
       //console.log('patientTestIds', patientTestIds);
 
       await this.patientTestModel.updateMany(
-        { _id: { $in: patientTestIds } },
+        {
+          _id: { $in: dto.patientTestIds.map(id => new Types.ObjectId(id)) },
+          lab: new Types.ObjectId(labId)
+        },
         { $set: { sampleStatus: "collected", sampleNumber: dto.sampleNumber } }
       );
 

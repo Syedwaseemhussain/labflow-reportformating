@@ -108,6 +108,18 @@ apiClient.interceptors.response.use(
       return Promise.reject(err);
     }
 
+    if (
+    err.response?.data?.code === 11000 ||
+    (typeof err.response?.data?.message === "string" && err.response.data.message.includes("E11000"))
+  ) {
+    toast({
+      variant: "destructive",
+      title: "Duplicate Entry",
+      description: "Record already exists. Please refresh or try another value.",
+    });
+    return Promise.reject(err);
+  }
+
     // 4. Show error toasts for non-401 errors
     if (status && status >= 400 && status !== 401) {
       let message = err.response?.data?.message ||

@@ -29,6 +29,7 @@ import { LabActiveStockTable } from "@inventory/components/LabActiveStockTable";
 import { fetchLabActiveStock, approveStockIssue, rejectStockIssue } from "@inventory/api/labActiveStockApi";
 import { MarkIssueDialog } from "@inventory/components/MarkIssueDialog";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { TooltipWrapper } from "@/components/ui/tooltip";
 
 
 // --- Robust helper: consistent error toast ---
@@ -486,9 +487,18 @@ export default function Inventory() {
 
           <div className="flex gap-2">
             <IfHasPermission permission="add_stock">
-              <Button onClick={handleAddBatchClick}>
-                <Plus /> Add Stock
-              </Button>
+              {(!inventoryItems || inventoryItems.length === 0) ? (
+                <TooltipWrapper tooltip="Please add at least one Item first">
+                  <Button disabled>
+                    <Plus /> Add Stock
+                  </Button>
+                </TooltipWrapper>
+              ) : (
+                <Button onClick={handleAddBatchClick}>
+                  <Plus /> Add Stock
+                </Button>
+              )}
+
             </IfHasPermission>
             <IfHasPermission permission="add_item">
               <Button onClick={handleAddItemClick}>
@@ -496,8 +506,8 @@ export default function Inventory() {
               </Button>
             </IfHasPermission>
             <IfHasPermission permission="labflow_inventory">
-              <Button variant="outline" onClick={() => setShowLabflowInventoryDialog(true)}>
-                Show labflow Inventory
+              <Button variant="secondary" onClick={() => setShowLabflowInventoryDialog(true)}>
+                Import Inventory
               </Button>
             </IfHasPermission>
 
@@ -519,16 +529,25 @@ export default function Inventory() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid grid-cols-4">
             <IfHasPermission permission="check_active_stock">
-              <TabsTrigger value="active">Lab Active Stock</TabsTrigger>
+              <TabsTrigger value="active"
+                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm"
+              >
+                Lab Active Stock</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_stock">
-              <TabsTrigger value="stock"> Lab Store</TabsTrigger>
+              <TabsTrigger value="stock"
+                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                Lab Store</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_log">
-              <TabsTrigger value="issued">Issued Items</TabsTrigger>
+              <TabsTrigger value="issued"
+                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                Issued Items</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_lab_items">
-              <TabsTrigger value="items">My Lab Items</TabsTrigger>
+              <TabsTrigger value="items"
+                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                My Lab Items</TabsTrigger>
             </IfHasPermission>
           </TabsList>
 

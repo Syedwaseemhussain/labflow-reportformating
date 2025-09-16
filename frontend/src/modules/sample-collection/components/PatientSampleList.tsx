@@ -170,8 +170,9 @@ export function PatientSampleList() {
       _id: patient._id,
       patientId: patient.patientId,
       multipleOrders: group.tests.map((t: any) => ({
+        id: t.id,
         testId: t.test || t.testId,
-        patientTestId: t._id || t.id, 
+        //patientTestId: t._id || t.id, 
         testName: t.testName,
         orderDate: t.orderDate,
         sampleStatus: t.sampleStatus,

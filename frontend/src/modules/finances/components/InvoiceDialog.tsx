@@ -341,6 +341,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       onClose();
     }
   };
+  //console.log("tests:", tests);
+  //console.log("invoice:", invoice);
+
 
 
   useEffect(() => {
@@ -374,9 +377,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     fetchLogo();
   }, [branding?.logoUrl]);
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
-  console.log(PATIENT_PORTAL_URL);
-  console.log("VITE_API_URL:", import.meta.env.VITE_API_URL);
-  console.log("VITE_PATIENT_PORTAL_URL:", import.meta.env.VITE_PATIENT_PORTAL_URL);
+  // console.log(PATIENT_PORTAL_URL);
+  // console.log("VITE_API_URL:", import.meta.env.VITE_API_URL);
+  // console.log("VITE_PATIENT_PORTAL_URL:", import.meta.env.VITE_PATIENT_PORTAL_URL);
 
 
   const handleWhatsAppShare = () => {

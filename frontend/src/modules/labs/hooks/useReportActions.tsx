@@ -5,9 +5,8 @@ import { saveAs } from "file-saver";
 import { TestResultPDF } from "@labs/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePermission } from "@/hooks/usePermission"; // ✅ added
+import { usePermission } from "@/hooks/usePermission";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
-
 
 export function useReportActions() {
   const { toast } = useToast();
@@ -16,15 +15,12 @@ export function useReportActions() {
   const { hasPermission } = usePermission();
   const { doctors } = useSignatoryDoctors();
 
-
   const fetchFullReportById = async (patientTestId: string) => {
     try {
-      // Directly test-results endpoint use karein
       const res = await apiClient.get(
         `/test-results/by-patient-test/${patientTestId}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
-
       return res.data;
     } catch (err) {
       toast({
@@ -36,15 +32,11 @@ export function useReportActions() {
     }
   };
 
-
-
-
-
-  const generateAndDownloadPDF = async (result: any, previousResult: any, fileName: string, printMode?: "plain" | "letterhead") => {
+  const generateAndDownloadPDF = async (result: any, previousResults: any[], fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
       <TestResultPDF
         result={result}
-        previousResult={previousResult}
+        previousResults={previousResults} // ✅ Changed to array
         branding={branding}
         plainMode={printMode === "plain"}
         doctors={doctors} />
@@ -52,7 +44,7 @@ export function useReportActions() {
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any, previousResult: any, printMode?: "plain" | "letterhead") => {
+  const generateAndOpenPDF = async (result: any, previousResults: any[], printMode?: "plain" | "letterhead") => {
     if (typeof window === "undefined") return;
 
     const pdfWindow = window.open("", "_blank");
@@ -70,7 +62,10 @@ export function useReportActions() {
     );
 
     const blob = await pdf(
-      <TestResultPDF result={result} previousResult={previousResult} branding={branding}
+      <TestResultPDF 
+        result={result} 
+        previousResults={previousResults} // ✅ Changed to array
+        branding={branding}
         plainMode={printMode === "plain"}
         doctors={doctors} />
     ).toBlob();
@@ -80,18 +75,18 @@ export function useReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-  const generateAndSharePDF = async (result: any, previousResult: any, printMode?: "plain" | "letterhead") => {
-
+  const generateAndSharePDF = async (result: any, previousResults: any[], printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF result={result} previousResult={previousResult} branding={branding} plainMode={printMode === "plain"} doctors={doctors} />
+      <TestResultPDF 
+        result={result} 
+        previousResults={previousResults} // ✅ Changed to array
+        branding={branding} 
+        plainMode={printMode === "plain"} 
+        doctors={doctors} />
     ).toBlob();
 
     const file = new File([blob], "report.pdf", { type: "application/pdf" });
-    if (
-      navigator.share &&
-      navigator.canShare &&
-      navigator.canShare({ files: [file] })
-    ) {
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ title: "Lab Report", files: [file] });
       } catch (error) {
@@ -144,8 +139,12 @@ export function useReportActions() {
     }
 
     const fullReportData = await fetchFullReportById(patientTestId);
-    //console.log("Full report data from API:", fullReportData);
     if (!fullReportData) return;
+
+    // ✅ Correctly extract previousResults from backend response
+    const previousResults = fullReportData.previousResults || [];
+    
+    console.log("Previous results from backend:", previousResults);
 
     let computedStatus: string = fullReportData.status || "pending";
     const hasTestResult = (fullReportData.parameters || []).length > 0;
@@ -162,39 +161,23 @@ export function useReportActions() {
 
     const finalReportPayload = { ...fullReportData, status: computedStatus };
 
-    let latest, previous;
-    if (fullReportData && (fullReportData.latest || fullReportData.previous)) {
-      latest = fullReportData.latest;
-      previous = fullReportData.previous;
-    } else if (Array.isArray(fullReportData)) {
-      // Agar array hai (kabhi testId nahi diya), pehle test ka latest/previous le lo
-      latest = fullReportData[0]?.latest;
-      previous = fullReportData[0]?.previous;
-    } else {
-      latest = fullReportData;
-      previous = null;
-    }
-
-
     switch (action) {
       case "download":
         await generateAndDownloadPDF(
-          latest,
-          previous,
-          `Report-${latest?.patientTest?.patient?.patientId || report._id}.pdf`,
+          finalReportPayload,
+          previousResults, // ✅ Pass array
+          `Report-${finalReportPayload?.patientTest?.patient?.patientId || report._id}.pdf`,
           printMode
         );
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(latest, previous, printMode);
+        await generateAndOpenPDF(finalReportPayload, previousResults, printMode);
         break;
       case "share":
-        await generateAndSharePDF(latest, previous, printMode);
+        await generateAndSharePDF(finalReportPayload, previousResults, printMode);
         break;
     }
-
-
   };
 
   return { handleReportAction };

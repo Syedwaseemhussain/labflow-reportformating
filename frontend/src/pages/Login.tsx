@@ -115,7 +115,7 @@ export default function Login() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lab-blue">
               <Activity className="h-6 w-6 text-white" />
             </div>
-            <CardTitle className="text-2xl font-bold">LabFlow</CardTitle>
+            <CardTitle className="text-2xl font-bold">LabFlow³⁶⁰</CardTitle>
             <CardDescription className="px-6">
               Sign in to access your dashboard.
             </CardDescription>

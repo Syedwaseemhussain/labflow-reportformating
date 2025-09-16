@@ -50,7 +50,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
   useEffect(() => {
     const handleExpire = () => {
       logout();
-      navigate('/patient-login');
+      navigate('/patient-login'); // ✅ FIX: Use correct public login route
     };
     window.addEventListener('patientSessionExpired', handleExpire);
     return () => window.removeEventListener('patientSessionExpired', handleExpire);
@@ -74,7 +74,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       localStorage.setItem('patientInfo', JSON.stringify(info));
 
       setPatient(info);
-      navigate('/patient-portal/profile');
+      navigate('/patient/profile'); // ✅ This is correct if your nested profile route is /patient/profile
     } catch (err) {
       console.error('Patient login failed', err);
       throw err;
@@ -84,7 +84,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
   const logout = () => {
     setPatient(null);
     localStorage.removeItem('patientInfo');
-    navigate('/patient-login');
+    navigate('/patient-login'); // ✅ FIX: Use correct public login route
   };
 
   return (

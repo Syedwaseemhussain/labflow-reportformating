@@ -216,7 +216,7 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
         await consumeForTestPerform(payload, token);
       }
       if (onTestStarted) onTestStarted(test._id);
-      toast({ title: "Stock Consumed & Test In-Process", variant: "success" });
+      toast({ title: "Stock Consumed & Test In-Process" });
       onClose();
     } catch (e) {
       toast({ title: "Failed to start test", description: e.message, variant: "destructive" });

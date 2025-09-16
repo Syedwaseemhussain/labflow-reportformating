@@ -132,11 +132,24 @@ export class TestResultsService {
       labId: new Types.ObjectId(labId)
     }).lean();
 
+    // Get previous results if result exists
+    let previousResults: any[] = []; 
+    if (result) {
+      previousResults = await this.getPreviousTestResults(
+        result.patient?._id?.toString() || result.patient.toString(),
+        result.test?._id?.toString() || result.test.toString(),
+        labId,
+        result._id.toString(),
+        2
+      );
+    }
+
 
     // Return combined result
     return {
       ...result,
-      sampleCollection: sample || null
+      sampleCollection: sample || null,
+      previousResults: previousResults      // Add previous results
     };
   }
 
@@ -233,7 +246,7 @@ export class TestResultsService {
    * Get single report by ID
    */
   async getReportById(id: string, labId: string) {
-    return this.resultModel
+    const result = await this.resultModel
       .findOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) })
       .populate({
         path: 'patientTest',
@@ -247,7 +260,25 @@ export class TestResultsService {
         select: 'name email role',
         populate: { path: 'role', select: 'name' },
       })
+      .lean()
       .exec();
+
+    if (!result) {
+      throw new NotFoundException("Test result not found");
+    }
+
+    // Get previous results if result exists
+    const previousResults = await this.getPreviousTestResults(
+      result.patient?._id?.toString() || result.patient.toString(),
+      result.test?._id?.toString() || result.test.toString(),
+      labId,
+      result._id.toString(),
+      2
+    );
+    return {
+      ...result,
+      previousResults: previousResults
+    };
   }
 
   /**
@@ -360,12 +391,29 @@ export class TestResultsService {
       .populate('reportedBy', 'name email')
       .lean();
 
-    console.log("report found:", report);
+    // Get previous results if report exists
+    let previousResults: any[] = []; 
+    if (report) {
+      previousResults = await this.getPreviousTestResults(
+        report.patient.toString(),
+        report.test.toString(),
+        labId,
+        report._id.toString(),
+        2
+      );
+    }
+
+    //console.log("report found:", report);
 
     if (!report) throw new NotFoundException("Report not found");
 
     // 3. (NO extra checks needed, since already filtered above)
-    return this.computeStatuses([report])[0];
+    const computedReport = this.computeStatuses([report])[0];
+
+    return {
+      ...computedReport,
+      previousResults: previousResults
+    };
   }
 
 
@@ -432,5 +480,29 @@ export class TestResultsService {
       page,
       totalPages: Math.ceil(totalCount / limit),
     };
+  }
+
+
+
+  /**
+ * Get previous test results for comparison
+ */
+  async getPreviousTestResults(patientId: string, testId: string, labId: string, currentResultId: string, limit: number = 2) {
+    const results = await this.resultModel
+      .find({
+        patient: new Types.ObjectId(patientId),
+        test: new Types.ObjectId(testId),
+        lab: new Types.ObjectId(labId),
+        _id: { $ne: new Types.ObjectId(currentResultId) } // Exclude current result
+      })
+      .populate({
+        path: 'patientTest',
+        populate: [{ path: 'patient' }, { path: 'test' }],
+      })
+      .sort({ createdAt: -1 }) // Latest first
+      .limit(limit)
+      .lean();
+
+    return this.computeStatuses(results);
   }
 }

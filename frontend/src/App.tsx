@@ -81,6 +81,11 @@ export default function App() {
           {/* 🔓 Public / Unauth routes */}
           {!user && (
             <Routes>
+              <Route path="/patient-login" element={
+                <PatientAuthProvider>
+                  <PatientLogin />
+                </PatientAuthProvider>
+              } />
               {/* Patient-facing routes (unauth) */}
               <Route
                 path="/patient/*"

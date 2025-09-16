@@ -88,7 +88,7 @@ export class PatientTestService {
       referredByName,
       status: testDto.status ?? "pending",
       sampleStatus: testDto.sampleStatus ?? "pending",
-    }); console.log("🟩 newTest:", newTest);
+    }); //console.log("🟩 newTest:", newTest);
 
 
     // 🔐 Validate doctor lab ownership before updating referrals

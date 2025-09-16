@@ -38,7 +38,7 @@ export function RevenueChart({ startDate, endDate }: RevenueChartProps) {
   }
 
   if (data.length === 0) {
-    return <div className="text-muted text-center p-8">No revenue/expense data for this period.</div>;
+    return <div className=" text-center p-8">No revenue/expense data for this period.</div>;
   }
 
   return (

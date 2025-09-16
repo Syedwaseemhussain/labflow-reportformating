@@ -176,8 +176,8 @@ export default function RolesTab() {
 
         {/* Edit Dialog */}
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
-          <DialogContent>
-            <DialogHeader>
+          <DialogContent className="w-full max-w-4xl mx-auto p-0">
+            <DialogHeader  className="px-6 pt-4">
               <DialogTitle>Edit Role</DialogTitle>
               <DialogDescription>Modify permissions for this role.</DialogDescription>
             </DialogHeader>

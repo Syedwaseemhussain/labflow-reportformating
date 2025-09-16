@@ -91,42 +91,39 @@ export class UsersController {
 
   @Throttle({ default: { limit: 3, ttl: 60 } })
   @Post('request-password-reset')
-  async requestPasswordReset(@Body() body: { email: string; labShortCode: string }) {
-    const lab = await this.labModel.findOne({ shortCode: body.labShortCode });
-    if (!lab) throw new NotFoundException('Lab not found');
-
+  async requestPasswordReset(@Body() body: { email: string }) {
     return this.usersService.sendPasswordResetOtp(
       body.email,
-      (lab._id as Types.ObjectId).toString() // ✅ Type casting
+      //(lab._id as Types.ObjectId).toString() // ✅ Type casting
     );
   }
 
   @Throttle({ default: { limit: 3, ttl: 60 } })
   @Post('verify-password-reset-otp')
-  async verifyPasswordResetOtp(@Body() body: { email: string; otp: string; labShortCode: string }) {
-    const lab = await this.labModel.findOne({ shortCode: body.labShortCode });
-    if (!lab) throw new NotFoundException('Lab not found');
+  async verifyPasswordResetOtp(@Body() body: { email: string; otp: string }) {
+    // const lab = await this.labModel.findOne({ shortCode: body.labShortCode });
+    // if (!lab) throw new NotFoundException('Lab not found');
 
     return this.usersService.verifyPasswordResetOtp(
       body.email,
       body.otp,
-      (lab._id as Types.ObjectId).toString() // ✅ Type casting
+      // (lab._id as Types.ObjectId).toString() // ✅ Type casting
     );
   }
 
   @Throttle({ default: { limit: 3, ttl: 60 } })
   @Post('reset-password')
-  async resetPassword(@Body() body: ResetPasswordDto & { labShortCode: string }) {
-    const { email, otp, newPassword, labShortCode } = body;
+  async resetPassword(@Body() body: ResetPasswordDto ) {
+    const { email, otp, newPassword } = body;
 
-    const lab = await this.labModel.findOne({ shortCode: labShortCode });
-    if (!lab) throw new NotFoundException('Lab not found');
+    // const lab = await this.labModel.findOne({ shortCode: labShortCode });
+    // if (!lab) throw new NotFoundException('Lab not found');
 
     return this.usersService.resetPassword(
       email,
       otp,
       newPassword,
-      (lab._id as Types.ObjectId).toString() // ✅ Type casting
+      //(lab._id as Types.ObjectId).toString() // ✅ Type casting
     );
   }
 

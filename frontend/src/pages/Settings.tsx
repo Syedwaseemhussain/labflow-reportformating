@@ -245,11 +245,38 @@ export default function Settings({ isOnboarding = false }) {
                       onCheckedChange={checked => handleChange("showClinicRegOnReport", checked)}
                     />
                     <Label htmlFor="showClinicRegOnReport" className="ml-1 text-xs text-muted-foreground">
-                      Show on Report
+                      Show
                     </Label>
                   </div>
                 </div>
+
+                {/* Legal Disclaimer Field (One row, all inline) */}
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="legalDisclaimer" className="font-semibold">Legal Disclaimer (Header)</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="legalDisclaimer"
+                      value={lab.legalDisclaimer || ""}
+                      placeholder="Can't challenge it in court"
+                      onChange={e => handleChange("legalDisclaimer", e.target.value)}
+                      disabled={!lab.showLegalDisclaimer}
+                      className={!lab.showLegalDisclaimer ? "bg-muted cursor-not-allowed" : ""}
+                    />
+                    <Checkbox
+                      id="showLegalDisclaimer"
+                      checked={!!lab.showLegalDisclaimer}
+                      onCheckedChange={checked => handleChange("showLegalDisclaimer", checked as boolean)}
+                    />
+                    <Label htmlFor="showLegalDisclaimer" className="ml-1 text-xs text-muted-foreground">
+                      Show
+                    </Label>
+                  </div>
+                  
+                </div>
               </div>
+
+
+
 
 
 

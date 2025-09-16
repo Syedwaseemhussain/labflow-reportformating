@@ -4,15 +4,18 @@ import App from "./App.tsx";
 import "./index.css";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { PatientAuthProvider } from "./contexts/PatientAuthContext";
 import { BrowserRouter } from "react-router-dom";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <ThemeProvider>
-          <App />
-        </ThemeProvider>
+        {/* <PatientAuthProvider> */}
+          <ThemeProvider>
+            <App />
+          </ThemeProvider>
+        {/* </PatientAuthProvider> */}
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

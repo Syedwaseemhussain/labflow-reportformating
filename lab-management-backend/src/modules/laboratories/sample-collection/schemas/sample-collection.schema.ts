@@ -16,6 +16,9 @@ export class SampleCollection {
   @Prop({ type: [Types.ObjectId], ref: 'PatientTest', required: true })
   testIds: Types.ObjectId[];
 
+  @Prop({ type: [Types.ObjectId], ref: 'PatientTest', required: true })
+  patientTestIds: Types.ObjectId[];
+
   @Prop({ type: Date, required: true })
   collectionDate: Date;
 

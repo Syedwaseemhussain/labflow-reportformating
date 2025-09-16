@@ -51,7 +51,7 @@ export function SideNav() {
         <div className="bg-primary text-primary-foreground p-1 rounded">
           <Activity size={22} className="stroke-[2.5px]" />
         </div>
-        <h1 className="font-bold text-xl">LabFlow</h1>
+        <h1 className="font-bold text-xl">LabFlow³⁶⁰</h1>
       </div>
 
       <nav className="space-y-1 flex-1">

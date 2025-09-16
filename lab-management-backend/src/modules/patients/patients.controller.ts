@@ -46,6 +46,16 @@ export class PatientController {
     return this.patientService.create(finalPayload);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Post('quick-test')
+  async registerFull(
+    @Body() body: { patient: any; tests: any[]; invoice: any },
+    @CurrentUser() user: any,
+  ) {
+    const { labId, labShortCode } = user;
+    return this.patientService.quickTest(body, labId, labShortCode);
+  }
+
 
   @UseGuards(JwtAuthGuard)
   @Get('by-lab/:labId')

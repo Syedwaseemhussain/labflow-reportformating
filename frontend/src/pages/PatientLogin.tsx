@@ -84,7 +84,7 @@ const PatientLogin: React.FC = () => {
 
       // Redirect to profile on success
       // Using replace: true to remove login URL from history
-      navigate("/patient-portal/profile", { replace: true });
+      //navigate("/patient/profile", { replace: true });
 
     } catch (err) {
       console.error("Login error", err);
@@ -117,7 +117,7 @@ const PatientLogin: React.FC = () => {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lab-blue">
               <Activity className="h-6 w-6 text-white" />
             </div>
-            <CardTitle className="text-2xl font-bold">LabFlow</CardTitle>
+            <CardTitle className="text-2xl font-bold">LabFlow³⁶⁰</CardTitle>
             <CardDescription className="px-6">
               Sign in to access your Reports.
             </CardDescription>

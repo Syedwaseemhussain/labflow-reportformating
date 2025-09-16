@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 
 export default function ForgetPassword() {
+  const [labId, setLabId] = useState("");
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -46,7 +47,7 @@ export default function ForgetPassword() {
     setLoading(true);
     try {
       await apiClient.post("/users/verify-password-reset-otp", { email, otp });
-      console.log("Sending to server:", { email, otp });
+      //console.log("Sending to server:", { email, otp });
 
       toast({ title: "OTP verified. Set your new password." });
       setStep(3);
@@ -154,8 +155,8 @@ export default function ForgetPassword() {
                 step === 1
                   ? handleSendOtp
                   : step === 2
-                  ? handleVerifyOtp
-                  : handleResetPassword
+                    ? handleVerifyOtp
+                    : handleResetPassword
               }
               className="w-full"
               disabled={loading}
@@ -163,10 +164,10 @@ export default function ForgetPassword() {
               {loading
                 ? "Processing..."
                 : step === 1
-                ? "Send OTP"
-                : step === 2
-                ? "Verify OTP"
-                : "Reset Password"}
+                  ? "Send OTP"
+                  : step === 2
+                    ? "Verify OTP"
+                    : "Reset Password"}
             </Button>
           </CardFooter>
         </Card>

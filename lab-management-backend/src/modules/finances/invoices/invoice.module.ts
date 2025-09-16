@@ -8,6 +8,8 @@ import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
 import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
+import { InvoiceCounterSchema } from './schemas/invoice-counter.schema';
+
 
 // 💳 Payment Method
 import { PaymentMethod, PaymentMethodSchema } from './payment-method/schemas/payment-method.schema';
@@ -30,6 +32,7 @@ import { PatientAccessModule } from '@/modules/patient-access/patient-access.mod
       { name: BankCard.name, schema: BankCardSchema },
       { name: Doctor.name, schema: DoctorSchema },
       { name: Patient.name, schema: PatientSchema },
+      { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),
      PatientAccessModule,
   ],

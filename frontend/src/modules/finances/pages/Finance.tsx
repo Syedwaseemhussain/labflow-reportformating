@@ -16,7 +16,7 @@ import { useFilteredData } from "@/hooks/useFilteredData";
 import {
   TrendingUp,
   TrendingDown,
-  DollarSign, Banknote ,
+  DollarSign, Banknote,
 } from "lucide-react";
 import { ExpenseForm } from "@finances/components/ExpenseForm";
 import { fetchExpenses } from "@/lib/api/expenses";
@@ -157,6 +157,28 @@ export default function Finance() {
   const totalIncome = incomeOnly.reduce((sum, i) => sum + i.totalAmount, 0);
   const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
 
+  // ⬇️ add this near other useMemos
+  const incomeForTable = useMemo(() => {
+    return incomeOnly.map((inv) => {
+      const testNames =
+        inv?.items?.map((it: any) => it?.testName || it?.name)?.filter(Boolean) ??
+        inv?.tests?.map((t: any) => t?.name)?.filter(Boolean) ??
+        [];
+
+      const testsSummary = testNames.join(", ");
+      const discountAmount =
+        inv?.discount ?? inv?.discountTotal ?? inv?.totalDiscount ?? 0;
+
+      return {
+        ...inv,
+        _patientFullName: inv?.patientId?.fullName ?? "-",
+        _testsSummary: testsSummary,
+        _discountAmount: discountAmount,
+      };
+    });
+  }, [incomeOnly]);
+
+
   const chartData = useMemo(() => {
     const dataMap: Record<string, { income: number, expense: number }> = {};
 
@@ -177,148 +199,152 @@ export default function Finance() {
     return Object.entries(dataMap).map(([date, val]) => ({ date, ...val }));
   }, [invoices, filteredExpenses]);
 
-    if (loading) return <LoadingScreen />;
+  if (loading) return <LoadingScreen />;
 
   return (
-   <IfHasPermission permission="view_finance">
-    <div className="animate-fade-in px-2 sm:px-4 md:px-6 lg:px-8">
-      <DateRangeFilterBar
-        rangeOption={rangeOption}
-        setRangeOption={setRangeOption}
-        startDate={startDate}
-        setStartDate={setStartDate}
-        endDate={endDate}
-        setEndDate={setEndDate}
-        labTimezone={labTimezone}
-      />
+    <IfHasPermission permission="view_finance">
+      <div className="animate-fade-in px-2 sm:px-4 md:px-6 lg:px-8">
+        <DateRangeFilterBar
+          rangeOption={rangeOption}
+          setRangeOption={setRangeOption}
+          startDate={startDate}
+          setStartDate={setStartDate}
+          endDate={endDate}
+          setEndDate={setEndDate}
+          labTimezone={labTimezone}
+        />
 
-      <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
-
-        <IfHasPermission permission="view_income">
-        <Card>
-          <CardContent className="p-5 flex items-center gap-3">
-            <div className="p-2 rounded-full bg-green-100"><TrendingUp className="text-green-600" /></div>
-            <div>
-              <p>Total Income</p>
-              <h2 className="text-2xl font-bold">{formatCurrency(totalIncome)}</h2>
-              <p className="text-sm text-muted-foreground">{incomeOnly.length} payments</p>
-            </div>
-          </CardContent>
-        </Card>
-        </IfHasPermission>
-
-        <IfHasPermission permission="view_expenses">
-        <Card>
-          <CardContent className="p-5 flex items-center gap-3">
-            <div className="p-2 rounded-full bg-red-100"><TrendingDown className="text-red-600" /></div>
-            <div>
-              <p>Total Expenses</p>
-              <h2 className="text-2xl font-bold">{formatCurrency(totalExpenses)}</h2>
-              <p className="text-sm text-muted-foreground">{expenses.length} entries</p>
-            </div>
-          </CardContent>
-        </Card>
-        </IfHasPermission>
-
-        <IfHasPermission permission="view_income">
-        <Card>
-          <CardContent className="p-5 flex items-center gap-3">
-            <div className="p-2 rounded-full bg-blue-100"><Banknote  className="text-blue-600" /></div>
-            <div>
-              <p>Net Balance</p>
-              <h2 className="text-2xl font-bold">{formatCurrency(totalIncome - totalExpenses)}</h2>
-              <p className="text-sm text-muted-foreground">{invoices.length} total</p>
-            </div>
-          </CardContent>
-        </Card>
-        </IfHasPermission>
-      </div>
-
-
-      {/* Financial Chart - Now using the same date range */}
-              <FinancialOverviewChart
-                data={chartData}
-                startDate={startDate}
-                endDate={endDate}
-              />
-
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
-        <TabsList className="flex flex-wrap gap-2 overflow-x-auto">
-          <TabsTrigger value="all">All</TabsTrigger>
+        <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
 
           <IfHasPermission permission="view_income">
-          <TabsTrigger value="income">Income</TabsTrigger>
+            <Card>
+              <CardContent className="p-5 flex items-center gap-3">
+                <div className="p-2 rounded-full bg-green-100"><TrendingUp className="text-green-600" /></div>
+                <div>
+                  <p>Total Income</p>
+                  <h2 className="text-2xl font-bold">{formatCurrency(totalIncome)}</h2>
+                  <p className="text-sm text-muted-foreground">{incomeOnly.length} payments</p>
+                </div>
+              </CardContent>
+            </Card>
           </IfHasPermission>
 
           <IfHasPermission permission="view_expenses">
-          <TabsTrigger value="expense">Expenses</TabsTrigger>
+            <Card>
+              <CardContent className="p-5 flex items-center gap-3">
+                <div className="p-2 rounded-full bg-red-100"><TrendingDown className="text-red-600" /></div>
+                <div>
+                  <p>Total Expenses</p>
+                  <h2 className="text-2xl font-bold">{formatCurrency(totalExpenses)}</h2>
+                  <p className="text-sm text-muted-foreground">{expenses.length} entries</p>
+                </div>
+              </CardContent>
+            </Card>
           </IfHasPermission>
-         <IfHasPermission permission="view_commissions">
-          <TabsTrigger value="commission">Dr Commission</TabsTrigger>
+
+          <IfHasPermission permission="view_income">
+            <Card>
+              <CardContent className="p-5 flex items-center gap-3">
+                <div className="p-2 rounded-full bg-blue-100"><Banknote className="text-blue-600" /></div>
+                <div>
+                  <p>Net Balance</p>
+                  <h2 className="text-2xl font-bold">{formatCurrency(totalIncome - totalExpenses)}</h2>
+                  <p className="text-sm text-muted-foreground">{invoices.length} total</p>
+                </div>
+              </CardContent>
+            </Card>
           </IfHasPermission>
+        </div>
 
-          <IfHasPermission permission="view_unpaid">
-          <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
-          </IfHasPermission>
 
-        </TabsList>
+        {/* Financial Chart - Now using the same date range */}
+        <FinancialOverviewChart
+          data={chartData}
+          startDate={startDate}
+          endDate={endDate}
+        />
 
-        <TabsContent value="all">
-          <TransactionTable title="All Transactions" data={filteredAllTransactions} />
-        </TabsContent>
 
-        <TabsContent value="income">
-        <IfHasPermission permission="view_income">
-          <TransactionTable title="Income Transactions" data={incomeOnly} />
-        </IfHasPermission>
-        </TabsContent>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
+          <TabsList className="flex flex-wrap gap-2 overflow-x-auto">
+            <TabsTrigger value="all">All</TabsTrigger>
 
-        <TabsContent value="unpaid-income">
-          <TransactionTable
-            key={`unpaid-${refreshVersion}`}
-            title="Unpaid Income"
-            data={unpaidIncome}
-            tab="unpaid-income"
-            onSuccess={() => {
+            <IfHasPermission permission="view_income">
+              <TabsTrigger value="income">Income</TabsTrigger>
+            </IfHasPermission>
+
+            <IfHasPermission permission="view_expenses">
+              <TabsTrigger value="expense">Expenses</TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="view_commissions">
+              <TabsTrigger value="commission">Dr Commission</TabsTrigger>
+            </IfHasPermission>
+
+            <IfHasPermission permission="view_unpaid">
+              <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
+            </IfHasPermission>
+
+          </TabsList>
+
+          <TabsContent value="all">
+            <TransactionTable title="All Transactions" data={filteredAllTransactions} />
+          </TabsContent>
+
+          <TabsContent value="income">
+            <IfHasPermission permission="view_income">
+              <TransactionTable
+                title="Income Transactions"
+                data={incomeForTable}
+                showPatientTestsDiscount
+              />
+            </IfHasPermission>
+          </TabsContent>
+
+          <TabsContent value="unpaid-income">
+            <TransactionTable
+              key={`unpaid-${refreshVersion}`}
+              title="Unpaid Income"
+              data={unpaidIncome}
+              tab="unpaid-income"
+              onSuccess={() => {
+                refreshInvoices();
+                toast({ title: "Invoice updated", description: "Data has been refreshed." });
+                setActiveTab("unpaid-income");
+              }}
+            />
+          </TabsContent>
+
+          <TabsContent value="expense">
+
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-semibold">Expense Transactions</h2>
+            </div>
+            <ExpenseTable
+              title="Expense Transactions"
+              data={filteredExpenses}
+              onSuccess={() => setRefreshVersion(v => v + 1)}
+            />
+
+          </TabsContent>
+
+          <TabsContent value="commission">
+            <DoctorShareView startDate={startDate} endDate={endDate} />
+          </TabsContent>
+        </Tabs>
+
+        {selectedInvoiceId && (
+          <MarkAsPaidDialog
+            invoiceId={selectedInvoiceId}
+            open={markPaidOpen}
+            onClose={() => setMarkPaidOpen(false)}
+            onSuccess={(paymentData) => {
               refreshInvoices();
               toast({ title: "Invoice updated", description: "Data has been refreshed." });
-              setActiveTab("unpaid-income");
+              setMarkPaidOpen(false);
             }}
           />
-        </TabsContent>
-
-        <TabsContent value="expense">
-
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-semibold">Expense Transactions</h2>
-          </div>
-          <ExpenseTable
-            title="Expense Transactions"
-            data={filteredExpenses}
-            onSuccess={() => setRefreshVersion(v => v + 1)}
-          />
-
-        </TabsContent>
-
-        <TabsContent value="commission">
-           <DoctorShareView startDate={startDate} endDate={endDate} />
-        </TabsContent>
-      </Tabs>
-
-      {selectedInvoiceId && (
-        <MarkAsPaidDialog
-          invoiceId={selectedInvoiceId}
-          open={markPaidOpen}
-          onClose={() => setMarkPaidOpen(false)}
-          onSuccess={(paymentData) => {
-            refreshInvoices();
-            toast({ title: "Invoice updated", description: "Data has been refreshed." });
-            setMarkPaidOpen(false);
-          }}
-        />
-      )}
-    </div>
-   </IfHasPermission>
+        )}
+      </div>
+    </IfHasPermission>
   );
 }

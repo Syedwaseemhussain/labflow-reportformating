@@ -599,4 +599,103 @@ export class StockService {
   //}
 
 
+  //--------- Display on Dashboard---------------
+
+  async countExpiredItems(labId: Types.ObjectId): Promise<number> {
+    return this.stockModel.countDocuments({
+      labId,
+      deleted: false,
+      expiryDate: { $lt: new Date() }
+    });
+  }
+
+  async countExpiringSoon(labId: Types.ObjectId, days: number): Promise<number> {
+    const dateThreshold = new Date();
+    dateThreshold.setDate(dateThreshold.getDate() + days);
+
+    return this.stockModel.countDocuments({
+      labId,
+      deleted: false,
+      expiryDate: {
+        $gte: new Date(),
+        $lte: dateThreshold
+      }
+    });
+  }
+
+  async getCriticalAlerts(labId: Types.ObjectId, limit = 10) {
+
+    console.log("getCriticalAlerts called with labId", labId);
+
+    // Validate labId is a valid ObjectId
+    if (!Types.ObjectId.isValid(labId.toString())) {
+      throw new BadRequestException('Invalid labId format');
+    }
+
+    const sevenDaysFromNow = new Date();
+    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+
+    return this.stockModel.aggregate([
+      {
+        $match: {
+          labId,
+          deleted: false,
+          expiryDate: { $lte: sevenDaysFromNow },
+          itemId: { $exists: true, $type: "objectId" }
+        }
+      },
+      {
+        $lookup: {
+          from: 'inventoryitems',
+          localField: 'itemId',
+          foreignField: '_id',
+          as: 'item'
+        }
+      },
+      { $unwind: { path: "$item", preserveNullAndEmptyArrays: true } },
+
+      // Add filter to ensure we only get valid items
+      {
+        $match: {
+          "item.deleted": { $ne: true },
+          "item._id": { $exists: true, $type: "objectId" }
+        }
+      },
+
+      {
+        $project: {
+          _id: 0,
+          id: '$_id',
+          itemName: '$item.name',
+          batchNumber: 1,
+          expiryDate: 1,
+          daysRemaining: {
+            $ceil: {
+              $divide: [
+                { $subtract: ['$expiryDate', new Date()] },
+                1000 * 60 * 60 * 24
+              ]
+            }
+          },
+          remainingQuantity: '$quantity',
+          severity: {
+            $cond: [
+              { $lte: ['$expiryDate', new Date()] },
+              'expired',
+              {
+                $cond: [
+                  { $lte: [{ $subtract: ['$expiryDate', new Date()] }, 1000 * 60 * 60 * 24 * 2] },
+                  'critical',
+                  'warning'
+                ]
+              }
+            ]
+          }
+        }
+      },
+      { $limit: limit },
+      { $sort: { expiryDate: 1 } }
+    ]);
+  }
+
 }

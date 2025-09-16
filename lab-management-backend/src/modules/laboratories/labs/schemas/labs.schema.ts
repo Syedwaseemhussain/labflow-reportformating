@@ -20,6 +20,12 @@ export class Lab {
   @Prop({ default: false })
   showClinicRegOnReport: boolean;
 
+  @Prop({ type: String, default: "" })
+  legalDisclaimer?: string;
+
+  @Prop({ type: Boolean, default: false })
+  showLegalDisclaimer?: boolean;
+
   @Prop()
   logoUrl?: string;
 

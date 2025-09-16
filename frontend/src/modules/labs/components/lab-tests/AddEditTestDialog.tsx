@@ -31,7 +31,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import {Plus, Trash2} from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import { parameterSchema } from "@/modules/labs/schemas/parameterSchema";
@@ -39,6 +39,7 @@ import ReferenceRangeEditor from "@labs/components/lab-tests/ReferenceRangeEdito
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { useLabProfile } from "@/hooks/useLabProfile";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 
 const testSchema = z.object({
@@ -153,6 +154,7 @@ export function AddEditTestDialog({
 
   const { lab } = useLabProfile();
   const departments = lab?.departments || [];
+  const { inventoryEnabled } = useLabFormat();
   const [aliases, setAliases] = useState<string[]>([]);
   const [aliasSuggestions, setAliasSuggestions] = useState<string[]>([]);
   const selectedDept = form.watch("testType");
@@ -161,8 +163,8 @@ export function AddEditTestDialog({
   const [paramErrors, setParamErrors] = useState<{ [key: number]: any }>({});
   const [inventoryList, setInventoryList] = useState<InventoryItem[]>([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
-  const [sampleItems, setSampleItems] = useState<{ itemId: string, quantity: number, phase?: string  }[]>([]);
-  const [reagentItems, setReagentItems] = useState<{ itemId: string, quantity: number, phase?: string  }[]>([]);
+  const [sampleItems, setSampleItems] = useState<{ itemId: string, quantity: number, phase?: string }[]>([]);
+  const [reagentItems, setReagentItems] = useState<{ itemId: string, quantity: number, phase?: string }[]>([]);
   const [sampleSearchQuery, setSampleSearchQuery] = useState("");
 
   // --- Inventory Filtering ---
@@ -182,6 +184,28 @@ export function AddEditTestDialog({
     [sampleOptions, sampleSearchQuery]
   );
 
+  const allowedFields = ["name", "unit", "normalRange", "valueType"];
+  const allowedValueTypes = ["number", "text", "boolean"];
+
+  const sanitizeParameters = (params) =>
+    params.map(param => {
+      const clean = {};
+      allowedFields.forEach(key => {
+        if (param[key] !== undefined) clean[key] = param[key];
+      });
+      // Ensure valueType is always string and one of allowed values
+      if (clean.valueType !== undefined) {
+        clean.valueType = String(clean.valueType).toLowerCase();
+        if (!allowedValueTypes.includes(clean.valueType)) {
+          clean.valueType = "text"; // fallback/default
+        }
+      } else {
+        clean.valueType = "text"; // fallback if missing
+      }
+      return clean;
+    });
+
+
   useEffect(() => {
     if (selectedDept && selectedCategory) {
       setTestNameSuggestions(testNameMap[selectedDept]?.[selectedCategory] || []);
@@ -199,21 +223,22 @@ export function AddEditTestDialog({
       .finally(() => setInventoryLoading(false));
   }, [open]);
   useEffect(() => {
-  if (
-    editingTest &&
-    selectedDept &&
-    editingTest.testCategory &&
-    (categoryMap[selectedDept] || []).includes(editingTest.testCategory)
-  ) {
-    form.setValue("testCategory", editingTest.testCategory);
-  }
-}, [editingTest, selectedDept, form, categoryMap]);
+    if (
+      editingTest &&
+      selectedDept &&
+      editingTest.testCategory &&
+      (categoryMap[selectedDept] || []).includes(editingTest.testCategory)
+    ) {
+      form.setValue("testCategory", editingTest.testCategory);
+    }
+  }, [editingTest, selectedDept, form, categoryMap]);
 
 
   useEffect(() => {
     if (!open) return;
 
-    if (editingTest && inventoryList.length) {
+    //if (editingTest && inventoryEnabled && inventoryList.length > 0) {
+    if (editingTest) {
       // Reset form fields
       form.reset({
         testType: editingTest.testType || "",
@@ -235,35 +260,37 @@ export function AddEditTestDialog({
         (editingTest.parameters || []).map(({ _id, property_id, ...rest }) => rest)
       );
 
-      const inv = editingTest.requiredInventory || [];
+      if (inventoryEnabled) {
+        const inv = editingTest.requiredInventory || [];
 
-      setSampleItems(
-        inv
-          .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type === "Sample Item")
-          .map(item => {
-            const info = inventoryList.find(ii => ii._id === item.itemId) || {};
-            return {
-              itemId: item.itemId,
-              quantity: item.quantity,
-              unit: item.unit || info.unit || "pieces",
-              phase: item.phase || "sample-collection"
-            }
-          })
-      );
+        setSampleItems(
+          inv
+            .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type === "Sample Item")
+            .map(item => {
+              const info = inventoryList.find(ii => ii._id === item.itemId) || {};
+              return {
+                itemId: item.itemId,
+                quantity: item.quantity,
+                unit: item.unit || info.unit || "pieces",
+                phase: item.phase || "sample-collection"
+              }
+            })
+        );
 
-      setReagentItems(
-        inv
-          .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type !== "Sample Item")
-          .map(item => {
-            const info = inventoryList.find(ii => ii._id === item.itemId) || {};
-            return {
-              itemId: item.itemId,
-              quantity: item.quantity,
-              unit: item.unit || info.unit || "pieces",
-              phase: item.phase || "test-perform"
-            }
-          })
-      );
+        setReagentItems(
+          inv
+            .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type !== "Sample Item")
+            .map(item => {
+              const info = inventoryList.find(ii => ii._id === item.itemId) || {};
+              return {
+                itemId: item.itemId,
+                quantity: item.quantity,
+                unit: item.unit || info.unit || "pieces",
+                phase: item.phase || "test-perform"
+              }
+            })
+        );
+      }
     } else {
       form.reset();
       setAliases([]);
@@ -296,6 +323,7 @@ export function AddEditTestDialog({
   // --- STRIP _id from requiredInventory array (for DTO validation) ---
   const stripIds = (array: any[] = []) =>
     array.map(({ _id, ...rest }) => rest);
+  const cleanParameters = sanitizeParameters(stripIds(parameters));
 
 
   const handleSubmit = async (values: TestFormValues) => {
@@ -317,9 +345,10 @@ export function AddEditTestDialog({
     // ---- Prepare payload with DTO cleanliness ----
     const payload = {
       ...values,
-      testCategory:    values.testCategory ,
+      testCategory: values.testCategory,
       price: Number(values.price),
-      parameters: stripIds(parameters),
+      //parameters: stripIds(parameters),
+      parameters: cleanParameters,
       aliases,
       requiredInventory: [...samplePayload, ...reagentPayload],
     };

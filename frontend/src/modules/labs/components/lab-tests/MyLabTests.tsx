@@ -21,6 +21,8 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { TooltipWrapper } from "@/components/ui/tooltip";
+
 
 
 
@@ -151,8 +153,8 @@ export default function MyLabTests() {
 
   return (
     <div className="w-full animate-fade-in max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8">
-     <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
-       <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
+        <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold">My Lab Tests</h1>
 
           <div className="flex items-center gap-2">
@@ -161,21 +163,21 @@ export default function MyLabTests() {
               {tests.length}
             </Badge>
           </div>
-       </div>
-    <IfHasPermission permission="add_test">
-        <Button
-          onClick={() => {
-            setEditingTest(null); // ✅ clear edit mode
-            setParameters([]); // ✅ clear ref ranges
-            setOpenDialog(true);
-          }}
+        </div>
+        <IfHasPermission permission="add_test">
+          <Button
+            onClick={() => {
+              setEditingTest(null); // ✅ clear edit mode
+              setParameters([]); // ✅ clear ref ranges
+              setOpenDialog(true);
+            }}
             className="text-sm sm:text-base px-3 sm:px-4 py-2"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add New Test
-        </Button>
-      </IfHasPermission>
-     </div>
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add New Test
+          </Button>
+        </IfHasPermission>
+      </div>
 
       <div className="relative w-full sm:w-64 mb-4">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -191,7 +193,7 @@ export default function MyLabTests() {
         <p className="text-center text-muted-foreground">No tests found.</p>
       ) : (
         <div className="rounded-md border overflow-x-auto">
-          <Table  className="min-w-full">
+          <Table className="min-w-full">
             <TableHeader>
               <TableRow>
                 <TableHead>Test Name</TableHead>
@@ -205,7 +207,7 @@ export default function MyLabTests() {
             </TableHeader>
             <TableBody>
               {filteredTests.map((test) => (
-                <TableRow key={test._id}>
+                <TableRow key={test._id} >
                   <TableCell>{test.testName}</TableCell>
                   <TableCell>
                     {typeof test.testCategory === "string"
@@ -221,43 +223,56 @@ export default function MyLabTests() {
                       : "-"}
                   </TableCell>
                   <TableCell>{test.timeRequired ?? "-"}</TableCell>
-                  <TableCell>
+                  <TableCell style={{ overflow: "visible" }}>
 
-                    <div className="flex items-center gap-2">
-                    <IfHasPermission permission="toggle_test_status">
-                      <span className="text-sm text-muted-foreground">
-                        {test.isActive ? "Active" : "Inactive"}
-                      </span>
-                      <Switch
-                        checked={test.isActive}
-                        onCheckedChange={() => handleToggleStatus(test)}
-                        disabled={!test.isActive && (!test.price || !test.timeRequired)}
-                        className="data-[state=checked]:bg-sky-500"
-                      />
-                    </IfHasPermission>
+                    <div className="flex items-center gap-2" style={{ overflow: "visible" }}>
+                      <IfHasPermission permission="toggle_test_status">
+                        <span className="text-sm text-muted-foreground">
+                          {test.isActive ? "Active" : "Inactive"}
+                        </span>
+                        {!test.isActive && (!test.price || !test.timeRequired) ? (
+                          <TooltipWrapper tooltip="Please edit this test and fill Price + Time Required first">
+                            <span>
+                              <Switch
+                                checked={test.isActive}
+                                onCheckedChange={() => handleToggleStatus(test)}
+                                disabled
+                                className="data-[state=checked]:bg-sky-500"
+                              />
+                            </span>
+                          </TooltipWrapper>
+                        ) : (
+                          <Switch
+                            checked={test.isActive}
+                            onCheckedChange={() => handleToggleStatus(test)}
+                            className="data-[state=checked]:bg-sky-500"
+                          />
+                        )}
+
+                      </IfHasPermission>
                     </div>
 
 
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                   <IfHasPermission permission="edit_test">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleEdit(test)}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
+                    <IfHasPermission permission="edit_test">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleEdit(test)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
                     </IfHasPermission>
 
                     <IfHasPermission permission="delete_test">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleDelete(test._id)}
-                    >
-                      <Trash className="h-4 w-4 text-destructive" />
-                    </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleDelete(test._id)}
+                      >
+                        <Trash className="h-4 w-4 text-destructive" />
+                      </Button>
                     </IfHasPermission>
                   </TableCell>
                 </TableRow>

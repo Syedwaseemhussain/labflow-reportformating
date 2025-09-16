@@ -49,9 +49,9 @@ export type PatientTestDocument = HydratedDocument<PatientTest>;
 export const PatientTestSchema = SchemaFactory.createForClass(PatientTest);
 
 //PatientTestSchema.index({ lab: 1, patient: 1, test: 1, visitDate: 1 }, { unique: true });
-PatientTestSchema.index(
-  { lab: 1, patient: 1, test: 1, status: 1 },
-  { unique: true, partialFilterExpression: { status: { $in: ["pending", "in-progress"] } } }
-);
+// PatientTestSchema.index(
+//   { lab: 1, patient: 1, test: 1, visitDate: 1, status: 1 },
+//   { unique: true, partialFilterExpression: { status: { $in: ["pending", "in-progress"] } } }
+// );
 
 
