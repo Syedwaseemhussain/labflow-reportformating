@@ -193,7 +193,7 @@ export default function Patients() {
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
-                  // className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+                  {/* // className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"> */}
                   <TestFirstFlow
                     onComplete={() => setIsTestFirstDialogOpen(false)}
                     onPatientAdded={(patient) => {

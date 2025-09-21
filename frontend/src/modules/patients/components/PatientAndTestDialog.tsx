@@ -266,7 +266,7 @@ export default function PatientAndTestDialog({
     /** ---------------------- UI ---------------------- */
     return (
         <>
-
+    
             <DialogContent
                 className="animate-fade-in"
                 style={{
