@@ -24,7 +24,7 @@ export class TestResultsController {
   @UseGuards(PatientJwtAuthGuard)
   @Get('by-patient-self')
   async getPatientOwnResults(@Req() req) {
-    console.log("Decoded patient user:", req.user);
+    //console.log("Decoded patient user:", req.user);
     return this.testResultsService.getReportsSelfPatient(req.user.id, req.user.labId);
   }
 

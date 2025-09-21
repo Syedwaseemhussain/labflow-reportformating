@@ -44,24 +44,20 @@ export function useTestOptions(): UseTestOptionsResult {
       try {
         setLoading(true);
 
-        // Step 1: Get lab settings (departments)
-        const labProfileRes = await apiClient.get("/lab/profile", {
+        // ✅ Step 1: Get active lab tests (new endpoint)
+        const testsRes = await apiClient.get("/lab-tests/active-tests", {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        const departments: string[] = labProfileRes.data?.departments || [];
-
-        // Step 2: Get active lab tests
-        const testsRes = await apiClient.get("/lab-tests", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const labTests: Test[] = testsRes.data?.filter((t: Test) => t.isActive) || [];
+        const labTests: Test[] = Array.isArray(testsRes.data)
+          ? testsRes.data
+          : [];
 
         const testCategories: Record<string, Set<string>> = {};
         const testNamesByType: Record<string, Test[]> = {};
         const testDetailsMap: Record<string, Test> = {};
 
+        // ✅ Step 2: Process tests
         labTests.forEach((test) => {
           const type = test.testType || test.domain || "Uncategorized";
           const category = test.testCategory || "General";
@@ -72,12 +68,21 @@ export function useTestOptions(): UseTestOptionsResult {
           if (!testNamesByType[type]) testNamesByType[type] = [];
           testNamesByType[type].push(test);
 
-          testDetailsMap[test.testName] = test;
+          testDetailsMap[test._id] = test; // ✅ map by _id instead of name
         });
+
+        // ✅ Step 3: Unique test types from DB itself
+        const uniqueTypes = Object.keys(testNamesByType);
+        Object.keys(testNamesByType).forEach((type) => {
+          testNamesByType[type].sort((a, b) =>
+            a.testName.localeCompare(b.testName, undefined, { sensitivity: "base" })
+          );
+        });
+
 
         setTestData({
           loading: false,
-          testTypes: departments,
+          testTypes: uniqueTypes,
           testCategories: Object.fromEntries(
             Object.entries(testCategories).map(([k, v]) => [k, Array.from(v)])
           ),
@@ -85,7 +90,7 @@ export function useTestOptions(): UseTestOptionsResult {
           testDetailsMap,
         });
       } catch (err) {
-        //console.error("❌ useTestOptions: Error loading test data", err);
+        console.error("❌ useTestOptions: Error loading test data", err);
         setTestData({
           loading: false,
           testTypes: [],

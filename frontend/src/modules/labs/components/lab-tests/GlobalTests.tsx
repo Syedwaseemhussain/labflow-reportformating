@@ -1,12 +1,18 @@
-// src/components/lab-tests/GlobalTests.tsx
-
-import React, { useEffect, useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import React, { useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { apiClient } from "@/lib/api"; // your axios client
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
+import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
+import { Pagination } from "@mui/material";
+import { AlertTriangle } from "lucide-react"; // icon for banner
 
 interface GlobalTest {
   _id: string;
@@ -20,88 +26,89 @@ interface GlobalTest {
   }[];
 }
 
-
 export default function GlobalTests() {
-  const [globalTests, setGlobalTests] = useState<GlobalTest[]>([]);
+  const [allTests, setAllTests] = useState<GlobalTest[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [importedIds, setImportedIds] = useState<string[]>([]);
-   const [isLoading, setIsLoading] = useState(true); // ✅ loading flag
+  const [isLoading, setIsLoading] = useState(true);
 
+  // Pagination
+  const [page, setPage] = useState(1);
+  const limit = 10;
 
-
-
- useEffect(() => {
-   const fetchAll = async () => {
-     try {
-       const [globalRes, importedRes] = await Promise.all([
-         apiClient.get("/global-tests"),
-         apiClient.get("/lab-tests/imported-global-ids"),
-       ]);
-       setGlobalTests(globalRes.data ?? []);
-       setImportedIds(importedRes.data ?? []);
-     } catch (error) {
-       console.error("Error loading tests", error);
-       toast({ title: "Error loading tests", variant: "destructive" });
-     }finally {
-              setIsLoading(false); // ✅ render starts only after this
-            }
-   };
-
-   fetchAll();
- }, []);
-
-    const refreshImportedIds = async () => {
+  useEffect(() => {
+    const fetchAll = async () => {
+      setIsLoading(true);
       try {
-        const res = await apiClient.get("/lab-tests/imported-global-ids");
-        setImportedIds(res.data ?? []);
-      } catch (err) {
-        console.error("Failed to refresh imported list");
+        const [globalRes, importedRes] = await Promise.all([
+          apiClient.get("/global-tests", { params: { page: 1, limit: 1000 } }),
+          apiClient.get("/lab-tests/imported-global-ids"),
+        ]);
+
+        const { data } = globalRes.data;
+        setAllTests(data ?? []);
+        setImportedIds(importedRes.data ?? []);
+      } catch (error) {
+        console.error("Error loading tests", error);
+        toast({ title: "Error loading tests", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
       }
     };
 
-
-
- // 1. Alphabetical sorting
-      const filteredTests = globalTests
-        .filter((test) =>
-          test.testName.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .sort((a, b) => a.testName.localeCompare(b.testName));
-
+    fetchAll();
+  }, []);
 
   const handleImport = async (test: GlobalTest) => {
     try {
       await apiClient.post("/lab-tests/import-global", {
         globalTestId: test._id,
-       // testName: test.testName,
-        //type: test.domain,           // ✅ domain mapped to type
-        //category: test.testCategory, // ✅ testCategory mapped to category
-        //parameters: test.parameters, // ✅ full parameter list also sent
       });
-      const refreshed = await apiClient.get("/lab-tests/imported-global-ids");
-       //console.log("🔄 Refreshed Imported IDs:", refreshed.data);
       toast({ title: "Test imported successfully!" });
-      setImportedIds([...importedIds, test._id]); // ✅ mark as imported
+      setImportedIds((prev) => [...prev, test._id]);
     } catch (error) {
       console.error("Failed to import test", error);
       toast({ title: "Test already imported/exists!" });
     }
-
   };
-   // ✅ show loader while data is loading
-        if (isLoading) {
-          return <p className="text-muted-foreground text-sm">Loading tests...</p>;
-        }
 
+  // Local search
+  const filteredTests = useMemo(() => {
+    if (!searchQuery) return allTests;
+    return allTests.filter((t) =>
+      t.testName.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [allTests, searchQuery]);
+
+  // Apply pagination
+  const start = (page - 1) * limit;
+  const paginatedTests = filteredTests.slice(start, start + limit);
+  const totalPages = Math.ceil(filteredTests.length / limit);
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-4">
+      {/* 🔔 Banner */}
+      <div className="flex items-center gap-2 bg-yellow-100 border border-yellow-300 text-yellow-800 px-4 py-2 rounded-md text-sm">
+        <AlertTriangle className="w-4 h-4" />
+        <span>Please verify the ranges according to your Lab's Protocols.</span>
+      </div>
+
+      {/* Search bar */}
       <Input
+        autoFocus
         placeholder="Search tests..."
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
+        onChange={(e) => {
+          setSearchQuery(e.target.value);
+          setPage(1); // reset page on search
+        }}
         className="w-full"
       />
+
+      {/* ✅ Count */}
+      <p className="text-sm text-muted-foreground">
+        Showing <b>{filteredTests.length}</b> available tests
+      </p>
 
       <Table>
         <TableHeader>
@@ -115,39 +122,59 @@ export default function GlobalTests() {
         </TableHeader>
 
         <TableBody>
-          {filteredTests.map((test) => (
-            <TableRow key={test._id}>
-              <TableCell>{test.testName}</TableCell>
-              <TableCell>{test.testCategory}</TableCell>
-              <TableCell>{test.domain}</TableCell>
-              <TableCell>
-                {test.parameters?.[0]?.unit || "-"}
-              </TableCell>
-              <TableCell>
-                {importedIds.includes(test._id) ? (
-                  <Button
-                    disabled
-                    className="bg-green-100 text-green-800 border border-green-300 cursor-default"
-                    size="sm"
-                  >
-                    ✅ Imported
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={() => handleImport(test)}
-                    className="bg-sky-500 hover:bg-sky-600 text-white"
-                    size="sm"
-                  >
-                    Import
-                  </Button>
-                )}
-
+          {isLoading ? (
+            <TableRow>
+              <TableCell colSpan={5} className="text-center py-4">
+                Loading...
               </TableCell>
             </TableRow>
-          ))}
+          ) : paginatedTests.length > 0 ? (
+            paginatedTests.map((test) => (
+              <TableRow key={test._id}>
+                <TableCell>{test.testName}</TableCell>
+                <TableCell>{test.testCategory}</TableCell>
+                <TableCell>{test.domain}</TableCell>
+                <TableCell>{test.parameters?.[0]?.unit || "-"}</TableCell>
+                <TableCell>
+                  {importedIds.includes(test._id) ? (
+                    <Button
+                      disabled
+                      className="bg-green-100 text-green-800 border border-green-300 cursor-default"
+                      size="sm"
+                    >
+                      ✅ Imported
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={() => handleImport(test)}
+                      className="bg-sky-500 hover:bg-sky-600 text-white"
+                      size="sm"
+                    >
+                      Import
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={5} className="text-center py-4">
+                No results found
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
-
       </Table>
+
+      {/* Pagination */}
+      <div className="flex justify-center py-4">
+        <Pagination
+          count={totalPages}
+          page={page}
+          onChange={(_, newPage) => setPage(newPage)}
+          color="primary"
+        />
+      </div>
     </div>
   );
 }

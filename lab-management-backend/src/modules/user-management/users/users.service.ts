@@ -54,16 +54,27 @@ export class UsersService {
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
     const uniqueId = `LAB-${Date.now().toString(36).toUpperCase()}`;
 
-    // 1. Create Lab
+    // 1. Create User
+    const createdUser = new this.userModel({
+      name: createUserDto.name,
+      email: createUserDto.email,
+      password: hashedPassword,
+      mobile: createUserDto.mobile,
+      isPrimary: true,
+      status: 'active',
+    });
+
+    // 2. Create Lab
     const lab = await this.labModel.create({
       name: createUserDto.labName,
       uniqueId,
       logoUrl: null,
       shortCode,
       departments: createUserDto.departments,
+      owner: createdUser._id,
     });
 
-    // 2. Create LabSettings
+    // 3. Create LabSettings
     await this.labSettingsModel.create({
       labId: lab._id,
       currency: 'PKR',
@@ -75,22 +86,16 @@ export class UsersService {
       settingsCompleted: false,
     });
 
-    // 3. Create Owner Role
+    // 4. Create Owner Role
     const ownerRole = await this.rolesService.createDefaultOwnerRole(lab.id);
 
-    // 4. Create User
-    const createdUser = new this.userModel({
-      name: createUserDto.name,
-      email: createUserDto.email,
-      password: hashedPassword,
-      mobile: createUserDto.mobile,
-      role: ownerRole._id,
-      lab: lab._id,
-      isPrimary: true,
-      status: 'active',
-    });
+    //  5. User me role & lab set karo, then save
+    createdUser.role = ownerRole._id as Types.ObjectId;
+    createdUser.lab = lab._id as Types.ObjectId;
+    await createdUser.save();
 
-    return createdUser.save();
+    return createdUser;
+
   }
 
   // Email Verification
@@ -103,7 +108,7 @@ export class UsersService {
       otpExpiry: expiry,
     });
 
-    
+
     const html = `
     <div style="text-align:center;">
       <img src="${NurrixLogoUrl}" alt="LabFlow Logo" style="width:120px; margin-bottom:16px;" />
@@ -271,14 +276,22 @@ export class UsersService {
     return { message: 'User deleted successfully' };
   }
 
-  async findById(id: string, labId?: string) {
+  async findById(id: string, labId?: string | null, role?: string) {
     const query: any = { _id: id };
-    if (labId && Types.ObjectId.isValid(labId)) {
-      query.lab = new Types.ObjectId(labId);
+
+    // Superadmin ko sab allowed, lab filter skip
+    if (role !== 'superadmin') {
+      if (labId && Types.ObjectId.isValid(labId)) {
+        query.lab = new Types.ObjectId(labId);
+      } else {
+        // Agar labId nahi di, toh normal user ke liye error (ya empty result)
+        query.lab = null;
+      }
     }
+    // Superadmin ke liye lab ki koi restriction nahi
 
     return this.userModel
-      .findById(query)
+      .findOne(query)
       .select('name email mobile jobTitle department themePreference role lab')
       .populate('role', 'name permissions')
       .lean();

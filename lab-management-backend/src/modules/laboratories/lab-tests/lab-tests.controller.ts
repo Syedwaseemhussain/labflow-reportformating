@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { LabTestService } from './lab-tests.service';
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
+import { QueryLabTestDto } from './dto/query-lab-test.dto';
 import { ImportGlobalTestDto } from './dto/import-global-test.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -25,7 +26,7 @@ export class LabTestController {
   constructor(
     private readonly labTestService: LabTestService,
     @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
-  ) {}
+  ) { }
 
   @Post('copy-from-global')
   async copyFromGlobal(@Body() body: any, @Req() req) {
@@ -92,10 +93,18 @@ export class LabTestController {
 
 
   @Get()
-  async getAllLabTests(@Req() req) {
+  async getAllLabTests(@Req() req, @Query() query: QueryLabTestDto) {
     const labId = req.user.labId;
-    return this.labTestService.getLabTests(labId);
+    return this.labTestService.getLabTestsWithPagination(labId, query);
   }
+
+  @Get("active-tests")
+  async getAllLabTestsForOptions(@Req() req) {
+    const labId = req.user.labId;
+    return this.labTestService.getAllLabTests(labId);
+  }
+
+
 
   @Post()
   async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
@@ -118,7 +127,7 @@ export class LabTestController {
   @Get(':id')
   async getLabTestById(@Req() req, @Param('id') id: string) {
     const labId = req.user.labId;
-      return this.labTestService.getLabTestById(id, labId);
+    return this.labTestService.getLabTestById(id, labId);
   }
 
 

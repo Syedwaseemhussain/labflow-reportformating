@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type LabDocument = Lab & Document;
 
@@ -12,10 +12,10 @@ export class Lab {
   uniqueId: string;
 
   @Prop({ required: true, unique: true })
-  shortCode: string;     
+  shortCode: string;
 
   @Prop()
-  clinicRegNumber?: string;      
+  clinicRegNumber?: string;
 
   @Prop({ default: false })
   showClinicRegOnReport: boolean;
@@ -49,6 +49,40 @@ export class Lab {
 
   @Prop({ type: [String], enum: ['Pathology', 'Radiology'] })
   departments: string[];
+
+  // --- SaaS/Management fields ---
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  owner: Types.ObjectId;
+
+  @Prop({ enum: ['Premium', 'Standard', 'Basic', 'Trial'], default: 'Basic' })
+  plan: string;
+
+  @Prop({ enum: ['Active', 'Suspended', 'Inactive'], default: 'Active' })
+  status: string;
+
+  @Prop({ default: 0 })
+  userCount: number;
+
+  @Prop({ default: 0 })
+  patientsCount: number;
+
+  @Prop({ default: 0 }) 
+  testsThisMonth: number;
+
+  @Prop({ default: 0 })
+  monthlyRevenue: number;
+
+  @Prop({ default: Date.now })
+  joinDate: Date;
+
+  @Prop({ default: () => new Date(Date.now() + 365*24*60*60*1000) })
+  expiryDate: Date;
 }
 
 export const LabSchema = SchemaFactory.createForClass(Lab);
+LabSchema.index({ name: 1 });
+LabSchema.index({ email: 1 });
+LabSchema.index({ contact: 1 });
+LabSchema.index({ status: 1 });
+LabSchema.index({ plan: 1 });
+LabSchema.index({ createdAt: -1 });

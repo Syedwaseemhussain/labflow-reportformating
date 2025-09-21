@@ -33,12 +33,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: StaffJwtPayload): Promise<AuthenticatedUser> {
-    // 1) Ensure payload carries a user ID
     if (!payload._id) {
       throw new UnauthorizedException('JWT payload missing user identifier');
     }
 
-    // 2) Fetch fresh user + lab + role
     const user = await this.userModel
       .findById(payload._id)
       .populate('lab')
@@ -49,19 +47,22 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('User not found');
     }
 
-    // 3) Cast them safely
     const roleDoc = user.role as any;
     const labDoc = user.lab as any;
+
+    // ✅ Verify that superadmin claim matches database
+    if (payload.role === 'superadmin' && roleDoc.name !== 'superadmin') {
+      throw new UnauthorizedException('Role mismatch detected');
+    }
 
     return {
       _id: user._id.toString(),
       email: user.email,
       role: roleDoc.name,
       permissions: roleDoc.permissions,
-      labId: labDoc._id.toString(),
-      labName: labDoc.name,
-      labShortCode: labDoc.shortCode,
+      labId: labDoc?._id?.toString() || null,
+      labName: labDoc?.name || null,
+      labShortCode: labDoc?.shortCode || null,
     };
-
   }
 }

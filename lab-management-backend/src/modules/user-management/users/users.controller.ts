@@ -165,6 +165,7 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   async getMyProfile(@Req() req) {
+    //console.log("REQ.USER IN CONTROLLER:", req.user); 
     return this.usersService.findById(req.user._id, req.user.labId);
   }
 }

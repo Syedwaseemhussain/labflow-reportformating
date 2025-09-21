@@ -10,10 +10,15 @@ export enum TestPhase {
   RESULT_VERIFICATION = 'result-verification'
 }
 export enum ValueType {
-  NUMBER = 'number',
-  TEXT = 'text',
-  BOOLEAN = 'boolean'
+  NUMBER = "number",
+  TEXT = "text",
+  BOOLEAN = "boolean",
+  QUALITATIVE = "qualitative",
+  TITER = "titer",
+  GRADING = "grading",
+  CATEGORICAL = "categorical"
 }
+
 
 // ===== SCHEMA =====
 @Schema({
@@ -66,7 +71,7 @@ export class LabTest {
     type: [{
       itemId: { type: Types.ObjectId, ref: 'InventoryItem', required: true },
       quantity: { type: Number, required: true, min: 0.001 },
-      unit: { type: String,  default: 'pieces' },
+      unit: { type: String, default: 'pieces' },
       phase: { type: String, enum: Object.values(TestPhase), required: true },
       // Remove or strictly document custom (if needed!)
       _id: false
@@ -114,6 +119,11 @@ function inventoryValidator(items: any[]) {
 export const LabTestSchema = SchemaFactory.createForClass(LabTest);
 
 LabTestSchema.index({ labId: 1, testName: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
-LabTestSchema.index({ testCategory: 1, isActive: 1 });
+LabTestSchema.index({ labId: 1, testCategory: 1, isActive: 1 });
+LabTestSchema.index({ labId: 1, testType: 1 });
+LabTestSchema.index({ labId: 1, shortNames: 1 });
+LabTestSchema.index({ labId: 1, aliases: 1 });
+LabTestSchema.index({ labId: 1, 'parameters.name': 1 });
+LabTestSchema.index({ labId: 1, isActive: 1, archivedAt: 1 });
 LabTestSchema.index({ 'requiredInventory.itemId': 1 });
 

@@ -6,13 +6,14 @@ export type GlobalTestDocument = GlobalTest & Document;
 
 @Schema({ timestamps: true, collection: 'global_tests' })
 export class GlobalTest {
-  @Prop({ required: true })
+
+  @Prop({ required: true, index: true, })
   testName: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, index: true, })
   testType: string; // Example: Pathology, Radiology, etc.
 
-  @Prop({ required: true })
+  @Prop({ required: true, index: true, })
   testCategory: string; // Example: Hematology, Microbiology, etc.
 
   @Prop({ type: [{
@@ -35,3 +36,4 @@ export class GlobalTest {
 }
 
 export const GlobalTestSchema = SchemaFactory.createForClass(GlobalTest);
+GlobalTestSchema.index({ testType: 1, testCategory: 1, isActive: 1 });

@@ -29,132 +29,142 @@ export class OwnerDashboardService {
     private readonly labSettingsModel: Model<LabSettingsDocument>,
     @InjectModel(Doctor.name)
     private readonly doctorModel: Model<DoctorDocument>,
-  ) {}
+  ) { }
 
   /**
    * Accepts UTC date strings for startDate, endDate.
    * Filters using UTC, labels/grouping in lab's timezone.
    */
-  async getOwnerDashboardStats(labId: string, startDate: string, endDate: string): Promise<OwnerDashboardStatsDto> {
+  async getOwnerDashboardStats(
+    labId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<OwnerDashboardStatsDto> {
     const settings = await this.labSettingsModel.findOne({ labId: new Types.ObjectId(labId) });
-    if (!settings) throw new Error('Lab settings not found');
+    if (!settings) throw new Error("Lab settings not found");
 
-    const timeZone = settings.timezone || 'Asia/Karachi';
-    const operationalCategories = settings.operationalCategories || [];
-
-    // Parse input dates as UTC (coming from frontend already in UTC)
+    const labObjectId = new Types.ObjectId(labId);
     const utcStart = new Date(startDate);
     const utcEnd = new Date(endDate);
 
-    const [
-      totalTests,
-      avgTestCostAgg,
-      uniquePatients,
-      deptAgg,
-      revenueAgg,
-      unpaidAgg,
-      salaryAgg,
-      opAgg,
-      commissionAgg,
-    ] = await Promise.all([
-      // Always filter with UTC
-      this.patientTestModel.countDocuments({
-        lab: new Types.ObjectId(labId),
-        visitDate: { $gte: utcStart, $lte: utcEnd }
-      }),
+    // ✅ 3 parallel pipelines only
+    const [testStats, invoiceStats, expenseStats, doctorStats] = await Promise.all([
+      // 1. Patient test statistics
       this.patientTestModel.aggregate([
-        { $match: {
-          lab: new Types.ObjectId(labId),
-          visitDate: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $group: { _id: null, avg: { $avg: '$price' } } },
-      ]),
-      this.patientTestModel.distinct('patient', {
-        lab: new Types.ObjectId(labId),
-        visitDate: { $gte: utcStart, $lte: utcEnd }
-      }),
-      this.patientTestModel.aggregate([
-        { $match: {
-          lab: new Types.ObjectId(labId),
-          visitDate: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $lookup: { from: 'labtests', localField: 'test', foreignField: '_id', as: 'labTestDetails' } },
-        { $lookup: { from: 'globaltests', localField: 'test', foreignField: '_id', as: 'globalTestDetails' } },
         {
-          $addFields: {
-            testDetails: {
-              $cond: [
-                { $gt: [{ $size: "$labTestDetails" }, 0] },
-                { $arrayElemAt: ["$labTestDetails", 0] },
-                { $arrayElemAt: ["$globalTestDetails", 0] }
-              ]
-            }
-          }
+          $match: { lab: labObjectId, visitDate: { $gte: utcStart, $lte: utcEnd } },
+        },
+        {
+          $facet: {
+            totalTests: [{ $count: "count" }],
+            avgTestCost: [{ $group: { _id: null, avg: { $avg: "$price" } } }],
+            uniquePatients: [{ $group: { _id: "$patient" } }, { $count: "count" }],
+            departmentStats: [
+              {
+                $lookup: {
+                  from: "labtests",
+                  localField: "test",
+                  foreignField: "_id",
+                  as: "labTestDetails",
+                },
+              },
+              {
+                $lookup: {
+                  from: "globaltests",
+                  localField: "test",
+                  foreignField: "_id",
+                  as: "globalTestDetails",
+                },
+              },
+              {
+                $addFields: {
+                  testDetails: {
+                    $cond: [
+                      { $gt: [{ $size: "$labTestDetails" }, 0] },
+                      { $arrayElemAt: ["$labTestDetails", 0] },
+                      { $arrayElemAt: ["$globalTestDetails", 0] },
+                    ],
+                  },
+                },
+              },
+              {
+                $group: {
+                  _id: "$testDetails.testName",
+                  count: { $sum: 1 },
+                  revenue: { $sum: "$price" },
+                },
+              },
+              { $sort: { count: -1 } },
+              { $limit: 7 },
+              { $project: { _id: 0, testName: "$_id", count: 1, revenue: 1 } },
+            ],
+          },
+        },
+      ]),
+
+      // 2. Invoice stats (revenue + unpaid in one scan)
+      this.invoiceModel.aggregate([
+        {
+          $match: { labId: labObjectId, createdAt: { $gte: utcStart, $lte: utcEnd } },
         },
         {
           $group: {
-            _id: "$testDetails.testName",
-            count: { $sum: 1 },
-            revenue: { $sum: "$price" }
-          }
+            _id: null,
+            totalRevenue: { $sum: "$paidAmount" },
+            unpaidAmount: { $sum: { $subtract: ["$totalAmount", "$paidAmount"] } },
+          },
         },
-        { $sort: { count: -1 } },
-        { $project: { _id: 0, testName: "$_id", count: 1, revenue: 1 } },
       ]),
 
-      // Financial data (invoices/expenses) also filtered with UTC!
-      this.invoiceModel.aggregate([
-        { $match: {
-          labId: new Types.ObjectId(labId),
-          createdAt: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $group: { _id: null, total: { $sum: '$paidAmount' } } },
-      ]),
-      this.invoiceModel.aggregate([
-        { $match: {
-          labId: new Types.ObjectId(labId),
-          createdAt: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $group: { _id: null, unpaid: { $sum: { $subtract: ['$totalAmount', '$paidAmount'] } } } }
-      ]),
+      // 3. Expense stats (salary + operational in one scan)
       this.expenseModel.aggregate([
-        { $match: {
-          labId: new Types.ObjectId(labId),
-          category: 'Salary',
-          createdAt: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $group: { _id: null, total: { $sum: '$amount' } } },
+        {
+          $match: { labId: labObjectId, createdAt: { $gte: utcStart, $lte: utcEnd } },
+        },
+        {
+          $group: {
+            _id: "$category",
+            total: { $sum: "$amount" },
+          },
+        },
       ]),
-      this.expenseModel.aggregate([
-        { $match: {
-          labId: new Types.ObjectId(labId),
-          category: { $in: operationalCategories },
-          createdAt: { $gte: utcStart, $lte: utcEnd }
-        }},
-        { $group: { _id: null, total: { $sum: '$amount' } } },
-      ]),
+
+      // 4. Doctor commission
       this.doctorModel.aggregate([
-        { $match: { labId: new Types.ObjectId(labId) } },
-        { $unwind: { path: '$payments', preserveNullAndEmptyArrays: true } },
-        // Optionally: payments also by createdAt if needed, else sum all
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$payments.amount', 0] } } } },
-      ])
+        { $match: { labId: labObjectId } },
+        { $unwind: { path: "$payments", preserveNullAndEmptyArrays: true } },
+        { $match: { "payments.date": { $gte: utcStart, $lte: utcEnd } } },
+        {
+          $group: { _id: null, doctorCommission: { $sum: { $ifNull: ["$payments.amount", 0] } } },
+        },
+      ]),
     ]);
 
-    const totalRevenue = revenueAgg?.[0]?.total || 0;
-    const unpaidAmount = unpaidAgg?.[0]?.unpaid || 0;
-    const staffSalaries = salaryAgg?.[0]?.total || 0;
-    const operationalCosts = opAgg?.[0]?.total || 0;
-    const doctorCommission = commissionAgg?.[0]?.total || 0;
+    // Extract results
+    const t = testStats[0] || {};
+    const i = invoiceStats[0] || {};
+    const e = expenseStats || [];
+    const d = doctorStats[0] || {};
 
-    const netProfit = totalRevenue - (operationalCosts + staffSalaries + doctorCommission + unpaidAmount);
+    const staffSalaries =
+      e.find((x) => x._id === "Salary")?.total || 0;
+    const operationalCosts =
+      e.filter((x) => x._id !== "Salary" && x._id !== "Doctor Commission")
+        .reduce((sum, x) => sum + x.total, 0);
+
+    const totalRevenue = i.totalRevenue || 0;
+    const unpaidAmount = i.unpaidAmount || 0;
+    const doctorCommission = d.doctorCommission || 0;
+
+    const netProfit =
+      totalRevenue - (staffSalaries + operationalCosts + doctorCommission + unpaidAmount);
 
     return {
-      totalTests: { value: totalTests, trend: 0 },
+      totalTests: { value: t.totalTests?.[0]?.count || 0, trend: 0 },
       revenue: { value: totalRevenue, trend: 0 },
-      avgTestCost: { value: Number(avgTestCostAgg?.[0]?.avg?.toFixed(2)) || 0, trend: 0 },
-      activePatients: { value: uniquePatients.length, trend: 0 },
-      departmentStats: deptAgg,
+      avgTestCost: { value: Number(t.avgTestCost?.[0]?.avg?.toFixed(2)) || 0, trend: 0 },
+      activePatients: { value: t.uniquePatients?.[0]?.count || 0, trend: 0 },
+      departmentStats: t.departmentStats || [],
       financialSummary: {
         totalRevenue,
         operationalCosts,
@@ -165,6 +175,7 @@ export class OwnerDashboardService {
       },
     };
   }
+
 
   /**
    * Revenue chart for dashboard – uses lab's timezone for group labels, UTC for filtering.
@@ -186,26 +197,34 @@ export class OwnerDashboardService {
     };
 
     const revenueAgg = await this.invoiceModel.aggregate([
-      { $match: {
-        labId: new Types.ObjectId(labId),
-        createdAt: { $gte: utcStart, $lte: utcEnd }
-      }},
-      { $group: {
-        _id: groupFormat,
-        revenue: { $sum: "$paidAmount" }
-      }},
+      {
+        $match: {
+          labId: new Types.ObjectId(labId),
+          createdAt: { $gte: utcStart, $lte: utcEnd }
+        }
+      },
+      {
+        $group: {
+          _id: groupFormat,
+          revenue: { $sum: "$paidAmount" }
+        }
+      },
       { $sort: { _id: 1 } }
     ]);
 
     const expenseAgg = await this.expenseModel.aggregate([
-      { $match: {
-        labId: new Types.ObjectId(labId),
-        createdAt: { $gte: utcStart, $lte: utcEnd }
-      }},
-      { $group: {
-        _id: groupFormat,
-        expenses: { $sum: "$amount" }
-      }},
+      {
+        $match: {
+          labId: new Types.ObjectId(labId),
+          createdAt: { $gte: utcStart, $lte: utcEnd }
+        }
+      },
+      {
+        $group: {
+          _id: groupFormat,
+          expenses: { $sum: "$amount" }
+        }
+      },
       { $sort: { _id: 1 } }
     ]);
 

@@ -14,7 +14,7 @@ export class DoctorsService {
 
     @InjectModel(PatientTest.name)
     private readonly patientTestModel: Model<PatientTestDocument>,
-  ) {}
+  ) { }
 
   private normalizeName(name: string): string {
     return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -77,56 +77,129 @@ export class DoctorsService {
   }
 
   async findOne(id: string, user: any, startDate?: string, endDate?: string) {
-    const doctor = await this.doctorModel.findOne({ doctorId: id, labId: new Types.ObjectId(user.labId) }).lean();
+    const doctor = await this.doctorModel.findOne({
+      doctorId: id,
+      labId: new Types.ObjectId(user.labId),
+    }).lean();
+
     if (!doctor) return null;
 
-    const match: any = {
+    // Build date filter
+    const dateFilter: any = {};
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999); // Include entire end date
+      dateFilter.$gte = start;
+      dateFilter.$lte = end;
+    }
+
+    // Build match stage for aggregation
+    const referralMatch: any = {
       referredDoctorId: doctor._id,
       lab: new Types.ObjectId(user.labId),
     };
 
     if (startDate && endDate) {
-      match.visitDate = {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate),
-      };
+      referralMatch.visitDate = dateFilter;
     }
 
-    const referredTests = await this.patientTestModel.find(match)
-      .populate('patient', 'fullName')
-      .populate('test', 'testName price')
-      .exec();
-
-    const patients = referredTests.map((ref) => ({
-      patient: {
-        _id: ref.patient?._id,
-        fullName: (ref.patient as any)?.fullName || "N/A",
+    // Optimized aggregation pipeline
+    const referredTests = await this.patientTestModel.aggregate([
+      { $match: referralMatch },
+      {
+        $lookup: {
+          from: "patients",
+          localField: "patient",
+          foreignField: "_id",
+          as: "patient",
+          pipeline: [{ $project: { fullName: 1 } }] // Only get needed fields
+        },
       },
-      test: {
-        _id: ref.test?._id,
-        testName: (ref.test as any)?.testName || (ref.test as any)?.name || "N/A",
+      {
+        $lookup: {
+          from: "labtests",
+          localField: "test",
+          foreignField: "_id",
+          as: "test",
+          pipeline: [{ $project: { testName: 1, price: 1 } }] // Only get needed fields
+        },
       },
-      visitDate: ref.visitDate,
-      price: ref.price,
-      commissionEarned: (ref.price * (doctor.commission || 0)) / 100,
-    }));
+      { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
+      { $unwind: { path: "$test", preserveNullAndEmptyArrays: true } },
+      {
+        $addFields: {
+          commissionEarned: {
+            $divide: [
+              { $multiply: ["$price", doctor.commission || 0] },
+              100
+            ]
+          },
+          patientName: { $ifNull: ["$patient.fullName", "N/A"] },
+          testName: { $ifNull: ["$test.testName", "N/A"] }
+        }
+      },
+      {
+        $project: {
+          visitDate: 1,
+          price: 1,
+          commissionEarned: 1,
+          patient: {
+            _id: "$patient._id",
+            fullName: "$patientName"
+          },
+          test: {
+            _id: "$test._id",
+            testName: "$testName",
+            price: "$test.price"
+          }
+        }
+      }
+    ]);
 
-    const totalReferrals = patients.length;
-    const totalCommissionEarned = patients.reduce((sum, p) => sum + p.commissionEarned, 0);
+    // Calculate totals
+    const totalReferrals = referredTests.length;
+    const totalCommissionEarned = referredTests.reduce(
+      (sum, t) => sum + (t.commissionEarned || 0),
+      0
+    );
 
+    // Filter payments by date range if provided
+    let filteredPayments = doctor.payments || [];
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+
+      filteredPayments = filteredPayments.filter(
+        (p) =>
+          p.date &&
+          new Date(p.date) >= start &&
+          new Date(p.date) <= end
+      );
+    }
+
+    const totalCommissionPaid = filteredPayments.reduce(
+      (sum, p) => sum + (p.amount || 0),
+      0
+    );
+
+    // Final response
     return {
       ...doctor,
       totalReferrals,
       totalCommissionEarned,
-      totalCommissionPaid: doctor.totalCommissionPaid ?? 0,
-      patients,
+      totalCommissionPaid,
+      patients: referredTests,
+      payments: filteredPayments,
+      pendingAmount: Math.max(0, totalCommissionEarned - totalCommissionPaid),
     };
   }
 
   async deleteById(id: string, user: any): Promise<{ message: string }> {
     const result = await this.doctorModel.findOneAndDelete(
-         { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
-        );
+      { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
+    );
     if (!result) throw new NotFoundException('Doctor not found');
     return { message: 'Doctor deleted successfully' };
   }
@@ -137,7 +210,7 @@ export class DoctorsService {
     }
 
     const updated = await this.doctorModel.findOneAndUpdate(
-       { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
+      { _id: new Types.ObjectId(id), labId: new Types.ObjectId(user.labId) },
       updateDoctorDto,
       { new: true },
     );
@@ -151,8 +224,9 @@ export class DoctorsService {
     const { doctorId, amount, paymentMethod, notes } = paymentDto;
 
     const doctor = await this.doctorModel.findOne({
-        doctorId, labId: new Types.ObjectId(user.labId) }
-        );
+      doctorId, labId: new Types.ObjectId(user.labId)
+    }
+    );
     if (!doctor) {
       throw new NotFoundException('Doctor not found');
     }

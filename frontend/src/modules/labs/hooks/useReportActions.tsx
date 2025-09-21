@@ -31,6 +31,7 @@ export function useReportActions() {
       return null;
     }
   };
+  
 
   const generateAndDownloadPDF = async (result: any, previousResults: any[], fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
@@ -139,12 +140,14 @@ export function useReportActions() {
     }
 
     const fullReportData = await fetchFullReportById(patientTestId);
+    console.log("FULL REPORT DATA:", fullReportData.sampleCollection);
+
     if (!fullReportData) return;
 
     // ✅ Correctly extract previousResults from backend response
     const previousResults = fullReportData.previousResults || [];
     
-    console.log("Previous results from backend:", previousResults);
+    //console.log("Previous results from backend:", previousResults);
 
     let computedStatus: string = fullReportData.status || "pending";
     const hasTestResult = (fullReportData.parameters || []).length > 0;

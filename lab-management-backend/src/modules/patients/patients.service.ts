@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
-import { Model, Types, Connection } from 'mongoose';
+import { Model, Types, Connection, isValidObjectId } from 'mongoose';
 import {
   Patient,
   PatientDocument,
@@ -428,6 +428,7 @@ export class PatientService {
     };
   }
 
+  //------------------------ Quick Test Add-------------------------
   async quickTest(
     body: {
       patient: any;
@@ -447,7 +448,7 @@ export class PatientService {
     }
 
     try {
-      // --- 1. Patient FIND LOGIC (pehle check karo, fir create karo) ---
+      // --- 1. Patient FIND/CREATE LOGIC ---
       let patient: any = null;
       const normName = (body.patient.fullName || '').trim().toLowerCase();
 
@@ -460,7 +461,7 @@ export class PatientService {
         ...(body.patient.birthYear ? { birthYear: body.patient.birthYear } : {}),
       });
 
-      // 1.2 By idType/idNumber (CNIC/passport etc.)
+      // 1.2 By idType/idNumber
       if (!patient && body.patient.idType && body.patient.idNumber) {
         patient = await this.patientModel.findOne({
           labId: new Types.ObjectId(labId),
@@ -469,19 +470,17 @@ export class PatientService {
         });
       }
 
-      // 1.3 Agar nahi mila, toh create karo (UI fields clean karo)
+      // 1.3 Create new patient if not found
       if (!patient) {
         const { dobMode, referredBy, ...patientData } = body.patient;
         const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
-        patient = await this.patientModel.create([
-          {
-            ...patientData,
-            labId: new Types.ObjectId(labId),
-            patientId,
-            normalizedFullName: normName
-          }
-        ]);
-        patient = patient[0];
+        const newPatient = await this.patientModel.create([{
+          ...patientData,
+          labId: new Types.ObjectId(labId),
+          patientId,
+          normalizedFullName: normName
+        }]);
+        patient = newPatient[0];
       }
 
       // --- 2. Invoice Number ---
@@ -514,37 +513,41 @@ export class PatientService {
           invoiceNumber,
           referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
           referredByName: test.referredByName || "",
-        })),
+          status: "pending",
+        }))
       );
 
+      // --- 5. Doctor Referral Commission Update ---
+      console.log('Starting doctor commission updates...');
 
       // --- 5. Doctor Referral Commission Update ---
+      // ✅ YEH WAALA PART SAHI HAIN:
       for (const test of insertedTests) {
+        console.log(test.referredDoctorId);
         if (test.referredDoctorId) {
           const doctor = await this.doctorModel.findOne({
             _id: new Types.ObjectId(test.referredDoctorId),
-            labId: new Types.ObjectId(labId) // OBJECTID
+            labId: new Types.ObjectId(labId)
           });
           if (doctor) {
             const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
-            await this.doctorModel.updateOne(
-              { _id: test.referredDoctorId },
-              {
-                $push: {
-                  patients: {
-                    patient: patient._id,
-                    test: test.test,
-                    testName: test.testName,
-                    testPrice: test.price,
-                    visitDate: test.visitDate,
-                    commissionEarned,
-                  },
-                }
+
+            await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+              $push: {
+                patients: {
+                  patient: test.patient,
+                  test: test.test,
+                  testName: test.testName,
+                  testPrice: test.price,
+                  visitDate: test.visitDate,
+                  commissionEarned,
+                },
               },
-            );
+            });
           }
         }
       }
+
 
       // --- 6. Invoice Calculation ---
       const testIds = insertedTests.map(t => t._id);
@@ -552,13 +555,17 @@ export class PatientService {
       const discount = Number(body.invoice?.discount || 0);
       const discountAmount = Math.round(subtotal * (discount / 100));
       const totalAmount = subtotal - discountAmount;
+
       let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
       let paidAmount = 0;
 
-      if (body.invoice.status === 'Paid') {
+      // Use consistent field name
+      const paymentStatus = body.invoice.paymentStatus || body.invoice.status;
+
+      if (paymentStatus === 'Paid') {
         status = 'Paid';
         paidAmount = totalAmount;
-      } else if (body.invoice.paymentStatus === 'Partially Paid') {
+      } else if (paymentStatus === 'Partially Paid') {
         paidAmount = Number(body.invoice.paidAmount) || 0;
         if (paidAmount >= totalAmount) {
           status = 'Paid';
@@ -589,50 +596,43 @@ export class PatientService {
 
       await invoice.save();
 
-      // --- 8.  Generate Access PIN etc. ---
+      // --- 8. Generate Access PIN ---
       await this.patientAccessService.generateAccessPin(patient._id, labId, invoice.id);
 
-      // --- 9. Return ---
-
+      // --- 9. Return Response ---
       const populatedTests = await this.patientTestModel.find({ _id: { $in: testIds } })
         .populate("test")
         .populate("patient");
 
       const populatedInvoice = await this.invoiceModel.findById(invoice._id)
-        .populate("patientId")  // ← CRITICAL: Populate patient data
+        .populate("patientId")
         .populate({
           path: "testIds",
           populate: {
             path: "test",
-            select: "name price"  // ← Populate test details
+            select: "name price"
           }
         })
         .populate({
           path: "createdBy",
-          select: "name email"  // ← Populate creator details
+          select: "name email"
         });
 
       if (!populatedInvoice) {
         throw new NotFoundException("Invoice not found after creation.");
       }
+
       return {
         invoice: {
           ...populatedInvoice.toObject(),
-          patient: populatedInvoice.patientId,    // ← Yeh sari patient details dega (fields included)
+          patient: populatedInvoice.patientId,
         },
-        tests: populatedTests.map(t => ({
-          testName: typeof t.test === "object" && t.test !== null && "testName" in t.test
-            ? t.test.testName
-            : t.testName,
-          price: typeof t.test === "object" && t.test !== null && "price" in t.test
-            ? t.test.price
-            : t.price,
-          // aur fields
-        })),
+        tests: populatedTests,
         patient: populatedInvoice.patientId,
       };
 
     } catch (err) {
+      console.error('Error in quickTest:', err);
       throw err;
     }
   }
@@ -643,124 +643,146 @@ export class PatientService {
     existingInvoiceId: string
   ) {
     try {
+      // ✅ Safe ObjectId helper
+      const safeObjectId = (id?: string) => {
+        return id && isValidObjectId(id) ? new Types.ObjectId(id) : undefined;
+      };
+
       // 1. Find existing invoice
       const existingInvoice = await this.invoiceModel.findById(existingInvoiceId)
-        .populate('patientId')
-        .populate('testIds');
+        .populate("patientId")
+        .populate("testIds");
 
       if (!existingInvoice) {
-        throw new NotFoundException('Invoice not found');
+        throw new NotFoundException("Invoice not found");
       }
 
-        const { dobMode, referredBy, ...cleanPatientData } = body.patient;
+      const { dobMode, referredBy, ...cleanPatientData } = body.patient;
+
       // 2. Update Patient
       await this.patientModel.findByIdAndUpdate(
         existingInvoice.patientId._id,
-        cleanPatientData 
+        cleanPatientData
       );
 
-      // 3. Cancel old tests (soft delete)
-      await this.patientTestModel.updateMany(
-        { _id: { $in: existingInvoice.testIds } },
-        {
-          status: "cancelled",
-          cancelledAt: new Date(),
-          cancellationReason: "Updated invoice"
+      // 3. Sync Tests (no cancel)
+      const syncedTestIds: Types.ObjectId[] = [];
+
+      for (const test of body.tests) {
+        if (!safeObjectId(test.test)) {
+          throw new Error(`Invalid test id: ${test.test}`);
         }
-      );
 
-      // 4. Create new tests
-      const insertedTests = await this.patientTestModel.insertMany(
-        body.tests.map(test => ({
-          lab: new Types.ObjectId(labId),
+        let patientTest = await this.patientTestModel.findOne({
+          lab: safeObjectId(labId),
           patient: existingInvoice.patientId._id,
-          assignedBy: body.invoice.createdBy ? new Types.ObjectId(body.invoice.createdBy) : undefined,
-          test: new Types.ObjectId(test.test),
-          testName: test.testName,
-          price: test.price,
-          visitDate: body.invoice?.visitDate || existingInvoice.visitDate,
-          invoiceNumber: existingInvoice.invoiceNumber, // ✅ Same invoice number
-          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-          referredByName: test.referredByName || "",
-        })),
-      );
+          test: safeObjectId(test.test),
+          visitDate: existingInvoice.visitDate,
+        });
 
-      // 5. Update Doctor Referrals
-      for (const test of insertedTests) {
-        if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({
-            _id: new Types.ObjectId(test.referredDoctorId),
-            labId: new Types.ObjectId(labId)
+        if (!patientTest) {
+          // Create new
+          patientTest = await this.patientTestModel.create({
+            lab: safeObjectId(labId),
+            patient: existingInvoice.patientId._id,
+            assignedBy: safeObjectId(body.invoice.createdBy),
+            test: safeObjectId(test.test),
+            testName: test.testName,
+            price: test.price,
+            visitDate: existingInvoice.visitDate,
+            invoiceNumber: existingInvoice.invoiceNumber,
+            referredDoctorId: safeObjectId(test.referredDoctorId),
+            referredByName: test.referredByName || "",
+            status: "pending",
           });
-          if (doctor) {
-            const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
-            await this.doctorModel.updateOne(
-              { _id: test.referredDoctorId },
-              {
-                $push: {
-                  patients: {
-                    patient: existingInvoice.patientId._id,
-                    test: test.test,
-                    testName: test.testName,
-                    testPrice: test.price,
-                    visitDate: test.visitDate,
-                    commissionEarned,
-                  },
-                }
-              },
-            );
-          }
+        } else {
+          // Update existing
+          patientTest.testName = test.testName;
+          patientTest.price = test.price;
+          patientTest.referredDoctorId = safeObjectId(test.referredDoctorId);
+          patientTest.referredByName = test.referredByName || "";
+          await patientTest.save();
         }
+
+        syncedTestIds.push(patientTest._id);
       }
 
-      // 6. Update Invoice
-      const testIds = insertedTests.map(t => t._id);
-      const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
+      // 4. Remove tests not in new list
+      const prevTestIds = (existingInvoice.testIds as Types.ObjectId[]).map((t) =>
+        t.toString()
+      );
+      const newTestIds = syncedTestIds.map((t) => t.toString());
+      const toRemove = prevTestIds.filter((id) => !newTestIds.includes(id));
+
+      if (toRemove.length > 0) {
+        await this.patientTestModel.deleteMany({
+          _id: {
+            $in: toRemove
+              .filter((id) => isValidObjectId(id))
+              .map((id) => new Types.ObjectId(id)),
+          },
+          patient: existingInvoice.patientId._id,
+          lab: safeObjectId(labId),
+          visitDate: existingInvoice.visitDate,
+        });
+      }
+
+      // 5. Fetch updated tests
+      const currentTests = await this.patientTestModel.find({
+        _id: { $in: syncedTestIds },
+      });
+
+      // 6. Update invoice amounts
+      const subtotal = currentTests.reduce((sum, t) => sum + (t.price || 0), 0);
       const discount = Number(body.invoice?.discount || 0);
       const discountAmount = Math.round(subtotal * (discount / 100));
       const totalAmount = subtotal - discountAmount;
 
-      // Payment status logic
-      let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+      let status: "Unpaid" | "Partially Paid" | "Paid" = "Unpaid";
       let paidAmount = 0;
 
-      if (body.invoice.status === 'Paid') {
-        status = 'Paid';
+      const paymentStatus = body.invoice.paymentStatus || body.invoice.status;
+
+      if (paymentStatus === "Paid") {
+        status = "Paid";
         paidAmount = totalAmount;
-      } else if (body.invoice.paymentStatus === 'Partially Paid') {
+      } else if (paymentStatus === "Partially Paid") {
         paidAmount = Number(body.invoice.paidAmount) || 0;
         if (paidAmount >= totalAmount) {
-          status = 'Paid';
+          status = "Paid";
           paidAmount = totalAmount;
         } else if (paidAmount > 0) {
-          status = 'Partially Paid';
+          status = "Partially Paid";
         }
       }
 
-      const updatedInvoice = await this.invoiceModel.findByIdAndUpdate(
-        existingInvoiceId,
-        {
-          testIds: testIds.map(tid => new Types.ObjectId(tid)),
-          subtotal,
-          discount,
-          totalAmount,
-          paidAmount,
-          paymentStatus: status,
-          paymentMethod: body.invoice.paymentMethod,
-          bankName: body.invoice.bankName,
-        },
-        { new: true }
-      ).populate('patientId').populate('testIds');
+      const updatedInvoice = await this.invoiceModel
+        .findByIdAndUpdate(
+          existingInvoiceId,
+          {
+            testIds: syncedTestIds,
+            subtotal,
+            discount,
+            totalAmount,
+            paidAmount,
+            paymentStatus: status,
+            paymentMethod: body.invoice.paymentMethod,
+            bankName: body.invoice.bankName,
+          },
+          { new: true }
+        )
+        .populate("patientId")
+        .populate("testIds");
 
       return {
         invoice: updatedInvoice,
-        tests: insertedTests,
-        patient: existingInvoice.patientId
+        tests: currentTests,
+        patient: existingInvoice.patientId,
       };
-
     } catch (error) {
       throw error;
     }
   }
+
 
 }

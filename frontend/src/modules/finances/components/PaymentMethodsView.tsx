@@ -36,6 +36,8 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
     <Card>
       <CardHeader className="flex items-center justify-between pb-2">
         <CardTitle className="text-xl font-bold">Payment Methods</CardTitle>
+                      <p>Set up payment methods to receive payments.</p>
+
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>

@@ -113,9 +113,9 @@ export class InventoryController {
     @Query('endDate') endDate?: string
   ) {
 
-    console.log("USER DATA IN STATS ENDPOINT:", user);
+    //console.log("USER DATA IN STATS ENDPOINT:", user);
 
-    console.log({ labId: user.labId, startDate, endDate });
+    //console.log({ labId: user.labId, startDate, endDate });
     if (!user.labId) {
       throw new BadRequestException('Missing labId in user token');
     }
@@ -123,15 +123,17 @@ export class InventoryController {
     try {
       const labObjectId = new Types.ObjectId(user.labId);
 
+      // Convert query params to Date objects
+      const start = startDate ? new Date(startDate) : new Date(new Date().setHours(0, 0, 0, 0));
+      const end = endDate ? new Date(endDate) : new Date();
+
       // Total items count
       const totalItems = await this.inventoryService.count({ labId: labObjectId });
 
       // Low stock items (threshold se kam)
-      const lowStock = await this.inventoryService.count({
-        labId: labObjectId,
-        deleted: { $ne: true },
-        $expr: { $lte: ["$quantity", "$lowStockThreshold"] }
-      });
+      const lowStockItems = await this.StockService.getLowStockItems(labObjectId);
+      const lowStock = lowStockItems.length;
+
 
       // Expired items
       const expired = await this.StockService.countExpiredItems(labObjectId);
@@ -145,6 +147,9 @@ export class InventoryController {
       // Expiring in 30 days
       const expiringIn30Days = await this.StockService.countExpiringSoon(labObjectId, 30);
 
+      // Top 5 consumed Items
+      const topConsumedItems = await this.StockService.getTopConsumedItems(labObjectId, start, end, 5)
+
       return {
         totalItems,
         lowStock,
@@ -152,6 +157,7 @@ export class InventoryController {
         criticalAlerts,
         totalValue,
         expiringIn30Days,
+        topConsumedItems,
         criticalAlertsList: await this.StockService.getCriticalAlerts(labObjectId)
       };
     } catch (error) {
@@ -159,6 +165,12 @@ export class InventoryController {
       throw error; // Let NestJS send the real error to frontend
     }
   }
+
+
+
+
+
+
 
   //--------------- Dashboard Display Close----------------
 

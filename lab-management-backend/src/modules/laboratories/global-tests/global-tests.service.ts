@@ -6,18 +6,68 @@ import { Model } from 'mongoose';
 import { GlobalTest, GlobalTestDocument } from './schemas/global-test.schema';
 import { CreateGlobalTestDto } from './dto/create-global-test.dto';
 import { UpdateGlobalTestDto } from './dto/update-global-test.dto';
+import { GetGlobalTestsDto } from './dto/get-global-tests.dto';
+
 
 @Injectable()
 export class GlobalTestsService {
   constructor(
     @InjectModel(GlobalTest.name)
     private globalTestModel: Model<GlobalTestDocument>,
-  ) {}
+  ) { }
 
-  async findAll() {
-    const data = await this.globalTestModel.find();
-    //console.log('Fetched Global Tests:', data);
-    return data;
+  async findAll(queryDto: GetGlobalTestsDto) {
+    const {
+      search,
+      testType,
+      testCategory,
+      isActive,
+      page=1,
+      limit=10,
+      sortBy= "createdAt",
+      sortOrder = "desc",
+    } = queryDto;
+
+    // Build filter
+    const filter: any = {};
+
+    if (search) {
+      filter.$or = [
+        { testName: { $regex: search, $options: 'i' } },
+        { aliases: { $in: [new RegExp(search, 'i')] } },
+        { shortNames: { $in: [new RegExp(search, 'i')] } }
+      ];
+    }
+
+    if (testType) filter.testType = testType;
+    if (testCategory) filter.testCategory = testCategory;
+    if (typeof isActive === 'boolean') filter.isActive = isActive;
+
+
+    // Calculate pagination
+    const skip = (page - 1) * limit;
+    const sort: Record<string, 1 | -1> = { [sortBy]: sortOrder === 'desc' ? -1 : 1 };
+
+    // Execute query with pagination
+    const [data, total] = await Promise.all([
+      this.globalTestModel
+        .find(filter)
+        .sort(sort)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      this.globalTestModel.countDocuments(filter)
+    ]);
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    };
   }
 
   async create(createDto: CreateGlobalTestDto) {

@@ -53,3 +53,5 @@ export class Invoice {
 
 export const InvoiceSchema = SchemaFactory.createForClass(Invoice);
 
+InvoiceSchema.index({ labId: 1, createdAt: 1 });
+InvoiceSchema.index({ labId: 1, paymentStatus: 1 });

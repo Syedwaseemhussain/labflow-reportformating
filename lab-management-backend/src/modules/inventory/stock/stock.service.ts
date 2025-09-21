@@ -5,6 +5,8 @@ import { Model, Types, FilterQuery, PipelineStage } from 'mongoose';
 import { InventoryStock, InventoryStockDocument } from './schemas/stock.schema';
 import { CreateStockDto } from './dto/create-stock.dto';
 import { InventoryItem, InventoryItemDocument } from '@modules/inventory/schemas/inventory-item.schema';
+import { StockConsumption, StockConsumptionDocument } from '@modules/laboratories/sample-collection/schemas/stock-consumption.schema';
+
 
 
 interface PaginatedStockResponse {
@@ -20,6 +22,8 @@ export class StockService {
   constructor(
     @InjectModel(InventoryStock.name) private stockModel: Model<InventoryStockDocument>,
     @InjectModel(InventoryItem.name) private inventoryItemModel: Model<InventoryItemDocument>,
+    @InjectModel(StockConsumption.name) private consumptionModel: Model<StockConsumptionDocument>,
+
   ) { }
 
   // stock.service.ts (only showing changed/important parts)
@@ -599,7 +603,7 @@ export class StockService {
   //}
 
 
-  //--------- Display on Dashboard---------------
+  //--------------------------- Display on Dashboard------------------------------------------------------------------------
 
   async countExpiredItems(labId: Types.ObjectId): Promise<number> {
     return this.stockModel.countDocuments({
@@ -695,6 +699,147 @@ export class StockService {
       },
       { $limit: limit },
       { $sort: { expiryDate: 1 } }
+    ]);
+  }
+
+  //---------low stock alert--------------
+
+
+  async getLowStockItems(labId: Types.ObjectId) {
+    // Validate labId
+    if (!Types.ObjectId.isValid(labId.toString())) {
+      throw new BadRequestException('Invalid labId format');
+    }
+
+    return this.stockModel.aggregate([
+      // 1. Only active, valid (non-deleted, unexpired) batches
+      {
+        $match: {
+          labId,
+          deleted: false,
+          expiryDate: { $gte: new Date() },
+          itemId: { $exists: true, $type: "objectId" }
+        }
+      },
+      // 2. Group by item, sum quantity
+      {
+        $group: {
+          _id: "$itemId",
+          totalQty: { $sum: "$quantity" }
+        }
+      },
+      // 3. Lookup inventoryitems to get threshold, meta
+      {
+        $lookup: {
+          from: "inventoryitems",              // Make sure table name is correct
+          localField: "_id",
+          foreignField: "_id",
+          as: "item"
+        }
+      },
+      { $unwind: { path: "$item", preserveNullAndEmptyArrays: false } },
+
+      // 4. Only show active items with threshold
+      {
+        $match: {
+          "item.deleted": { $ne: true },
+          "item.lowStockThreshold": { $exists: true, $ne: null }
+        }
+      },
+
+      // 5. Low Stock Alert logic
+      {
+        $match: {
+          $expr: { $lte: ["$totalQty", "$item.lowStockThreshold"] }
+        }
+      },
+
+      // 6. Project fields you want to show
+      {
+        $project: {
+          itemId: "$_id",
+          itemName: "$item.name",
+          totalQty: 1,
+          lowStockThreshold: "$item.lowStockThreshold",
+          unit: "$item.unit",
+          category: "$item.category",
+        }
+      },
+
+    ]);
+  }
+
+  //------Consume Items-----------
+
+  async getTopConsumedItems
+    (labId: Types.ObjectId,
+      startDate: Date,
+      endDate: Date,
+      limit: number = 5,
+    ): Promise<any[]> {
+    if (!Types.ObjectId.isValid(labId.toString())) {
+      throw new BadRequestException('Invalid labId format');
+    }
+
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    return this.consumptionModel.aggregate([
+      // 1. Match consumptions for this lab and current month
+      {
+        $match: {
+          labId,
+          consumptionDate: { $gte: startDate, $lte: endDate },
+          quantity: { $gt: 0 }
+        }
+      },
+
+      // 2. Group by item and sum quantities
+      {
+        $group: {
+          _id: "$itemId",
+          totalConsumed: { $sum: "$quantity" },
+          consumptionCount: { $sum: 1 }
+        }
+      },
+
+      // 3. Lookup item details
+      {
+        $lookup: {
+          from: "inventoryitems",
+          localField: "_id",
+          foreignField: "_id",
+          as: "item"
+        }
+      },
+      { $unwind: "$item" },
+
+      // 4. Filter out deleted items
+      {
+        $match: {
+          "item.deleted": { $ne: true }
+        }
+      },
+
+      // 5. Project required fields
+      {
+        $project: {
+          itemId: "$_id",
+          name: "$item.name",
+          qty: "$totalConsumed",
+          unit: "$item.unit",
+          category: "$item.category",
+          price: "$item.unitPrice", // Assuming you have unitPrice field
+          consumptionCount: 1
+        }
+      },
+
+      // 6. Sort by most consumed
+      { $sort: { qty: -1 } },
+
+      // 7. Limit results
+      { $limit: limit }
     ]);
   }
 

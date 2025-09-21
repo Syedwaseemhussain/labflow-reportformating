@@ -153,7 +153,9 @@ export class InvoiceService {
       // ✅ After insertion, update doctor referrals
       for (const test of insertedTests) {
         if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({ _id: new Types.ObjectId(test.referredDoctorId), labId: new Types.ObjectId(user.labId) });
+          const doctor = await this.doctorModel.findOne({ 
+            _id: new Types.ObjectId(test.referredDoctorId),
+             labId: new Types.ObjectId(user.labId) });
           if (doctor) {
             const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
 
@@ -242,7 +244,6 @@ export class InvoiceService {
 
   //--------------------------------------Update Invoice----------------------------
 
-  // src/modules/finances/invoices/invoice.service.ts
 
   async updateInvoice(
     invoiceId: string,
@@ -351,6 +352,7 @@ export class InvoiceService {
     };
   }
 
+  
 
 
 

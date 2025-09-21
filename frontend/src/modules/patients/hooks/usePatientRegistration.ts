@@ -11,15 +11,15 @@ export const PatientRegistrationSchema = z.object({
   gender: z.enum(["male", "female", "other"]),
   dobMode: z.enum(["dob", "age"]).default("dob"),
   dateOfBirth: z.date().optional(),
-  //ageYears: z.coerce.number().int().min(0).max(120).optional(),
+  ageYears: z.coerce.number().int().min(1).max(120).optional(),
   contactNumber: z.string().regex(/^03\d{9}$/, "Invalid mobile number"),
   email: z.string().email().optional().or(z.literal("")),
   idType: z.enum(["none", "cnic", "bform", "passport", "nicop"]).default("none"),
   idNumber: z.string().optional(),
   parentCnic: z.string().optional(),
   guardianName: z.string().optional(),
-//   address: z.string().optional(),
-//   referredBy: z.string().optional(),
+  //   address: z.string().optional(),
+  //   referredBy: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.dobMode === "dob") {
     if (!data.dateOfBirth) {
@@ -27,10 +27,10 @@ export const PatientRegistrationSchema = z.object({
     } else if (data.dateOfBirth > new Date()) {
       ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "DOB cannot be in the future" });
     }
-  // } else {
-  //   if (!data.ageYears || data.ageYears <= 0) {
-  //     ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Age in years is required" });
-  //   }
+    // } else {
+    //   if (!data.ageYears || data.ageYears <= 0) {
+    //     ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Age in years is required" });
+    //   }
   }
 
   if (data.idType !== "none") {
@@ -91,18 +91,18 @@ export function usePatientRegistration() {
       gender: data.gender,
       contactNumber: data.contactNumber,
       email: data.email || undefined,
-    //   address: data.address,
-    //   referredBy: data.referredBy,
       dobPrecision: usingDob ? "date" : "year",
       dateOfBirth: usingDob && data.dateOfBirth ? data.dateOfBirth.toISOString() : undefined,
+      birthYear: data.birthYear,
       //birthYear: !usingDob && data.ageYears ? new Date().getFullYear() - Math.floor(data.ageYears) : undefined,
       idType: data.idType,
-      idNumber: (data.idType === "cnic" || data.idType === "bform") && data.idNumber 
-        ? formatCnic(data.idNumber) 
+      idNumber: (data.idType === "cnic" || data.idType === "bform") && data.idNumber
+        ? formatCnic(data.idNumber)
         : data.idNumber,
       parentCnic: data.parentCnic ? formatCnic(data.parentCnic) : undefined,
       guardianName: data.guardianName,
-    });
+    });console.log("🚀 Final payload to backend:", payload);
+
 
     try {
       const res = await apiClient.post(
@@ -118,13 +118,13 @@ export function usePatientRegistration() {
       const errorMsg = err.response?.data?.message || err.message || "Registration failed";
       setError(errorMsg);
       setIsLoading(false);
-      
+
       toast({
         title: "Registration Failed",
         description: errorMsg,
         variant: "destructive",
       });
-      
+
       throw err;
     }
   }, [toast]);

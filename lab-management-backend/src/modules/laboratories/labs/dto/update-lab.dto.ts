@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray, IsBoolean  } from 'class-validator';
+import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray, IsBoolean, IsDateString } from 'class-validator';
 
 export class UpdateLabDto {
   @IsOptional()
@@ -63,6 +63,21 @@ export class UpdateLabDto {
   @IsArray()
   @IsIn(['Pathology', 'Radiology'], { each: true })
   departments?: string[];
+
+  //------------------ Admin Display-------------------
+
+  @IsOptional() @IsIn(['Premium', 'Standard', 'Basic', 'Trial'])
+  plan?: string;
+
+  @IsOptional() @IsIn(['Active', 'Suspended', 'Inactive'])
+  status?: string;
+
+  @IsOptional() @IsDateString()
+  expiryDate?: Date;
+
+  // For owner transfer (rare, super admin only)
+  @IsOptional() @IsString()
+  owner?: string; // Types.ObjectId
 
 }
 

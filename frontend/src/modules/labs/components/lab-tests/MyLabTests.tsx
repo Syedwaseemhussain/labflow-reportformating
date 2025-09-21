@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit, Trash, Search } from "lucide-react";
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { AddEditTestDialog } from "./AddEditTestDialog";
 import { useToast } from "@/components/ui/use-toast";
-import ReferenceRangeEditor from "@/components/lab-tests/ReferenceRangeEditor";
+import { useAuth } from "@/contexts/AuthContext";
 import { getLabId } from "@/lib/getLabId";
 import { apiClient } from "@/lib/api";
 import { useLabFormat } from "@/hooks/useLabFormat";
@@ -22,9 +22,19 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { TooltipWrapper } from "@/components/ui/tooltip";
+import { Pagination } from "@mui/material";
 
+// ✅ Utility hook: Debounce for smooth searching
+function useDebounce<T>(value: T, delay: number) {
+  const [debounced, setDebounced] = useState(value);
 
+  useEffect(() => {
+    const handler = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(handler);
+  }, [value, delay]);
 
+  return debounced;
+}
 
 interface Test {
   _id: string;
@@ -44,45 +54,45 @@ interface Test {
 }
 
 export default function MyLabTests() {
+  const { token } = useAuth();
   const { toast } = useToast();
   const [tests, setTests] = useState<Test[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 400); // ✅ smooth search
   const [openDialog, setOpenDialog] = useState(false);
   const [editingTest, setEditingTest] = useState<Test | null>(null);
   const [parameters, setParameters] = useState<Test["parameters"]>([]);
   const labId = getLabId();
-  const [labDepartments, setLabDepartments] = useState<string[]>([]);
-  const [selectedDepartment, setSelectedDepartment] = useState<string>("");
   const { formatCurrency } = useLabFormat();
 
+  // ✅ Pagination
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    pages: 1,
+  });
 
-  const fetchTests = async () => {
+  const fetchTests = useCallback(async () => {
     try {
-      const token = localStorage.getItem("labflow_token");
       const res = await apiClient.get("/lab-tests", {
+        params: { page, limit, search: debouncedSearch },
         headers: { Authorization: `Bearer ${token}` },
       });
-      setTests(
-        (res.data || []).map((t) => ({
-          ...t,
-          testType: t.testType || t.domain || "-",
-        }))
-      );
+
+      setTests((res.data?.data) || []);
+      setPagination(res.data?.pagination || pagination);
     } catch (err: any) {
       console.error(err);
       toast({ title: "Failed to fetch lab tests.", variant: "destructive" });
     }
-  };
+  }, [page, limit, debouncedSearch, token]);
 
   useEffect(() => {
     fetchTests();
-  }, []);
-
-  const filteredTests = tests
-    .filter((test) =>
-      test.testName.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .sort((a, b) => a.testName.localeCompare(b.testName));
+  }, [fetchTests]);
 
   const handleEdit = (test: Test) => {
     setEditingTest(test);
@@ -95,7 +105,6 @@ export default function MyLabTests() {
     if (!confirm) return;
 
     try {
-      const token = localStorage.getItem("labflow_token");
       await apiClient.delete(`/lab-tests/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -112,8 +121,6 @@ export default function MyLabTests() {
 
   const handleToggleStatus = async (test: Test) => {
     try {
-      const token = localStorage.getItem("labflow_token");
-
       if (!test.price || !test.timeRequired) {
         if (!test.isActive) {
           toast({
@@ -153,22 +160,28 @@ export default function MyLabTests() {
 
   return (
     <div className="w-full animate-fade-in max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8">
+      {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-bold">My Lab Tests</h1>
 
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-muted-foreground">Total Tests</span>
-            <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
-              {tests.length}
+            <span className="text-sm font-medium text-muted-foreground">
+              Total Tests
+            </span>
+            <Badge
+              variant="outline"
+              className="bg-primary/10 text-primary px-3 py-1 text-sm"
+            >
+              {pagination.total}
             </Badge>
           </div>
         </div>
         <IfHasPermission permission="add_test">
           <Button
             onClick={() => {
-              setEditingTest(null); // ✅ clear edit mode
-              setParameters([]); // ✅ clear ref ranges
+              setEditingTest(null);
+              setParameters([]);
               setOpenDialog(true);
             }}
             className="text-sm sm:text-base px-3 sm:px-4 py-2"
@@ -179,17 +192,25 @@ export default function MyLabTests() {
         </IfHasPermission>
       </div>
 
-      <div className="relative w-full sm:w-64 mb-4">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search tests..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
+      {/* Search */}
+      <div className="relative w-full sm:w-72 mb-4 flex items-center justify-between">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search tests..."
+            value={searchQuery}
+            onChange={(e) => {
+              setPage(1);
+              setSearchQuery(e.target.value);
+            }}
+            className="pl-10"
+          />
+        </div>
+        
       </div>
 
-      {filteredTests.length === 0 ? (
+      {/* Table */}
+      {tests.length === 0 ? (
         <p className="text-center text-muted-foreground">No tests found.</p>
       ) : (
         <div className="rounded-md border overflow-x-auto">
@@ -206,53 +227,34 @@ export default function MyLabTests() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTests.map((test) => (
-                <TableRow key={test._id} >
+              {tests.map((test) => (
+                <TableRow key={test._id}>
                   <TableCell>{test.testName}</TableCell>
                   <TableCell>
                     {typeof test.testCategory === "string"
                       ? test.testCategory
-                      : (test.testCategory?.name || test.testCategory?.id || "-")}
+                      : test.testCategory?.name || "-"}
                   </TableCell>
-
-
-                  <TableCell>{test.testType || test.domain || "-"}</TableCell>
+                  <TableCell>{test.testType || "-"}</TableCell>
                   <TableCell>
                     {typeof test.price === "number"
                       ? formatCurrency(test.price)
                       : "-"}
                   </TableCell>
                   <TableCell>{test.timeRequired ?? "-"}</TableCell>
-                  <TableCell style={{ overflow: "visible" }}>
-
-                    <div className="flex items-center gap-2" style={{ overflow: "visible" }}>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
                       <IfHasPermission permission="toggle_test_status">
                         <span className="text-sm text-muted-foreground">
                           {test.isActive ? "Active" : "Inactive"}
                         </span>
-                        {!test.isActive && (!test.price || !test.timeRequired) ? (
-                          <TooltipWrapper tooltip="Please edit this test and fill Price + Time Required first">
-                            <span>
-                              <Switch
-                                checked={test.isActive}
-                                onCheckedChange={() => handleToggleStatus(test)}
-                                disabled
-                                className="data-[state=checked]:bg-sky-500"
-                              />
-                            </span>
-                          </TooltipWrapper>
-                        ) : (
-                          <Switch
-                            checked={test.isActive}
-                            onCheckedChange={() => handleToggleStatus(test)}
-                            className="data-[state=checked]:bg-sky-500"
-                          />
-                        )}
-
+                        <Switch
+                          checked={test.isActive}
+                          onCheckedChange={() => handleToggleStatus(test)}
+                          className="data-[state=checked]:bg-sky-500"
+                        />
                       </IfHasPermission>
                     </div>
-
-
                   </TableCell>
                   <TableCell className="text-right space-x-2">
                     <IfHasPermission permission="edit_test">
@@ -264,7 +266,6 @@ export default function MyLabTests() {
                         <Edit className="h-4 w-4" />
                       </Button>
                     </IfHasPermission>
-
                     <IfHasPermission permission="delete_test">
                       <Button
                         size="icon"
@@ -282,13 +283,24 @@ export default function MyLabTests() {
         </div>
       )}
 
+      {/* Pagination */}
+      <div className="flex justify-center mt-4">
+        <Pagination
+          count={pagination.pages}
+          page={page}
+          onChange={(e, value) => setPage(value)}
+          color="primary"
+        />
+      </div>
+
+      {/* Add/Edit Test Dialog */}
       <AddEditTestDialog
         open={openDialog}
         onOpenChange={(isOpen) => {
           setOpenDialog(isOpen);
           if (!isOpen) {
-            setEditingTest(null);   // ✅ very important for reset
-            setParameters([]);      // ✅ also clear range
+            setEditingTest(null);
+            setParameters([]);
           }
         }}
         fetchTests={fetchTests}

@@ -1,10 +1,12 @@
-import {Injectable, NotFoundException, BadRequestException} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
 import { GlobalTest, GlobalTestDocument } from '@modules/laboratories/global-tests/schemas/global-test.schema';
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
+import { QueryLabTestDto } from './dto/query-lab-test.dto';
+
 
 
 
@@ -35,8 +37,8 @@ function buildNormalRange(param: any): string {
 //------------------ Duplicate Parameter Prevention------------
 function normalizeParamName(name: string): string {
   return name.replace(/\b(total|serum|plasma|blood)\b/gi, "")
-             .replace(/\s+/g, "")
-             .toLowerCase();
+    .replace(/\s+/g, "")
+    .toLowerCase();
 }
 
 function hasDuplicateParamNames(params: any[]): string | null {
@@ -56,7 +58,78 @@ export class LabTestService {
   constructor(
     @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
     @InjectModel(GlobalTest.name) private globalTestModel: Model<GlobalTestDocument>,
-  ) {}
+  ) { }
+
+  async getLabTestsWithPagination(labId: string, queryDto: QueryLabTestDto) {
+    const {
+      search,
+      testType,
+      testCategory,
+      isActive,
+      isArchived,
+      page = 1,
+      limit = 10,
+      sortBy = "createdAt",
+      sortOrder = "desc",
+      testTypes,
+      testCategories
+    } = queryDto;
+
+    // Build filter
+    const filter: any = { labId: new Types.ObjectId(labId) };
+
+    // Search filter
+    if (search) {
+      filter.$or = [
+        { testName: { $regex: search, $options: 'i' } },
+        { shortNames: { $in: [new RegExp(search, 'i')] } },
+        { aliases: { $in: [new RegExp(search, 'i')] } }
+      ];
+    }
+
+    // Additional filters
+    if (testType) filter.testType = testType;
+    if (testCategory) filter.testCategory = testCategory;
+    if (typeof isActive === 'boolean') filter.isActive = isActive;
+    if (isArchived !== undefined) {
+      filter.archivedAt = isArchived ? { $ne: null } : null;
+    }
+
+    // Array filters
+    if (testTypes && testTypes.length > 0) {
+      filter.testType = { $in: testTypes };
+    }
+    if (testCategories && testCategories.length > 0) {
+      filter.testCategory = { $in: testCategories };
+    }
+
+    // Calculate pagination
+    const skip = (page - 1) * limit;
+    const sort: Record<string, 1 | -1> = { [sortBy]: sortOrder === 'desc' ? -1 : 1 };
+
+
+    // Execute query with pagination
+    const [data, total] = await Promise.all([
+      this.labTestModel
+        .find(filter)
+        .sort(sort)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      this.labTestModel.countDocuments(filter)
+    ]);
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    };
+  }
+
 
   async copyGlobalTestsToLab(labId: string) {
     const globalTests = await this.globalTestModel.find();
@@ -76,10 +149,54 @@ export class LabTestService {
     return { message: `Copied ${labTests.length} tests to lab.` };
   }
 
-  async getLabTests(labId: string) {
-    return this.labTestModel.find({ labId: new Types.ObjectId(labId) });
-
+  async getAllLabTests(labId: string) {
+    return this.labTestModel.find({ labId: new Types.ObjectId(labId), isActive: true })
+      .select("testName testCategory testType price timeRequired")
+      .lean();
   }
+
+
+  // Add this method to get distinct values for filters
+  async getDistinctValues(labId: string, field: 'testType' | 'testCategory') {
+    return this.labTestModel.distinct(field, {
+      labId: new Types.ObjectId(labId),
+      isActive: true
+    });
+  }
+
+  // Add this method to get test statistics
+  async getTestStatistics(labId: string) {
+    const [totalTests, activeTests, archivedTests] = await Promise.all([
+      this.labTestModel.countDocuments({ labId: new Types.ObjectId(labId) }),
+      this.labTestModel.countDocuments({
+        labId: new Types.ObjectId(labId),
+        isActive: true,
+        archivedAt: null
+      }),
+      this.labTestModel.countDocuments({
+        labId: new Types.ObjectId(labId),
+        archivedAt: { $ne: null }
+      })
+    ]);
+
+    const distinctTypes = await this.labTestModel.distinct('testType', {
+      labId: new Types.ObjectId(labId)
+    });
+
+    const distinctCategories = await this.labTestModel.distinct('testCategory', {
+      labId: new Types.ObjectId(labId)
+    });
+
+    return {
+      totalTests,
+      activeTests,
+      archivedTests,
+      inactiveTests: totalTests - activeTests - archivedTests,
+      distinctTypes: distinctTypes.length,
+      distinctCategories: distinctCategories.length
+    };
+  }
+
 
   //------------------Lab Departments--------------
 
@@ -137,10 +254,10 @@ export class LabTestService {
       }
     }
     if (Array.isArray(testData.parameters)) {
-       const dupParam = hasDuplicateParamNames(testData.parameters);
-         if (dupParam) {
-              throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
-         }
+      const dupParam = hasDuplicateParamNames(testData.parameters);
+      if (dupParam) {
+        throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
+      }
     }
 
     return this.labTestModel.create({ ...testData, labId: new Types.ObjectId(labId) });
@@ -168,9 +285,9 @@ export class LabTestService {
     if (Array.isArray(updateData.parameters)) {
       const existingParams = existing.parameters || [];
       const dupParam = hasDuplicateParamNames(updateData.parameters);
-        if (dupParam) {
-          throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
-        }
+      if (dupParam) {
+        throw new BadRequestException(`Duplicate parameter name: "${dupParam}"`);
+      }
 
       updateData.parameters = updateData.parameters.map((newParam) => {
         const old = existingParams.find((p: any) =>
@@ -183,8 +300,8 @@ export class LabTestService {
           normalRange: newParam.normalRange?.trim()
             ? newParam.normalRange
             : old?.normalRange?.trim()
-            ? old.normalRange
-            : buildNormalRange(newParam),
+              ? old.normalRange
+              : buildNormalRange(newParam),
         };
       });
     } else {
@@ -193,7 +310,7 @@ export class LabTestService {
 
 
     return this.labTestModel.findOneAndUpdate(
-      { _id: new Types.ObjectId(testId),  labId: new Types.ObjectId(labId) },
+      { _id: new Types.ObjectId(testId), labId: new Types.ObjectId(labId) },
       updateData,
       { new: true, omitUndefined: true }
     );
@@ -202,9 +319,10 @@ export class LabTestService {
 
   async deleteLabTest(labId: string, testId: string) {
     return this.labTestModel.findOneAndDelete(
-        { _id: new Types.ObjectId(testId),
-            labId: new Types.ObjectId(labId),
-        }
+      {
+        _id: new Types.ObjectId(testId),
+        labId: new Types.ObjectId(labId),
+      }
     );
   }
 
@@ -218,12 +336,32 @@ export class LabTestService {
     const globalTest = await this.globalTestModel.findById(globalTestId);
     if (!globalTest) throw new NotFoundException('Global Test not found');
 
+    // ✅ Auto-detect and convert ranges for each parameter
+    const processedParameters = globalTest.parameters.map(param => {
+      const processedParam: any = { ...param };
+
+      // Agar normalRange hai toh automatically parse karo
+      if (param.normalRange) {
+        const range = this.parseNormalRange(param.normalRange);
+        Object.assign(processedParam, range);
+      }
+
+      // Agar unit qualitative hai toh valueType set karo
+      if (param.unit?.toLowerCase() === 'qualitative' ||
+        param.normalRange?.toLowerCase().includes('negative') ||
+        param.normalRange?.toLowerCase().includes('positive')) {
+        processedParam.valueType = 'qualitative';
+      }
+
+      return processedParam;
+    });
+
     const newLabTest = new this.labTestModel({
       labId: new Types.ObjectId(labId),
       testName: globalTest.testName,
       testType: globalTest.testType,
       testCategory: globalTest.testCategory,
-      parameters: globalTest.parameters,
+      parameters: processedParameters, // ✅ Processed parameters with ranges
       shortNames: globalTest.shortNames || [],
       aliases: globalTest.aliases || [],
       globalTestId: globalTest._id,
@@ -234,11 +372,67 @@ export class LabTestService {
     return { message: "Test imported successfully!" };
   }
 
+  // ✅ Helper function to parse normalRange string into structured data
+  // In lab-tests.service.ts, enhance the parseNormalRange method
+  private parseNormalRange(normalRange: string): any {
+    const range = normalRange.toLowerCase();
+    const result: any = {};
+
+    // Check for qualitative patterns first
+    const qualitativePatterns = [
+      'negative', 'positive', 'reactive', 'non-reactive',
+      'detected', 'not detected', 'absent', 'present',
+      'equivocal', 'normal', 'abnormal'
+    ];
+
+    const isQualitative = qualitativePatterns.some(pattern =>
+      range.includes(pattern)
+    );
+
+    if (isQualitative) {
+      result.valueType = 'qualitative';
+      return result;
+    }
+
+    // Then check for gender-specific ranges
+    if (range.includes('male') && range.includes('female')) {
+      result.isGenderSpecific = true;
+
+      // Male range extraction
+      const maleMatch = range.match(/male[:\s]*([\d.]+)\s*-\s*([\d.]+)/);
+      if (maleMatch) {
+        result.maleMin = maleMatch[1];
+        result.maleMax = maleMatch[2];
+      }
+
+      // Female range extraction  
+      const femaleMatch = range.match(/female[:\s]*([\d.]+)\s*-\s*([\d.]+)/);
+      if (femaleMatch) {
+        result.femaleMin = femaleMatch[1];
+        result.femaleMax = femaleMatch[2];
+      }
+
+      result.valueType = 'number';
+    }
+    // Check for simple numeric ranges
+    else {
+      const simpleMatch = range.match(/([\d.]+)\s*-\s*([\d.]+)/);
+      if (simpleMatch) {
+        result.min = simpleMatch[1];
+        result.max = simpleMatch[2];
+        result.isGenderSpecific = false;
+        result.valueType = 'number';
+      }
+    }
+
+    return result;
+  }
+
   async suggestShortNames(search: string, labId: string) {
     const regex = new RegExp(search, 'i');
     const tests = await this.labTestModel.find({
       labId: new Types.ObjectId(labId),
-      $or: [ { testName: regex }, { shortNames: regex }, { aliases: regex } ],
+      $or: [{ testName: regex }, { shortNames: regex }, { aliases: regex }],
     }).limit(10);
 
 

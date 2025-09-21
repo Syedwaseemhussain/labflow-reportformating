@@ -25,7 +25,7 @@ export default function DoctorsTab() {
         setLoading(true);
         try {
             const data = await fetchLabStaffDoctors();
-            console.log("Fetched Doctors List:", data);
+            //console.log("Fetched Doctors List:", data);
             setDoctors(Array.isArray(data) ? data : []);
 
         } catch {

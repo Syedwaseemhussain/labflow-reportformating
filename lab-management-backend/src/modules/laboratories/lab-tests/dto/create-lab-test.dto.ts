@@ -1,5 +1,7 @@
-import {IsString, IsNumber, IsOptional, IsBoolean, IsArray,ValidateNested,IsMongoId,
-    MaxLength, Min,IsIn, MinLength, } from 'class-validator';
+import {
+  IsString, IsNumber, IsOptional, IsBoolean, IsArray, ValidateNested, IsMongoId,
+  MaxLength, Min, IsIn, MinLength,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 // ===== INVENTORY DTO =====
@@ -34,8 +36,40 @@ export class TestParameterDto {
   normalRange?: string;
 
   @IsString()
-  valueType: 'number' | 'text' | 'boolean';
+  @IsIn(['number', 'text', 'boolean', 'qualitative', 'titer', 'grading', 'categorical'])
+  valueType: 'number' | 'text' | 'boolean' | 'qualitative' | 'titer' | 'grading' | 'categorical';
+
+  // ✅ Extra range fields
+  @IsOptional()
+  @IsString()
+  min?: string;
+
+  @IsOptional()
+  @IsString()
+  max?: string;
+
+  @IsOptional()
+  @IsString()
+  maleMin?: string;
+
+  @IsOptional()
+  @IsString()
+  maleMax?: string;
+
+  @IsOptional()
+  @IsString()
+  femaleMin?: string;
+
+  @IsOptional()
+  @IsString()
+  femaleMax?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  options?: string[];
 }
+
 
 // ===== MAIN DTO =====
 export class CreateLabTestDto {

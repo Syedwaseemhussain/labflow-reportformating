@@ -49,6 +49,7 @@ export function BankCardManagement() {
     <Card>
       <CardHeader className="flex justify-between items-center pb-2">
         <CardTitle className="text-xl font-bold">Bank Card Management</CardTitle>
+        <p> Add the bank if you are offering a discount on its cards.</p>
         <Dialog open={open} onOpenChange={(v) => {
           setOpen(v);
           if (!v) setEditCard(null);

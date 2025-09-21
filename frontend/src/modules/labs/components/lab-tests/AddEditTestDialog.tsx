@@ -42,6 +42,8 @@ import { useLabProfile } from "@/hooks/useLabProfile";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
 
+
+
 const testSchema = z.object({
   testType: z.string().min(1, "Test type is required"),
   testCategory: z.string().min(1, "Test category is required"),
@@ -73,6 +75,19 @@ const categoryMap: Record<string, string[]> = {
     "Immunology",
     "Histopathology",
     "Cytology",
+    "Cardiology",
+    "Endocrinology",
+    "Immunohematology",
+    "Diabetology",
+    "Nutrition",
+    "Toxicology",
+    "Therapeutic Drug Monitoring",
+    "Urinalysis",
+    "Blood Banking",
+    "Virology",
+    "Oncology",
+    "Gynecology",
+    "Hormone Assay"
   ],
   Radiology: [
     "X-Ray",
@@ -88,14 +103,26 @@ const categoryMap: Record<string, string[]> = {
 
 const testNameMap: Record<string, Record<string, string[]>> = {
   Pathology: {
-    Hematology: ["CBC", "ESR", "Platelet Count"],
-    Biochemistry: ["Blood Sugar", "Lipid Profile", "Liver Function Test"],
-    Serology: ["CRP", "Widal", "Typhidot"],
-    Microbiology: ["AFB Culture", "Gram Stain", "Zinc Sulfate"],
-    Cytology: ["FNAC", "Pap Smear"],
-    Immunology: ["ANA", "RF", "ASO"],
-    "Molecular Biology": ["PCR Hep B", "PCR COVID", "GeneXpert TB", "PCR HCV"],
+    Hematology: ["CBC", "ESR", "Platelet Count", "Coagulation Profile", "Iron Studies Panel"],
+    Biochemistry: ["Blood Sugar", "Lipid Profile", "Liver Function Test", "Kidney Function Test", "Electrolytes Panel"],
+    Serology: ["CRP", "Widal", "Typhidot", "Hepatitis Serology", "HIV Screening"],
+    Microbiology: ["AFB Culture", "Gram Stain", "Culture & Sensitivity", "TB Workup", "Stool Routine Examination"],
+    Cytology: ["FNAC", "Pap Smear", "Body Fluid Analysis"],
+    Immunology: ["ANA", "RF", "ASO", "Inflammatory Markers", "Thyroid Autoimmunity"],
+    "Molecular Biology": ["PCR Hep B", "PCR COVID", "GeneXpert TB", "PCR HCV", "HBV DNA Quantitative PCR"],
     Histopathology: ["Tissue Biopsy", "Skin Punch"],
+    Cardiology: ["Cardiac Markers", "Cardiac Enzymes Panel", "Troponin I", "BNP"],
+    Endocrinology: ["Thyroid Profile", "Endocrine Panel", "Prolactin", "Testosterone", "Progesterone"],
+    Diabetology: ["Hemoglobin A1c (HbA1c)", "HOMA-IR", "Blood Sugar (Fasting/Random/PP)"],
+    Nutrition: ["Vitamin D (25-Hydroxy)", "Vitamin B12", "Iron Studies Panel"],
+    Toxicology: ["Toxicology Screen", "Serum Lithium"],
+    "Therapeutic Drug Monitoring": ["Digoxin Level", "Lithium Level"],
+    Urinalysis: ["Urine Complete Examination (R/E)", "Urine Ketones"],
+    "Blood Banking": ["Blood Grouping & RH Typing"],
+    Virology: ["Dengue Panel", "COVID-19 Antibody"],
+    Oncology: ["Tumor Markers Panel", "AFP", "CEA", "CA-125"],
+    Gynecology: ["Pregnancy Test (Beta-HCG)"],
+    "Hormone Assay": ["LH", "FSH", "Prolactin", "Testosterone"]
   },
   Radiology: {
     "X-Ray": ["X-Ray Chest", "X-Ray Spine", "X-Ray Wrist"],
@@ -184,26 +211,40 @@ export function AddEditTestDialog({
     [sampleOptions, sampleSearchQuery]
   );
 
-  const allowedFields = ["name", "unit", "normalRange", "valueType"];
-  const allowedValueTypes = ["number", "text", "boolean"];
+  const allowedFields = [
+    "name", "unit", "normalRange", "valueType",
+    "min", "max", "maleMin", "maleMax", "femaleMin", "femaleMax", "options",
+  ] as const;
 
-  const sanitizeParameters = (params) =>
-    params.map(param => {
-      const clean = {};
-      allowedFields.forEach(key => {
-        if (param[key] !== undefined) clean[key] = param[key];
+  const allowedValueTypes = [
+    "number", "text", "boolean", "qualitative", "titer", "grading", "categorical",
+  ] as const;
+
+  interface CleanParam {
+    name?: string; unit?: string; normalRange?: string; valueType?: string;
+    min?: string | number; max?: string | number;
+    maleMin?: string | number; maleMax?: string | number;
+    femaleMin?: string | number; femaleMax?: string | number;
+    options?: string[];
+  }
+
+  const sanitizeParameters = (params: any[]): CleanParam[] =>
+    params.map((param) => {
+      const clean: CleanParam = {};
+      allowedFields.forEach((key) => {
+        if (param[key] !== undefined) (clean as any)[key] = param[key];
       });
-      // Ensure valueType is always string and one of allowed values
       if (clean.valueType !== undefined) {
         clean.valueType = String(clean.valueType).toLowerCase();
-        if (!allowedValueTypes.includes(clean.valueType)) {
-          clean.valueType = "text"; // fallback/default
+        if (!(allowedValueTypes as readonly string[]).includes(clean.valueType)) {
+          clean.valueType = "text";
         }
       } else {
-        clean.valueType = "text"; // fallback if missing
+        clean.valueType = "text";
       }
       return clean;
     });
+
 
 
   useEffect(() => {
@@ -255,10 +296,23 @@ export function AddEditTestDialog({
         ...(editingTest.aliases || [])
       ])));
 
-      // Always strip _id/property_id from parameters for safety
-      setParameters(
-        (editingTest.parameters || []).map(({ _id, property_id, ...rest }) => rest)
+      // Process parameters to ensure all range fields are properly formatted
+      const processedParameters = (editingTest.parameters || []).map(
+        ({ _id, property_id, ...rest }) => ({
+          ...rest,
+          min: rest.min || "",
+          max: rest.max || "",
+          maleMin: rest.maleMin || "",
+          maleMax: rest.maleMax || "",
+          femaleMin: rest.femaleMin || "",
+          femaleMax: rest.femaleMax || "",
+          options: rest.options || [],
+        })
       );
+
+
+      // Always strip _id/property_id from parameters for safety
+      setParameters(processedParameters);
 
       if (inventoryEnabled) {
         const inv = editingTest.requiredInventory || [];
@@ -298,7 +352,7 @@ export function AddEditTestDialog({
       setSampleItems([]);
       setReagentItems([]);
     }
-  }, [editingTest, inventoryList, open, form.reset]);
+  }, [editingTest, inventoryList, open, form]);
 
   // -- Alias Suggestions --
   const fetchAliasSuggestions = async (input: string) => {
@@ -316,9 +370,48 @@ export function AddEditTestDialog({
 
   // --- Parameters validation (use your schema) ---
   const validateParameters = (params: any[]) => {
-    // Implement as needed; omitted for brevity
-    return {};
+    const errors: { [key: number]: string[] } = {};
+
+    params.forEach((param, index) => {
+      const paramErrors: string[] = [];
+
+      if (!param.name?.trim()) {
+        paramErrors.push("Parameter name is required");
+      }
+
+      if (!param.unit?.trim()) {
+        paramErrors.push("Unit is required");
+      }
+
+      // number type
+      if (param.valueType === "number") {
+        if (!param.min && !param.max && !param.normalRange) {
+          paramErrors.push("Numeric parameters require range values");
+        }
+      }
+
+      // qualitative/categorical
+      if (
+        ["qualitative", "categorical"].includes(param.valueType) &&
+        (!param.options || param.options.length === 0) &&
+        !param.normalRange
+      ) {
+        paramErrors.push("Qualitative parameters require options or a normal range");
+      }
+
+      // boolean
+      if (param.valueType === "boolean" && !param.normalRange) {
+        paramErrors.push("Boolean parameters require a normal value");
+      }
+
+      if (paramErrors.length > 0) {
+        errors[index] = paramErrors;
+      }
+    });
+
+    return errors;
   };
+
 
   // --- STRIP _id from requiredInventory array (for DTO validation) ---
   const stripIds = (array: any[] = []) =>

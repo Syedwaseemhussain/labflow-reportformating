@@ -1,26 +1,16 @@
-// PatientTestSummary.tsx
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label"; // ✅ Yeh line add karni hai
+import { Label } from "@/components/ui/label";
 import { useTestOptions } from "@labs/hooks/useTestOptions";
 import InvoiceDialog from "@finances/components/InvoiceDialog";
 import { useToast } from "@/components/ui/use-toast";
-import { useAuth } from "@/contexts/AuthContext";
 import { calculateAge } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Plus, X, Search } from "lucide-react";
+import { X, Search } from "lucide-react";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useBankCards } from "@finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
-import { useLabFormat } from "@/hooks/useLabFormat";
 import { useInvoiceGeneration } from "@patients/hooks/useInvoiceGeneration";
 import BillingPaymentSection from "@patients/components/BillingPaymentSection";
 
@@ -31,7 +21,6 @@ function normalizeDob(dob: any): Date | undefined {
   if (dob && typeof dob === "object" && "$date" in dob) return new Date(dob.$date);
   return undefined;
 }
-
 function computeAgeLabel(dobLike?: any, birthYear?: number): string {
   const dob = normalizeDob(dobLike);
   if (dob) return calculateAge(dob);
@@ -62,6 +51,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const { toast } = useToast();
   const { testTypes, testNames } = useTestOptions();
   const { cards } = useBankCards();
+  const { methods, fetchMethods } = usePaymentMethods();
+  const { referrals: doctors } = useDoctorReferrals();
 
   // Invoice generation hook
   const { generateInvoice, isGenerating, setGeneratedInvoice: setHookGeneratedInvoice } =
@@ -72,16 +63,13 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       }
     });
 
-  const [selectedTests, setSelectedTests] = useState<any[]>([
-    { type: "", category: "", name: "", price: 0, timeRequired: "", _id: "" },
-  ]);
+  // --- State ---
+  const [selectedTests, setSelectedTests] = useState<any[]>([]);
   const [discount, setDiscount] = useState(0);
-  const { methods, fetchMethods } = usePaymentMethods();
   const [paymentMethod, setPaymentMethod] = useState("");
   const [bankName, setBankName] = useState("");
   const [status, setStatus] = useState("");
   const [paidAmount, setPaidAmount] = useState(0);
-  const { referrals: doctors } = useDoctorReferrals();
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | undefined>();
   const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
   const [searchDoctor, setSearchDoctor] = useState("");
@@ -90,22 +78,31 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const [testSearchQuery, setTestSearchQuery] = useState("");
   const [filteredTests, setFilteredTests] = useState<any[]>([]);
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
-  // Calculate amounts
+  // --- Amounts ---
   const subtotal = useMemo(() => selectedTests.reduce((sum, t) => sum + (t.price || 0), 0), [selectedTests]);
   const discountAmount = useMemo(() => subtotal * (discount / 100), [subtotal, discount]);
   const totalAmount = useMemo(() => subtotal - discountAmount, [subtotal, discountAmount]);
 
-  // Auto-set paid amount based on status
+  // refs store karne ke liye
+  const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   useEffect(() => {
-    if (status === "Paid") {
-      setPaidAmount(totalAmount);
-    } else if (status === "Unpaid") {
-      setPaidAmount(0);
+    if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
+      optionRefs.current[highlightedIndex]?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
     }
+  }, [highlightedIndex]);
+
+  useEffect(() => {
+    if (status === "Paid") setPaidAmount(totalAmount);
+    else if (status === "Unpaid") setPaidAmount(0);
   }, [status, totalAmount]);
 
-  // Create test list for search
+  // Build searchable test list
   useEffect(() => {
     const allTests: any[] = [];
     testTypes.forEach(type => {
@@ -113,15 +110,17 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         allTests.push({ ...test, type, displayName: `${test.testName} (${type})` });
       });
     });
+    // sort alphabetically
+    allTests.sort((a, b) => a.testName.localeCompare(b.testName));
     setFilteredTests(allTests);
   }, [testTypes, testNames]);
 
-  // Sync invoice state
+  // Keep invoice state synced
   useEffect(() => {
     if (generatedInvoice) setHookGeneratedInvoice(generatedInvoice);
   }, [generatedInvoice, setHookGeneratedInvoice]);
 
-  // Filter tests based on search query
+  // Filtered test list
   const filteredTestOptions = useMemo(() => {
     if (!testSearchQuery) return filteredTests;
     const query = testSearchQuery.toLowerCase();
@@ -137,43 +136,30 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     [doctors, searchDoctor]
   );
 
-  const handleTestChange = (index: number, field: string, value: string) => {
-    const updated = [...selectedTests];
-
-    if (field === "test") {
-      const selectedTest = filteredTestOptions.find(t => t._id === value);
-      if (selectedTest) {
-        // Check for duplicate
-        const isDuplicate = updated.some((t, i) => i !== index && t._id === selectedTest._id);
-        if (isDuplicate) {
-          setDuplicateTestError("Cannot add the same test multiple times");
-          return;
-        }
-
-        updated[index] = {
-          ...updated[index],
-          type: selectedTest.type,
-          name: selectedTest.testName,
-          price: selectedTest.price || 0,
-          timeRequired: selectedTest.timeRequired || "N/A",
-          _id: selectedTest._id,
-        };
-        setDuplicateTestError("");
-      }
+  // --- Handlers ---
+  const handleQuickAddTest = (testItem: any) => {
+    const isDuplicate = selectedTests.some((t) => t._id === testItem._id);
+    if (isDuplicate) {
+      setDuplicateTestError("Cannot add the same test multiple times");
+      return;
     }
-    setSelectedTests(updated);
-  };
-
-  const handleAddTest = () => {
-    setSelectedTests([...selectedTests, { type: "", category: "", name: "", price: 0, timeRequired: "", _id: "" }]);
+    setSelectedTests((prev) => [
+      ...prev,
+      {
+        type: testItem.type,
+        name: testItem.testName,
+        price: testItem.price || 0,
+        timeRequired: testItem.timeRequired || "N/A",
+        _id: testItem._id,
+      },
+    ]);
     setDuplicateTestError("");
     setTestSearchQuery("");
+    setHighlightedIndex(-1);
   };
 
   const handleRemoveTest = (index: number) => {
-    const updated = [...selectedTests];
-    updated.splice(index, 1);
-    setSelectedTests(updated);
+    setSelectedTests((prev) => prev.filter((_, i) => i !== index));
     setDuplicateTestError("");
   };
 
@@ -182,7 +168,6 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       toast({ title: "Patient Required", variant: "destructive" });
       return;
     }
-
     try {
       await generateInvoice(
         patient._id,
@@ -219,6 +204,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     age: computeAgeLabel(patient?.dateOfBirth, patient?.birthYear),
   };
 
+  // --- UI ---
   return (
     <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
       <div className="flex justify-between items-center">
@@ -226,6 +212,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       </div>
 
       <Card className="p-4">
+        {/* Patient Details */}
         <CardHeader><CardTitle>Patient Details</CardTitle></CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
@@ -237,62 +224,93 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           </div>
         </CardContent>
 
+        {/* Assign Tests */}
         <CardHeader><CardTitle>Assign Tests</CardTitle></CardHeader>
         <CardContent className="space-y-4">
+          {/* Global Search Bar */}
+          <div className="relative">
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search and use Enter/Arrow keys to add test..."
+              className="pl-8"
+              value={testSearchQuery}
+              onChange={(e) => {
+                setTestSearchQuery(e.target.value);
+                setHighlightedIndex(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setHighlightedIndex((prev) =>
+                    prev < filteredTestOptions.length - 1 ? prev + 1 : prev
+                  );
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (
+                    highlightedIndex >= 0 &&
+                    highlightedIndex < filteredTestOptions.length
+                  ) {
+                    handleQuickAddTest(filteredTestOptions[highlightedIndex]);
+                  } else if (filteredTestOptions[0]) {
+                    handleQuickAddTest(filteredTestOptions[0]);
+                  }
+                }
+              }}
+            />
+
+            {/* Suggestions dropdown */}
+            {testSearchQuery && filteredTestOptions.length > 0 && (
+              <div className="absolute z-10 mt-1 w-full bg-white border rounded-md shadow-lg max-h-60 overflow-y-auto">
+                {filteredTestOptions.map((testItem, idx) => (
+                  <div
+                    key={testItem._id}
+                    
+                    className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
+                      ? "bg-accent text-accent-foreground"
+                      : "hover:bg-accent hover:text-accent-foreground"
+                      }`}
+
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onClick={() => handleQuickAddTest(testItem)}
+                  >
+                    <p className="font-medium">{testItem.testName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* No results */}
+            {testSearchQuery && filteredTestOptions.length === 0 && (
+              <div className="absolute z-10 mt-1 w-full bg-white border rounded-md shadow-lg p-2 text-sm text-muted-foreground">
+                No tests found
+              </div>
+            )}
+          </div>
+
+          {/* Selected Tests */}
           {selectedTests.map((test, index) => (
-            <div key={index} className="grid grid-cols-1 gap-4 border p-3 rounded-md">
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="flex-1">
-                  <Label>Test</Label> {/* ✅ Ab yeh kaam karega */}
-                  <Select value={test._id} onValueChange={(val) => handleTestChange(index, "test", val)}>
-                    <SelectTrigger><SelectValue placeholder="Select Test" /></SelectTrigger>
-                    <SelectContent className="max-h-60 overflow-y-auto">
-                      <div className="px-3 py-2 border-b">
-                        <div className="relative">
-                          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            placeholder="Search tests..."
-                            className="pl-8"
-                            value={testSearchQuery}
-                            onChange={(e) => setTestSearchQuery(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      {filteredTestOptions.map((testItem) => (
-                        <SelectItem
-                          key={testItem._id}
-                          value={testItem._id}
-                          disabled={selectedTests.some((t, i) => i !== index && t._id === testItem._id)}
-                        >
-                          <div className="flex flex-col">
-                            <span>{testItem.testName}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
-                            </span>
-                          </div>
-                        </SelectItem>
-                      ))}
-
-                      {filteredTestOptions.length === 0 && (
-                        <div className="py-3 text-center text-sm text-muted-foreground">
-                          No tests found
-                        </div>
-                      )}
-                    </SelectContent>
-                  </Select>
+            <div key={test._id || index} className="grid grid-cols-1 gap-4 border p-3 rounded-md">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="font-medium">{test.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {test.type} • Rs. {test.price} • {test.timeRequired}
+                  </p>
                 </div>
-
-                <div className="flex gap-1 pb-1">
-                  <Button type="button" size="icon" variant="ghost" onClick={handleAddTest}>
-                    <Plus className="w-4 h-4 text-primary" />
-                  </Button>
-                  {selectedTests.length > 1 && (
-                    <Button type="button" size="icon" variant="ghost" onClick={() => handleRemoveTest(index)}>
-                      <X className="w-4 h-4 text-destructive" />
-                    </Button>
-                  )}
-                </div>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => handleRemoveTest(index)}
+                >
+                  <X className="w-4 h-4 text-destructive" />
+                </Button>
               </div>
             </div>
           ))}
@@ -302,14 +320,14 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           )}
         </CardContent>
 
+        {/* Totals */}
         <div className="flex pt-6 pb-3">
           <div className="ml-auto text-2xl font-extrabold text-sky-700">
             Total Payable: <span className="text-primary">Rs. {totalAmount.toFixed(2)}</span>
           </div>
         </div>
 
-
-        {/* Use BillingPaymentSection Component */}
+        {/* Billing & Payment */}
         <BillingPaymentSection
           status={status}
           setStatus={setStatus}
@@ -323,6 +341,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           setDiscount={setDiscount}
           referralDoctor={selectedDoctorId}
           setReferralDoctor={setSelectedDoctorId}
+          searchDoctor={searchDoctor}
+          setSearchDoctor={setSearchDoctor}
           doctors={doctors}
           methods={methods}
           cards={cards}
@@ -331,16 +351,15 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           fetchMethods={fetchMethods}
           showPaymentMethod={showPaymentMethod}
           setShowPaymentMethod={setShowPaymentMethod}
-          searchDoctor={searchDoctor}
-          setSearchDoctor={setSearchDoctor}
           showSuggestions={showSuggestions}
           setShowSuggestions={setShowSuggestions}
           filteredDoctors={filteredDoctors}
         />
 
-        <div className="flex pt-6 pb-3">         
+        {/* Register Invoice */}
+        <div className="flex pt-6 pb-3">
           <Button
-            className=" ml-auto w-full md:w-auto"
+            className="ml-auto w-full md:w-auto"
             size="lg"
             onClick={handleRegisterInvoice}
             disabled={!selectedTests.some((t) => t._id) || isGenerating}
@@ -350,6 +369,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         </div>
       </Card>
 
+      {/* Invoice Preview */}
       <InvoiceDialog
         open={showInvoice}
         onClose={handleFullClose}

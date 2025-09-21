@@ -29,6 +29,7 @@ export default defineConfig({
       "@usermanagement": path.resolve(__dirname, "./src/modules/usermanagement"),
       "@superadmin": path.resolve(__dirname, "./src/labflow-admin/superadmin"),
       "@labflow-inventoryitems": path.resolve(__dirname, "./src/labflow-admin/labflow-inventoryitems"),
+       
     },
   },
   // Add these for production routing

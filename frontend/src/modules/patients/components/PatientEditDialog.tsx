@@ -1,11 +1,19 @@
 import { useState, useMemo } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import LoadingScreen from "@/components/LoadingScreen";
-import PatientRegistrationForm, { FormValues } from "@/modules/patients/pages/PatientRegistrationForm";
+import PatientRegistrationForm, {
+  FormValues,
+} from "@/modules/patients/pages/PatientRegistrationForm";
 import { formatCnic } from "@/lib/validators";
 
 type Props = {
@@ -38,7 +46,8 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
       };
     }
 
-    const dobMode: "dob" | "age" = patient.dobPrecision === "year" ? "age" : "dob";
+    const dobMode: "dob" | "age" =
+      patient.dobPrecision === "year" ? "age" : "dob";
     const dateOfBirth =
       patient.dobPrecision === "date" && patient.dateOfBirth
         ? new Date(patient.dateOfBirth)
@@ -48,7 +57,6 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
         ? new Date().getFullYear() - Number(patient.birthYear)
         : undefined;
 
-    // 🔑 normalize idType casing and map idNumber correctly
     const rawType = (patient.idType ?? "").toString().trim().toLowerCase();
     let idType: "none" | "cnic" | "bform" | "passport" | "nicop" = "none";
     let idNumber = "";
@@ -63,7 +71,6 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
       idType = rawType as typeof idType;
       idNumber = patient.idNumber || "";
     } else if (patient.cnic) {
-      // legacy fallback
       idType = "cnic";
       idNumber = patient.cnic;
     }
@@ -83,52 +90,67 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
     };
   }, [patient]);
 
-  // ---- Submit (PATCH only; address / referredBy NOT required) ----
+  // ---- Submit (PATCH only) ----
   const handlePatch = async (values: FormValues) => {
     if (!patient?._id) return;
     setIsSubmitting(true);
     try {
-      const usingDob = values.dobMode === "dob";
-      const birthYear = usingDob
-        ? values.dateOfBirth?.getFullYear()
-        : new Date().getFullYear() - Math.floor(Number(values.ageYears || 0));
-
       const payload: any = {
         fullName: values.fullName,
         gender: values.gender,
         contactNumber: values.contactNumber,
         email: values.email?.trim() || undefined,
-
-        dobPrecision: usingDob ? "date" : "year",
-        dateOfBirth: usingDob ? values.dateOfBirth : undefined,
-        birthYear,
-
         idType: values.idType,
-        idNumber:
-          values.idType === "cnic" || values.idType === "bform"
-            ? formatCnic(values.idNumber || "")
-            : values.idNumber?.trim(),
-
         parentCnic: values.parentCnic ? formatCnic(values.parentCnic) : undefined,
         guardianName: values.guardianName?.trim() || undefined,
       };
 
-      // drop empties so backend doesn't overwrite with null/empty
-      ["email", "dateOfBirth", "parentCnic", "guardianName", "idNumber"].forEach((k) => {
-        if (!payload[k]) delete payload[k];
-      });
+      // ✅ DOB / Age handling
+      if (values.dobMode === "age" && values.ageYears) {
+        const years = Number(values.ageYears);
+        if (years > 0) {
+          const birthYear = new Date().getFullYear() - Math.floor(years);
+          payload.dobPrecision = "year";
+          payload.birthYear = birthYear;    // 👈 IMPORTANT
+          payload.dateOfBirth = undefined;  // ❌ fake date mat bhejo
+        }
+      } else if (values.dobMode === "dob" && values.dateOfBirth) {
+        payload.dobPrecision = "date";
+        payload.dateOfBirth = values.dateOfBirth;
+        delete payload.birthYear; // 👈 dob mode me birthYear nahi bhejna
+      }
+
+      // ✅ ID cleanup
+      if (values.idType === "cnic" || values.idType === "bform") {
+        payload.idNumber = formatCnic(values.idNumber || "");
+      } else {
+        payload.idNumber = values.idNumber?.trim();
+      }
+
+      // ❌ null / empty fields mat bhejo
+      ["email", "dateOfBirth", "parentCnic", "guardianName", "idNumber"].forEach(
+        (k) => {
+          if (!payload[k]) delete payload[k];
+        }
+      );
 
       const res = await apiClient.patch(`/patients/${patient._id}`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       onSave?.(res.data);
-      toast({ title: "Patient Updated", description: "Patient information has been successfully updated." });
+      toast({
+        title: "Patient Updated",
+        description: "Patient information has been successfully updated.",
+      });
       onClose?.();
     } catch (e: any) {
       toast({
         title: "Update Failed",
-        description: e?.response?.data?.message || e?.message || "There was an error updating the patient.",
+        description:
+          e?.response?.data?.message ||
+          e?.message ||
+          "There was an error updating the patient.",
         variant: "destructive",
       });
     } finally {
@@ -136,10 +158,14 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
     }
   };
 
+
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => {
-      if (!isOpen) onClose();
-    }}>
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Patient</DialogTitle>
@@ -150,12 +176,12 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
         ) : (
           <>
             <PatientRegistrationForm
-              key={patient._id} // ensure RHF re-inits when switching patients
+              key={patient._id}
               defaultValues={defaultValues}
-              onSubmit={handlePatch} // <-- PATCH override
+              onSubmit={handlePatch}
               submitLabel={isSubmitting ? "Updating..." : "Update Patient"}
               isSubmitting={isSubmitting}
-              onSubmitSuccess={onSave} // optional
+              onSubmitSuccess={onSave}
             />
             <DialogFooter>
               <Button variant="outline" onClick={onClose} disabled={isSubmitting}>

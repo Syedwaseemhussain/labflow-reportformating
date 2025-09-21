@@ -1,5 +1,3 @@
-// src/components/test-results/TestResultPDF.tsx
-
 import {
   Document,
   Page,
@@ -17,21 +15,17 @@ import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 
-// Font registrations
+// ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
-Font.register({
-  family: "Helvetica-Bold",
-  fonts: [{ src: "https://fonts.gstatic.com/s/helvetica/v6/84f122f2b289c124.ttf" }],
-});
 
 const HEADER_SPACE = 150;
-const FOOTER_HEIGHT = 50;
+const FOOTER_HEIGHT = 40;
 
 const styles = StyleSheet.create({
   page: {
-    padding: 20,
-    fontSize: 11,
-    paddingTop: HEADER_SPACE,
+    padding: 10, // Reduced padding
+    fontSize: 10,  // Slightly smaller base font
+    paddingTop: 4,
     paddingBottom: FOOTER_HEIGHT,
     fontFamily: "Helvetica",
     position: "relative",
@@ -40,38 +34,30 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
-    justifyContent: "flex-start",
-    textAlign: "left",
-    marginBottom: 15,
+    justifyContent: "space-between", // Better spacing
+    marginBottom: 10, // Reduced margin
     borderBottom: "1 solid #eee",
-    paddingBottom: 8,
-    paddingTop: 10,
+    paddingBottom: 5,
+    paddingTop: 5,
     width: "100%",
   },
   logo: {
-    width: 54,
+    width: 54, // Smaller logo
     height: 54,
-    marginRight: 18,
+    marginRight: 12,
     alignSelf: "flex-start",
   },
   headerTextCol: {
-    flex: 4,
+    flex: 3,
     flexDirection: "column",
     justifyContent: "center",
     alignItems: "flex-start",
     maxWidth: "100%",
   },
-  headerRightCol: {
-    flex: 1,
-    alignItems: "flex-end",
-    justifyContent: "flex-start",
-    gap: 4,
-    minWidth: 190,
-  },
   labName: {
-    fontSize: 20,
+    fontSize: 20, // Smaller title
     fontWeight: "bold",
-    marginBottom: 4,
+    marginBottom: 2,
     color: "#1e295b",
     letterSpacing: 0.8,
     width: "100%",
@@ -80,19 +66,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontStyle: "italic",
     color: "#497ca9",
-    marginBottom: 3,
+    marginBottom: 2,
     width: "100%",
   },
   address: {
     fontSize: 10,
     color: "#777",
-    marginBottom: 2,
+    marginBottom: 1,
     width: "100%",
   },
   contact: {
     fontSize: 10,
     color: "#777",
-    marginBottom: 2,
+    marginBottom: 1,
     width: "100%",
   },
   clinicReg: {
@@ -101,57 +87,49 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     textDecoration: "underline",
     textAlign: "right",
-    marginBottom: 15,
+    marginBottom: 8,
   },
   legalDisclaimerBar: {
     backgroundColor: "#010101ff",
     borderRadius: 2,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    maxWidth: 150,
-    textAlign: "right",
-    alignSelf: "flex-end",
-    marginTop: 15,
+    paddingVertical: 1,
+    paddingHorizontal: 4,
+    maxWidth: 120,
   },
   legalDisclaimerText: {
-    fontSize: 7,
+    fontSize: 6,
     color: "#fcfcfcff",
     fontWeight: "bold",
     textTransform: "uppercase",
     textAlign: "center",
-    letterSpacing: 0.2,
   },
   section: {
-    marginBottom: 10,
-    padding: 16,
+    marginBottom: 6,
+    padding: 8,
     border: "1 solid #e3e8ef",
-    borderRadius: 10,
+    borderRadius: 4,
     backgroundColor: "#f9fbfd",
-    boxShadow: "0 1px 4px rgba(44,62,80,0.04)",
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "bold",
-    marginBottom: 4,
+    marginBottom: 2,
     color: "#223366",
-    letterSpacing: 1,
     borderBottom: "1 solid #e2e2e2",
-    paddingBottom: 3,
+    paddingBottom: 2,
   },
   patientGrid: {
-    display: "flex",
     flexDirection: "column",
     gap: 0,
   },
   patientRow: {
     flexDirection: "row",
-    marginBottom: 5,
+    marginBottom: 2,
     alignItems: "center",
-    paddingVertical: 1,
   },
   patientColumn: {
     flex: 1,
-    paddingRight: 15,
+    paddingRight: 8,
   },
   patientItem: {
     marginBottom: 1,
@@ -161,108 +139,153 @@ const styles = StyleSheet.create({
   label: {
     fontWeight: "bold",
     color: "#374151",
-    fontSize: 11,
+    fontSize: 9,
     marginRight: 2,
   },
   value: {
-    fontSize: 11,
+    fontSize: 9,
     color: "#1a222e",
-    marginLeft: 3,
-    fontWeight: 400,
+    marginLeft: 2,
   },
   testInfoRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 50,
+    gap: 20,
   },
   table: {
-    marginTop: 2,
-    border: "1 solid #ccc",
-    borderRadius: 4,
+    marginTop: 4,
+    border: "1 solid #cbd5e1",
+    borderRadius: 3,
     overflow: "hidden",
+    backgroundColor: "#ffffff",
   },
   tableRow: {
     flexDirection: "row",
-    borderBottom: "1 solid #e0e0e0",
-    padding: 5,
+    borderBottom: "1 solid #e2e8f0",
+    minHeight: 12,
     alignItems: "center",
+  },
+  tableRowLast: {
+    borderBottom: "none",
   },
   tableHeader: {
     fontWeight: "bold",
-    backgroundColor: "#f5f7fb",
-    color: "#223366",
-    borderBottom: "2 solid #e0e6ed",
+    backgroundColor: "#f1f5f9",
+    color: "#1e293b",
+    borderBottom: "1 solid #cbd5e1",
+    minHeight: 24,
   },
-  cell: {
-    width: "25%",
-    fontSize: 11,
-    paddingRight: 3,
-  },
-  comparisonContainer: {
-    marginTop: 15,
-    border: "1 solid #e2e8f0",
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: '#fafafa',
-  },
-  comparisonTitle: {
-    fontSize: 12,
+  tableHeaderCell: {
+    fontSize: 10,
     fontWeight: "bold",
-    marginBottom: 8,
-    color: "#334155",
+    color: "#1e293b",
+    textAlign: "center",
+    paddingVertical: 4,
+    paddingHorizontal: 3,
+  },
+  parameterCell: {
+    width: "28%",
+    fontSize: 9,
+    fontWeight: "600",
+    color: "#374151",
+    paddingLeft: 6,
+    paddingRight: 4,
+    paddingVertical: 1,
+    textAlign: "left",
+  },
+  currentValueCell: {
+    width: "22%",
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    textAlign: "center",
+  },
+  valueText: {
+    fontSize: 10,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  previousValueCell: {
+    width: "15%",
+    paddingHorizontal: 2,
+    paddingVertical: 4,
+    textAlign: "center",
+  },
+  previousValueText: {
+    fontSize: 8,
+    textAlign: "center",
+  },
+  normalRangeCell: {
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  normalRangeText: {
+    fontSize: 8,
+    textAlign: "center",
+    color: "#475569",
+    lineHeight: 1.2,
+  },
+  previousTestDateHeader: {
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previousDateText: {
+    fontSize: 7,
     textAlign: 'center',
+    color: "#1e293b",
+    fontWeight: "600",
+    marginBottom: 1,
+  },
+  previousTimeText: {
+    fontSize: 6,
+    textAlign: 'center',
+    color: '#64748b',
   },
   remarksBlock: {
-    marginTop: 12,
-    fontSize: 11,
-    lineHeight: 1.7,
+    marginTop: 6,
+    fontSize: 9,
+    lineHeight: 1.5,
     backgroundColor: "#f5f7fb",
     border: "1 solid #e2e2e2",
-    borderRadius: 4,
-    padding: 10,
+    borderRadius: 3,
+    padding: 6,
   },
   remarksTitle: {
     fontWeight: "bold",
-    fontSize: 12,
+    fontSize: 10,
     color: "#41558B",
-    marginBottom: 6,
-    textDecoration: "underline",
+    marginBottom: 3,
   },
   doctorsRow: {
     position: "absolute",
-    left: 30,
-    right: 30,
+    left: 20,
+    right: 20,
     bottom: FOOTER_HEIGHT + 0,
     flexDirection: "row",
     justifyContent: "flex-start",
-    gap: 44,
-  },
-  cellSmall: {
-    fontSize: 8,
-    color: "#7e7e7e",
-    textAlign: "center",
-    marginTop: 2,
-    marginBottom: -1,
+    gap: 30,
   },
   footer: {
     position: "absolute",
-    left: 30,
-    right: 30,
+    left: 20,
+    right: 20,
     bottom: 0,
     height: FOOTER_HEIGHT,
     textAlign: "center",
-    fontSize: 10,
+    fontSize: 9,
     color: "#666",
     borderTop: "1 solid #eee",
-    paddingTop: 8,
+    paddingTop: 6,
     backgroundColor: "#fff",
-    zIndex: 2,
   },
   pageNumber: {
     position: "absolute",
-    fontSize: 10,
-    bottom: 12,
-    right: 30,
+    fontSize: 9,
+    bottom: 10,
+    right: 20,
     color: "#AAA",
   },
   watermark: {
@@ -270,35 +293,20 @@ const styles = StyleSheet.create({
     top: "50%",
     left: "50%",
     transform: "translate(-50%, -50%) rotate(-30deg)",
-    fontSize: 44,
+    fontSize: 36,
     opacity: 0.10,
     fontWeight: "extrabold",
     color: "#222",
-    textTransform: "uppercase",
   },
   watermarkLogo: {
     position: "absolute",
-    right: 32,
-    bottom: 45,
-    width: 50,
+    right: 25,
+    bottom: 35,
+    width: 40,
     opacity: 0.85,
   },
-  previousTestHeader: {
-    fontSize: 13,
-    fontWeight: "bold",
-    marginBottom: 8,
-    color: "#41558B",
-    backgroundColor: "#f0f5ff",
-    padding: 5,
-    borderRadius: 3,
-  },
-  previousTestContainer: {
-    marginBottom: 15,
-    border: "1 solid #ddd",
-    borderRadius: 5,
-    padding: 10,
-  },
 });
+
 
 const Header = ({ branding }: { branding: any }) => (
   <View style={styles.header} fixed>
@@ -384,6 +392,7 @@ const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?
   </>
 );
 
+
 interface TestResultPDFProps {
   result: any;
   previousResults?: any[];
@@ -461,10 +470,12 @@ export const TestResultPDF = ({
   const status = result?.patientTest?.status || result?.status || "-";
 
   const MAX_PREVIOUS_RESULTS = 3;
+  console.log(result?.sampleCollection?.collectionDate);
+
 
   const renderContent = () => (
     <>
-      {/* Patient Info (same as your code) */}
+      {/* Patient Info */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
         <View style={styles.patientGrid}>
@@ -484,11 +495,18 @@ export const TestResultPDF = ({
             <View style={styles.patientColumn}>
               <Text style={styles.patientItem}>
                 <Text style={styles.label}>Sample Time:</Text>
+                {/* Sample Time */}
                 <Text style={styles.value}>
-                  {result?.sampleCollectionDate && result?.sampleCollectionTime
-                    ? `${formatDate(result.sampleCollectionDate)}, ${result.sampleCollectionTime}`
+                  {result?.sampleCollections?.collectionDate || result?.sampleCollection?.collectionTime || result?.sampleCollections?.createdAt
+                    ? [
+                                              
+                      formatDateTime(result?.sampleCollection?.createdAt || ""),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
                     : "-"}
                 </Text>
+
               </Text>
             </View>
           </View>
@@ -544,18 +562,21 @@ export const TestResultPDF = ({
                 <Text style={styles.label}>Reporting Time:</Text>
                 <Text style={styles.value}>
                   {result?.reportedAt
-                    ? formatDate(result.reportedAt)
+                    ? formatDateTime(result.reportedAt)
                     : result?.updatedAt
-                      ? formatDate(result.updatedAt)
-                      : "-"}
+                      ? formatDateTime(result.updatedAt)
+                      : result?.createdAt
+                        ? formatDateTime(result.createdAt)
+                        : "-"}
                 </Text>
+
               </Text>
             </View>
           </View>
         </View>
       </View>
 
-      {/* Test Info (same as your code) */}
+      {/* Test Info */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Test Information</Text>
         <View style={styles.testInfoRow}>
@@ -576,108 +597,142 @@ export const TestResultPDF = ({
         </View>
       </View>
 
-      {/* --- Parameter Table --- */}
-
-     // --- Parameter Table ---
+      {/* Enhanced Parameter Table */}
       {Array.isArray(result?.parameters) && result.parameters.length > 0 && (
         <View style={styles.table}>
           {/* Table Header */}
           <View style={[styles.tableRow, styles.tableHeader]}>
-            <Text style={{ ...styles.cell, width: "30%" }}>Parameter</Text>
-            <Text style={{ ...styles.cell, width: "20%" }}>Current</Text>
+            <Text style={[styles.tableHeaderCell, styles.parameterCell]}>
+              Parameter
+            </Text>
+            <Text style={[styles.tableHeaderCell, styles.currentValueCell]}>
+              Current Result
+            </Text>
 
-            {/* Only show previous results columns if they exist */}
+            {/* Previous Results Headers */}
             {previousResults && previousResults.length > 0 && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((pr, i) => (
               <View
                 key={i}
-                style={{
-                  ...styles.cell,
-                  width: "15%",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={[styles.tableHeaderCell, styles.previousValueCell]}
               >
-                <Text style={{ fontSize: 9, textAlign: 'center' }}>
-                  {pr.createdAt ? formatDate(pr.createdAt) : "-"}
-                </Text>
-                <Text style={{ fontSize: 7, textAlign: 'center', color: '#666', marginTop: 2 }}>
-                  {pr.createdAt ? formatDateTime(pr.createdAt).split(",")[1]?.trim() || "" : ""}
-                </Text>
+                <View style={styles.previousTestDateHeader}>
+                  <Text style={styles.previousDateText}>
+                    {pr.createdAt ? formatDate(pr.createdAt) : "Previous"}
+                  </Text>
+                  <Text style={styles.previousTimeText}>
+                    {pr.createdAt ? formatDateTime(pr.createdAt).split(",")[1]?.trim() || "" : "Result"}
+                  </Text>
+                </View>
               </View>
             ))}
 
-            <Text style={{
-              ...styles.cell,
-              width: previousResults && previousResults.length > 0 ? "20%" : "50%",
-              textAlign: 'center'
-            }}>
+            <Text style={[
+              styles.tableHeaderCell,
+              styles.normalRangeCell,
+              { width: previousResults && previousResults.length > 0 ? "20%" : "50%" }
+            ]}>
               Normal Range
             </Text>
           </View>
 
           {/* Table Body */}
           {result.parameters.map((param: any, idx: number) => {
-            const currentResult = getResultIndicator(param.value, param.normalRange);
+            const isNumeric = param.valueType === "number" && !isNaN(Number(param.value));
+            const currentResult = isNumeric
+              ? getResultIndicator(param.value, param.normalRange)
+              : null;
+
+            const isLastRow = idx === result.parameters.length - 1;
 
             return (
-              <View style={styles.tableRow} key={idx}>
+              <View
+                style={[
+                  styles.tableRow,
+                  isLastRow && styles.tableRowLast
+                ]}
+                key={idx}
+              >
                 {/* Parameter Name */}
-                <Text style={{ ...styles.cell, width: "30%", fontWeight: 'bold' }}>
+                <Text style={styles.parameterCell}>
                   {param.name}
                 </Text>
 
-                {/* Current Value with Arrow */}
+                {/* Current Value */}
                 <Text
-                  style={{
-                    ...styles.cell,
-                    width: "20%",
-                    textAlign: 'center',
-                    fontFamily: currentResult.isOutOfRange ? "DejaVu" : "Helvetica",
-                    fontWeight: currentResult.isOutOfRange ? "bold" : "normal",
-                    color: currentResult.isOutOfRange ? "#b91c1c" : "#1a222e",
-                  }}
+                  style={[
+                    styles.currentValueCell,
+                    styles.valueText,
+                    isNumeric && currentResult
+                      ? {
+                        fontFamily: currentResult.isOutOfRange ? "DejaVu" : "Helvetica",
+                        color: currentResult.isOutOfRange ? "#dc2626" : "#1e293b",
+                      }
+                      : { fontFamily: "Helvetica-Bold", color: "#111" },
+                  ]}
                 >
-                  {currentResult.arrow ? `${currentResult.arrow} ` : ""}
-                  {param.value} {param.unit}
+                  {isNumeric
+                    ? `${currentResult?.arrow || ""} ${param.value} ${param.unit || ""}`
+                    : `${param.value} ${param.unit || ""}`}
                 </Text>
 
-                {/* Previous Results (only if they exist) */}
-                {previousResults && previousResults.length > 0 && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
-                  const foundPrev = (prev.parameters || []).find((pp: any) => pp.name === param.name);
-                  const prevResult = foundPrev ? getResultIndicator(foundPrev.value, foundPrev.normalRange) : null;
+                {/* Previous Results */}
+                {previousResults && previousResults.length > 0 &&
+                  previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
+                    const foundPrev = (prev.parameters || []).find(
+                      (pp: any) => pp.name === param.name
+                    );
+                    const prevIsNumeric = foundPrev && !isNaN(Number(foundPrev.value));
+                    const prevResult = prevIsNumeric
+                      ? getResultIndicator(foundPrev.value, foundPrev.normalRange)
+                      : null;
 
-                  return (
-                    <Text
-                      key={pi}
-                      style={{
-                        ...styles.cell,
-                        width: "15%",
-                        textAlign: 'center',
-                        fontFamily: prevResult?.isOutOfRange ? "DejaVu" : "Helvetica",
-                        fontWeight: prevResult?.isOutOfRange ? "bold" : "normal",
-                        color: prevResult?.isOutOfRange ? "#b91c1c" : "#1a222e",
-                      }}
-                    >
-                      {foundPrev
-                        ? `${prevResult?.arrow || ""} ${foundPrev.value} ${foundPrev.unit || ""}`
-                        : "-"}
-                    </Text>
-                  );
-                })}
+                    return (
+                      <Text
+                        key={pi}
+                        style={[
+                          styles.previousValueCell,
+                          styles.previousValueText,
+                          prevIsNumeric && prevResult
+                            ? {
+                              fontFamily: prevResult.isOutOfRange
+                                ? "DejaVu"
+                                : "Helvetica",
+                              color: prevResult.isOutOfRange
+                                ? "#dc2626"
+                                : "#374151",
+                            }
+                            : { fontFamily: "Helvetica-Bold", color: "#333" },
+                        ]}
+                      >
+                        {foundPrev
+                          ? prevIsNumeric
+                            ? `${prevResult?.arrow || ""} ${foundPrev.value} ${foundPrev.unit || ""
+                            }`
+                            : `${foundPrev.value} ${foundPrev.unit || ""}`
+                          : "-"}
+                      </Text>
+                    );
+                  })}
 
                 {/* Normal Range */}
-                <Text style={{
-                  ...styles.cell,
-                  width: previousResults && previousResults.length > 0 ? "20%" : "50%",
-                  textAlign: 'center',
-                  fontSize: 9
-                }}>
-                  {param.normalRange}
+                <Text
+                  style={[
+                    styles.normalRangeCell,
+                    styles.normalRangeText,
+                    {
+                      width:
+                        previousResults && previousResults.length > 0
+                          ? "20%"
+                          : "50%",
+                    },
+                  ]}
+                >
+                  {param.normalRange || "-"}
                 </Text>
               </View>
             );
           })}
+
         </View>
       )}
 
@@ -699,7 +754,7 @@ export const TestResultPDF = ({
         )}
 
       {/* Reported By */}
-      <View style={{ marginTop: 22 }}>
+      <View style={{ marginTop: 12 }}>
         <Text>
           <Text style={styles.label}>Reported By:</Text>{" "}
           <Text style={styles.value}>{reporter}</Text>
@@ -710,7 +765,7 @@ export const TestResultPDF = ({
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? HEADER_SPACE : 10,
+    paddingTop: plainMode ? 80 : 10,
   });
 
   return (

@@ -39,7 +39,7 @@ export async function fetchLabActiveStock(page = 1, pageSize = 10) {
       data: LabActiveStock[];
       total: number;
     }>("/lab-active-stock/issued", { params: { page, limit: pageSize } });
-    console.log("LabActiveStock API response:", res.data);
+    //console.log("LabActiveStock API response:", res.data);
 
     return {
       data: Array.isArray(res.data.data) ? res.data.data.map(normalizeLabActiveStock) : [],

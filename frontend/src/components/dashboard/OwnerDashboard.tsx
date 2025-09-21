@@ -53,6 +53,7 @@ export function OwnerDashboard() {
     topConsumedItems: []
   };
 
+//console.log("Inventory Stats: ", inventoryStats);
 
 
   // Inventory alerts ko real data se replace karein
@@ -253,7 +254,7 @@ export function OwnerDashboard() {
                 <div className="text-xs text-muted-foreground">No critical alerts</div>
               )}
             </div>
-            <Button
+            {/* <Button
               variant="outline"
               size="sm"
               className="w-full mt-4"
@@ -261,7 +262,7 @@ export function OwnerDashboard() {
             >
               View All Alerts
               <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+            </Button> */}
           </CardContent>
         </Card>
 
@@ -293,13 +294,13 @@ export function OwnerDashboard() {
                 </span>
               </div>
             </div>
-            <Button
+            {/* <Button
               size="sm"
               className="w-full mt-4"
               onClick={() => navigate("/inventory")}
             >
               Manage Inventory
-            </Button>
+            </Button> */}
           </CardContent>
         </Card>
 
@@ -313,30 +314,28 @@ export function OwnerDashboard() {
           <CardContent>
             <div className="space-y-3">
               {(inventoryStats.topConsumedItems && inventoryStats.topConsumedItems.length > 0)
-                ? inventoryStats.topConsumedItems.slice(0, 3).map((item: any, idx: number) => (
+                ? inventoryStats.topConsumedItems.slice(0, 5).map((item: any, idx: number) => (
                   <div className="flex justify-between items-center" key={idx}>
-                    <div>
-                      <p className="font-medium text-sm">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">{item.qty} units this month</p>
-                    </div>
-                    <p className="text-xs font-medium">
-                      {typeof item.price === "number" ? formatCurrency(item.price) : ""}
+                    <p className="font-medium text-sm">{item.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.qty} units 
                     </p>
                   </div>
                 ))
                 : <div className="text-xs text-muted-foreground">No data available</div>
               }
             </div>
-            <Button
+            {/* <Button
               variant="outline"
               size="sm"
               className="w-full mt-4"
             //onClick={() => navigate("/inventory?tab=consumption")}
             >
               View Consumption Report
-            </Button>
+            </Button> */}
           </CardContent>
         </Card>
+
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 mb-6">
@@ -444,7 +443,7 @@ export function OwnerDashboard() {
             </div>
           </CardContent>
         </Card>
-        <Card>
+        {/* <Card>
           <CardHeader>
             <CardTitle>Inventory Health Score</CardTitle>
             <CardDescription>Overall inventory status</CardDescription>
@@ -481,7 +480,7 @@ export function OwnerDashboard() {
               </Button>
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
       </div>
     </div>
   );

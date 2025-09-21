@@ -72,7 +72,7 @@ export class PatientTestService {
       referredByName = doctor?.doctorName || "";
     }
 
-    console.log("🟩 Received DTO:", testDto);
+    //console.log("🟩 Received DTO:", testDto);
 
 
     // ✅ Create test within lab scope

@@ -106,7 +106,7 @@ export class AuthService {
       refreshToken,
 
       user: {
-        _id: String(user._id),          
+        _id: String(user._id),
         name: user.name,
         email: user.email,
         role: user.role,
@@ -129,9 +129,10 @@ export class AuthService {
 
       const user = await this.userModel.findOne({
         _id: payload._id || payload.sub,
-        //lab: payload.labId,
-        lab: new Types.ObjectId(payload.labId),
-        //lab: Types.ObjectId.isValid(payload.labId) ? new Types.ObjectId(payload.labId) : payload.labId,
+        ...(payload.labId && Types.ObjectId.isValid(payload.labId)
+          ? { lab: new Types.ObjectId(payload.labId) }
+          : { lab: null }
+        )
       }).exec();
       //  console.log("Fetched User:", user);
       if (!user?.refreshToken) {
@@ -156,9 +157,9 @@ export class AuthService {
           email: user.email,
           role: role?.name,
           permissions: role?.permissions,
-          labId: String(lab?._id),
-          labName: lab?.name,
-          labShortCode: lab?.shortCode,
+          labId: lab?._id ? String(lab._id) : null,
+          labName: lab?.name || null,
+          labShortCode: lab?.shortCode || null,
           type: 'refresh',
         },
         { secret: process.env.JWT_REFRESH_SECRET, expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
@@ -173,9 +174,9 @@ export class AuthService {
           email: user.email,
           role: role?.name,
           permissions: role?.permissions,
-          labId: String(lab?._id),
-          labName: lab?.name,
-          labShortCode: lab?.shortCode,
+          labId: lab?._id ? String(lab._id) : null,
+          labName: lab?.name || null,
+          labShortCode: lab?.shortCode || null,
           type: 'access',
         },
         { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' }

@@ -128,12 +128,12 @@ export class TestResultsService {
 
     // Sample collection fetch
     const sample = await this.sampleCollectionModel.findOne({
-      testIds: { $in: [new Types.ObjectId(patientTestId)] },
+      patientTestIds: { $in: [new Types.ObjectId(patientTestId)] },
       labId: new Types.ObjectId(labId)
     }).lean();
 
     // Get previous results if result exists
-    let previousResults: any[] = []; 
+    let previousResults: any[] = [];
     if (result) {
       previousResults = await this.getPreviousTestResults(
         result.patient?._id?.toString() || result.patient.toString(),
@@ -392,7 +392,7 @@ export class TestResultsService {
       .lean();
 
     // Get previous results if report exists
-    let previousResults: any[] = []; 
+    let previousResults: any[] = [];
     if (report) {
       previousResults = await this.getPreviousTestResults(
         report.patient.toString(),
@@ -443,6 +443,8 @@ export class TestResultsService {
         populate: { path: 'role', select: 'name' },
       })
       .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)   // ✅ DB level pagination
+      .limit(limit)
       .lean();
 
     const computedResults = this.computeStatuses(results);

@@ -16,6 +16,8 @@ import { UpdateGlobalTestDto } from './dto/update-global-test.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { GlobalTest, GlobalTestDocument } from './schemas/global-test.schema';
+import { GetGlobalTestsDto } from './dto/get-global-tests.dto';
+
 
 @UseGuards(JwtAuthGuard)
 @Controller('global-tests')
@@ -28,9 +30,9 @@ export class GlobalTestsController {
   ) {}
 
   @Get()
-  findAll() {
-    return this.globalTestsService.findAll();
-  }
+async findAll(@Query() query: GetGlobalTestsDto) {
+  return this.globalTestsService.findAll(query);
+}
 
   @Post()
   create(@Body() createDto: CreateGlobalTestDto) {

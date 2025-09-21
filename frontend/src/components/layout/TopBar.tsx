@@ -86,7 +86,7 @@ export function TopBar({ className = '', onToggleSidebar }: TopBarProps) {
       </button>
 
       {/* Placeholder Title or Logo */}
-      <div className="text-lg font-semibold text-gray-800"></div>
+      <div className="text-lg font-semibold text-gray-800">LabFlow³⁶⁰</div>
 
       <div className="flex items-center gap-3">
         {/* 🔔 Notifications */}
