@@ -1,85 +1,94 @@
-export const ALL_PERMISSIONS = [
-  // Route-level (parent permissions)
-  "view_dashboard",
-  "view_tests_catalog",
-  "view_patients",
-  "view_sample_collections",
-  "view_tests_results",
-  "view_reports",
-  "view_finance",
-  "view_inventory",
-  "view_doctor_referrals",
-  "view_users_management",
-  "view_settings",
-  "view_roles",
+export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
+  const basePermissions = [
+    // Route-level (parent permissions)
+    "view_dashboard",
+    "view_tests_catalog",
+    "view_patients",
+    "view_sample_collections",
+    "view_tests_results",
+    "view_reports",
+    "view_finance",
+    "view_doctor_referrals",
+    "view_users_management",
+    "view_settings",
+    "view_roles",
 
-  // Action-level (children)
-  "add_patient",
-  "edit_patient",
-  "profile_patient",
+    // Action-level (children)
+    "add_patient",
+    "edit_patient",
+    "profile_patient",
 
-  "add_test",
-  "edit_test",
-  "delete_test",
-  "toggle_test_status",
+    "add_test",
+    "edit_test",
+    "delete_test",
+    "toggle_test_status",
 
-  "process_test",
-  "complete_test",
-  "write_report",
+    "process_test",
+    "complete_test",
+    "write_report",
 
-  "share_report",
-  "download_report",
+    "share_report",
+    "download_report",
 
-  "edit_invoice",
-  "check_transactions",
-  "manage_pricing",
+    "edit_invoice",
+    "check_transactions",
+    "manage_pricing",
 
-  "edit_lab_details",
-  "manage_system_preferences",
-  "payments_methods",
+    "edit_lab_details",
+    "manage_system_preferences",
+    "payments_methods",
 
-  "create_user",
-  "update_user",
-  "delete_user",
-  "assign_roles",
+    "create_user",
+    "update_user",
+    "delete_user",
+    "assign_roles",
 
-  "add_referral",
-  "edit_referral",
-  "view_profile",         // <-- Was 'check_profile', backend expects 'view_profile'
+    "add_referral",
+    "edit_referral",
+    "view_profile",
 
-  "create_role",
-  "update_role",
-  "delete_role",
+    "create_role",
+    "update_role",
+    "delete_role",
 
-  // Inventory Item Actions
-  "check_lab_items",
-  "add_item",
-  "edit_item",
-  "delete_item",
+    // Sample Collections
+    "collect_samples",
+  ];
 
-  // Inventory Stock Actions
-  "check_stock",         // <-- Was 'check_stocks', backend expects 'check_stock'
-  "add_stock",
-  "edit_stock",
-  "delete_stock",
-  "issue_stock",
-  "reorder_stock",
+  const inventoryPermissions = [
+    // Inventory permissions - ONLY if enabled
+    "view_inventory",
+    
+    // Inventory Item Actions
+    "check_lab_items",
+    "add_item",
+    "edit_item",
+    "delete_item",
 
-  // Inventory Active/Issue Actions
-  "check_active_stock",
-  "approve_stock_issue",
-  "reject_stock_issue",
-  "issue_fromstock",
+    // Inventory Stock Actions
+    "check_stock",
+    "add_stock",
+    "edit_stock",
+    "delete_stock",
+    "issue_stock",
+    "reorder_stock",
 
-  // Inventory Logs
-  "check_log",
-  "edit_issue",
-  "view_stockconsumption", // <-- Was 'check_stockconsumption', backend expects 'view_stockconsumption'
+    // Inventory Active/Issue Actions
+    "check_active_stock",
+    "approve_stock_issue",
+    "reject_stock_issue",
+    "issue_fromstock",
 
-  // LabFlow Inventory
-  "labflow_inventory",
+    // Inventory Logs
+    "check_log",
+    "edit_issue",
 
-  // Sample Collections
-  "collect_samples",
-] as const;
+    // LabFlow Inventory
+    "labflow_inventory",
+  ];
 
+  return [
+    ...basePermissions,
+    ...(inventoryEnabled ? inventoryPermissions : [])
+  ];
+};

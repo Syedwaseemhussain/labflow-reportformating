@@ -16,5 +16,6 @@ import { LabTestController } from './lab-tests.controller';
   ],
   controllers: [LabTestController],
   providers: [LabTestService],
+   exports: [MongooseModule],
 })
 export class LabTestsModule {}

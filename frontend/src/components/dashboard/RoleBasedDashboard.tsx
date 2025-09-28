@@ -8,7 +8,7 @@ export default function RoleBasedDashboard() {
 
   if (!user) return null;
 
-  const roleName = normalizeRole(user.role);
+  const roleName = normalizeRole(user.role); // e.g. "owner", "receptionist"
   const DashboardComponent = roleDashboardMap[roleName];
 
   if (!DashboardComponent) {

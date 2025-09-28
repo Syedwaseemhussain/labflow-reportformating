@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import type { OwnerDashboard } from "@/types/dashboard";
+
 
 export function useOwnerDashboard(startDate?: string, endDate?: string) {
   const { token } = useAuth();

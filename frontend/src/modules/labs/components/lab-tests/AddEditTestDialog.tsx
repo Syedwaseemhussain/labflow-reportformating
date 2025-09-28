@@ -278,8 +278,8 @@ export function AddEditTestDialog({
   useEffect(() => {
     if (!open) return;
 
-    //if (editingTest && inventoryEnabled && inventoryList.length > 0) {
-    if (editingTest) {
+    if (editingTest ) {
+    //if (editingTest) {
       // Reset form fields
       form.reset({
         testType: editingTest.testType || "",
@@ -314,7 +314,7 @@ export function AddEditTestDialog({
       // Always strip _id/property_id from parameters for safety
       setParameters(processedParameters);
 
-      if (inventoryEnabled) {
+      if (inventoryEnabled && inventoryList.length > 0) {
         const inv = editingTest.requiredInventory || [];
 
         setSampleItems(
@@ -658,7 +658,7 @@ export function AddEditTestDialog({
               </Card>
             )}
             {/* Sample Collection Items */}
-            {selectedDept === "Pathology" && (
+            {selectedDept === "Pathology" && inventoryEnabled &&  (
               <Card className="mb-4">
                 <CardHeader>
                   <CardTitle>Sample Collection Items</CardTitle>
@@ -747,6 +747,7 @@ export function AddEditTestDialog({
               </Card>
             )}
             {/* Chemical / Reagent Usage Section */}
+            {inventoryEnabled && (
             <Card className="mb-4">
               <CardHeader>
                 <CardTitle>
@@ -824,6 +825,7 @@ export function AddEditTestDialog({
                 </Button>
               </CardContent>
             </Card>
+            )}
             <DialogFooter>
               <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>
             </DialogFooter>

@@ -25,9 +25,10 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { Check, Plus, Edit, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLabFormat } from "@/hooks/useLabFormat";
 import { apiClient } from "@/lib/api";
 import { RoleForm } from "@usermanagement/components/RoleForm";
-import { ALL_PERMISSIONS } from "@/constants/permissions";
+import { getAllPermissions } from "@/constants/permissions";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { Role } from "@/types/permissions";
 
@@ -40,6 +41,8 @@ export default function RolesTab() {
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [current, setCurrent] = useState<Role | null>(null);
+  const { inventoryEnabled } = useLabFormat();
+  const ALL_PERMISSIONS = getAllPermissions(inventoryEnabled);
 
   const fetchRoles = useCallback(async () => {
     try {
@@ -177,7 +180,7 @@ export default function RolesTab() {
         {/* Edit Dialog */}
         <Dialog open={editOpen} onOpenChange={setEditOpen}>
           <DialogContent className="w-full max-w-4xl mx-auto p-0">
-            <DialogHeader  className="px-6 pt-4">
+            <DialogHeader className="px-6 pt-4">
               <DialogTitle>Edit Role</DialogTitle>
               <DialogDescription>Modify permissions for this role.</DialogDescription>
             </DialogHeader>

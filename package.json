@@ -1,14 +1,25 @@
 {
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
     "@google-cloud/storage": "^7.16.0",
+    "@nestjs/schedule": "^6.0.1",
     "classnames": "^2.5.1",
     "framer-motion": "^12.23.12",
+    "handlebars": "^4.7.8",
+    "html-pdf-node": "^1.0.8",
     "html2canvas": "^1.4.1",
     "jspdf": "^3.0.1",
     "nestjs-rate-limiter": "^3.1.0",
-    "react-icons": "^5.5.0"
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-icons": "^5.5.0",
+    "react-sortablejs": "^6.1.4",
+    "sortablejs": "^1.15.6"
   },
   "devDependencies": {
+    "@types/node": "^24.5.2",
+    "copyfiles": "^2.4.1",
     "ts-node": "^10.9.2"
   }
 }

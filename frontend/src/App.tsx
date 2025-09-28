@@ -63,6 +63,9 @@ import PatientLogin from "@/pages/PatientLogin";
 import { PatientAuthProvider } from "@/contexts/PatientAuthContext";
 import PatientRoutes from "@/routes/PatientRoutes";
 
+//Summary
+import DailySummaryReport from "@/modules/dailysummary/components/DailySummaryReport";
+
 const queryClient = new QueryClient();
 
 export default function App() {
@@ -156,6 +159,18 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+//--------------------- Daily Summary Report--------------
+              <Route
+                path="/daily-summary"
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout>
+                      <DailySummaryReport />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+
 
               <Route
                 path="/reports"

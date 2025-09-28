@@ -444,4 +444,61 @@ export class LabTestService {
 
     return Array.from(new Set(names.map(n => n.trim())));
   }
+
+  //------------------Get stats for Dashboard Test Types-------------------
+
+  async getTestStatsByCategory(labId: string) {
+    if (!Types.ObjectId.isValid(labId)) {
+      throw new BadRequestException("Invalid labId");
+    }
+
+    const labObjectId = new Types.ObjectId(labId);
+    console.log("🔍 Checking labId:", labObjectId);
+
+    // ✅ Single query - get all tests with only needed fields
+    const tests = await this.labTestModel.find(
+      { labId: labObjectId },
+      { testCategory: 1, isActive: 1 } // Only fetch required fields
+    ).lean();
+
+    console.log('tests', tests)
+
+    // ✅ Manual aggregation
+    const statsMap = new Map();
+    let totalAll = 0;
+
+    tests.forEach(test => {
+      const category = test.testCategory || "Uncategorized";
+
+      if (!statsMap.has(category)) {
+        statsMap.set(category, {
+          category,
+          total: 0,
+          active: 0,
+          inactive: 0
+        });
+      }
+       console.log("🔍 Checking category:", category);
+
+
+      const categoryStats = statsMap.get(category);
+      categoryStats.total++;
+      totalAll++;
+
+      if (test.isActive === true) {
+        categoryStats.active++;
+      } else {
+        categoryStats.inactive++;
+      }
+    });
+
+    // ✅ Convert and calculate percentages
+    return Array.from(statsMap.values())
+      .map(item => ({
+        ...item,
+        percentage: totalAll > 0 ? Math.round((item.total / totalAll) * 100) : 0
+      }))
+      .sort((a, b) => b.total - a.total);
+  }
+
 }

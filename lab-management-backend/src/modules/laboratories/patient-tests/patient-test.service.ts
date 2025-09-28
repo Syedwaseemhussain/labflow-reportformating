@@ -206,45 +206,64 @@ export class PatientTestService {
    * ✅ Update test status securely under current lab
    */
   async updateStatus(id: string, status: string, labId: string, printedOnly?: boolean) {
-    const pt = await this.testModel.findOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) }).populate('test');
+    const objectId = new Types.ObjectId(id);
+    const labObjectId = new Types.ObjectId(labId);
+
+    // ✅ Single database call for patient test with test data
+    const pt = await this.testModel.findOne({
+      _id: objectId,
+      lab: labObjectId
+    }).populate('test').lean();
+
     if (!pt) throw new NotFoundException('Patient test not found');
 
     const testType = (pt.test as any)?.testType?.toLowerCase() || 'pathology';
 
-    // 🔎 Pathology: check parameter values
-    if (
-      testType === 'pathology' &&
-      (status === 'completed' || status === 'approved')
-    ) {
-      const testResult = await this.resultModel.findOne({ patientTest: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
-      const hasFilledParams = (testResult?.parameters || []).some(
-        (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
+    // ✅ Early return for 'in-progress' status
+    if (status === 'in-progress') {
+      return await this.testModel.findOneAndUpdate(
+        { _id: objectId, lab: labObjectId },
+        { $set: { status } },
+        { new: true }
       );
-      if (!hasFilledParams) {
-        throw new BadRequestException(
-          'At least one parameter value required before completing the test.'
+    }
+
+    // ✅ Pre-check for completion/approval statuses
+    const isCompletionStatus = status === 'completed' || status === 'approved';
+
+    if (isCompletionStatus) {
+      // ✅ Single database call for test result
+      const testResult = await this.resultModel.findOne({
+        patientTest: objectId,
+        lab: labObjectId
+      }).lean();
+
+      // 🔎 Pathology: check parameter values
+      if (testType === 'pathology') {
+        const hasFilledParams = (testResult?.parameters || []).some(
+          (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
         );
+
+        if (!hasFilledParams) {
+          throw new BadRequestException(
+            'At least one parameter value required before completing the test.'
+          );
+        }
+      }
+
+      // 🖼 Radiology: check for attachments (unless printedOnly is true)
+      if (testType === 'radiology' && !printedOnly) {
+        if (!testResult?.attachments?.length) {
+          throw new BadRequestException(
+            'At least one scan/image required before completing the radiology test.'
+          );
+        }
       }
     }
 
-    // 🖼 Radiology: check for attachments
-    if (
-      testType === 'radiology' &&
-      (status === 'completed' || status === 'approved') &&
-      !printedOnly // ✅ allow bypass if printed copy was handed over
-
-    ) {
-      const testResult = await this.resultModel.findOne({ patientTest: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
-      if (!testResult?.attachments?.length) {
-        throw new BadRequestException(
-          'At least one scan/image required before completing the radiology test.'
-        );
-      }
-    }
-
-    // ✅ Update status
+    // ✅ Final status update
     return this.testModel.findOneAndUpdate(
-      { _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) },
+      { _id: objectId, lab: labObjectId },
       { $set: { status } },
       { new: true }
     );
@@ -260,7 +279,6 @@ export class PatientTestService {
   ) {
     if (!Types.ObjectId.isValid(labId)) throw new BadRequestException("Invalid labId");
 
-    // Main pipeline
     const dataPipeline: PipelineStage[] = [
       // STAGE 1: Base matching
       {
@@ -302,17 +320,7 @@ export class PatientTestService {
       },
       { $unwind: "$test" },
 
-      // STAGE 5: Search filter
-      ...(filters.search ? [{
-        $match: {
-          $or: [
-            { "patient.fullName": { $regex: filters.search, $options: "i" } },
-            { "test.testName": { $regex: filters.search, $options: "i" } }
-          ]
-        }
-      }] : []),
-
-      // STAGE 6: Join samples - FIXED ✅
+      // STAGE 5: Join samples - FIRST join samples
       {
         $lookup: {
           from: "samplecollections",
@@ -325,9 +333,9 @@ export class PatientTestService {
               $match: {
                 $expr: {
                   $and: [
-                    { $eq: [{ $toString: "$patient" }, { $toString: "$$patientId" }] }, // ✅ FIXED
-                    { $in: ["$$testId", "$testIds"] }, // ✅ Test match
-                    { $eq: [{ $toString: "$labId" }, { $toString: new Types.ObjectId(labId) }] } // ✅ Lab match
+                    { $eq: [{ $toString: "$patient" }, { $toString: "$$patientId" }] },
+                    { $in: ["$$testId", "$testIds"] },
+                    { $eq: [{ $toString: "$labId" }, { $toString: new Types.ObjectId(labId) }] }
                   ]
                 }
               }
@@ -344,6 +352,18 @@ export class PatientTestService {
           as: "samples"
         }
       },
+
+      // STAGE 6: Search filter - NOW search after joining samples
+      ...(filters.search ? [{
+        $match: {
+          $or: [
+            { "patient.fullName": { $regex: filters.search, $options: "i" } },
+            { "test.testName": { $regex: filters.search, $options: "i" } },
+            { "samples.sampleNumber": { $regex: filters.search, $options: "i" } }, // ✅ NOW WORKS
+            { "samples.collectionSpot": { $regex: filters.search, $options: "i" } }
+          ]
+        }
+      }] : []),
 
       // STAGE 7: Sort and paginate
       { $sort: { createdAt: -1 } },
@@ -374,9 +394,8 @@ export class PatientTestService {
       }
     ];
 
-    // Count pipeline (separate from data pipeline)
     const countPipeline: PipelineStage[] = [
-      ...dataPipeline.slice(0, -4), // Exclude sort/skip/limit/project
+      ...dataPipeline.slice(0, -3), // Exclude sort/skip/limit
       { $count: "total" }
     ];
 
@@ -392,64 +411,5 @@ export class PatientTestService {
       pageSize: limit
     };
   }
-
-  /*async getPaginatedTestsByLab(
-    labId: string,
-    filters: { startDate, endDate, status, search },
-    page, limit,
-  ) {
-    const query: any = {
-      lab: new Types.ObjectId(labId),
-    };
-
-    if (filters.startDate && filters.endDate) {
-        // Create start of day in local time
-        const start = new Date(filters.startDate);
-        start.setHours(0, 0, 0, 0);
-
-        // Create end of day in local time
-        const end = new Date(filters.endDate);
-        end.setHours(23, 59, 59, 999);
-
-        query.visitDate = {
-          $gte: start,
-          $lte: end,
-        };
-      }
-
-    if (filters.status && filters.status !== "all") {
-      query.status = filters.status;
-    }
-
-    // Optional: implement search
-    if (filters.search) {
-      query.$or = [
-        { "patient.fullName": { $regex: filters.search, $options: "i" } },
-        { "test.testName": { $regex: filters.search, $options: "i" } },
-      ];
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [data, total] = await Promise.all([
-      this.testModel
-        .find(query)
-        .populate("test")
-        .populate("patient")
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-      this.testModel.countDocuments(query),
-    ]);
-     // 2. Attach sample numbers
-      const patientTestsWithSamples = await this.attachSampleNumbersToTests(data, labId);
-
-    return {
-      data: patientTestsWithSamples,
-      total,
-      page,
-      pageSize: limit,
-    };
-  }*/
 
 }

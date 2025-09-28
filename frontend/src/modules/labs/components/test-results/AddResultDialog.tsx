@@ -41,6 +41,38 @@ interface AddResultDialogProps {
   updateStatus?: (testId: string, newStatus: string) => void;
 }
 
+
+// ✅ Temporary debug function
+function getDefaultValueType(paramName: string, unit: string): "number" | "text" {
+  //console.log("🔍 getDefaultValueType called with:", { paramName, unit });
+
+  const numericParams = [
+    "Specific Gravity", "pH", "RBCs", "WBCs", "Urobilinogen"
+  ];
+
+  const textParams = [
+    "Color", "Appearance", "Protein", "Glucose", "Ketones",
+    "Bilirubin", "Blood", "Nitrite", "Leukocyte Esterase",
+    "Epithelial Cells", "Casts", "Crystals"
+  ];
+
+  if (numericParams.includes(paramName)) {
+    //console.log("✅ Returning NUMBER for:", paramName);
+    return "number";
+  }
+  if (textParams.includes(paramName)) {
+    //console.log("✅ Returning TEXT for:", paramName);
+    return "text";
+  }
+
+  const numericUnits = ["%", "g/dL", "mg/dL", "mm/hr", "×10^9/L", "×10^12/L", "fL", "pg", "U/L", "ratio", "10³/µL", "10⁶/µL", "/hpf", "EU/dL"];
+  const result = numericUnits.includes(unit) ? "number" : "text";
+  //console.log("✅ Unit-based result:", { unit, result });
+
+  return result;
+}
+
+
 export function AddResultDialog({
   test,
   open,
@@ -52,6 +84,15 @@ export function AddResultDialog({
   const [testResultId, setTestResultId] = useState<string | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
+  const numericUnits = [
+    "%", "g/dL", "mg/dL", "mm/hr", "×10^9/L", "×10^12/L",
+    "fL", "pg", "U/L", "ratio", "10³/µL", "10⁶/µL", "EU/dL", "/hpf"
+  ];
+
+  const numericParameterNames = [
+    "Specific Gravity", "pH", "RBCs", "WBCs"
+  ];
+
 
   // 🟢 Normalize function for pathology parameters
   function sanitizeParameters(params: ParameterEntry[]): ParameterEntry[] {
@@ -72,11 +113,13 @@ export function AddResultDialog({
   useEffect(() => {
     const fetchTestDetails = async () => {
       if (!test?.id || !test?.labTestId) return;
+
       try {
         const [metaRes, resultRes] = await Promise.all([
           apiClient.get(`/lab-tests/${test.labTestId}`),
           apiClient.get(`/test-results/by-patient-test/${test.id}`),
         ]);
+
         const testMeta = metaRes.data;
         const savedResult = resultRes.data;
 
@@ -89,20 +132,34 @@ export function AddResultDialog({
                 (p: any) => p.name === param.name
               ) || {};
 
+              // ✅ HARDCODED correct valueTypes for Urine Test
+              const getCorrectValueType = (name: string, unit: string) => {
+                const numericParams = ["Specific Gravity", "pH", "RBCs", "WBCs", "Urobilinogen"];
+                const textParams = ["Color", "Appearance", "Protein", "Glucose", "Ketones", "Bilirubin", "Blood", "Nitrite", "Leukocyte Esterase", "Epithelial Cells", "Casts", "Crystals"];
+
+                if (numericParams.includes(name)) return "number";
+                if (textParams.includes(name)) return "text";
+                return unit === "EU/dL" || unit === "/hpf" ? "number" : "text";
+              };
+
+              const valueType = getCorrectValueType(param.name, param.unit);
+
               return {
                 name: param.name || `Param ${i + 1}`,
                 value: saved?.value || "",
                 unit: saved?.unit || param.unit || "",
-                normalRange:
-                  saved?.normalRange || param.normalRange || "",
-                valueType: param.valueType || "number",
+                normalRange: saved?.normalRange || param.normalRange || "",
+                valueType: valueType,
                 remarks: saved?.remarks || "",
               };
             }
           );
+
+          //console.log("🟢 Corrected Parameters:", filledParams);
           setParameters(filledParams);
         }
-      } catch {
+      } catch (error) {
+        console.error("❌ Error:", error);
         setParameters([]);
         setTestResultId(null);
       }

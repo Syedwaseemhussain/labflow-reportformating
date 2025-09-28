@@ -369,11 +369,7 @@ export class PatientService {
   }
 
   async getByLabPaginated(
-    labId: string,
-    page = 1,
-    pageSize = 25,
-    search?: string,
-    sortBy: string = 'createdAt',
+    labId: string, page = 1, pageSize = 25, search?: string, sortBy: string = 'createdAt',
     sortOrder: 'asc' | 'desc' = 'asc',
   ) {
     const filter: any = { labId: this.toObjId(labId) };
@@ -521,7 +517,6 @@ export class PatientService {
       console.log('Starting doctor commission updates...');
 
       // --- 5. Doctor Referral Commission Update ---
-      // ✅ YEH WAALA PART SAHI HAIN:
       for (const test of insertedTests) {
         console.log(test.referredDoctorId);
         if (test.referredDoctorId) {

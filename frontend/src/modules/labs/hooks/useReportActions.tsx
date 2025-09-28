@@ -31,7 +31,7 @@ export function useReportActions() {
       return null;
     }
   };
-  
+
 
   const generateAndDownloadPDF = async (result: any, previousResults: any[], fileName: string, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
@@ -63,8 +63,8 @@ export function useReportActions() {
     );
 
     const blob = await pdf(
-      <TestResultPDF 
-        result={result} 
+      <TestResultPDF
+        result={result}
         previousResults={previousResults} // ✅ Changed to array
         branding={branding}
         plainMode={printMode === "plain"}
@@ -78,11 +78,11 @@ export function useReportActions() {
 
   const generateAndSharePDF = async (result: any, previousResults: any[], printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF 
-        result={result} 
+      <TestResultPDF
+        result={result}
         previousResults={previousResults} // ✅ Changed to array
-        branding={branding} 
-        plainMode={printMode === "plain"} 
+        branding={branding}
+        plainMode={printMode === "plain"}
         doctors={doctors} />
     ).toBlob();
 
@@ -102,86 +102,125 @@ export function useReportActions() {
     }
   };
 
-  const handleReportAction = async (
-    action: "download" | "print" | "view" | "share",
-    report: any,
+  const generateAndPrintPDF = async (
+    result: any,
+    previousResults: any[],
     printMode?: "plain" | "letterhead"
   ) => {
-    try {
-      if (action === "download") hasPermission("download_report");
-      if (action === "share") hasPermission("share_report");
-      if (action === "print" || action === "view") hasPermission("generate_report");
-    } catch (err: any) {
-      toast({
-        title: "Permission Denied",
-        description: err.message,
-        variant: "destructive",
-      });
-      return;
-    }
+    const blob = await pdf(
+      <TestResultPDF
+        result={result}
+        previousResults={previousResults}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        doctors={doctors}
+      />
+    ).toBlob();
 
-    const patientTestId = report?.patientTest?._id;
-    if (!patientTestId) {
-      toast({
-        title: "Invalid report",
-        description: "Missing patient test info.",
-        variant: "destructive",
-      });
-      return;
-    }
+    const url = URL.createObjectURL(blob);
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    iframe.onload = () => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+        URL.revokeObjectURL(url);
+      }, 1000);
+    };
+  };
 
-    if (report.status === "pending") {
-      toast({
-        title: "Report not ready",
-        description: "This report is still pending and not available for this action.",
-        variant: "default",
-      });
-      return;
-    }
 
-    const fullReportData = await fetchFullReportById(patientTestId);
-    console.log("FULL REPORT DATA:", fullReportData.sampleCollection);
+  const handleReportAction = async (
+    action: "download" | "print" | "view" | "share",
+    reports: any | any[],   // 👈 ek report ya multiple
+    printMode?: "plain" | "letterhead"
+  ) => {
+    const reportList = Array.isArray(reports) ? reports : [reports]; // normalize
 
-    if (!fullReportData) return;
+    for (let i = 0; i < reportList.length; i++) {
+      const report = reportList[i];
 
-    // ✅ Correctly extract previousResults from backend response
-    const previousResults = fullReportData.previousResults || [];
-    
-    //console.log("Previous results from backend:", previousResults);
+      try {
+        if (action === "download") hasPermission("download_report");
+        if (action === "share") hasPermission("share_report");
+        if (action === "print" || action === "view") hasPermission("generate_report");
+      } catch (err: any) {
+        toast({
+          title: "Permission Denied",
+          description: err.message,
+          variant: "destructive",
+        });
+        return;
+      }
 
-    let computedStatus: string = fullReportData.status || "pending";
-    const hasTestResult = (fullReportData.parameters || []).length > 0;
-    const hasRemarks = !!fullReportData.doctorRemarks;
+      const patientTestId = report?.patientTest?._id;
+      if (!patientTestId) {
+        toast({
+          title: "Invalid report",
+          description: "Missing patient test info.",
+          variant: "destructive",
+        });
+        continue;
+      }
 
-    if (hasTestResult && hasRemarks) computedStatus = "approved";
-    else if (hasTestResult && !hasRemarks) computedStatus = "completed";
-    else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
-    else if (!hasTestResult && !hasRemarks && fullReportData.status !== "pending") {
-      computedStatus = "in-progress";
-    } else {
-      computedStatus = fullReportData.status || "pending";
-    }
+      if (report.status === "pending") {
+        toast({
+          title: "Report not ready",
+          description: "This report is still pending and not available for this action.",
+          variant: "default",
+        });
+        continue;
+      }
 
-    const finalReportPayload = { ...fullReportData, status: computedStatus };
+      const fullReportData = await fetchFullReportById(patientTestId);
+      if (!fullReportData) continue;
 
-    switch (action) {
-      case "download":
-        await generateAndDownloadPDF(
-          finalReportPayload,
-          previousResults, // ✅ Pass array
-          `Report-${finalReportPayload?.patientTest?.patient?.patientId || report._id}.pdf`,
-          printMode
-        );
-        break;
-      case "print":
-      case "view":
-        await generateAndOpenPDF(finalReportPayload, previousResults, printMode);
-        break;
-      case "share":
-        await generateAndSharePDF(finalReportPayload, previousResults, printMode);
-        break;
+      const previousResults = fullReportData.previousResults || [];
+      let computedStatus: string = fullReportData.status || "pending";
+      const hasTestResult = (fullReportData.parameters || []).length > 0;
+      const hasRemarks = !!fullReportData.doctorRemarks;
+
+      if (hasTestResult && hasRemarks) computedStatus = "approved";
+      else if (hasTestResult && !hasRemarks) computedStatus = "completed";
+      else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
+      else if (!hasTestResult && !hasRemarks && fullReportData.status !== "pending") {
+        computedStatus = "in-progress";
+      } else {
+        computedStatus = fullReportData.status || "pending";
+      }
+
+      const finalReportPayload = { ...fullReportData, status: computedStatus };
+
+      switch (action) {
+        case "download":
+          await generateAndDownloadPDF(
+            finalReportPayload,
+            previousResults,
+            `Report-${finalReportPayload?.patientTest?.patient?.patientId || report._id}-${i + 1}.pdf`,
+            printMode
+          );
+          break;
+        case "print":
+          await generateAndPrintPDF(finalReportPayload, previousResults, printMode);
+          break;
+        case "view":
+          await generateAndOpenPDF(finalReportPayload, previousResults, printMode);
+          break;
+        case "share":
+          await generateAndSharePDF(finalReportPayload, previousResults, printMode);
+          break;
+      }
+
+      // stagger to avoid overload
+      if (i < reportList.length - 1) {
+        await new Promise(res => setTimeout(res, 300));
+      }
     }
   };
+
 
   return { handleReportAction };
 }

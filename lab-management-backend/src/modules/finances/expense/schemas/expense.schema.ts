@@ -33,3 +33,4 @@ export class Expense {
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
 ExpenseSchema.index({ labId: 1, createdAt: 1, category: 1 });
+ExpenseSchema.index({ labId: 1, createdAt: 1 });

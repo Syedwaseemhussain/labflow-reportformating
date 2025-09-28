@@ -1,6 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import React, { Fragment, useEffect, useMemo, useState } from "react";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,248 +14,456 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AddResultDialog } from "@labs/components/test-results/AddResultDialog";
 import { TestPerformDialog } from "@labs/components/TestPerformDialog";
-
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, Activity } from "lucide-react";
+import {
+  Activity,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Filter,
+  RefreshCw,
+  Play,
+  CheckCircle,
+  FileText,
+  Eye,
+  Clock,
+  AlertCircle,
+  Users,
+  TestTube2,
+  MapPin,
+} from "lucide-react";
 import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
-import { useFilteredData } from "@/hooks/useFilteredData";
 import Pagination from "@/components/Pagination";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
+// ---- Types ----
+type TestStatus = "pending" | "in-progress" | "completed" | "approved";
+interface TestRecord {
+  _id: string;
+  testId: string;
+  testType: string;
+  name: string;
+  patientName: string;
+  patient: string;
+  patientId: string;
+  visitDate?: string;
+  status: TestStatus;
+  gender: "male" | "female" | string;
+  sampleNumber?: string;
+  collectionSpot?: string;
+  collectionDate?: string | null;
+  collectionTime?: string;
+}
+
+// ---- Status Styles ----
+const STATUS_CONFIG: Record<
+  TestStatus,
+  { icon: any; color: string; label: string }
+> = {
+  approved: {
+    icon: CheckCircle,
+    color:
+      "bg-purple-100 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full",
+    label: "Approved",
+  },
+  completed: {
+    icon: CheckCircle,
+    color:
+      "bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full",
+    label: "Completed",
+  },
+  "in-progress": {
+    icon: Clock,
+    color:
+      "bg-blue-100 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full",
+    label: "In Progress",
+  },
+  pending: {
+    icon: AlertCircle,
+    color:
+      "bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full",
+    label: "Pending",
+  },
+};
+
+// ---- Helpers ----
+function useDebounce(value: string, delay = 400) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(handler);
+  }, [value, delay]);
+  return debouncedValue;
+}
 
 export default function TestsDisplay() {
   const { toast } = useToast();
   const { token, user } = useAuth();
   const navigate = useNavigate();
-  const { formatDate, getFullCollectionDateTime } = useLabFormat();
+  const { getFullCollectionDateTime, formatDate, formatTime } = useLabFormat();
 
-  const [selectedTest, setSelectedTest] = useState<any>(null);
+  // --- State ---
+  const [selectedTest, setSelectedTest] = useState<TestRecord | null>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
-  const [localTests, setLocalTests] = useState<any[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [rangeOption, setRangeOption] = useState("7days");
-  const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
-  const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [rangeOption, setRangeOption] = useState("today");
+  const [startDate, setStartDate] = useState(
+    dayjs().startOf("day").format("YYYY-MM-DD")
+  );
+  const [endDate, setEndDate] = useState(
+    dayjs().endOf("day").format("YYYY-MM-DD")
+  );
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
   const [performDialogOpen, setPerformDialogOpen] = useState(false);
-  const [performTest, setPerformTest] = useState(null);
-
+  const [performTest, setPerformTest] = useState<TestRecord | null>(null);
   const [sampleSearch, setSampleSearch] = useState("");
+  const debouncedSearchTerm = useDebounce(sampleSearch, 400);
+  const [statusFilter, setStatusFilter] = useState<TestStatus | "all">("all");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [tests, setTests] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  const { data: testsRaw, total, loading } = useFilteredData("/patient-test/by-lab", {
-    labId: user?.labId,
-    startDate,
-    endDate,
+  // Grouping toggle
+  const [groupBy, setGroupBy] = useState<"sample" | "patient">(() => {
+    const saved = localStorage.getItem("test-display-groupby");
+    return (saved as "sample" | "patient") || "sample";
+  });
+  useEffect(() => {
+    localStorage.setItem("test-display-groupby", groupBy);
+  }, [groupBy]);
+
+  // Expand/Collapse state for groups
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const toggleExpand = (key: string) =>
+    setExpandedGroups((prev) =>
+      prev.includes(key)
+        ? prev.filter((s) => s !== key)
+        : [...prev, key]
+    );
+
+  // ---- API ----
+  useEffect(() => {
+    setLoading(true);
+    apiClient
+      .get("/patient-test/by-lab", {
+        params: {
+          labId: user?.labId,
+          page,
+          limit: pageSize,
+          startDate,
+          endDate,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          search: debouncedSearchTerm.trim() || undefined,
+        },
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        setTests(res.data.data || []);
+        setTotal(res.data.total || 0);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [
+    debouncedSearchTerm,
+    statusFilter,
     page,
     pageSize,
-    limit: pageSize,
+    startDate,
+    endDate,
     refreshKey,
-  });
+    token,
+  ]);
 
-  // Memoize test transformation to prevent unnecessary recalculations
-  const mappedTests = useMemo(() => {
-    if (!Array.isArray(testsRaw)) return [];
-    return testsRaw.map((test) => ({
-      _id: test._id,
-      testId: test.test?._id,
-      testType: test.test?.testType || "pathology",
-      name: test.test?.testName || "-",
-      patientName: test.patient?.fullName || "-",
-      patient: test.patient?._id || "",
-      patientId: test.patient?.patientId || "",
-      visitDate: test.visitDate,
-      status: test.status,
-      gender: test.patient?.gender || "male",
-      sampleNumber: test.sampleNumber,
-      collectionSpot: test.collectionSpot ?? "-",
-      collectionDate: test.collectionDate ?? null,
-      collectionTime: test.collectionTime ?? "",
-    }))
-      .filter(t => t._id)
-      .sort((a, b) => {
-        if (!a._id || !b._id) return 0;
-        return (
-          new Date(parseInt(b._id.substring(0, 8), 16) * 1000).getTime() -
-          new Date(parseInt(a._id.substring(0, 8), 16) * 1000).getTime()
-        );
-      });
-  }, [testsRaw]);
+  // Map API → TestRecord
+  const mappedTests = useMemo<TestRecord[]>(() => {
+    return Array.isArray(tests)
+      ? tests
+        .map(
+          (t: any): TestRecord => ({
+            _id: t._id,
+            testId: t.test?._id,
+            testType: t.test?.testType || "pathology",
+            name: t.test?.testName || "-",
+            patientName: t.patient?.fullName || "-",
+            patient: t.patient?._id || "",
+            patientId: t.patient?.patientId || "",
+            visitDate: t.visitDate,
+            status: t.status as TestStatus,
+            gender: t.patient?.gender || "male",
+            sampleNumber: t.sampleNumber,
+            collectionSpot: t.collectionSpot ?? "-",
+            collectionDate: t.collectionDate ?? null,
+            collectionTime: t.collectionTime ?? "",
+          })
+        )
+        .filter((t) => t._id)
+        .sort((a, b) => {
+          const ta =
+            new Date(parseInt(a._id.substring(0, 8), 16) * 1000).getTime();
+          const tb =
+            new Date(parseInt(b._id.substring(0, 8), 16) * 1000).getTime();
+          return tb - ta;
+        })
+      : [];
+  }, [tests]);
 
+  // Grouping
+  const groupedTests = useMemo(() => {
+    const groups: Record<string, TestRecord[]> = {};
+    mappedTests.forEach((test) => {
+      let key: string;
+      if (groupBy === "patient") {
+        key = test.patientId || test.patient;
+      } else {
+        const fallbackKey = `NS-${test.patientId || "na"}-${test.visitDate
+          ? dayjs(test.visitDate).format("YYYYMMDD")
+          : "x"
+          }`;
+        key = test.sampleNumber || fallbackKey;
+      }
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(test);
+    });
+    return groups;
+  }, [mappedTests, groupBy]);
 
-  //console.log("testsRaw==>", testsRaw);
-  const filteredTests = useMemo(() => {
-    if (!sampleSearch.trim()) return localTests;
-    // Allow partial match, case-insensitive
-    return localTests.filter(
-      t => (t.sampleNumber || "")
-        .toLowerCase()
-        .includes(sampleSearch.trim().toLowerCase())
+  // Refresh
+  const handleManualRefresh = () => {
+    setIsRefreshing(true);
+    setRefreshKey((p) => p + 1);
+    setTimeout(() => setIsRefreshing(false), 1000);
+  };
+
+  // Status update
+  const updateTestStatus = (_id: string, newStatus: TestStatus) => {
+    setTests((prev) =>
+      prev.map((t: any) => (t._id === _id ? { ...t, status: newStatus } : t))
     );
-  }, [sampleSearch, localTests]);
-
-
-  // Sync mapped tests to local state only when they change
-  useEffect(() => {
-    setLocalTests(mappedTests);
-  }, [mappedTests]);
-
-  // Update test status in local state
-  const updateTestStatus = (_id: string, newStatus: string) => {
-    setLocalTests((prev) => prev.map((t) => (t._id === _id ? { ...t, status: newStatus } : t)));
   };
 
-  const handleTestStarted = (testId) => {
-    updateTestStatus(testId, "in-progress");
-  };
+  const handleTestStarted = (id: string) => updateTestStatus(id, "in-progress");
 
-
-  // Mark test as in-progress
-  const handleStartProcessing = async (test: any) => {
-    if (test.testType?.toLowerCase() === "pathology" || test.testType?.toLowerCase() === "radiology") {
-      setPerformTest(test);
-      setPerformDialogOpen(true);
+  const handleStartProcessing = (t: TestRecord) => {
+    if (t.testType?.toLowerCase() === "pathology" && !t.sampleNumber) {
+      toast({
+        title: "Sample must be collected first",
+        variant: "destructive",
+      });
+      return;
     }
-    else {
-      try {
-        await apiClient.patch(
-          `/patient-test/${test._id}/status`,
-          { status: "in-progress" },
-          { headers: { Authorization: `Bearer ${token}` } }
+    setPerformTest(t);
+    setPerformDialogOpen(true);
+  };
+
+  const renderActions = (t: TestRecord) => {
+    switch (t.status) {
+      case "pending":
+        return (
+          <IfHasPermission permission="process_test">
+            <Button
+              size="sm"
+              onClick={() => handleStartProcessing(t)}
+              className="bg-blue-600 text-white hover:bg-blue-700 transition"
+            >
+              <Play className="h-4 w-4 mr-1" /> Start
+            </Button>
+          </IfHasPermission>
         );
-        updateTestStatus(test._id, "in-progress");
-        toast({ title: "Marked as In-Progress" });
-
-      } catch (err) {
-        toast({ title: "Failed to start", variant: "destructive" });
-      }
+      case "in-progress":
+        return (
+          <IfHasPermission permission="complete_test">
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelectedTest(t);
+                setDialogOpen(true);
+              }}
+              className="bg-emerald-600 text-white hover:bg-emerald-700 transition"
+            >
+              <CheckCircle className="h-4 w-4 mr-1" /> Enter Result
+            </Button>
+          </IfHasPermission>
+        );
+      case "completed":
+      case "approved":
+        return (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSelectedTest(t);
+                setDialogOpen(true);
+              }}
+            >
+              <Eye className="h-4 w-4 mr-1" /> View
+            </Button>
+            <IfHasPermission permission="write_report">
+              <Button
+                size="sm"
+                onClick={() => navigate(`/test-results/report/${t._id}`)}
+              // className="bg-purple-600 text-white hover:bg-purple-700 transition"
+              >
+                <FileText className="h-4 w-4 mr-1" />{" "}
+                {t.status === "approved" ? "View Report" : "Write Report"}
+              </Button>
+            </IfHasPermission>
+          </div>
+        );
+      default:
+        return null;
     }
   };
 
-
-  // Handle saving test results (both pathology and radiology)
-  const handleSaveResult = async (rawParameters: any[], attachments: any[] = []) => {
-    // Validate pathology parameters
+  // Save result
+  const handleSaveResult = async (rawParams: any[], attachments: any[] = []) => {
     if (selectedTest?.testType?.toLowerCase() !== "radiology") {
-      if (!rawParameters.some((p) => p.value && String(p.value).trim() !== "")) {
-        toast({ title: "At least one parameter value is required.", variant: "destructive" });
+      if (!rawParams.some((p) => p.value && String(p.value).trim() !== "")) {
+        toast({
+          title: "At least one parameter value is required.",
+          variant: "destructive",
+        });
         return;
       }
     }
-
-    // Validate radiology attachments
-    if (selectedTest?.testType?.toLowerCase() === "radiology") {
-      if (!attachments || attachments.length === 0) {
-        toast({ title: "At least one image or PDF is required.", variant: "destructive" });
-        return;
-      }
+    if (
+      selectedTest?.testType?.toLowerCase() === "radiology" &&
+      (!attachments || attachments.length === 0)
+    ) {
+      toast({
+        title: "At least one image or PDF is required.",
+        variant: "destructive",
+      });
+      return;
     }
 
-    // Format radiology attachments
-    let formattedAttachments = [];
+    let formattedAttachments: { url: string; type: "pdf" | "image" }[] = [];
     if (selectedTest?.testType?.toLowerCase() === "radiology") {
-      formattedAttachments = attachments.map((f) => ({
+      formattedAttachments = attachments.map((f: any) => ({
         url: f.url,
-        type: f.type === "application/pdf" || f.type === "pdf" ? "pdf" : "image",
+        type:
+          f.type === "application/pdf" || f.type === "pdf" ? "pdf" : "image",
       }));
     }
 
     try {
-      // Prepare payload based on test type
-      const payload = {
-        test: selectedTest?.testId,
-        patientTest: selectedTest?._id,
-        patient: selectedTest?.patient,
-        ...(selectedTest?.testType?.toLowerCase() === "radiology"
-          ? { attachments: formattedAttachments, parameters: [] }
+      const payload =
+        selectedTest?.testType?.toLowerCase() === "radiology"
+          ? {
+            test: selectedTest.testId,
+            patientTest: selectedTest._id,
+            patient: selectedTest.patient,
+            attachments: formattedAttachments,
+            parameters: [],
+          }
           : {
-            parameters: rawParameters.map((p) => ({
+            test: selectedTest?.testId,
+            patientTest: selectedTest?._id,
+            patient: selectedTest?.patient,
+            parameters: rawParams.map((p) => ({
               name: p.name,
               value: String(p.value).trim(),
               unit: p.unit || "",
               normalRange: p.normalRange || "",
               remarks: p.remarks || "",
             })),
-          }),
-      };
+          };
 
-      // Save results to API
       await apiClient.post("/test-results", payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      // Update test status to completed
       await apiClient.patch(
-        `/patient-test/${selectedTest._id}/status`,
+        `/patient-test/${selectedTest!._id}/status`,
         { status: "completed" },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      
-      setRefreshKey(prev => prev + 1);
-      updateTestStatus(selectedTest?._id, "completed");
 
-
-      toast({ title: "Result Saved" });
+      setRefreshKey((p) => p + 1);
+      updateTestStatus(selectedTest!._id, "completed");
+      toast({ title: "Result saved successfully" });
       setDialogOpen(false);
       setSelectedTest(null);
-    } catch (err) {
-      toast({ title: "Failed to Save Result", variant: "destructive" });
+    } catch {
+      toast({ title: "Failed to save result", variant: "destructive" });
     }
   };
 
-  // Get badge styles based on test status
-  const getBadgeStyles = (status: string) => {
-    switch (status) {
-      case "approved":
-        return "bg-purple-100 text-purple-800 border-purple-200";
-      case "completed":
-        return "bg-green-100 text-green-800 border-green-200";
-      case "in-progress":
-        return "bg-blue-100 text-blue-800 border-blue-200";
-      default:
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
-    }
-  };
-
-
-
-  // Loading state
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-[80vh]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="text-lg text-muted-foreground ml-4">Loading tests...</p>
-      </div>
-    );
-  }
-
+  // ---- UI ----
   return (
     <IfHasPermission permission="view_tests_results">
-      <div className="p-6 space-y-8 animate-fade-in">
-        {/* Header Section */}
-        <div className="flex justify-between items-end border-b pb-4 flex-wrap gap-4">
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex justify-between items-center flex-wrap gap-4 border-b pb-4">
           <div>
-            <h1 className="text-3xl font-bold">Test Management</h1>
-            <p className="text-muted-foreground">Manage and process patient test samples</p>
+            <h1 className="text-2xl font-bold text-slate-800">
+              Test Management
+            </h1>
+            <p className="text-sm text-slate-500">
+              Manage and process patient test samples
+            </p>
           </div>
-
-          <div className="flex items-center gap-4">
-            {/* === Sample # Search Bar === */}
-            <input
-              type="text"
-              value={sampleSearch}
-              onChange={e => setSampleSearch(e.target.value)}
-              placeholder="Search Sample #"
-              className="ml-2 px-3 py-1 rounded border text-sm focus:outline-none focus:ring focus:border-primary"
-              style={{ minWidth: 140 }}
-            />
-            <Badge variant="outline" className="bg-primary/10 text-primary px-3 py-1 text-sm">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-primary/10 px-3 py-1">
               {total} Tests
             </Badge>
+            <Button
+              size="sm"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              variant="outline"
+            >
+              <RefreshCw
+                className={`h-4 w-4 mr-2 ${isRefreshing ? "animate-spin" : ""
+                  }`}
+              />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                placeholder="Search sample, patient, test..."
+                value={sampleSearch}
+                onChange={(e) => setSampleSearch(e.target.value)}
+                className="pl-10 w-64"
+              />
+            </div>
+            <Select
+              value={statusFilter}
+              onValueChange={(v: TestStatus | "all") =>
+                setStatusFilter(v)
+              }
+            >
+              <SelectTrigger className="w-40">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="in-progress">In Progress</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+              </SelectContent>
+            </Select>
             <DateRangeFilterBar
               rangeOption={rangeOption}
               setRangeOption={setRangeOption}
@@ -258,137 +471,221 @@ export default function TestsDisplay() {
               setStartDate={setStartDate}
               endDate={endDate}
               setEndDate={setEndDate}
+              labTimezone={user?.labTimezone || "Asia/Karachi"}
             />
+            <div className="flex bg-slate-100 rounded-lg p-1">
+              <Button
+                size="sm"
+                variant={groupBy === "sample" ? "default" : "ghost"}
+                onClick={() => setGroupBy("sample")}
+              >
+                <TestTube2 className="h-4 w-4 mr-1" />
+                Sample
+              </Button>
+              <Button
+                size="sm"
+                variant={groupBy === "patient" ? "default" : "ghost"}
+                onClick={() => setGroupBy("patient")}
+              >
+                <Users className="h-4 w-4 mr-1" />
+                Patient
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
 
-        {/* Test Results Table */}
-        <Card className="overflow-hidden border-0 shadow-md">
-          <div className="bg-gradient-to-r from-lab-blue/90 to-lab-teal/80 p-4 text-white">
-            <h2 className="text-xl font-medium flex items-center gap-2">
-              <Activity className="h-5 w-5" /> Test Status Overview
-            </h2>
+        {/* Table */}
+        <Card className="overflow-hidden shadow-md">
+          <div className="bg-gradient-to-r from-lab-blue to-lab-teal p-4 text-white flex items-center gap-2">
+            <Activity className="h-5 w-5" />
+            <span>Test Status Overview</span>
+            {sampleSearch && (
+              <span className="ml-2 text-sm opacity-90">
+                Searching "{sampleSearch}"
+              </span>
+            )}
           </div>
 
-          {localTests.length === 0 ? (
-            <CardContent className="p-8 text-center">
-              <p className="text-sm text-muted-foreground">No tests available</p>
+          {mappedTests.length === 0 ? (
+            <CardContent className="p-12 text-center">
+              <div className="mx-auto w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-4">
+                <Activity className="h-10 w-10 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold mb-2">No tests found</h3>
+              <p className="text-muted-foreground mb-4">
+                {sampleSearch || statusFilter !== "all"
+                  ? "Try adjusting your filters"
+                  : "No tests available for this date range"}
+              </p>
+              {(sampleSearch || statusFilter !== "all") && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSampleSearch("");
+                    setStatusFilter("all");
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              )}
             </CardContent>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50">
-                    <TableHead>Sample ID</TableHead>
-                    <TableHead>Test</TableHead>
-                    <TableHead>Patient</TableHead>
-                    {/* <TableHead>Sample #</TableHead> */}
-                    <TableHead>Collection Spot</TableHead>
-                    <TableHead>Collection Date/Time</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredTests.map((test, index) => (
-                    <TableRow key={test._id} className={index % 2 === 0 ? "bg-card" : "bg-muted"}>
-                      <TableCell>
-                        {test.sampleNumber
-                          ? <span className="font-mono font-bold">{test.sampleNumber}</span>
-                          : <span className="text-muted-foreground text-xs">Not Collected</span>}
-                      </TableCell>
-                      {/* <TableCell className="font-mono text-xs">Test-{test._id.slice(0, 6)}</TableCell> */}
-                      <TableCell className="font-medium">{test.name}</TableCell>
-                      <TableCell>{test.patientName}</TableCell>
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>
+                    {groupBy === "sample" ? "Sample ID" : "Patient"}
+                  </TableHead>
+                  <TableHead>Test</TableHead>
+                  <TableHead>Collection Spot</TableHead>
+                  <TableHead>Date/Time</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-[220px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.entries(groupedTests).map(([key, group]) => {
+                  const first = group[0];
+                  const open = expandedGroups.includes(key);
 
-                      <TableCell>
-                        {test.collectionSpot || "-"}
-                      </TableCell>
-                      <TableCell>
-                        {getFullCollectionDateTime(test.collectionDate, test.collectionTime)}
-                      </TableCell>
-
-
-                      <TableCell className="min-w-[160px]">
-                        <Badge variant="outline" className={getBadgeStyles(test.status)}>
-                          {test.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {/* Action buttons based on test status */}
-                        {test.status === "pending" && (
-                          <IfHasPermission permission="process_test">
-                            <Button size="sm"
-                              onClick={() => { handleStartProcessing(test) }}
-                              disabled={test.testType?.toLowerCase() === "pathology" && !test.sampleNumber}
-                              title={
-                                test.testType?.toLowerCase() === "pathology" && !test.sampleNumber
-                                  ? "Sample must be collected first"
-                                  : ""
-                              }
-                            >
-                              Start
-                            </Button>
-                          </IfHasPermission>
-                        )}
-
-                        {test.status === "in-progress" && (
-                          <IfHasPermission permission="complete_test">
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setSelectedTest(test);
-                                setDialogOpen(true);
-                              }}
-                            >
-                              Complete
-                            </Button>
-                          </IfHasPermission>
-                        )}
-
-                        {["completed", "approved"].includes(test.status) && (
-                          <div className="flex gap-2">
-
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setSelectedTest(test);
-                                setDialogOpen(true);
-                              }}
-                            >
-                              View
-                            </Button>
-                            <IfHasPermission permission="write_report">
-                              <Button
-
-                                size="sm"
-                                onClick={() => navigate(`/test-results/report/${test._id}`)}
-                              >
-                                {test.status === "approved" ? "View Report" : "Write Report"}
-                              </Button>
-                            </IfHasPermission>
+                  // ✅ single row
+                  if (group.length === 1) {
+                    const cfg = STATUS_CONFIG[first.status];
+                    return (
+                      <TableRow key={first._id} className="hover:bg-muted/40">
+                        <TableCell>
+                          {groupBy === "patient" ? (
+                            <div>
+                              <div className="font-medium">{first.patientName}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {first.patientId}
+                              </div>
+                              {/* ✅ show Sample chip */}
+                              <div className="mt-1">
+                                <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                  Sample: {first.sampleNumber || "Not Collected"}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div>
+                              <div className="font-medium">
+                                {first.sampleNumber || "Not Collected"}
+                              </div>
+                              {/* ✅ show Patient info */}
+                              <div className="text-xs text-muted-foreground">
+                                Patient: {first.patientName}
+                              </div>
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>{first.name}</TableCell>
+                        <TableCell>
+                          <MapPin className="h-4 w-4 inline mr-1 text-slate-400" />
+                          {first.collectionSpot || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="text-sm font-medium text-slate-700">
+                              {formatDate(first.collectionDate)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {( (first.collectionTime ))}
+                            </span>
                           </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                        </TableCell>
+
+
+                        <TableCell>
+                          <Badge className={cfg.color}>
+                            <cfg.icon className="h-3 w-3 mr-1" />
+                            {cfg.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{renderActions(first)}</TableCell>
+                      </TableRow>
+                    );
+                  }
+
+                  // ✅ grouped rows
+                  return (
+                    <Fragment key={key}>
+                      <TableRow className="bg-muted/20">
+                        <TableCell colSpan={6}>
+                          <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => toggleExpand(key)}>
+                              {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            </Button>
+                            {groupBy === "patient" ? (
+                              <div>
+                                <div className="font-medium">{first.patientName}</div>
+                                <div className="text-xs text-muted-foreground">{first.patientId}</div>
+                                <div className="text-xs text-muted-foreground">{group.length} tests</div>
+                              </div>
+                            ) : (
+                              <div>
+                                <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
+                                <div className="text-xs text-muted-foreground">{group.length} tests</div>
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+
+                      {open &&
+                        group.map((t) => {
+                          const cfg = STATUS_CONFIG[t.status];
+                          return (
+                            <TableRow key={t._id} className="bg-white hover:bg-muted/30">
+                              <TableCell />
+                              <TableCell>
+                                <div className="pl-6">
+                                  <div className="font-medium">{t.name}</div>
+                                  {groupBy === "patient" ? (
+                                    // ✅ Show sample chip
+                                    <div className="mt-1">
+                                      <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                        Sample: {t.sampleNumber || "Not Collected"}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    // ✅ Show patient info
+                                    <div className="text-xs text-muted-foreground mt-1">
+                                      Patient: {t.patientName}
+                                    </div>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell>{t.collectionSpot || "-"}</TableCell>
+                              <TableCell>
+                                {getFullCollectionDateTime(t.collectionDate, t.collectionTime)}
+                              </TableCell>
+                              <TableCell>
+                                <Badge className={cfg.color}>
+                                  <cfg.icon className="h-3 w-3 mr-1" />
+                                  {cfg.label}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{renderActions(t)}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+
+            </Table>
           )}
         </Card>
 
-
-
+        {/* Dialogs + Pagination */}
         <TestPerformDialog
           open={performDialogOpen}
           onClose={() => setPerformDialogOpen(false)}
           test={performTest}
           onTestStarted={handleTestStarted}
         />
-
-
-        {/* Add Result Dialog */}
         <AddResultDialog
           test={
             selectedTest
@@ -407,22 +704,21 @@ export default function TestsDisplay() {
               : null
           }
           open={isDialogOpen}
-          onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) setSelectedTest(null); 
+          onOpenChange={(o) => {
+            setDialogOpen(o);
+            if (!o) setSelectedTest(null);
           }}
           onSave={handleSaveResult}
         />
-
-
-        {/* Pagination Controls */}
-        <Pagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
+        {mappedTests.length > 0 && (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        )}
       </div>
     </IfHasPermission>
   );

@@ -7,7 +7,7 @@ import { OwnerDashboardStatsDto } from './dto/get-owner-dashboard-stats.dto';
 @Controller('dashboard/owner')
 @UseGuards(JwtAuthGuard)
 export class OwnerDashboardController {
-  constructor(private readonly dashboardService: OwnerDashboardService) {}
+  constructor(private readonly dashboardService: OwnerDashboardService) { }
 
   @Get('overview')
   async getStats(
@@ -26,4 +26,13 @@ export class OwnerDashboardController {
   ) {
     return this.dashboardService.getRevenueChart(user.labId, startDate, endDate);
   }
+
+  //---------------------Daily Summary----------------
+  @Get('daily-summary')
+  async getDailySummary(@CurrentUser() user: any, @Query('date') date?: string) {
+    return this.dashboardService.getDailySummary(user.labId, date);
+  }
+
+  
+
 }

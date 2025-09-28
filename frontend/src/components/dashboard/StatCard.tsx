@@ -7,7 +7,7 @@ interface StatCardProps {
   icon: LucideIcon;
   description?: string;
   trend?: {
-    value: number;
+    value: number;      // can be negative or positive
     isPositive: boolean;
   };
   className?: string;
@@ -23,6 +23,16 @@ export function StatCard({
   className,
   iconColor = "text-lab-blue",
 }: StatCardProps) {
+  // Normalize trend for display
+  const hasTrend =
+    trend !== undefined &&
+    typeof trend.value === "number" &&
+    Number.isFinite(trend.value);
+
+  const absTrend = hasTrend ? Math.abs(trend!.value) : 0;
+  const sign =
+    !hasTrend || absTrend === 0 ? "" : trend!.isPositive ? "+" : "−"; // nice minus
+
   return (
     <div className={cn("stat-card flex flex-col", className)}>
       <div className="flex justify-between items-center mb-2">
@@ -31,21 +41,26 @@ export function StatCard({
           <Icon className="h-5 w-5" />
         </div>
       </div>
+
       <div className="flex items-baseline gap-2">
         <h3 className="text-2xl font-bold">{value}</h3>
-        {trend && (
+
+        {hasTrend && (
           <span
             className={cn(
               "text-xs font-medium",
-              trend.isPositive ? "text-green-500" : "text-red-500"
+              trend!.isPositive ? "text-green-600" : "text-red-500"
             )}
           >
-            {trend.isPositive ? "+" : "-"}
-            {trend.value}%
+            {sign}
+            {absTrend}%
           </span>
         )}
       </div>
-      {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+
+      {description && (
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      )}
     </div>
   );
 }

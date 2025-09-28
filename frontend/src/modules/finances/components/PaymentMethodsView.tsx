@@ -1,13 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { CreditCard, Plus } from "lucide-react";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useState } from "react";
+import { AddPaymentMethodDialog } from "./AddPaymentMethodDialog"; // ✅ Import the new dialog
 
 // ✅ NEW: Props Added
 interface PaymentMethodsViewProps {
@@ -17,79 +15,72 @@ interface PaymentMethodsViewProps {
 
 export default function PaymentMethodsView({ mode = "full", onSuccess }: PaymentMethodsViewProps) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const { methods, addMethod, toggleMethod, loading, fetchMethods } = usePaymentMethods();
 
+  // ✅ Extract existing method names for the dialog
+  const existingMethodNames = methods.map(method => method.name);
 
-  const handleSubmit = async (formData: FormData) => {
-    const name = formData.get("name") as string;
-    const description = formData.get("description") as string;
-    await addMethod({ name, description });
-    toast({ title: "Payment Method Added", description: `${name} has been added.` });
-    await fetchMethods();
+  // ✅ Handle success from dialog
+  const handleDialogSuccess = async () => {
+    await fetchMethods(); // Refresh the list
     if (onSuccess) {
-        await onSuccess(); // ✅ Then external onSuccess call karo safe
-      }
+      await onSuccess();
+    }
+    toast({ 
+      title: "Payment Method Added", 
+      description: "New payment method has been added successfully." 
+    });
   };
 
   return (
     <Card>
-      <CardHeader className="flex items-center justify-between pb-2">
-        <CardTitle className="text-xl font-bold">Payment Methods</CardTitle>
-                      <p>Set up payment methods to receive payments.</p>
-
-
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline" size="sm" className="ml-auto">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Method
-            </Button>
-          </DialogTrigger>
-
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add Payment Method</DialogTitle>
-              <DialogDescription>Add a new payment method to the system.</DialogDescription>
-            </DialogHeader>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-
-                // ✅ Step 1: Add new method
-                await handleSubmit(formData);
-
-                // ✅ Step 2: Refresh the payment methods
-                await fetchMethods();
-
-                // ✅ Step 3: Reset the form
-                (e.target as HTMLFormElement).reset();
-
-                // ✅ Step 4: Close the Dialog
-                setOpen(false);
-              }}
-            >
-
-              <div className="space-y-4 py-4">
-                <Label htmlFor="name">Method Name</Label>
-                <Input name="name" required placeholder="Cash/Bank/Easy Paisa, Jazz Cash"/>
-                <Label htmlFor="description">Description (Optional)</Label>
-                <Input name="description" placeholder="Add any Description"/>
-              </div>
-              <DialogFooter>
-                <Button type="submit">Add Method</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <div>
+          <CardTitle className="text-xl font-bold">Payment Methods</CardTitle>
+          <p className="text-sm text-muted-foreground mt-1">
+            Set up payment methods to receive payments.
+          </p>
+        </div>
+        
+        {/* ✅ Updated Add Button */}
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => setDialogOpen(true)}
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Method
+        </Button>
       </CardHeader>
+
+      {/* ✅ NEW: Add Payment Method Dialog */}
+      <AddPaymentMethodDialog
+        isOpen={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        onSuccess={handleDialogSuccess}
+        existingMethods={existingMethodNames}
+      />
 
       {/* ✅ Conditional Table Rendering */}
       {mode === "full" && (
         <CardContent>
           {loading ? (
-            <p>Loading...</p>
+            <div className="flex justify-center py-8">
+              <p className="text-muted-foreground">Loading payment methods...</p>
+            </div>
+          ) : methods.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <CreditCard className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium mb-2">No payment methods</h3>
+              <p className="text-muted-foreground mb-4">
+                Add your first payment method to get started.
+              </p>
+              <Button onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Payment Method
+              </Button>
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -118,7 +109,12 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => toggleMethod(method._id)}>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => toggleMethod(method._id)}
+                        className={method.isActive ? "text-red-600" : "text-green-600"}
+                      >
                         {method.isActive ? "Disable" : "Enable"}
                       </Button>
                     </TableCell>

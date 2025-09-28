@@ -56,5 +56,7 @@ export const PatientTestSchema = SchemaFactory.createForClass(PatientTest);
 PatientTestSchema.index({ lab: 1, visitDate: 1 });
 PatientTestSchema.index({ lab: 1, patient: 1 });
 PatientTestSchema.index({ lab: 1, test: 1 });
+PatientTestSchema.index({ lab: 1, visitDate: 1, patient: 1 });
+
 
 

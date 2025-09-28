@@ -163,7 +163,7 @@ export function PatientSampleList() {
     const labId = patient.labId || user?.labId;
     const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
     //console.log("Inventory Items", inventoryItems);
-    console.log("Groups",group.tests) ;
+    //console.log("Groups",group.tests) ;
 
     setSelectedPatient({
       ...patient,

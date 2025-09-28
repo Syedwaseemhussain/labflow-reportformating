@@ -5,8 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ReactSortable } from "react-sortablejs"; // ✅ new import
 
 interface Parameter {
+  id?: string; // unique id for drag
   name: string;
   unit: string;
   normalRange?: string;
@@ -17,7 +19,7 @@ interface Props {
   onChange: (updated: Parameter[]) => void;
 }
 
-// 🔑 Smarter auto-detect for normalRange + unit
+// 🔑 Detect input type for normalRange
 function detectInputType(param: Parameter):
   | "numeric"
   | "dropdown"
@@ -28,26 +30,15 @@ function detectInputType(param: Parameter):
   const range = (param.normalRange || "").toLowerCase();
   const unit = (param.unit || "").toLowerCase();
 
-  // ✅ pure qualitative options → dropdown
   if (/^(negative|positive|reactive|non-reactive|equivocal)$/i.test(param.normalRange || "")) {
     return "dropdown";
   }
-
-  // ✅ boolean values → checkbox
   if (/^(absent|present|detected|not detected)$/i.test(param.normalRange || "")) {
     return "boolean";
   }
-
-  // ✅ titer ranges
   if (unit.includes("titer") || range.includes("1:")) return "titer";
-
-  // ✅ grading (1+, 2+, 3+)
   if (/\b\d\+/.test(range)) return "grading";
-
-  // ✅ simple numeric (only numbers and dash)
   if (/^\s*[\d.]+\s*-\s*[\d.]+\s*$/.test(range)) return "numeric";
-
-  // ✅ fallback: descriptive ranges → textarea
   return "text";
 }
 
@@ -55,7 +46,12 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
   const [localParams, setLocalParams] = useState<Parameter[]>([]);
 
   useEffect(() => {
-    setLocalParams(parameters);
+    // ensure each param has unique id
+    const withIds = parameters.map((p, i) => ({
+      ...p,
+      id: p.id || `${Date.now()}-${i}`,
+    }));
+    setLocalParams(withIds);
   }, [parameters]);
 
   const updateParam = (index: number, field: keyof Parameter, value: any) => {
@@ -66,7 +62,12 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
   };
 
   const addParameter = () => {
-    const newParam: Parameter = { name: "", unit: "", normalRange: "" };
+    const newParam: Parameter = {
+      id: Date.now().toString(),
+      name: "",
+      unit: "",
+      normalRange: "",
+    };
     const updated = [...localParams, newParam];
     setLocalParams(updated);
     onChange(updated);
@@ -92,15 +93,32 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <ReactSortable
+            list={localParams}
+            setList={(newList) => {
+              setLocalParams(newList);
+              onChange(newList);
+            }}
+            animation={200}
+            handle=".drag-handle"
+            className="space-y-6"
+          >
             {localParams.map((param, index) => {
               const inputType = detectInputType(param);
 
               return (
-                <div key={index} className="border rounded-lg p-4 space-y-3">
+
+                <div key={param.id} className="w-full border rounded-lg p-6 bg-card shadow-sm">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                    {/* Drag handle */}
+                    <div className="md:col-span-1 flex items-center">
+                      <span className="drag-handle cursor-move text-muted-foreground select-none">
+                        ⠿
+                      </span>
+                    </div>
+
                     {/* Parameter Name */}
-                    <div className="md:col-span-3">
+                    <div className="md:col-span-4">
                       <Label className="text-sm font-medium">Parameter Name</Label>
                       <Input
                         value={param.name}
@@ -119,8 +137,8 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                       />
                     </div>
 
-                    {/* Normal Range Input */}
-                    <div className="md:col-span-5">
+                    {/* Normal Range */}
+                    <div className="md:col-span-4">
                       <Label className="text-sm font-medium">Normal Range</Label>
                       {inputType === "numeric" && (
                         <Input
@@ -129,7 +147,6 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           placeholder="e.g. 70-100"
                         />
                       )}
-
                       {inputType === "dropdown" && (
                         <select
                           className="border rounded p-2 w-full"
@@ -144,7 +161,6 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           <option value="Equivocal">Equivocal</option>
                         </select>
                       )}
-
                       {inputType === "boolean" && (
                         <div className="flex items-center gap-2">
                           <Checkbox
@@ -158,7 +174,6 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           </span>
                         </div>
                       )}
-
                       {inputType === "titer" && (
                         <Input
                           value={param.normalRange || ""}
@@ -166,7 +181,6 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           placeholder="e.g. 1:80"
                         />
                       )}
-
                       {inputType === "grading" && (
                         <select
                           className="border rounded p-2 w-full"
@@ -180,7 +194,6 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           <option value="3+">3+</option>
                         </select>
                       )}
-
                       {inputType === "text" && (
                         <Textarea
                           value={
@@ -198,12 +211,11 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                           }
                           placeholder="Enter description"
                         />
-
                       )}
                     </div>
 
                     {/* Delete Button */}
-                    <div className="md:col-span-2 flex items-end">
+                    <div className="md:col-span-1 flex items-end">
                       <Button
                         variant="destructive"
                         size="sm"
@@ -217,13 +229,15 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                 </div>
               );
             })}
+          </ReactSortable>
+        )}
 
-            <div className="flex justify-end pt-2">
-              <Button variant="outline" onClick={addParameter} className="flex items-center gap-2">
-                <Plus className="w-4 h-4" />
-                Add Parameter
-              </Button>
-            </div>
+        {localParams.length > 0 && (
+          <div className="flex justify-end pt-2">
+            <Button variant="outline" onClick={addParameter} className="flex items-center gap-2">
+              <Plus className="w-4 h-4" />
+              Add Parameter
+            </Button>
           </div>
         )}
       </div>

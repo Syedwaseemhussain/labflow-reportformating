@@ -70,3 +70,8 @@ export class TestResult {
 
 export type TestResultDocument = TestResult & Document;
 export const TestResultSchema = SchemaFactory.createForClass(TestResult);
+
+TestResultSchema.index({ lab: 1, createdAt: -1 });
+TestResultSchema.index({ patientTest: 1 });
+TestResultSchema.index({ status: 1 });
+TestResultSchema.index({ patient: 1, test: 1 });

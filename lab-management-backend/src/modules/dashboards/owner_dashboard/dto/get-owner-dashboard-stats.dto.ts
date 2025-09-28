@@ -3,8 +3,14 @@ export class Stat {
   trend: number;
 }
 
+export type StatWithTrend = {
+  value: number;        // current period value
+  difference: number;   // current - previous
+  trend: number;        // % change vs previous (can be negative)
+};
+
 export class DepartmentStat {
-  name: string;
+  testName: string;
   count: number;
   revenue: number;
 }
@@ -18,11 +24,16 @@ export class FinancialSummary {
   netProfit: number;
 }
 
+
+
 export class OwnerDashboardStatsDto {
-  totalTests: Stat;
-  revenue: Stat;
-  activePatients: Stat;
-  avgTestCost: Stat;
+  totalTests: StatWithTrend;
+  revenue: StatWithTrend;
+  activePatients: StatWithTrend;
+  //avgTestCost: StatWithTrend;
   departmentStats: DepartmentStat[];
+  pendingPayments: StatWithTrend;
+  referralCommission: StatWithTrend;
   financialSummary: FinancialSummary;
+
 }

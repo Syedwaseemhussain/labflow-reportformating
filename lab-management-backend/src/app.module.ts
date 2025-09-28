@@ -29,6 +29,8 @@ import { FinancialOverviewModule } from '@modules/finances/financial-overview/fi
 // 📂 Uploads / Files
 import { UploadModule } from '@modules/file-management/upload/upload.module';
 import { UploadController } from '@modules/file-management/upload/upload.controller';
+import { ScheduleModule } from '@nestjs/schedule';
+
 
 // 📊 Dashboard
 import { OwnerDashboardModule } from '@modules/dashboards/owner_dashboard/owner_dashboard.module';
@@ -85,6 +87,7 @@ import { LabflowInventoryItemsModule } from '@labflow-admin/labflow-inventoryite
     LabActiveStockModule,
 
     UploadModule,
+    ScheduleModule.forRoot(),
     OwnerDashboardModule,
     AccessModule,
     PatientAccessModule,

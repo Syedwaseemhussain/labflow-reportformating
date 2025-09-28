@@ -91,6 +91,13 @@ export class LabTestController {
     return Array.from(new Set(aliases.map(n => n.trim())));
   }
 
+  @Get("stats")
+  @UseGuards(JwtAuthGuard)
+  async getStatsByCategory(@Req() req) {
+    return this.labTestService.getTestStatsByCategory(req.user.labId);
+  }
+
+
 
   @Get()
   async getAllLabTests(@Req() req, @Query() query: QueryLabTestDto) {

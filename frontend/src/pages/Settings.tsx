@@ -54,7 +54,12 @@ export default function Settings({ isOnboarding = false }) {
   const handleSave = async () => {
     if (!lab) return;
     setIsSaving(true);
-    const { _id, uniqueId, createdAt, updatedAt, __v, shortCode, ...cleanLab } = lab;
+    const {
+      _id, uniqueId, createdAt, updatedAt, __v, shortCode,
+      userCount, patientsCount, testsThisMonth, monthlyRevenue, joinDate,
+      owner,
+      ...cleanLab
+    } = lab;
     try {
       await apiClient.patch("/lab/profile", cleanLab, {
         headers: { Authorization: `Bearer ${token}` },
@@ -271,7 +276,7 @@ export default function Settings({ isOnboarding = false }) {
                       Show
                     </Label>
                   </div>
-                  
+
                 </div>
               </div>
 

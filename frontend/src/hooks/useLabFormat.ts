@@ -79,7 +79,7 @@ export function useLabFormat() {
   const formatTime = (date: Date | string) =>
     dayjs(date)
       .tz(settings?.timeZone || "Asia/Karachi")
-      .format(settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A");
+      .format(settings?.timeFormat ? "HH:mm" : "hh:mm A");
 
   const formatDateTime = (date: Date | string) =>
     dayjs(date)

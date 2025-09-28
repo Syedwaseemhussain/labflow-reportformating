@@ -36,4 +36,28 @@ export class MailerService {
 
     await this.sendEmail(to, subject, text, html);
   }
+
+  // Send daily Summary 
+
+  // mailer.service.ts mein ye method add karo
+  async sendDailySummaryEmail(to: string, pdfBuffer: Buffer) {
+    try {
+      await this.transporter.sendMail({
+        from: `"LabFlow" <${process.env.SMTP_EMAIL}>`,
+        to,
+        subject: '📊 Daily Summary Report',
+        text: 'Attached is your daily summary report.',
+        attachments: [
+          {
+            filename: 'daily-summary.pdf',
+            content: pdfBuffer,
+          },
+        ],
+      });
+      console.log(`✅ Mail sent to ${to}`);
+    } catch (error) {
+      console.error(`❌ Mail sending failed to ${to}`, error);
+    }
+  }
+
 }

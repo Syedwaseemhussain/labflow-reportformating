@@ -86,3 +86,4 @@ export class Doctor {
 }
 
 export const DoctorSchema = SchemaFactory.createForClass(Doctor);
+DoctorSchema.index({labId: 1, "payments.date": 1})

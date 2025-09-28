@@ -184,63 +184,63 @@ export class TestResultsService {
   /**
    * Used inside lab to get reportable patient tests
    */
-  async getReportablePatientTests(labId: string) {
+  // async getReportablePatientTests(labId: string) {
 
-    // 1. Patient tests fetch
-    const patientTests = await this.patientTestModel
-      .find({ lab: new Types.ObjectId(labId) })
-      .populate('patient')
-      .populate('test')
-      .lean();
-
-
-    // 3. Results fetch
-    const results = await this.resultModel
-      .find({ lab: new Types.ObjectId(labId) })
-      .populate({
-        path: 'reportedBy',
-        select: 'name email role',
-        populate: { path: 'role', select: 'name' },
-      })
-      .exec();
-
-    const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
-
-    // 4. Map each test with status & sample info
-    return patientTests.map(pt => {
-      const result = resultMap.get(pt._id.toString());
-      const test = pt && (pt as any).test;
-      const testType = typeof test === "object" && test !== null && "testType" in test
-        ? (test as any).testType
-        : "Pathology";
-
-      let status = "pending";
-
-      if (testType === "Radiology") {
-        if (result?.findings) status = "completed";
-        else if (result) status = "in-progress";
-        else status = "pending";
-      } else {
-        const hasParams = (result?.parameters || []).length > 0;
-        const hasRemarks = !!result?.doctorRemarks;
-        if (hasParams && hasRemarks) status = "approved";
-        else if (hasParams) status = "completed";
-        else if (result) status = "in-progress";
-        else status = "pending";
-      }
-
-      // ✅ Only include sampleNumber for Pathology
+  //   // 1. Patient tests fetch
+  //   const patientTests = await this.patientTestModel
+  //     .find({ lab: new Types.ObjectId(labId) })
+  //     .populate('patient')
+  //     .populate('test')
+  //     .lean();
 
 
-      return {
-        _id: result?._id || pt._id,
-        patientTest: pt,
-        createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
-        reportedBy: result?.reportedBy || null,
-        status,
-      };
-    });
-  }
+  //   // 3. Results fetch
+  //   const results = await this.resultModel
+  //     .find({ lab: new Types.ObjectId(labId) })
+  //     .populate({
+  //       path: 'reportedBy',
+  //       select: 'name email role',
+  //       populate: { path: 'role', select: 'name' },
+  //     })
+  //     .exec();
+
+  //   const resultMap = new Map(results.map(r => [r.patientTest.toString(), r.toObject()]));
+
+  //   // 4. Map each test with status & sample info
+  //   return patientTests.map(pt => {
+  //     const result = resultMap.get(pt._id.toString());
+  //     const test = pt && (pt as any).test;
+  //     const testType = typeof test === "object" && test !== null && "testType" in test
+  //       ? (test as any).testType
+  //       : "Pathology";
+
+  //     let status = "pending";
+
+  //     if (testType === "Radiology") {
+  //       if (result?.findings) status = "completed";
+  //       else if (result) status = "in-progress";
+  //       else status = "pending";
+  //     } else {
+  //       const hasParams = (result?.parameters || []).length > 0;
+  //       const hasRemarks = !!result?.doctorRemarks;
+  //       if (hasParams && hasRemarks) status = "approved";
+  //       else if (hasParams) status = "completed";
+  //       else if (result) status = "in-progress";
+  //       else status = "pending";
+  //     }
+
+  //     // ✅ Only include sampleNumber for Pathology
+
+
+  //     return {
+  //       _id: result?._id || pt._id,
+  //       patientTest: pt,
+  //       createdAt: (result as any)?.createdAt || (pt as any)?.createdAt,
+  //       reportedBy: result?.reportedBy || null,
+  //       status,
+  //     };
+  //   });
+  // }
 
   /**
    * Get single report by ID
@@ -421,68 +421,209 @@ export class TestResultsService {
   /**
    * Get paginated reports (admin / lab dashboard)
    */
-  async getReportsPaginated(labId: string, { page = 1, limit = 20, status, search, startDate, endDate }) {
-    const filter: any = { lab: new Types.ObjectId(labId) };
+  async getReportsPaginated(
+    labId: string,
+    { page = 1, limit = 20, status, search, startDate, endDate }
+  ) {
+    const matchStage: any = { lab: new Types.ObjectId(labId) };
 
+    // Date filters
     if (startDate && !isNaN(Date.parse(startDate))) {
-      filter.createdAt = { ...filter.createdAt, $gte: new Date(startDate) };
+      matchStage.createdAt = { ...matchStage.createdAt, $gte: new Date(startDate) };
     }
     if (endDate && !isNaN(Date.parse(endDate))) {
-      filter.createdAt = { ...filter.createdAt, $lte: new Date(endDate) };
+      matchStage.createdAt = { ...matchStage.createdAt, $lte: new Date(endDate) };
     }
 
-    const results = await this.resultModel
-      .find(filter)
-      .populate({
-        path: 'patientTest',
-        populate: [{ path: 'patient', select: 'fullName patientId' }, { path: 'test', select: 'testName testType testCategory' }],
-      })
-      .populate({
-        path: 'reportedBy',
-        select: 'name email role',
-        populate: { path: 'role', select: 'name' },
-      })
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)   // ✅ DB level pagination
-      .limit(limit)
-      .lean();
+    const pipeline: any[] = [
+      { $match: matchStage },
 
-    const computedResults = this.computeStatuses(results);
+      // Lookup patientTest → patient + test
+      {
+        $lookup: {
+          from: "patienttests",
+          localField: "patientTest",
+          foreignField: "_id",
+          as: "patientTest",
+          pipeline: [
+            {
+              $lookup: {
+                from: "patients",
+                localField: "patient",
+                foreignField: "_id",
+                as: "patient",
+                pipeline: [{ $project: { fullName: 1, patientId: 1 } }],
+              },
+            },
+            {
+              $lookup: {
+                from: "labtests",
+                localField: "test",
+                foreignField: "_id",
+                as: "test",
+                pipeline: [
+                  { $project: { testName: 1, testType: 1, testCategory: 1 } },
+                ],
+              },
+            },
+            { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
+            { $unwind: { path: "$test", preserveNullAndEmptyArrays: true } },
+          ],
+        },
+      },
+      { $unwind: { path: "$patientTest", preserveNullAndEmptyArrays: true } },
 
-    const statusCounts = computedResults.reduce((acc, r) => {
-      const s = r.status || "pending";
-      acc[s] = (acc[s] || 0) + 1;
+      // Lookup reportedBy → user + role
+      {
+        $lookup: {
+          from: "users",
+          localField: "reportedBy",
+          foreignField: "_id",
+          as: "reportedBy",
+          pipeline: [
+            { $project: { name: 1, email: 1, role: 1 } },
+            {
+              $lookup: {
+                from: "roles",
+                localField: "role",
+                foreignField: "_id",
+                as: "role",
+                pipeline: [{ $project: { name: 1 } }],
+              },
+            },
+            { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
+          ],
+        },
+      },
+      { $unwind: { path: "$reportedBy", preserveNullAndEmptyArrays: true } },
+
+      // Compute status inside aggregation
+      {
+        $addFields: {
+          computedStatus: {
+            $switch: {
+              branches: [
+                {
+                  case: {
+                    $and: [
+                      { $eq: ["$patientTest.test.testType", "Radiology"] },
+                      { $ifNull: ["$findings", false] },
+                    ],
+                  },
+                  then: "completed",
+                },
+                {
+                  case: {
+                    $and: [
+                      { $eq: ["$patientTest.test.testType", "Radiology"] },
+                      { $in: ["$status", ["in-progress", "completed"]] },
+                    ],
+                  },
+                  then: "$status",
+                },
+                {
+                  case: {
+                    $and: [
+                      { $ne: ["$patientTest.test.testType", "Radiology"] },
+                      { $gt: [{ $size: { $ifNull: ["$parameters", []] } }, 0] },
+                      { $ifNull: ["$doctorRemarks", false] },
+                    ],
+                  },
+                  then: "approved",
+                },
+                {
+                  case: {
+                    $and: [
+                      { $ne: ["$patientTest.test.testType", "Radiology"] },
+                      { $gt: [{ $size: { $ifNull: ["$parameters", []] } }, 0] },
+                    ],
+                  },
+                  then: "completed",
+                },
+                {
+                  case: {
+                    $and: [
+                      { $ne: ["$patientTest.test.testType", "Radiology"] },
+                      { $in: ["$status", ["in-progress", "completed"]] },
+                    ],
+                  },
+                  then: "$status",
+                },
+              ],
+              default: "pending",
+            },
+          },
+        },
+      },
+
+      // Search filter
+      ...(search
+        ? [
+          {
+            $match: {
+              $or: [
+                { "patientTest.patient.fullName": { $regex: search, $options: "i" } },
+                { "patientTest.patient.patientId": { $regex: search, $options: "i" } },
+                { "patientTest.test.testName": { $regex: search, $options: "i" } },
+                { "patientTest.test.testType": { $regex: search, $options: "i" } },
+              ],
+            },
+          },
+        ]
+        : []),
+
+      // Status filter
+      ...(status && status !== "all"
+        ? [{ $match: { computedStatus: status.toLowerCase() } }]
+        : []),
+
+      // Facet: totalCount + statusCounts + paginated data
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          statusCounts: [
+            { $group: { _id: "$computedStatus", count: { $sum: 1 } } },
+          ],
+          data: [
+            { $sort: { createdAt: -1 } },
+            { $skip: (page - 1) * limit },
+            { $limit: limit+1 },
+          ],
+        },
+      },
+      { $unwind: { path: "$metadata", preserveNullAndEmptyArrays: true } },
+    ];
+
+    const [result] = await this.resultModel.aggregate(pipeline);
+
+    if (!result?.metadata) {
+      return {
+        data: [],
+        totalCount: 0,
+        statusCounts: {},
+        page,
+        totalPages: 0,
+      };
+    }
+
+    // Format counts
+    const statusCounts = (result.statusCounts || []).reduce((acc, s) => {
+      acc[s._id] = s.count;
       return acc;
     }, {} as Record<string, number>);
 
-    const searchedResults = search
-      ? computedResults.filter((r) => {
-        const q = search.toLowerCase();
-        return (
-          r.patientTest?.patient?.fullName?.toLowerCase().includes(q) ||
-          r.patientTest?.patient?.patientId?.toLowerCase().includes(q) ||
-          r.patientTest?.test?.testName?.toLowerCase().includes(q) ||
-          r.patientTest?.test?.testType?.toLowerCase().includes(q)
-        );
-      })
-      : computedResults;
-
-    const normalizedStatus = status?.toLowerCase();
-    const filtered = normalizedStatus && normalizedStatus !== "all"
-      ? searchedResults.filter((r) => r.status === normalizedStatus)
-      : searchedResults;
-
-    const totalCount = filtered.length;
-    const paginated = filtered.slice((page - 1) * limit, page * limit);
+    // Extra safety: recompute statuses in Node.js (optional)
+    const finalData = this.computeStatuses(result.data || []);
 
     return {
-      data: paginated,
-      totalCount,
+      data: finalData,
+      totalCount: result.metadata.total,
       statusCounts,
       page,
-      totalPages: Math.ceil(totalCount / limit),
+      totalPages: Math.ceil(result.metadata.total / limit),
     };
   }
+
 
 
 

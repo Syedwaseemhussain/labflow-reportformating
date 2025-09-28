@@ -26,7 +26,6 @@ export default function TestResultsList() {
           id: t._id,
           patientName: t.patient?.fullName || "-",
           testName: t.testName || t.test?.testName || "-",
-          visitDate: new Date(t.visitDate).toLocaleDateString(),
           status: t.status,
         }));
 
