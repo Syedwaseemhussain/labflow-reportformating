@@ -222,23 +222,23 @@ export default function TestsDisplay() {
 
   // Grouping
   const groupedTests = useMemo(() => {
-    const groups: Record<string, TestRecord[]> = {};
-    mappedTests.forEach((test) => {
-      let key: string;
-      if (groupBy === "patient") {
-        key = test.patientId || test.patient;
-      } else {
-        const fallbackKey = `NS-${test.patientId || "na"}-${test.visitDate
-          ? dayjs(test.visitDate).format("YYYYMMDD")
-          : "x"
-          }`;
-        key = test.sampleNumber || fallbackKey;
-      }
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(test);
-    });
-    return groups;
+    if (groupBy === "patient") {
+      // only patient grouping
+      const groups: Record<string, TestRecord[]> = {};
+      mappedTests.forEach((test) => {
+        const key = test.patientId || test.patient;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(test);
+      });
+      return groups;
+    }
+    // ✅ no grouping for sample mode → har ek row as single group
+    return mappedTests.reduce((acc, test) => {
+      acc[test._id] = [test]; // ek test = ek row
+      return acc;
+    }, {} as Record<string, TestRecord[]>);
   }, [mappedTests, groupBy]);
+
 
   // Refresh
   const handleManualRefresh = () => {
@@ -271,12 +271,17 @@ export default function TestsDisplay() {
   const renderActions = (t: TestRecord) => {
     switch (t.status) {
       case "pending":
+        const isDisabled = !t.sampleNumber; // agar sample collect nahi hua
         return (
           <IfHasPermission permission="process_test">
             <Button
               size="sm"
-              onClick={() => handleStartProcessing(t)}
-              className="bg-blue-600 text-white hover:bg-blue-700 transition"
+              onClick={() => !isDisabled && handleStartProcessing(t)}
+              disabled={isDisabled}
+              className={`transition ${isDisabled
+                  ? "bg-blue-200 text-white cursor-not-allowed"
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
             >
               <Play className="h-4 w-4 mr-1" /> Start
             </Button>
@@ -590,7 +595,7 @@ export default function TestsDisplay() {
                               {formatDate(first.collectionDate)}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {( (first.collectionTime ))}
+                              {((first.collectionTime))}
                             </span>
                           </div>
                         </TableCell>

@@ -143,7 +143,7 @@ export default function Reports() {
           ...(endDate && { endDate: dayjs(endDate).endOf("day").toISOString() }),         // ✅ full ISO
         });
 
-        console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
+      //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
 
         const res = await apiClient.get(`/test-results/reports?${params.toString()}`, {
           headers: { Authorization: `Bearer ${token}` },

@@ -107,30 +107,96 @@ export function useReportActions() {
     previousResults: any[],
     printMode?: "plain" | "letterhead"
   ) => {
-    const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        previousResults={previousResults}
-        branding={branding}
-        plainMode={printMode === "plain"}
-        doctors={doctors}
-      />
-    ).toBlob();
+    try {
+      console.log("🔄 Generating PDF for printing...");
 
-    const url = URL.createObjectURL(blob);
-    const iframe = document.createElement("iframe");
-    iframe.style.display = "none";
-    iframe.src = url;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        document.body.removeChild(iframe);
+      const blob = await pdf(
+        <TestResultPDF
+          result={result}
+          previousResults={previousResults}
+          branding={branding}
+          plainMode={printMode === "plain"}
+          doctors={doctors}
+        />
+      ).toBlob();
+
+      const url = URL.createObjectURL(blob);
+
+      // ✅ Method 1: Direct print using iframe (Most reliable)
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = url;
+      document.body.appendChild(iframe);
+
+      iframe.onload = () => {
+        console.log("✅ PDF loaded in iframe, triggering print...");
+
+        // Multiple attempts for reliability
+        setTimeout(() => {
+          try {
+            iframe.contentWindow?.print();
+          } catch (e) {
+            console.error("First print attempt failed:", e);
+          }
+        }, 1000);
+
+        setTimeout(() => {
+          try {
+            iframe.contentWindow?.print();
+          } catch (e) {
+            console.error("Second print attempt failed:", e);
+          }
+        }, 2000);
+
+        // Cleanup after 10 seconds
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe);
+          }
+          URL.revokeObjectURL(url);
+        }, 10000);
+      };
+
+      iframe.onerror = () => {
+        console.error("❌ Failed to load PDF in iframe");
+        showDownloadFallback(blob, result);
         URL.revokeObjectURL(url);
-      }, 1000);
-    };
+      };
+
+    } catch (err) {
+      console.error("❌ PDF generation failed", err);
+      toast({
+        title: "Print failed",
+        description: "Could not generate the report.",
+        variant: "destructive",
+      });
+    }
   };
+
+
+  // Fallback function if auto-print fails
+  const showDownloadFallback = (blob: Blob, result: any) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lab-report-${result.id || Date.now()}.pdf`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Auto-print failed",
+      description: "PDF downloaded instead. Please print manually.",
+      variant: "default",
+    });
+  };
+
+
+
+
+
 
 
   const handleReportAction = async (

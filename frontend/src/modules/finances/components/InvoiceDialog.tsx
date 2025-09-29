@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download, Printer, Share2 } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa";
 import {
   Table,
@@ -17,8 +17,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { QRCodeCanvas } from "qrcode.react";
-import Barcode from "react-barcode";
-import { Download, Printer, Share2 } from "lucide-react";
 import {
   pdf,
   Document,
@@ -33,11 +31,10 @@ import { useLabBranding } from "@/hooks/useLabBranding";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
-import { generateBarcodeBase64, generateQRCodeBase64 } from "../utils/barcodeGenerator";
+import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
 
-
-// 🔸 add once in file (component ke top pe)
+// WhatsApp Icon Component
 function WhatsAppIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" {...props}>
@@ -53,12 +50,10 @@ function WhatsAppIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-
-
 interface InvoiceDialogProps {
   open: boolean;
   onClose: () => void;
-  onBackToEdit?: () => void;   // ✅ Yahan optional prop add karo
+  onBackToEdit?: () => void;
   onSuccess?: () => void;
   patient: any;
   tests: any[];
@@ -67,69 +62,103 @@ interface InvoiceDialogProps {
   invoice?: any;
 }
 
+// PDF Styles
 const styles = StyleSheet.create({
   page: {
-    padding: 12,
+    padding: 15,
     fontSize: 10,
     fontFamily: "Helvetica",
     position: "relative",
   },
-  header: { fontSize: 14, fontWeight: "bold", marginBottom: 4 },
-  section: { marginBottom: 6 },
+  a4HalfPage: {
+    padding: 10,
+    fontSize: 9,
+    fontFamily: "Helvetica",
+    position: "relative",
+  },
+  header: {
+    fontSize: 14,
+    fontWeight: "bold",
+    marginBottom: 6,
+    textAlign: "center"
+  },
+  section: {
+    marginBottom: 8
+  },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 2,
+    marginBottom: 3,
   },
   tableHeader: {
     flexDirection: "row",
     borderBottom: 1,
-    paddingBottom: 2,
-    marginBottom: 2,
+    paddingBottom: 4,
+    marginBottom: 4,
+    borderBottomColor: '#000',
+    borderBottomWidth: 1,
   },
   tableRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 2,
+    marginBottom: 3,
+    paddingVertical: 2,
   },
-  bold: { fontWeight: 700 },
+  bold: {
+    fontWeight: 700
+  },
   amountBox: {
-    backgroundColor: "#f0f0f0",
-    padding: 4,
-    marginTop: 4,
+    backgroundColor: "#f5f5f5",
+    padding: 8,
+    marginTop: 6,
     borderRadius: 4,
-  },
-  footer: {
-    marginTop: 12,
-    fontSize: 8,
-    textAlign: "center",
-    color: "#666",
-    borderTop: "1 solid #ccc",
-    paddingTop: 4,
+    border: "1pt solid #ddd",
   },
   watermark: {
     position: "absolute",
-    top: "45%",
+    top: "40%",
     left: "10%",
-    fontSize: 40,
+    fontSize: 48,
     color: "red",
-    opacity: 0.12,
-    transform: "rotate(-20deg)",
+    opacity: 0.15,
+    transform: "rotate(-25deg)",
+    fontWeight: "bold",
   },
   logo: {
     height: 50,
-    marginBottom: 6,
+    marginBottom: 8,
     alignSelf: "center",
   },
-  watermarkLogo: {
+  labflowLogo: {
     position: "absolute",
-    right: 32,
-    bottom: 45,   // Place above footer
-    width: 50,    // Adjust size as needed
-    opacity: 0.85,
+    bottom: 15,
+    right: 20,
+    width: 45,
+    height: 45,
+    opacity: 0.9,
+  },
+  halfPageContainer: {
+    flexDirection: "row",
+    width: "100%",
+    height: "100%",
+  },
+  halfPage: {
+    width: "50%",
+    padding: 8,
+    borderRight: "1pt dashed #ccc",
+  },
+  copyLabel: {
+    textAlign: "center",
+    fontSize: 11,
+    fontWeight: "bold",
+    marginBottom: 6,
+    backgroundColor: "#f0f0f0",
+    padding: 3,
+    borderRadius: 3,
   },
 });
 
+// PDF Component - FIXED: Remove hooks from PDF component
 const InvoicePDF = ({
   patient,
   accessPin,
@@ -141,170 +170,270 @@ const InvoicePDF = ({
   formatDate,
   layout,
   logoBase64,
+  branding, // ✅ Branding data as prop
 }: InvoiceDialogProps & {
   accessPin?: string;
   formatCurrency: (amount: number) => string;
   formatDate: (date: Date | string) => string;
-  layout: "A5" | "receipt";
+  layout: "A5" | "receipt" | "A4" | "A4Half";
   logoBase64?: string | null;
+  branding?: any; // ✅ Branding data passed as prop
 }) => {
-  const { branding } = useLabBranding();
   const total = tests.reduce((sum, t) => sum + (t.price || 0), 0);
   const paid = invoice?.paidAmount || 0;
   const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
-  const pageSize = layout === "A5" ? "A5" : { width: 226.77, height: 600 };
 
-  const API_BASE_URL = " http://localhost:8080";
+  const API_BASE_URL = "http://localhost:8080";
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
-
-  // Link Print
-  const accessLink = `${baseUrl}/patient-login`;
-
-
-  // ✅ QR code for secure access
   const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
   const qrImageBase64 = generateQRCodeBase64(qrString);
 
-  return (
-    <Document>
-      <Page size={pageSize} style={styles.page}>
-        {invoice?.paymentStatus !== "Paid" && (
-          <Text style={styles.watermark}>
-            {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
+  // Page sizes
+  const getPageSize = () => {
+    switch (layout) {
+      case "receipt": return { width: 226.77, height: 600};
+      case "A5": return "A5";
+      case "A4Half": return { width: 595.28, height: 841.89 };
+      case "A4":
+      default: return "A4";
+    }
+  };
+
+  // Render invoice content for a single copy
+  const renderInvoiceContent = (copyType?: "patient" | "lab") => (
+    <View style={layout === "A4Half" ? { padding: 6 } : {}}>
+      {/* Copy Label for A4 Half */}
+      {layout === "A4Half" && (
+        <Text style={styles.copyLabel}>
+          {copyType === "patient" ? "PATIENT COPY" : "LAB COPY"}
+        </Text>
+      )}
+
+      {/* Branding Section */}
+      <View style={[styles.section, { alignItems: "center" }]}>
+        {logoBase64 && (
+          <Image
+            src={logoBase64}
+            style={[
+              styles.logo,
+              layout === "A4Half" && { height: 35, marginBottom: 4 }
+            ]}
+          />
+        )}
+        {branding?.name && (
+          <Text style={[
+            styles.header,
+            layout === "A4Half" && { fontSize: 12 }
+          ]}>
+            {branding.name}
           </Text>
         )}
+        {branding?.tagline && (
+          <Text style={{
+            fontStyle: "italic",
+            color: "#555",
+            fontSize: layout === "A4Half" ? 8 : 9,
+            marginBottom: 2
+          }}>
+            {branding.tagline}
+          </Text>
+        )}
+        {branding?.address && (
+          <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
+            {branding.address}
+          </Text>
+        )}
+        {branding?.contact && (
+          <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
+            Contact: {branding.contact}
+          </Text>
+        )}
+      </View>
 
-        {/* Lab Branding */}
-        <View
-          style={[
-            styles.section,
-            layout === "A5" && { alignItems: "center", textAlign: "center" },
-          ]}
-        >
-          {branding?.logoUrl && (
-            <Image src={branding.logoUrl} style={[styles.logo, { alignSelf: "center" }]} />
-          )}
-          {branding?.name && (
-            <Text style={{ fontSize: 14, fontWeight: 700 }}>{branding.name}</Text>
-          )}
-          {branding?.tagline && (
-            <Text style={{ fontStyle: "italic", color: "#555" }}>{branding.tagline}</Text>
-          )}
-          {branding?.address && <Text>{branding.address}</Text>}
-          {branding?.contact && <Text>{"Contact: " + branding.contact}</Text>}
-        </View>
+      {/* Watermark */}
+      {invoice?.paymentStatus !== "Paid" && (
+        <Text style={styles.watermark}>
+          {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
+        </Text>
+      )}
 
-        {/* Patient Info */}
-        <View style={styles.section}>
-          <Text style={styles.header}>Client Info</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            {[
-              ["ID", patient.patientId],
-              ["Name", patient.fullName],
-              ["Age", patient.age],
-              ["Gender", patient.gender],
-              ["Contact", patient.contactNumber],
-              ["Visit", formatDate(invoice?.createdAt)],
-            ].map(([label, value], idx) => (
-              <View key={idx} style={{ width: "50%", marginBottom: 2 }}>
-                <Text>{label}: {value}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Tests Table */}
-        <View style={styles.section}>
-          <Text style={styles.header}>Tests</Text>
-          <View style={styles.tableHeader}>
-            <Text style={{ flex: 1 }}>#</Text>
-            <Text style={{ flex: 3 }}>Test</Text>
-            <Text style={{ flex: 2, textAlign: "right" }}>Price</Text>
-          </View>
-          {tests.map((test, i) => (
-            <View key={i} style={styles.tableRow}>
-              <Text style={{ flex: 1 }}>{i + 1}</Text>
-              <Text style={{ flex: 3 }}>{test.name}</Text>
-              <Text style={{ flex: 2, textAlign: "right" }}>{formatCurrency(test.price)}</Text>
+      {/* Patient Information */}
+      <View style={styles.section}>
+        <Text style={[
+          styles.header,
+          { textAlign: "left", fontSize: layout === "A4Half" ? 10 : 12 }
+        ]}>
+          Client Information
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {[
+            ["Patient ID", patient.patientId],
+            ["Name", patient.fullName],
+            ["Age/Gender", `${patient.age}/${patient.gender}`],
+            ["Contact", patient.contactNumber],
+            ["Date", formatDate(invoice?.createdAt || new Date())],
+            ["Invoice #", invoice?.invoiceNumber || "N/A"],
+          ].map(([label, value], idx) => (
+            <View key={idx} style={{
+              width: layout === "A4Half" ? "50%" : "33.33%",
+              marginBottom: 2
+            }}>
+              <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
+                <Text style={{ fontWeight: 700 }}>{label}:</Text> {value}
+              </Text>
             </View>
           ))}
         </View>
+      </View>
 
-        {/* Totals Section */}
-        <View style={styles.section}>
-          <View style={styles.row}>
-            <Text>Total:</Text>
-            <Text>{formatCurrency(total)}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text>Discount:</Text>
-            <Text>{discount}%</Text>
-          </View>
-          <View style={styles.amountBox}>
-            <View style={styles.row}>
-              <Text style={styles.bold}>Amount Payable:</Text>
-              <Text style={styles.bold}>{formatCurrency(totalAmount)}</Text>
-            </View>
-            {invoice?.paymentStatus === "Partially Paid" && (
-              <>
-                <View style={styles.row}>
-                  <Text>Paid:</Text>
-                  <Text>{formatCurrency(paid)}</Text>
-                </View>
-                <View style={styles.row}>
-                  <Text>Due:</Text>
-                  <Text>{formatCurrency(due)}</Text>
-                </View>
-              </>
-            )}
-          </View>
+      {/* Tests Table */}
+      <View style={styles.section}>
+        <Text style={[
+          styles.header,
+          { textAlign: "left", fontSize: layout === "A4Half" ? 10 : 12 }
+        ]}>
+          Tests Conducted
+        </Text>
+        <View style={styles.tableHeader}>
+          <Text style={{ flex: 1, fontWeight: 700 }}>#</Text>
+          <Text style={{ flex: 4, fontWeight: 700 }}>Test Name</Text>
+          <Text style={{ flex: 2, textAlign: "right", fontWeight: 700 }}>Amount</Text>
         </View>
-
-
-        <Text style={{ fontSize: 9, marginTop: 4 }}>
-          Login ID: {patient.patientId}
-        </Text>
-        <Text style={{ fontSize: 9 }}>
-          Password: {accessPin}
-        </Text>
-        <Text style={{ fontSize: 9 }}>
-          Login Link: {accessLink}
-        </Text>
-
-
-
-// Instead of absolute, use a fixed footer block:
-
-        {/* ✅ QR Barcode */}
-        {qrImageBase64 && (
-          <View style={{ alignItems: "center", marginTop: 10 }}>
-            <Image src={qrImageBase64} style={{ width: 100, height: 100 }} />
-            <Text style={{ fontSize: 9, textAlign: "center", marginTop: 4 }}>
-              Scan to view secure report
+        {tests.map((test, i) => (
+          <View key={i} style={styles.tableRow}>
+            <Text style={{ flex: 1 }}>{i + 1}</Text>
+            <Text style={{ flex: 4 }}>{test.name}</Text>
+            <Text style={{ flex: 2, textAlign: "right" }}>
+              {formatCurrency(test.price)}
             </Text>
           </View>
-        )}
+        ))}
+      </View>
 
-        {/* Watermark Logo */}
-        <View
-          style={{
-            position: "absolute",
-            bottom: 6,
-            right: 22,
-            width: 45,
-            opacity: 0.85,
-          }}
-        >
-          <Image src={NurrixLogoBase64} style={{ width: 45 }} />
+      {/* Financial Summary */}
+      <View style={styles.section}>
+        <View style={styles.row}>
+          <Text style={{ fontWeight: 700 }}>Subtotal:</Text>
+          <Text>{formatCurrency(total)}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={{ fontWeight: 700 }}>Discount:</Text>
+          <Text>{discount}% ({formatCurrency(total * discount / 100)})</Text>
         </View>
 
+        <View style={styles.amountBox}>
+          <View style={styles.row}>
+            <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
+              Total Amount:
+            </Text>
+            <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
+              {formatCurrency(totalAmount)}
+            </Text>
+          </View>
 
-      </Page>
+          {invoice?.paymentStatus === "Partially Paid" && (
+            <>
+              <View style={styles.row}>
+                <Text>Paid Amount:</Text>
+                <Text>{formatCurrency(paid)}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text>Due Amount:</Text>
+                <Text style={{ color: "red", fontWeight: 700 }}>
+                  {formatCurrency(due)}
+                </Text>
+              </View>
+            </>
+          )}
+
+          {invoice?.paymentStatus === "Paid" && (
+            <View style={styles.row}>
+              <Text>Status:</Text>
+              <Text style={{ color: "green", fontWeight: 700 }}>PAID</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Patient Portal Access */}
+      <View style={[styles.section, { marginTop: 8 }]}>
+        <Text style={{ fontSize: 9, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
+          Online Report Access
+        </Text>
+
+        <View style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          justifyContent: "center"
+        }}>
+          {/* QR Code - Left Side */}
+          {qrImageBase64 && (
+            <Image
+              src={qrImageBase64}
+              style={{
+                width: layout === "A4Half" ? 50 : 60,
+                height: layout === "A4Half" ? 50 : 60,
+                marginRight: 8
+              }}
+            />
+          )}
+
+          {/* Login Info - Right Side */}
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 8, marginBottom: 2, fontWeight: 700 }}>
+              Login Credentials:
+            </Text>
+            <Text style={{ fontSize: 7, marginBottom: 1 }}>
+              URL: {baseUrl}/patient-login
+            </Text>
+            <Text style={{ fontSize: 7, marginBottom: 1 }}>
+              Login ID: {patient.patientId}
+            </Text>
+            <Text style={{ fontSize: 7 }}>
+              Password: {accessPin}
+            </Text>
+            <Text style={{ fontSize: 7, marginTop: 4, fontStyle: "italic" }}>
+              Scan QR or visit URL
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* LabFlow Logo */}
+      <Image
+        src={NurrixLogoBase64}
+        style={[
+          styles.labflowLogo,
+          layout === "A4Half" && { width: 35, height: 35, bottom: 10, right: 10 }
+        ]}
+      />
+    </View>
+  );
+
+  // Main PDF Structure
+  return (
+    <Document>
+      {layout === "A4Half" ? (
+        <Page size="A4" style={styles.a4HalfPage}>
+          <View style={styles.halfPageContainer}>
+            <View style={styles.halfPage}>
+              {renderInvoiceContent("patient")}
+            </View>
+            <View style={[styles.halfPage, { borderRight: "none", paddingLeft: 12 }]}>
+              {renderInvoiceContent("lab")}
+            </View>
+          </View>
+        </Page>
+      ) : (
+        <Page size={getPageSize()} style={styles.page}>
+          {renderInvoiceContent("patient")}
+        </Page>
+      )}
     </Document>
   );
 };
 
-
+// Main Dialog Component
 const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   open,
   onClose,
@@ -315,37 +444,20 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   totalAmount,
   invoice = null,
 }) => {
-  const paid = invoice?.paidAmount || 0;
-  const due = Math.max(totalAmount - paid, 0);
-  const { branding } = useLabBranding();
-  const { formatCurrency, formatDate } = useLabFormat();
+  const { branding } = useLabBranding(); // ✅ Hooks moved to main component
+  const { formatCurrency, formatDate } = useLabFormat(); // ✅ Hooks moved to main component
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
-  const [selectedLayout, setSelectedLayout] = useState<"A5" | "receipt">("receipt");
+  const [selectedLayout, setSelectedLayout] = useState<"receipt" | "A5" | "A4" | "A4Half">("A4Half");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
-
   const [accessPin, setAccessPin] = useState("");
-  const API_BASE_URL = "http://localhost:8080";
-  const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
-
-  //  Track whether invoice has been printed
   const [printed, setPrinted] = useState(false);
-
-  //  Control confirmation dialog visibility
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
-  // 👇 This replaces onClose, will handle confirmation logic
-  const handleClose = () => {
-    if (!printed) {
-      setShowCloseConfirm(true); // Show confirmation dialog
-    } else {
-      onClose();
-    }
-  };
-  //console.log("tests:", tests);
-  //console.log("invoice:", invoice);
+  const API_BASE_URL = "http://localhost:8080";
+  const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
+  const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
 
-
-
+  // Fetch access pin
   useEffect(() => {
     const fetchAccessPin = async () => {
       if (!invoice?._id) return;
@@ -356,11 +468,10 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         console.error("Error fetching access pin", err);
       }
     };
-
     fetchAccessPin();
   }, [invoice?._id]);
 
-
+  // Convert logo to base64
   useEffect(() => {
     const fetchLogo = async () => {
       if (!branding?.logoUrl) return;
@@ -376,36 +487,67 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     };
     fetchLogo();
   }, [branding?.logoUrl]);
-  const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
-  // console.log(PATIENT_PORTAL_URL);
-  // console.log("VITE_API_URL:", import.meta.env.VITE_API_URL);
-  // console.log("VITE_PATIENT_PORTAL_URL:", import.meta.env.VITE_PATIENT_PORTAL_URL);
 
+  const handleClose = () => {
+    if (!printed) {
+      setShowCloseConfirm(true);
+    } else {
+      onClose();
+    }
+  };
 
   const handleWhatsAppShare = () => {
-    // Pakistani mobile number format: 03XX..., WhatsApp requires 92...
     const number = patient.contactNumber
-      ?.replace(/^\+?92/, "92")   // If already 92
-      ?.replace(/^0/, "92");      // 03xx... → 923xx...
+      ?.replace(/^\+?92/, "92")
+      ?.replace(/^0/, "92");
 
-    // Message template
     const message = encodeURIComponent(
-      `Assalam o Alaikum Dear ${patient.fullName},
-      \n ${branding?.name || "Lab"} visit krany ka shukriya
-      \nAap ka test successfully register ho chuka hai (${branding?.name || "Lab"}).
-      \nAap apni report download ya dekh sakte hain:
-      \n🔗 Patient Portal: ${PATIENT_PORTAL_URL}\nLogin ID: ${patient.patientId}\nPIN: ${accessPin}
-      \nAap Invoice par diye gaye QR code ko scan kar ke bhi report access kar sakte hain.`
+      `Assalam o Alaikum Dear ${patient.fullName},\n\n${branding?.name || "Lab"
+      } visit krany ka shukriya!\n\nAap ke tests successfully register ho chuke hain.\n\n🔗 Patient Portal: ${PATIENT_PORTAL_URL}\nLogin ID: ${patient.patientId}\nPIN: ${accessPin}\n\nAap invoice par diye gaye QR code ko scan kar ke bhi report access kar sakte hain.`
     );
 
-    // WhatsApp Click-to-Chat link
     window.open(`https://wa.me/${number}?text=${message}`, "_blank");
   };
 
+  const handlePrint = async (layout: "receipt" | "A5" | "A4" | "A4Half") => {
+    try {
+      const blob = await pdf(
+        <InvoicePDF
+          patient={patient}
+          accessPin={accessPin || ""}
+          tests={tests}
+          discount={discount}
+          totalAmount={totalAmount}
+          invoice={invoice}
+          formatCurrency={formatCurrency} // ✅ Passed as prop
+          formatDate={formatDate} // ✅ Passed as prop
+          layout={layout}
+          logoBase64={logoBase64}
+          branding={branding} // ✅ Passed as prop
+        />
+      ).toBlob();
+
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank");
+      if (win) {
+        win.focus();
+        win.onload = () => {
+          win.print();
+          win.onafterprint = () => {
+            win.close();
+            URL.revokeObjectURL(url);
+          };
+        };
+      }
+      setPrinted(true);
+    } catch (error) {
+      console.error("PDF generation failed:", error);
+    }
+  };
 
   return (
     <>
-      {/* ✅ Print Layout Selection Dialog */}
+      {/* Print Layout Selection Dialog */}
       <Dialog open={layoutDialogOpen} onOpenChange={setLayoutDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -413,54 +555,43 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           </DialogHeader>
 
           <RadioGroup
-            defaultValue="receipt"
-            onValueChange={(val) =>
-              setSelectedLayout(val === "A5" ? "A5" : "receipt")
-            }
+            value={selectedLayout}
+            onValueChange={(val) => setSelectedLayout(val as any)}
           >
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="receipt" id="r1" />
-              <Label htmlFor="r1">80mm Receipt</Label>
-            </div>
-            <div className="flex items-center space-x-2 mt-2">
-              <RadioGroupItem value="A5" id="r2" />
-              <Label htmlFor="r2">A5 Layout</Label>
+            <div className="space-y-3">
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="A4Half" id="r4" />
+                <Label htmlFor="r4" className="font-medium">
+                  A4 Half Landscape (Recommended)
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="receipt" id="r1" />
+                <Label htmlFor="r1">80mm Receipt</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="A5" id="r2" />
+                <Label htmlFor="r2">A5 Layout</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="A4" id="r3" />
+                <Label htmlFor="r3">A4 Full Page</Label>
+              </div>
             </div>
           </RadioGroup>
 
           <div className="flex justify-end gap-3 pt-4">
-            <Button variant="ghost" onClick={() => setLayoutDialogOpen(false)}>Cancel</Button>
-            <Button
-              onClick={async () => {
-                setLayoutDialogOpen(false);
-                const blob = await pdf(
-                  <InvoicePDF
-                    patient={patient}
-                    accessPin={accessPin || ""}
-                    tests={tests}
-                    discount={discount}
-                    totalAmount={totalAmount}
-                    invoice={invoice}
-                    formatCurrency={formatCurrency}
-                    formatDate={formatDate}
-                    layout={selectedLayout}
-                  />
-                ).toBlob();
-                const url = URL.createObjectURL(blob);
-                const win = window.open(url, "_blank");
-                if (win) {
-                  win.focus();
-                  win.onload = () => win.print();
-                }
-                setPrinted(true); // ✅ Mark as printed
-              }}
-            >
-              Continue to Print
+            <Button variant="ghost" onClick={() => setLayoutDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => handlePrint(selectedLayout)}>
+              Print Now
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-      {/* 👇 Confirmation Dialog before closing */}
+
+      {/* Close Confirmation Dialog */}
       <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
         <DialogContent>
           <DialogHeader>
@@ -471,7 +602,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <b>Invoice hasn't been printed yet.</b>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>
+              Cancel
+            </Button>
             <Button
               variant="destructive"
               onClick={() => {
@@ -485,114 +618,146 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* ✅ Main Dialog */}
+      {/* Main Invoice Dialog - Displaying Invoice Summary */}
       <Dialog open={open} onOpenChange={(val) => { if (!val) handleClose(); }}>
-        <DialogContent className="max-w-3xl overflow-y-auto max-h-[90vh]">
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center justify-between mb-4">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="mb-6 px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-black transition-all font-medium shadow-none border border-gray-200"
-
+                className="px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200"
                 onClick={() => onBackToEdit?.()}
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>Back to Edit</span>
               </Button>
+              <DialogTitle className="text-lg font-bold">
+                Invoice Summary
+              </DialogTitle>
+              <div className="w-20"></div> {/* Spacer for alignment */}
             </div>
-            <DialogTitle className="text-center font-bold text-2xl">Invoice Summary</DialogTitle>
           </DialogHeader>
 
-          {/* Patient Info */}
-          <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-            <p><strong>Invoice #:</strong> {invoice?.invoiceNumber}</p>
-            <p><strong>Date:</strong> {formatDate(invoice?.createdAt)}</p>
-            <p><strong>Patient ID:</strong> {patient.patientId}</p>
-            <p><strong>Name:</strong> {patient.fullName}</p>
-            <p><strong>Age:</strong> {patient.age}</p>
-            <p><strong>Gender:</strong> {patient.gender?.[0].toUpperCase() + patient.gender?.slice(1)}</p>
-            <p><strong>Contact:</strong> {patient.contactNumber}</p>
+          {/* Compact Patient Info */}
+          <div className="grid grid-cols-3 gap-3 text-sm mb-4 p-3 bg-blue-50 rounded-lg">
+            <div>
+              <p className="font-semibold text-xs">Invoice #</p>
+              <p>{invoice?.invoiceNumber || "N/A"}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-xs">Patient ID</p>
+              <p>{patient.patientId}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-xs">Date</p>
+              <p>{formatDate(invoice?.createdAt || new Date())}</p>
+            </div>
+            <div className="col-span-2">
+              <p className="font-semibold text-xs">Name</p>
+              <p>{patient.fullName}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-xs">Status</p>
+              <span className={`font-semibold ${invoice?.paymentStatus === 'Paid' ? 'text-green-600' :
+                invoice?.paymentStatus === 'Partially Paid' ? 'text-orange-600' : 'text-red-600'
+                }`}>
+                {invoice?.paymentStatus || 'Unpaid'}
+              </span>
+            </div>
           </div>
 
-          {/* Tests */}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>#</TableHead>
-                <TableHead>Test Name</TableHead>
-                <TableHead className="text-right">Price</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tests.map((test, i) => (
-                <TableRow key={i}>
-                  <TableCell>{i + 1}</TableCell>
-                  <TableCell>{test.name}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(test.price)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          {/* Compact Tests Table */}
+          <div className="mb-4">
+            <h3 className="text-sm font-semibold mb-2">Tests Conducted ({tests.length})</h3>
+            <div className="border rounded-lg overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="text-left p-2 w-8">#</th>
+                    <th className="text-left p-2">Test Name</th>
+                    <th className="text-right p-2 w-20">Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tests.map((test, i) => (
+                    <tr key={i} className="border-t">
+                      <td className="p-2">{i + 1}</td>
+                      <td className="p-2">{test.name}</td>
+                      <td className="p-2 text-right">{formatCurrency(test.price)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-          {/* Totals */}
-          <div className="mt-6 space-y-2 text-sm">
+          {/* Compact Totals */}
+          <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg">
             <div className="flex justify-between">
-              <span>Total:</span>
+              <span>Subtotal:</span>
               <span>{formatCurrency(tests.reduce((sum, t) => sum + (t.price || 0), 0))}</span>
             </div>
             <div className="flex justify-between">
               <span>Discount:</span>
               <span>{discount}%</span>
             </div>
-            <div className="flex justify-between font-semibold border-t pt-2">
-              <span>Amount Payable:</span>
-              <span>{formatCurrency(totalAmount)}</span>
+            <div className="flex justify-between font-semibold text-base border-t pt-2">
+              <span>Total Amount:</span>
+              <span className="text-blue-600">{formatCurrency(totalAmount)}</span>
             </div>
+
             {invoice?.paymentStatus === "Partially Paid" && (
               <>
-                <div className="flex justify-between">
-                  <span>Paid Amount:</span>
-                  <span>{formatCurrency(paid)}</span>
+                <div className="flex justify-between text-green-600">
+                  <span>Paid:</span>
+                  <span>{formatCurrency(invoice?.paidAmount || 0)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Due Amount:</span>
-                  <span>{formatCurrency(due)}</span>
+                <div className="flex justify-between text-red-600 font-semibold">
+                  <span>Due:</span>
+                  <span>{formatCurrency(Math.max(totalAmount - (invoice?.paidAmount || 0), 0))}</span>
                 </div>
               </>
             )}
           </div>
 
-          {/* Watermark */}
-          {invoice?.paymentStatus !== "Paid" && (
-            <div className="w-full text-center py-4 relative">
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-[-15deg] opacity-20 text-[36px] font-extrabold tracking-widest text-red-600 select-none pointer-events-none">
-                {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
-              </div>
+          {/* QR Code Section */}
+          <div className="flex items-center gap-4 p-3 bg-green-50 rounded-lg mb-4">
+            <div className="flex-shrink-0">
+              <QRCodeCanvas
+                value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`}
+                size={80}
+              />
             </div>
-          )}
-
-          {/* QR + Barcode */}
-          <div className="flex justify-between pt-4">
-            <div>
-              <p className="font-medium">QR Code</p>
-              <QRCodeCanvas value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`} size={80} />
+            <div className="flex-1">
+              <p className="font-semibold text-sm mb-1">Online Report Access</p>
+              <p className="text-xs text-gray-600 mb-1">
+                <span className="font-medium">URL:</span> {baseUrl}/patient-login
+              </p>
+              <p className="text-xs text-gray-600 mb-1">
+                <span className="font-medium">Login ID:</span> {patient.patientId}
+              </p>
+              <p className="text-xs text-gray-600">
+                <span className="font-medium">PIN:</span> {accessPin || "Loading..."}
+              </p>
             </div>
-            { /* <div>
-             <p className="font-medium">Barcode</p>
-              <Barcode value={patient.patientId} height={50} width={1.5} displayValue={false} />
-            </div>*/}
           </div>
 
-          {/* Actions */}
-          <div className="flex justify-end gap-3 pt-6">
-            <Button variant="ghost" onClick={() => setLayoutDialogOpen(true)}>
-              <Printer className="w-4 h-4 mr-2" /> Print
+          {/* Action Buttons */}
+          <div className="flex flex-wrap gap-2 pt-4 border-t">
+            <Button
+              size="sm"
+              onClick={() => setLayoutDialogOpen(true)}
+              className="flex items-center gap-2 flex-1 min-w-[120px]"
+            >
+              <Printer className="w-4 h-4" />
+              Print
             </Button>
 
             <Button
-              variant="ghost"
+              size="sm"
+              variant="outline"
               onClick={async () => {
                 const blob = await pdf(
                   <InvoicePDF
@@ -604,8 +769,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                     invoice={invoice}
                     formatCurrency={formatCurrency}
                     formatDate={formatDate}
-                    layout="A5"
+                    layout={selectedLayout}
                     logoBase64={logoBase64}
+                    branding={branding}
                   />
                 ).toBlob();
                 const link = document.createElement("a");
@@ -613,53 +779,20 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 link.download = `Invoice_${patient.patientId}.pdf`;
                 link.click();
               }}
+              className="flex items-center gap-2 flex-1 min-w-[120px]"
             >
-              <Download className="w-4 h-4 mr-2" /> Download
+              <Download className="w-4 h-4" />
+              Download
             </Button>
 
             <Button
-              variant="ghost"
-              onClick={async () => {
-                const blob = await pdf(
-                  <InvoicePDF
-                    patient={patient}
-                    accessPin={accessPin || ""}
-                    tests={tests}
-                    discount={discount}
-                    totalAmount={totalAmount}
-                    invoice={invoice}
-                    formatCurrency={formatCurrency}
-                    formatDate={formatDate}
-                    layout="A5"
-                    logoBase64={logoBase64}
-                  />
-                ).toBlob();
-                const file = new File([blob], `Invoice_${patient.patientId}.pdf`, {
-                  type: "application/pdf",
-                });
-                if ((navigator as any).canShare?.({ files: [file] })) {
-                  await (navigator as any).share({
-                    files: [file],
-                    title: "Lab Invoice",
-                    text: `Invoice for ${patient.fullName}`,
-                  });
-                } else {
-                  alert("Sharing not supported.");
-                }
-              }}
-            >
-              <Share2 className="w-4 h-4 mr-2" /> Share Invoice
-            </Button>
-
-            <Button
+              size="sm"
+              className="bg-[#25D366] hover:bg-[#20b954] text-white gap-2 flex-1 min-w-[120px]"
               onClick={handleWhatsAppShare}
-              className="bg-[#25D366] hover:bg-[#20b954] text-white gap-2 rounded-xl shadow-md px-4 py-2"
-              aria-label="Share invoice via WhatsApp"
             >
               <WhatsAppIcon />
-              <span>Share via WhatsApp</span>
+              WhatsApp
             </Button>
-
           </div>
         </DialogContent>
       </Dialog>

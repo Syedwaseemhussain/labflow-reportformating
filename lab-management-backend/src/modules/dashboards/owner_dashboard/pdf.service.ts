@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as Handlebars from 'handlebars';
-import * as htmlToPdf from 'html-pdf-node';
+import htmlToPdf from 'html-pdf-node'; 
 
 @Injectable()
 export class PDFService {

@@ -122,14 +122,21 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
   // Filtered test list
   const filteredTestOptions = useMemo(() => {
-    if (!testSearchQuery) return filteredTests;
+    if (!testSearchQuery) {
+      return filteredTests.filter(
+        test => !selectedTests.some(sel => sel._id === test._id)
+      );
+    }
     const query = testSearchQuery.toLowerCase();
-    return filteredTests.filter(test =>
-      test.displayName.toLowerCase().includes(query) ||
-      test.testName.toLowerCase().includes(query) ||
-      test.type.toLowerCase().includes(query)
-    );
-  }, [testSearchQuery, filteredTests]);
+    return filteredTests
+      .filter(test =>
+        (test.displayName.toLowerCase().includes(query) ||
+          test.testName.toLowerCase().includes(query) ||
+          test.type.toLowerCase().includes(query)) &&
+        !selectedTests.some(sel => sel._id === test._id)   // ✅ exclude already selected
+      );
+  }, [testSearchQuery, filteredTests, selectedTests]);
+
 
   const filteredDoctors = useMemo(() =>
     doctors.filter(doctor => doctor.doctorName.toLowerCase().includes(searchDoctor.toLowerCase())),
@@ -267,7 +274,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                 {filteredTestOptions.map((testItem, idx) => (
                   <div
                     key={testItem._id}
-                    
+
                     className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
                       ? "bg-accent text-accent-foreground"
                       : "hover:bg-accent hover:text-accent-foreground"
