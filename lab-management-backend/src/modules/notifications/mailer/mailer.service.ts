@@ -39,13 +39,30 @@ export class MailerService {
 
   // Send daily Summary 
 
-  // mailer.service.ts mein ye method add karo
-  async sendDailySummaryEmail(to: string, pdfBuffer: Buffer) {
+  // Sirf HTML email ke liye
+  async sendDailySummaryHTMLEmail(to: string, subject: string, html: string) {
     try {
       await this.transporter.sendMail({
         from: `"LabFlow" <${process.env.SMTP_EMAIL}>`,
         to,
-        subject: '📊 Daily Summary Report',
+        subject: subject || '📊 Daily Summary Report',
+        html: html,
+        text: 'Your daily summary report is available.',
+      });
+      console.log(`✅ HTML Mail sent to ${to}`);
+    } catch (error) {
+      console.error(`❌ HTML Mail sending failed to ${to}`, error);
+    }
+  }
+
+  // HTML + PDF attachment ke liye
+  async sendDailySummaryWithPDF(to: string, subject: string, html: string, pdfBuffer: Buffer) {
+    try {
+      await this.transporter.sendMail({
+        from: `"LabFlow" <${process.env.SMTP_EMAIL}>`,
+        to,
+        subject: subject || '📊 Daily Summary Report',
+        html: html,
         text: 'Attached is your daily summary report.',
         attachments: [
           {
@@ -54,9 +71,9 @@ export class MailerService {
           },
         ],
       });
-      console.log(`✅ Mail sent to ${to}`);
+      console.log(`✅ PDF Mail sent to ${to}`);
     } catch (error) {
-      console.error(`❌ Mail sending failed to ${to}`, error);
+      console.error(`❌ PDF Mail sending failed to ${to}`, error);
     }
   }
 
