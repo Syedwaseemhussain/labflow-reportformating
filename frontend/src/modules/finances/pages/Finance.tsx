@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -9,37 +9,33 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { FinancialOverviewChart } from "@finances/components/FinancialOverviewChart";
 import { useFilteredData } from "@/hooks/useFilteredData";
 import {
   TrendingUp,
   TrendingDown,
-  DollarSign, Banknote,
+  DollarSign,
+  Banknote,
+  CreditCard,
+  PieChart,
+  Download,
+  RefreshCw
 } from "lucide-react";
-import { ExpenseForm } from "@finances/components/ExpenseForm";
-import { fetchExpenses } from "@/lib/api/expenses";
 import { useAuth } from "@/contexts/AuthContext";
 import { TransactionTable } from "@finances/components/TransactionTable";
 import { ExpenseTable } from "@finances/components/ExpenseTable";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
-import MarkAsPaidDialog from "@finances/components/MarkAsPaidDialog"; // ✅ no curly braces
+import MarkAsPaidDialog from "@finances/components/MarkAsPaidDialog";
 import LoadingScreen from "@/components/LoadingScreen";
 import { DoctorShareView } from "@finances/components/DoctorShareView";
-import { AddPaymentMethodDialog } from "@finances/components/AddPaymentMethodDialog";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { useLabBranding } from "@/hooks/useLabBranding";
-
-// Extend dayjs
-dayjs.extend(utc);
-dayjs.extend(timezone);
-dayjs.tz.setDefault('Asia/Karachi'); // Set your appropriate timezone
 
 dayjs.extend(isBetween);
 
@@ -47,299 +43,316 @@ export default function Finance() {
   const { formatCurrency, formatDate } = useLabFormat();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { timezone: labTimezone = "Asia/Karachi" } = useLabBranding();
 
   const [rangeOption, setRangeOption] = useState("7days");
   const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
-  const { timezone: labTimezone = "Asia/Karachi" } = useLabBranding();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
-  const [status, setStatus] = useState("all");
-  const [openAddPaymentDialog, setOpenAddPaymentDialog] = useState(false);
-  const [markPaidOpen, setMarkPaidOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
-  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [markPaidOpen, setMarkPaidOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const refreshInvoices = () => setRefreshVersion(v => v + 1);
+  const refreshAll = () => setRefreshKey(prev => prev + 1);
 
-  const { data: expenses = [], loading: loadingExpenses } = useFilteredData(
-    "/expenses/by-lab",
-    {
-      startDate,
-      endDate,
-    },
-    [refreshVersion]
-  );
-
-  const { data: invoices = [], loading } = useFilteredData("/invoices/filter", {
-    search: searchQuery,
-    status,
+  // Data fetching for each tab - separate to avoid confusion
+  const { data: overviewInvoices = [], loading: overviewLoading } = useFilteredData("/invoices/filter", {
     startDate,
     endDate,
-  }, [refreshVersion]);
+  }, [startDate, endDate, refreshKey]);
 
-  const filteredExpenses = useMemo(() => {
-    if (!expenses) return [];
+  const { data: paidInvoices = [], loading: incomeLoading } = useFilteredData("/invoices/filter", {
+    startDate,
+    endDate,
+    paymentStatus: "paid"
+  }, [startDate, endDate, refreshKey]);
 
-    return expenses.filter((exp) => {
-      const matchesSearch =
-        !searchQuery ||
-        exp.expenseNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        exp.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        exp.notes?.toLowerCase().includes(searchQuery.toLowerCase());
+  const { data: unpaidInvoices = [], loading: unpaidLoading } = useFilteredData("/invoices/filter", {
+    startDate,
+    endDate,
+    paymentStatus: "unpaid"
+  }, [startDate, endDate, refreshKey]);
 
-      const expenseDate = dayjs(exp.date);
-      const inRange = expenseDate.isBetween(
-        dayjs(startDate).startOf("day"),
-        dayjs(endDate).endOf("day"),
-        null,
-        "[]"
-      );
+  const { data: expenses = [], loading: expensesLoading } = useFilteredData(
+    "/expenses/by-lab",
+    { startDate, endDate },
+    [startDate, endDate, refreshKey]
+  );
 
-      return matchesSearch && inRange;
-    });
-  }, [expenses, searchQuery, startDate, endDate]);
+  // Simple calculations - no complex memo dependencies
+  const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+  const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+  const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0);
+  const collectionRate = overviewInvoices.length ? (paidInvoices.length / overviewInvoices.length) * 100 : 0;
 
-  const normalizedExpenses = filteredExpenses.map(exp => ({
-    ...exp,
-    type: "expense",
-    paymentStatus: "paid",
-    invoiceNumber: exp.expenseNumber,
-    totalAmount: exp.amount,
-    createdAt: exp.date || exp.createdAt,
-  }));
-
-  const combinedTransactions = useMemo(() => {
-    return [...invoices, ...normalizedExpenses];
-  }, [invoices, normalizedExpenses]);
-
-  const filteredAllTransactions = useMemo(() => {
-    return combinedTransactions.filter((item) => {
-      const matchSearch =
-        !searchQuery ||
-        item.invoiceNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item?.notes?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item?.patientId?.fullName?.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchStatus =
-        status === "all" || item.paymentStatus?.toLowerCase() === status.toLowerCase();
-
-      const date = dayjs(item.createdAt || item.date);
-      const inRange = date.isBetween(
-        dayjs(startDate).startOf("day"),
-        dayjs(endDate).endOf("day"),
-        null,
-        "[]"
-      );
-
-      return matchSearch && matchStatus && inRange;
-    });
-  }, [combinedTransactions, searchQuery, status, startDate, endDate]);
-
-  const filteredTransactions = useMemo(() => {
-    return invoices.filter((inv) => {
-      const matchSearch = !searchQuery ||
-        inv.invoiceNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        inv.patientId?.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        inv.patientId?.contactNumber?.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchStatus = status === "all" || inv.paymentStatus?.toLowerCase() === status.toLowerCase();
-      return matchSearch && matchStatus;
-    });
-  }, [invoices, searchQuery, status]);
-
-  const incomeOnly = useMemo(() => filteredTransactions.filter(i => i.paymentStatus?.toLowerCase() === "paid"), [filteredTransactions]);
-  const unpaidIncome = useMemo(() => filteredTransactions.filter(
-    i => i.paymentStatus?.toLowerCase() !== "paid" && i.type !== "expense"
-  ), [filteredTransactions]);
-
-  const totalIncome = incomeOnly.reduce((sum, i) => sum + i.totalAmount, 0);
-  const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
-
-  // ⬇️ add this near other useMemos
-  const incomeForTable = useMemo(() => {
-    return incomeOnly.map((inv) => {
-      const testNames =
-        inv?.items?.map((it: any) => it?.testName || it?.name)?.filter(Boolean) ??
-        inv?.tests?.map((t: any) => t?.name)?.filter(Boolean) ??
-        [];
-
-      const testsSummary = testNames.join(", ");
-      const discountAmount =
-        inv?.discount ?? inv?.discountTotal ?? inv?.totalDiscount ?? 0;
-
+  // Process data for each tab
+  const processIncomeData = (invoices: any[]) => {
+    return invoices.map((inv) => {
+      const testNames = inv?.items?.map((it: any) => it?.testName || it?.name)?.filter(Boolean) || [];
       return {
         ...inv,
         _patientFullName: inv?.patientId?.fullName ?? "-",
-        _testsSummary: testsSummary,
-        _discountAmount: discountAmount,
+        _testsSummary: testNames.join(", "),
+        _discountAmount: inv?.discount ?? inv?.discountTotal ?? 0,
       };
     });
-  }, [incomeOnly]);
+  };
 
+  const kpiCards = [
+    {
+      title: "Total Revenue",
+      value: totalIncome,
+      icon: TrendingUp,
+      color: "green",
+      description: `${paidInvoices.length} paid invoices`,
+    },
+    {
+      title: "Outstanding Amount",
+      value: totalUnpaid,
+      icon: CreditCard,
+      color: "amber",
+      description: `${unpaidInvoices.length} pending invoices`,
+    },
+    {
+      title: "Total Expenses",
+      value: totalExpenses,
+      icon: TrendingDown,
+      color: "red",
+      description: `${expenses.length} expense entries`,
+    },
+    {
+      title: "Collection Rate",
+      value: collectionRate,
+      icon: PieChart,
+      color: "blue",
+      description: "Payment efficiency",
+      isPercentage: true
+    }
+  ];
 
-  const chartData = useMemo(() => {
-    const dataMap: Record<string, { income: number, expense: number }> = {};
-
-    invoices.forEach((i) => {
-      const date = formatDate(new Date(i.createdAt));
-      if (!dataMap[date]) dataMap[date] = { income: 0, expense: 0 };
-      if (i.paymentStatus?.toLowerCase() === "paid") {
-        dataMap[date].income += i.totalAmount;
-      }
-    });
-
-    filteredExpenses.forEach((e) => {
-      const date = formatDate(new Date(e.createdAt || e.date));
-      if (!dataMap[date]) dataMap[date] = { income: 0, expense: 0 };
-      dataMap[date].expense += e.amount;
-    });
-
-    return Object.entries(dataMap).map(([date, val]) => ({ date, ...val }));
-  }, [invoices, filteredExpenses]);
-
-  if (loading) return <LoadingScreen />;
+  if (overviewLoading) return <LoadingScreen />;
 
   return (
     <IfHasPermission permission="view_finance">
-      <div className="animate-fade-in px-2 sm:px-4 md:px-6 lg:px-8">
-        <DateRangeFilterBar
-          rangeOption={rangeOption}
-          setRangeOption={setRangeOption}
-          startDate={startDate}
-          setStartDate={setStartDate}
-          endDate={endDate}
-          setEndDate={setEndDate}
-          labTimezone={labTimezone}
-        />
-
-        <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
-
-          <IfHasPermission permission="view_income">
-            <Card>
-              <CardContent className="p-5 flex items-center gap-3">
-                <div className="p-2 rounded-full bg-green-100"><TrendingUp className="text-green-600" /></div>
-                <div>
-                  <p>Total Income</p>
-                  <h2 className="text-2xl font-bold">{formatCurrency(totalIncome)}</h2>
-                  <p className="text-sm text-muted-foreground">{incomeOnly.length} payments</p>
-                </div>
-              </CardContent>
-            </Card>
-          </IfHasPermission>
-
-          <IfHasPermission permission="view_expenses">
-            <Card>
-              <CardContent className="p-5 flex items-center gap-3">
-                <div className="p-2 rounded-full bg-red-100"><TrendingDown className="text-red-600" /></div>
-                <div>
-                  <p>Total Expenses</p>
-                  <h2 className="text-2xl font-bold">{formatCurrency(totalExpenses)}</h2>
-                  <p className="text-sm text-muted-foreground">{expenses.length} entries</p>
-                </div>
-              </CardContent>
-            </Card>
-          </IfHasPermission>
-
-          <IfHasPermission permission="view_income">
-            <Card>
-              <CardContent className="p-5 flex items-center gap-3">
-                <div className="p-2 rounded-full bg-blue-100"><Banknote className="text-blue-600" /></div>
-                <div>
-                  <p>Net Balance</p>
-                  <h2 className="text-2xl font-bold">{formatCurrency(totalIncome - totalExpenses)}</h2>
-                  <p className="text-sm text-muted-foreground">{invoices.length} total</p>
-                </div>
-              </CardContent>
-            </Card>
-          </IfHasPermission>
+      <div className="animate-fade-in px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="flex-1">
+            <h1 className="text-3xl font-bold text-gray-900">Financial Dashboard</h1>
+            <p className="text-gray-600 mt-1">Track revenue, expenses, and financial performance</p>
+          </div>
+          
+          <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
+            <DateRangeFilterBar
+              rangeOption={rangeOption}
+              setRangeOption={setRangeOption}
+              startDate={startDate}
+              setStartDate={setStartDate}
+              endDate={endDate}
+              setEndDate={setEndDate}
+              labTimezone={labTimezone}
+              compact
+            />
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="flex items-center gap-2">
+                <Download className="h-4 w-4" />
+                Export
+              </Button>
+              <Button onClick={refreshAll} size="sm" className="flex items-center gap-2">
+                <RefreshCw className="h-4 w-4" />
+                Refresh
+              </Button>
+            </div>
+          </div>
         </div>
 
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {kpiCards.map((card, index) => (
+            <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between">
+                  <div className="space-y-2 flex-1">
+                    <p className="text-sm font-medium text-gray-600">{card.title}</p>
+                    <h3 className="text-2xl font-bold text-gray-900">
+                      {card.isPercentage ? `${card.value.toFixed(1)}%` : formatCurrency(card.value)}
+                    </h3>
+                    <p className="text-xs text-gray-500">{card.description}</p>
+                  </div>
+                  <div className={`p-3 rounded-full ${
+                    card.color === "green" ? "bg-green-100" :
+                    card.color === "amber" ? "bg-amber-100" :
+                    card.color === "red" ? "bg-red-100" :
+                    "bg-blue-100"
+                  }`}>
+                    <card.icon className={`h-5 w-5 ${
+                      card.color === "green" ? "text-green-600" :
+                      card.color === "amber" ? "text-amber-600" :
+                      card.color === "red" ? "text-red-600" :
+                      "text-blue-600"
+                    }`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
 
-        {/* Financial Chart - Now using the same date range */}
-        <FinancialOverviewChart
-          data={chartData}
-          startDate={startDate}
-          endDate={endDate}
-        />
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-2 p-1 bg-gray-100 rounded-lg">
+              <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                Overview
+              </TabsTrigger>
+              <IfHasPermission permission="view_income">
+                <TabsTrigger value="income" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                  Income
+                </TabsTrigger>
+              </IfHasPermission>
+              <IfHasPermission permission="view_expenses">
+                <TabsTrigger value="expense" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                  Expenses
+                </TabsTrigger>
+              </IfHasPermission>
+              <IfHasPermission permission="view_unpaid">
+                <TabsTrigger value="unpaid" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                  Unpaid
+                </TabsTrigger>
+              </IfHasPermission>
+              <IfHasPermission permission="view_commissions">
+                <TabsTrigger value="commission" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                  Commissions
+                </TabsTrigger>
+              </IfHasPermission>
+            </TabsList>
+            
+            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+              {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
+            </Badge>
+          </div>
 
+          {/* Chart */}
+          <div className="mb-6">
+            <FinancialOverviewChart
+              startDate={startDate}
+              endDate={endDate}
+              activeTab={activeTab}
+              height={320}
+            />
+          </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
-          <TabsList className="flex flex-wrap gap-2 overflow-x-auto">
-            <TabsTrigger value="all">All</TabsTrigger>
+          {/* Tab Contents */}
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                    <DollarSign className="h-5 w-5 text-green-600" />
+                    Revenue Summary
+                  </h3>
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center pb-2 border-b">
+                      <span className="text-gray-600">Total Collected</span>
+                      <span className="font-semibold text-green-600">{formatCurrency(totalIncome)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pb-2 border-b">
+                      <span className="text-gray-600">Pending Collection</span>
+                      <span className="font-semibold text-amber-600">{formatCurrency(totalUnpaid)}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-600">Total Invoices</span>
+                      <span className="font-semibold">{overviewInvoices.length}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
 
-            <IfHasPermission permission="view_income">
-              <TabsTrigger value="income">Income</TabsTrigger>
-            </IfHasPermission>
-
-            <IfHasPermission permission="view_expenses">
-              <TabsTrigger value="expense">Expenses</TabsTrigger>
-            </IfHasPermission>
-            <IfHasPermission permission="view_commissions">
-              <TabsTrigger value="commission">Dr Commission</TabsTrigger>
-            </IfHasPermission>
-
-            <IfHasPermission permission="view_unpaid">
-              <TabsTrigger value="unpaid-income">Unpaid</TabsTrigger>
-            </IfHasPermission>
-
-          </TabsList>
-
-          <TabsContent value="all">
-            <TransactionTable title="All Transactions" data={filteredAllTransactions} />
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                    <PieChart className="h-5 w-5 text-blue-600" />
+                    Performance Metrics
+                  </h3>
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex justify-between text-sm mb-2">
+                        <span>Collection Rate</span>
+                        <span className="font-semibold">{collectionRate.toFixed(1)}%</span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className={`h-2 rounded-full ${
+                            collectionRate > 80 ? 'bg-green-500' :
+                            collectionRate > 60 ? 'bg-yellow-500' : 'bg-red-500'
+                          }`}
+                          style={{ width: `${collectionRate}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-gray-600">Avg. Invoice Value</span>
+                      <span className="font-semibold">
+                        {formatCurrency(paidInvoices.length ? totalIncome / paidInvoices.length : 0)}
+                      </span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
-          <TabsContent value="income">
+          <TabsContent value="income" className="space-y-6">
             <IfHasPermission permission="view_income">
               <TransactionTable
                 title="Income Transactions"
-                data={incomeForTable}
-                showPatientTestsDiscount
+                data={processIncomeData(paidInvoices)}
+                showPatientTestsDiscount={true}
+                onSuccess={refreshAll}
               />
             </IfHasPermission>
           </TabsContent>
 
-          <TabsContent value="unpaid-income">
-            <TransactionTable
-              key={`unpaid-${refreshVersion}`}
-              title="Unpaid Income"
-              data={unpaidIncome}
-              tab="unpaid-income"
-              onSuccess={() => {
-                refreshInvoices();
-                toast({ title: "Invoice updated", description: "Data has been refreshed." });
-                setActiveTab("unpaid-income");
-              }}
-            />
+          <TabsContent value="expense" className="space-y-6">
+            <IfHasPermission permission="view_expenses">
+              <ExpenseTable
+                title="Expense Transactions"
+                data={expenses}
+                onSuccess={refreshAll}
+              />
+            </IfHasPermission>
           </TabsContent>
 
-          <TabsContent value="expense">
-
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-semibold">Expense Transactions</h2>
-            </div>
-            <ExpenseTable
-              title="Expense Transactions"
-              data={filteredExpenses}
-              onSuccess={() => setRefreshVersion(v => v + 1)}
-            />
-
+          <TabsContent value="unpaid" className="space-y-6">
+            <IfHasPermission permission="view_unpaid">
+              <TransactionTable
+                title="Unpaid Invoices"
+                data={unpaidInvoices}
+                tab="unpaid-income"
+                onSuccess={refreshAll}
+              />
+            </IfHasPermission>
           </TabsContent>
 
-          <TabsContent value="commission">
-            <DoctorShareView startDate={startDate} endDate={endDate} />
+          <TabsContent value="commission" className="space-y-6">
+            <IfHasPermission permission="view_commissions">
+              <DoctorShareView startDate={startDate} endDate={endDate} />
+            </IfHasPermission>
           </TabsContent>
         </Tabs>
 
+        {/* Dialog */}
         {selectedInvoiceId && (
           <MarkAsPaidDialog
             invoiceId={selectedInvoiceId}
             open={markPaidOpen}
             onClose={() => setMarkPaidOpen(false)}
-            onSuccess={(paymentData) => {
-              refreshInvoices();
-              toast({ title: "Invoice updated", description: "Data has been refreshed." });
+            onSuccess={() => {
+              refreshAll();
+              toast({
+                title: "Payment recorded",
+                description: "Invoice has been marked as paid successfully."
+              });
               setMarkPaidOpen(false);
             }}
           />

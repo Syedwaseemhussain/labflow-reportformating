@@ -21,7 +21,7 @@ export function navItems(labType: string) {
       : []
     ),
     // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
-    { label: "Tests Management", path: "/tests", icon: Microscope, permission: "view_tests_results" },
+    { label: "Test Result ", path: "/tests", icon: Microscope, permission: "view_tests_results" },
     { label: "Reports", path: "/reports", icon: FileText, permission: "view_reports" },
     { label: "Finance", path: "/finance", icon: Banknote, permission: "view_finance" },
     ...(inventoryEnabled ? [

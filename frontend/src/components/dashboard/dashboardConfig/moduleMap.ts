@@ -5,7 +5,7 @@ import { TotalTestsModule } from "../modules/TotalTestsModule";
 import { PatientsModule } from "../modules/PatientsModule";
 import { AvgTestCostModule } from "../modules/AvgTestCostModule";
 import { InventoryStatsModule } from "../modules/InventoryStatsModule";
-import { RevenueChartModule } from "../modules/RevenueChartModule";
+//import { RevenueChartModule } from "../modules/RevenueChartModule";
 import { TopTestsModule } from "../modules/TopTestsModule";
 import { FinancialSummaryModule } from "../modules/FinancialSummaryModule";
 import { CriticalAlertsModule } from "../modules/CriticalAlertsModule";
@@ -49,7 +49,7 @@ export const MODULE_MAP: Record<string, React.FC<any>> = {
   patients: PatientsModule,
   avgTestCost: AvgTestCostModule,
   inventoryStats: InventoryStatsModule,
-  revenueChart: RevenueChartModule,
+  //revenueChart: RevenueChartModule,
   topTests: TopTestsModule,
   financialSummary: FinancialSummaryModule,
   pendingPayments: PendingPaymentsModule,       

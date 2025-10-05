@@ -124,6 +124,9 @@ PatientSchema.index(
   { labId: 1, parentCnic: 1, fullName: 1, birthYear: 1 },
   { unique: false, sparse: true }
 );
+PatientSchema.index({ labId: 1, createdAt: -1 });
+PatientSchema.index({ labId: 1, fullName: 1 });
+PatientSchema.index({ labId: 1, patientId: 1 });
 
 // ------------ Virtual for display ID (optional) ------------
 PatientSchema.virtual('displayId').get(function (this: any) {

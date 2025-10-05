@@ -13,6 +13,8 @@ import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
 import { Pagination } from "@mui/material";
 import { AlertTriangle } from "lucide-react"; // icon for banner
+import TestTypeDistribution from "./TestTypeDistribution";
+
 
 interface GlobalTest {
   _id: string;
@@ -80,6 +82,26 @@ export default function GlobalTests() {
     );
   }, [allTests, searchQuery]);
 
+  const stats = useMemo(() => {
+    if (!allTests.length) return [];
+
+    const grouped: Record<string, number> = {};
+
+    allTests.forEach((t) => {
+      const cat = t.testCategory || "Uncategorized";
+      grouped[cat] = (grouped[cat] || 0) + 1;
+    });
+
+    const total = allTests.length;
+
+    return Object.entries(grouped).map(([category, count]) => ({
+      category,
+      total: count,
+      percentage: Number(((count / total) * 100).toFixed(1)),
+    }));
+  }, [allTests]);
+
+
   // Apply pagination
   const start = (page - 1) * limit;
   const paginatedTests = filteredTests.slice(start, start + limit);
@@ -92,6 +114,10 @@ export default function GlobalTests() {
         <AlertTriangle className="w-4 h-4" />
         <span>Please verify the ranges according to your Lab's Protocols.</span>
       </div>
+
+           {/* Test Categories & Distribution */}
+
+      <TestTypeDistribution stats={stats} loading={isLoading} showStatusCards={false} />
 
       {/* Search bar */}
       <Input
