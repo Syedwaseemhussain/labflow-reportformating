@@ -7,13 +7,13 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 
 export function navItems(labType: string) {
   const { inventoryEnabled } = useLabFormat();
-  const navItems =  [
+  const navItems = [
     { label: "Dashboard", path: "/dashboard", icon: Home },
-    { label: "Test Creation", path: "/test-creation", icon: FlaskConical, permission: "view_tests_catalog" },
-    { label: "Patients", path: "/patients", icon: Users, permission: "view_patients" },
+
+    { label: "Register Patients", path: "/patients", icon: Users, permission: "view_patients" },
     ...(Array.isArray(labType) && (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
       ? [{
-        label: "Sample Collection",
+        label: "Collect Samples ",
         path: "/sample-collection",
         icon: TestTube,
         permission: "collect_samples",
@@ -21,15 +21,41 @@ export function navItems(labType: string) {
       : []
     ),
     // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
-    { label: "Test Result ", path: "/tests", icon: Microscope, permission: "view_tests_results" },
-    { label: "Reports", path: "/reports", icon: FileText, permission: "view_reports" },
-    { label: "Finance", path: "/finance", icon: Banknote, permission: "view_finance" },
+    { label: "Enter Test Results ", path: "/tests", icon: Microscope, permission: "view_tests_results" },
+    { label: "Print & Share Reports", path: "/reports", icon: FileText, permission: "view_reports" },
+    {
+      label: "Accounts & Finance", path: "/finance", icon: Banknote,
+      permission: "view_finance", tooltip: "View invoices, expenses, and doctor commissions."
+    },
+    {
+      label: "Lab Performance Stats",
+      path: "/lab-performance",
+      icon: ClipboardList, // or BarChart3 for a chart icon
+      permission: "view_lab_analytics",
+      tooltip: "View lab performance trends, test counts & revenue stats.",
+    },
     ...(inventoryEnabled ? [
-      { label: "Inventory", path: "/inventory", icon: Package, permission: "view_inventory" },
+      {
+        label: "Track Inventory", path: "/inventory", icon: Package,
+        permission: "view_inventory", tooltip: "Manage Lab supplies & stock",
+      },
     ] : []),
-    { label: "Doctor Referrals", path: "/doctor-referrals", icon: Stethoscope, permission: "view_referrals" },
-    { label: "User Management", path: "/user-management", icon: Users, permission: "view_users" },
-    { label: "Settings", path: "/settings", icon: Settings, permission: "view_settings" }
+    {
+      label: "Doctor Referrals", path: "/doctor-referrals", icon: Stethoscope,
+      permission: "view_referrals", tooltip: "Manage partner doctors and their commissions."
+    },
+    {
+      label: "Manage  Lab Tests", path: "/test-creation", icon: FlaskConical,
+      permission: "view_tests_catalog", tooltip: "Manage lab tests, ranges, and pricing."
+    },
+    {
+      label: "Manage Staff", path: "/user-management", icon: Users,
+      permission: "view_users", tooltip: "Manage Staff Accounts & Roles"
+    },
+    {
+      label: "Lab Settings", path: "/settings", icon: Settings,
+      permission: "view_settings", tooltip: "Update lab profile, branding, and system preferences."
+    }
 
     // { label: "Clinic Dashboard",path: "/clinic/dashboard",icon: Stethoscope,roles: ["manager", "owner"],  }
 

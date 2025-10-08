@@ -20,7 +20,7 @@ import { PatientCard } from "@patients/components/PatientCard";
 import { PatientEditDialog } from "@patients/components/PatientEditDialog";
 import PatientRegistrationForm from "@patients/pages/PatientRegistrationForm";
 import PatientTestSummary from "@patients/pages/PatientTestSummary";
-import TestFirstFlow from "@patients/components/TestFirstFlow";
+import PatientAndTestDialog from "../components/PatientAndTestDialog";
 
 // 🧩 UI Kit (ShadCN)
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 
 // 🧭 Icons
-import { Plus, Grid, List, Search, Pencil, Loader2 } from "lucide-react";
+import { Plus, Grid, List, Search, Pencil, Loader2, PlusCircle } from "lucide-react";
 
 // 🌀 System
 import LoadingScreen from "@/components/LoadingScreen";
@@ -79,7 +79,7 @@ export default function Patients() {
   const [loadingPatients, setLoadingPatients] = useState(false);
   const [hasFetchedOnce, setHasFetchedOnce] = useState(false);
 
-  const [viewMode, setViewMode] = useState<"card" | "table">("card");
+  // const [viewMode, setViewMode] = useState<"card" | "table">("card");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [showInvoice, setShowInvoice] = useState(false);
@@ -87,8 +87,7 @@ export default function Patients() {
   const [registeredPatient, setRegisteredPatient] = useState<any | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
-  const [isTestFirstDialogOpen, setIsTestFirstDialogOpen] = useState(false);
-
+  const [isQuickTestDialogOpen, setIsQuickTestDialogOpen] = useState(false);
 
   // Search (debounced)
   const [rawSearch, setRawSearch] = useState("");
@@ -97,6 +96,18 @@ export default function Patients() {
   // Sorting (alphabetical default by fullName)
   const [sortBy, setSortBy] = useState<"fullName" | "patientId" | "contactNumber" | "gender" | "createdAt">("fullName");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+
+  //Patient View
+  // ✅ Initialize from localStorage (default = "card")
+  const [viewMode, setViewMode] = useState<"card" | "table">(() => {
+    return (localStorage.getItem("patientsViewMode") as "card" | "table") || "card";
+  });
+
+  // ✅ Whenever user changes mode, persist to localStorage
+  useEffect(() => {
+    localStorage.setItem("patientsViewMode", viewMode);
+  }, [viewMode]);
+
 
   // Debounce search typing
   useEffect(() => {
@@ -181,29 +192,16 @@ export default function Patients() {
             </div>
           </div>
           <div className="flex gap-2 items-center">
+            {/* "Quick Test" Button - REPLACE THIS SECTION */}
             <IfHasPermission permission="add_patient">
-              <Dialog open={isTestFirstDialogOpen} onOpenChange={setIsTestFirstDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button
-                    onClick={() => setIsTestFirstDialogOpen(true)}
-                    className="text-sm sm:text-base px-3 sm:px-4 py-2"
-                  >
-                    <Plus className="" />
-                    Quick Test
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  {/* // className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"> */}
-                  <TestFirstFlow
-                    onComplete={() => setIsTestFirstDialogOpen(false)}
-                    onPatientAdded={(patient) => {
-                      setPatients((prev) => [patient, ...prev]);
-                    }}
-                  />
-                </DialogContent>
-              </Dialog>
+              <Button
+                onClick={() => setIsQuickTestDialogOpen(true)}
+                className="text-sm sm:text-base px-3 sm:px-4 py-2"
+              >
+                <PlusCircle />
+                Quick Test Order
+              </Button>
             </IfHasPermission>
-
 
 
             {/* New Patient */}
@@ -211,7 +209,7 @@ export default function Patients() {
               <DialogTrigger asChild>
                 <IfHasPermission permission="add_patient">
                   <Button onClick={handleAddNewPatient} className="text-sm sm:text-base px-3 sm:px-4 py-2">
-                    <Plus className="mr-2 h-4 w-4" />
+                    <Plus />
                     Add New Patient
                   </Button>
                 </IfHasPermission>
@@ -457,7 +455,28 @@ export default function Patients() {
 
         </div>
       </div>
+      <PatientAndTestDialog
+        open={isQuickTestDialogOpen}
+        setOpen={setIsQuickTestDialogOpen}
+        onSuccess={(data) => {
+          //console.log('Quick test successful:', data);
+          //setIsQuickTestDialogOpen(false);
 
+          // Agar new patient create hua hai toh list update karo
+          if (data?.patient) {
+            setPatients((prev) => {
+              if (prev.some((p) => p._id === data.patient._id)) return prev;
+              return [data.patient, ...prev];
+            });
+          }
+
+          // Success toast show karo
+          toast({
+            title: "✅ Quick Test Completed!",
+            description: `Patient registered and tests assigned successfully`,
+          });
+        }}
+      />
       {/* Edit Dialog */}
       <PatientEditDialog
         open={isEditDialogOpen}

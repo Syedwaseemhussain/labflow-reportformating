@@ -22,7 +22,8 @@ import {
   Pill,
   FlaskConical,
   Dna,
-  Biohazard
+  Biohazard,
+  PlusCircle
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -229,7 +230,7 @@ export default function MyLabTests() {
             }}
             className="text-sm sm:text-base px-3 sm:px-4 py-2"
           >
-            <Plus className="mr-2 h-4 w-4" />
+            <PlusCircle className="mr-2 h-4 w-4" />
             Add New Test
           </Button>
         </IfHasPermission>

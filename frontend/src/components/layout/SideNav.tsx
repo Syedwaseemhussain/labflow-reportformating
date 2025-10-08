@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLabProfile } from "@/hooks/useLabProfile";
 import { normalizeRole } from "@/lib/normalizeRole";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, } from "@/components/ui/tooltip";
+
 
 export function SideNav() {
   const location = useLocation();
@@ -33,11 +35,11 @@ export function SideNav() {
   const filteredNavItems = navToRender.filter(
     (item) => !item.permission || permissions.includes(item.permission)
   );
-// console.log("user:", user);
-// console.log("isSuperAdmin:", isSuperAdmin);
-// console.log("navToRender:", navToRender);
-// console.log("permissions:", permissions);
-// console.log("filteredNavItems:", filteredNavItems);
+  // console.log("user:", user);
+  // console.log("isSuperAdmin:", isSuperAdmin);
+  // console.log("navToRender:", navToRender);
+  // console.log("permissions:", permissions);
+  // console.log("filteredNavItems:", filteredNavItems);
 
   const handleLogout = () => {
     logout();
@@ -55,21 +57,34 @@ export function SideNav() {
       </div>
 
       <nav className="space-y-1 flex-1">
-        {filteredNavItems.map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
-              location.pathname === item.path
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground"
-            )}
-          >
-            <item.icon className="h-5 w-5" />
-            <span>{item.label}</span>
-          </Link>
-        ))}
+        <TooltipProvider delayDuration={150}>
+          {filteredNavItems.map((item) => (
+            <Tooltip key={item.path}>
+              <TooltipTrigger asChild>
+                <Link
+                  to={item.path}
+                  className={cn(
+                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
+                    location.pathname === item.path
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  <item.icon className="h-5 w-5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              </TooltipTrigger>
+
+              {item.tooltip && (
+                <TooltipContent side="right" className="text-xs max-w-[180px]">
+                  {item.tooltip}
+                </TooltipContent>
+              )}
+            </Tooltip>
+          ))}
+        </TooltipProvider>
+
+
       </nav>
 
       <div className="border-t pt-4 mt-auto">

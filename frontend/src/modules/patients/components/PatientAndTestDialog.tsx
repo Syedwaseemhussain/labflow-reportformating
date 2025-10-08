@@ -195,7 +195,7 @@ export default function PatientAndTestDialog({
 
     const cleanPatientData = (patientData: any) => {
         const cleanedData = { ...patientData };
-        if ("ageYears" in cleanedData) delete cleanedData.ageYears;
+       // if ("ageYears" in cleanedData) delete cleanedData.ageYears;
 
         if (patientData.dobMode === "age" && patientData.ageYears) {
             const birthYear = new Date().getFullYear() - Math.floor(patientData.ageYears);
@@ -249,7 +249,10 @@ export default function PatientAndTestDialog({
             });
 
             onSuccess?.(res.data);
-            setGeneratedInvoice(res.data?.invoice);
+            setGeneratedInvoice({
+                ...res.data.invoice,
+                patient: res.data.patient, // <-- ensure patient info stored
+            });
             setShowInvoice(true);
         } catch (err: any) {
             toast({
@@ -266,253 +269,258 @@ export default function PatientAndTestDialog({
     /** ---------------------- UI ---------------------- */
     return (
         <>
-    
-            <DialogContent
-                className="animate-fade-in"
-                style={{
-                    maxWidth: "95vw",
-                    width: "78vw",
-                    padding: 0,
-                    overflowX: "hidden",
-                    overflowY: "auto",
-                    maxHeight: "90vh",
-                }}
-            >
-                <div className="flex flex-col md:flex-row gap-8 w-full max-w-screen-xl px-4 py-8 mx-auto">
-                    {/* LEFT: Patient Registration */}
-                    <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white px-0 pb-6">
-                        <CardHeader className="border-b border-muted pb-3 px-7 pt-6 flex items-center gap-2 bg-gradient-to-r from-primary/5 to-transparent">
-                            <UserPlus className="h-7 w-7 text-primary" />
-                            <span className="text-2xl font-bold text-primary tracking-tight">
-                                Patient Registration
-                            </span>
-                        </CardHeader>
-                        <CardContent className="pt-6 px-7">
-                            <PatientRegistrationForm
-                                onSubmitSuccess={setPatientForm}
-                                onChange={setPatientForm}
-                                submitLabel="Register"
-                                isSubmitting={false}
-                                showSubmitButton={false}
-                            />
-                            {Object.values(patientError).map(
-                                (msg, idx) =>
-                                    msg && (
-                                        <div key={idx} className="text-red-500 text-xs mt-1">
-                                            {msg}
-                                        </div>
-                                    )
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* RIGHT: Tests + Billing */}
-                    <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white px-0 pb-6">
-                        <CardHeader className="border-b border-muted pb-3 px-7 pt-6 bg-gradient-to-r from-blue-100 to-transparent">
-                            <div className="flex items-center gap-2">
-                                <TestTube className="h-7 w-7 text-sky-500" />
-                                <span className="text-2xl font-bold text-sky-700 tracking-tight">
-                                    Select Laboratory Tests
-                                </span>
-                                {selectedTests.length > 0 && (
-                                    <Badge
-                                        variant="secondary"
-                                        className="ml-auto text-sm px-3 py-1 rounded-full bg-sky-100 text-sky-700"
-                                    >
-                                        <ShoppingCart className="h-4 w-4 mr-1" />
-                                        {selectedTests.length} selected
-                                    </Badge>
+            <Dialog open={open} onOpenChange={safeSetOpen}>
+                {/* modal={false}> */}
+                <DialogContent
+                    className="animate-fade-in"
+                    style={{
+                        maxWidth: "95vw",
+                        width: "78vw",
+                        padding: 0,
+                        overflowX: "hidden",
+                        overflowY: "auto",
+                        maxHeight: "90vh",
+                    }}
+                >
+                    <div className="flex flex-col md:flex-row gap-2 w-full max-w-screen-xl px-4 py-2 mx-auto">
+                        {/* LEFT: Patient Registration */}
+                        <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white">
+                            <CardContent className="pt-6 px-7">
+                                <PatientRegistrationForm
+                                    onSubmitSuccess={setPatientForm}
+                                    onChange={setPatientForm}
+                                    submitLabel="Register"
+                                    isSubmitting={false}
+                                    showSubmitButton={false}
+                                />
+                                {Object.values(patientError).map(
+                                    (msg, idx) =>
+                                        msg && (
+                                            <div key={idx} className="text-red-500 text-xs mt-1">
+                                                {msg}
+                                            </div>
+                                        )
                                 )}
-                            </div>
-                        </CardHeader>
-                        <CardContent className="pt-6 px-7 space-y-7">
-                            {/* Test Search + Add */}
-                            <div className="flex gap-3 items-center">
-                                <div className="flex-1 relative">
-                                    <Input
-                                        ref={inputRef}
-                                        placeholder="Type test name or category, use Arrow keys + Enter"
-                                        value={search}
-                                        onChange={(e) => {
-                                            setSearch(e.target.value);
-                                            setHighlightedIndex(0);
-                                        }}
-                                        onKeyDown={handleKeyDown}
-                                        autoFocus
-                                        className="h-12 pl-10 text-base"
-                                    />
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            </CardContent>
+                        </Card>
 
-                                    {search && filteredTests.length > 0 && (
-                                        <div className="absolute w-full z-20 bg-white border rounded shadow mt-1 max-h-52 overflow-y-auto">
-                                            {filteredTests.slice(0, 10).map((test, idx) => (
-                                                <div
-                                                    key={test._id}
-                                                    ref={(el) => (optionRefs.current[idx] = el)}
-                                                    className={`flex items-center justify-between px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
-                                                        ? "bg-accent text-accent-foreground"
-                                                        : "hover:bg-accent hover:text-accent-foreground"
-                                                        }`}
-                                                    onMouseEnter={() => setHighlightedIndex(idx)}
-                                                    onClick={() => addTest(test)}
-                                                >
-                                                    <div>
-                                                        <span className="font-medium">{test.testName}</span>
-                                                        <span className="text-xs text-muted-foreground ml-2">
-                                                            {test.type}
+                        {/* RIGHT: Tests + Billing */}
+                        <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white">
+                            <CardHeader className="border-b border-muted pb-3 px-7 pt-6 bg-gradient-to-r from-blue-100 to-transparent">
+                                <div className="flex items-center gap-2">
+                                    <TestTube className="h-7 w-7 text-sky-500" />
+                                    <span className="text-2xl font-bold text-sky-700 tracking-tight">
+                                        Select Laboratory Tests
+                                    </span>
+                                    {selectedTests.length > 0 && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="ml-auto text-sm px-3 py-1 rounded-full bg-sky-100 text-sky-700"
+                                        >
+                                            <ShoppingCart className="h-4 w-4 mr-1" />
+                                            {selectedTests.length} selected
+                                        </Badge>
+                                    )}
+                                </div>
+                            </CardHeader>
+                            <CardContent className="pt-6 px-7 space-y-7">
+                                {/* Test Search + Add */}
+                                <div className="flex gap-3 items-center">
+                                    <div className="flex-1 relative">
+                                        <Input
+                                            ref={inputRef}
+                                            placeholder="Type test name or category, use Arrow keys + Enter"
+                                            value={search}
+                                            onChange={(e) => {
+                                                setSearch(e.target.value);
+                                                setHighlightedIndex(0);
+                                            }}
+                                            onKeyDown={handleKeyDown}
+                                            autoFocus
+                                            className="h-12 pl-10 text-base"
+                                        />
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+
+                                        {search && filteredTests.length > 0 && (
+                                            <div className="absolute w-full z-20 bg-white border rounded shadow mt-1 max-h-52 overflow-y-auto">
+                                                {filteredTests.slice(0, 10).map((test, idx) => (
+                                                    <div
+                                                        key={test._id}
+                                                        ref={(el) => (optionRefs.current[idx] = el)}
+                                                        className={`flex items-center justify-between px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
+                                                            ? "bg-accent text-accent-foreground"
+                                                            : "hover:bg-accent hover:text-accent-foreground"
+                                                            }`}
+                                                        onMouseEnter={() => setHighlightedIndex(idx)}
+                                                        onClick={() => addTest(test)}
+                                                    >
+                                                        <div>
+                                                            <span className="font-medium">{test.testName}</span>
+                                                            <span className="text-xs text-muted-foreground ml-2">
+                                                                {test.type}
+                                                            </span>
+                                                        </div>
+                                                        <span className="font-semibold text-primary">
+                                                            Rs. {test.price}
                                                         </span>
                                                     </div>
-                                                    <span className="font-semibold text-primary">
-                                                        Rs. {test.price}
-                                                    </span>
-                                                </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                {testError && (
+                                    <div className="text-red-500 text-xs mt-1">{testError}</div>
+                                )}
+
+                                {/* Selected Tests */}
+                                <div>
+                                    <h3 className="font-semibold text-lg flex items-center gap-2 mb-2">
+                                        <ShoppingCart className="h-5 w-5" />
+                                        Selected Tests
+                                    </h3>
+                                    {selectedTests.length > 0 ? (
+                                        <div className="space-y-2">
+                                            {selectedTests.map((test, idx) => (
+                                                <Card
+                                                    key={test._id}
+                                                    className="border border-muted-foreground/10 rounded-lg bg-sky-50/40"
+                                                >
+                                                    <CardContent className="p-4 flex items-center justify-between">
+                                                        <div className="flex-1 flex items-center gap-3">
+                                                            <Badge
+                                                                variant="secondary"
+                                                                className="text-xs font-bold min-w-[2rem] justify-center bg-sky-100 text-sky-700"
+                                                            >
+                                                                {idx + 1}
+                                                            </Badge>
+                                                            <div>
+                                                                <h4 className="font-medium text-foreground">
+                                                                    {test.testName}
+                                                                </h4>
+                                                                <div className="flex items-center gap-2 mt-1">
+                                                                    <span className="text-lg font-bold text-primary">
+                                                                        Rs. {test.price}
+                                                                    </span>
+                                                                    {test.type && (
+                                                                        <Badge variant="outline" className="text-xs">
+                                                                            {test.type}
+                                                                        </Badge>
+                                                                    )}
+                                                                    {test.timeRequired && (
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            • {test.timeRequired}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => handleRemoveTest(test._id)}
+                                                            className="text-destructive"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </CardContent>
+                                                </Card>
                                             ))}
+                                        </div>
+                                    ) : (
+                                        <div className="rounded-xl border-2 border-dashed border-muted-foreground/25 bg-white/50 p-6 text-center">
+                                            <TestTube className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+                                            <p className="text-muted-foreground">No tests selected yet</p>
+                                            <p className="text-sm text-muted-foreground/75 mt-1">
+                                                Type above to get started
+                                            </p>
                                         </div>
                                     )}
                                 </div>
-                            </div>
-                            {testError && (
-                                <div className="text-red-500 text-xs mt-1">{testError}</div>
-                            )}
 
-                            {/* Selected Tests */}
-                            <div>
-                                <h3 className="font-semibold text-lg flex items-center gap-2 mb-2">
-                                    <ShoppingCart className="h-5 w-5" />
-                                    Selected Tests
-                                </h3>
-                                {selectedTests.length > 0 ? (
-                                    <div className="space-y-2">
-                                        {selectedTests.map((test, idx) => (
-                                            <Card
-                                                key={test._id}
-                                                className="border border-muted-foreground/10 rounded-lg bg-sky-50/40"
-                                            >
-                                                <CardContent className="p-4 flex items-center justify-between">
-                                                    <div className="flex-1 flex items-center gap-3">
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="text-xs font-bold min-w-[2rem] justify-center bg-sky-100 text-sky-700"
-                                                        >
-                                                            {idx + 1}
-                                                        </Badge>
-                                                        <div>
-                                                            <h4 className="font-medium text-foreground">
-                                                                {test.testName}
-                                                            </h4>
-                                                            <div className="flex items-center gap-2 mt-1">
-                                                                <span className="text-lg font-bold text-primary">
-                                                                    Rs. {test.price}
-                                                                </span>
-                                                                {test.type && (
-                                                                    <Badge variant="outline" className="text-xs">
-                                                                        {test.type}
-                                                                    </Badge>
-                                                                )}
-                                                                {test.timeRequired && (
-                                                                    <span className="text-xs text-muted-foreground">
-                                                                        • {test.timeRequired}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => handleRemoveTest(test._id)}
-                                                        className="text-destructive"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </CardContent>
-                                            </Card>
-                                        ))}
+                                {/* Total */}
+                                <div className="flex pt-6 pb-3">
+                                    <div className="ml-auto text-2xl font-extrabold text-sky-500">
+                                        Total Payable:{" "}
+                                        <span className="text-primary">Rs. {totalPrice}</span>
                                     </div>
-                                ) : (
-                                    <div className="rounded-xl border-2 border-dashed border-muted-foreground/25 bg-white/50 p-6 text-center">
-                                        <TestTube className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                                        <p className="text-muted-foreground">No tests selected yet</p>
-                                        <p className="text-sm text-muted-foreground/75 mt-1">
-                                            Type above to get started
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Total */}
-                            <div className="flex pt-6 pb-3">
-                                <div className="ml-auto text-2xl font-extrabold text-sky-500">
-                                    Total Payable:{" "}
-                                    <span className="text-primary">Rs. {totalPrice}</span>
                                 </div>
-                            </div>
 
-                            {/* Billing Section */}
-                            <BillingPaymentSection
-                                value={billing}
-                                onChange={setBilling}
-                                errors={billingError}
-                                doctors={doctors}
-                                methods={methods}
-                                cards={cards}
-                                isPaymentMethodDialogOpen={isPaymentMethodDialogOpen}
-                                setIsPaymentMethodDialogOpen={setIsPaymentMethodDialogOpen}
-                                fetchMethods={fetchMethods}
-                                filteredDoctors={filteredDoctors}
-                                status={billing.status}
-                                setStatus={(val) => handleBillingFieldChange("status", val)}
-                                paidAmount={billing.paidAmount}
-                                setPaidAmount={(val) => handleBillingFieldChange("paidAmount", val)}
-                                paymentMethod={billing.paymentMethod}
-                                setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
-                                bankName={billing.bankName}
-                                setBankName={(val) => handleBillingFieldChange("bankName", val)}
-                                discount={billing.discount}
-                                setDiscount={(val) => handleBillingFieldChange("discount", val)}
-                                referralDoctor={selectedDoctorId}
-                                setReferralDoctor={(val) => {
-                                    setSelectedDoctorId(val);
-                                    handleBillingFieldChange("referralDoctor", val);
-                                }}
-                                searchDoctor={searchDoctor}
-                                setSearchDoctor={(val) => {
-                                    setSearchDoctor(val);
-                                    handleBillingFieldChange("searchDoctor", val);
-                                }}
-                                showSuggestions={billing.showSuggestions}
-                                setShowSuggestions={(val) =>
-                                    handleBillingFieldChange("showSuggestions", val)
-                                }
-                                showPaymentMethod={showPaymentMethod}
-                                setShowPaymentMethod={setShowPaymentMethod}
-                            />
+                                {/* Billing Section */}
+                                <BillingPaymentSection
+                                    value={billing}
+                                    onChange={setBilling}
+                                    errors={billingError}
+                                    doctors={doctors}
+                                    methods={methods}
+                                    cards={cards}
+                                    isPaymentMethodDialogOpen={isPaymentMethodDialogOpen}
+                                    setIsPaymentMethodDialogOpen={setIsPaymentMethodDialogOpen}
+                                    fetchMethods={fetchMethods}
+                                    filteredDoctors={filteredDoctors}
+                                    status={billing.status}
+                                    setStatus={(val) => handleBillingFieldChange("status", val)}
+                                    paidAmount={billing.paidAmount}
+                                    setPaidAmount={(val) => handleBillingFieldChange("paidAmount", val)}
+                                    paymentMethod={billing.paymentMethod}
+                                    setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
+                                    bankName={billing.bankName}
+                                    setBankName={(val) => handleBillingFieldChange("bankName", val)}
+                                    discount={billing.discount}
+                                    setDiscount={(val) => handleBillingFieldChange("discount", val)}
+                                    referralDoctor={selectedDoctorId}
+                                    setReferralDoctor={(val) => {
+                                        setSelectedDoctorId(val);
+                                        handleBillingFieldChange("referralDoctor", val);
+                                    }}
+                                    searchDoctor={searchDoctor}
+                                    setSearchDoctor={(val) => {
+                                        setSearchDoctor(val);
+                                        handleBillingFieldChange("searchDoctor", val);
+                                    }}
+                                    showSuggestions={billing.showSuggestions}
+                                    setShowSuggestions={(val) =>
+                                        handleBillingFieldChange("showSuggestions", val)
+                                    }
+                                    showPaymentMethod={showPaymentMethod}
+                                    setShowPaymentMethod={setShowPaymentMethod}
+                                />
 
-                            {Object.values(billingError).map(
-                                (msg, idx) =>
-                                    msg && (
-                                        <div key={idx} className="text-red-500 text-xs mt-1">
-                                            {msg}
-                                        </div>
-                                    )
-                            )}
+                                {Object.values(billingError).map(
+                                    (msg, idx) =>
+                                        msg && (
+                                            <div key={idx} className="text-red-500 text-xs mt-1">
+                                                {msg}
+                                            </div>
+                                        )
+                                )}
 
-                            {/* Final Button */}
-                            <div className="pt-8 space-y-2 text-center">
-                                <Button
-                                    className="w-full md:w-auto mt-2"
-                                    size="lg"
-                                    onClick={handleRegisterAndCreateTests}
-                                    disabled={false}
-                                >
-                                    {false ? "Processing..." : "Register Patient & Create Tests"}
-                                    <Plus className="h-5 w-5 ml-2" />
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </DialogContent>
+                                {/* Final Button */}
+                                {/* Final Actions */}
+                                <div className="pt-8 flex flex-col md:flex-row justify-center md:justify-end gap-3 px-2">
+                                    <Button
+                                        variant="outline"
+                                        size="lg"
+                                        className="w-full md:w-auto"
+                                        onClick={() => safeSetOpen(false)} // 👈 close dialog
+                                    >
+                                        Close
+                                    </Button>
+
+                                    <Button
+                                        size="lg"
+                                        className="w-full md:w-auto"
+                                        onClick={handleRegisterAndCreateTests}
+                                    >
+                                        Register & Create Invoice
+                                    </Button>
+                                </div>
+
+                            </CardContent>
+                        </Card>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {showInvoice && normalizedPatient && (
                 <InvoiceDialog
@@ -520,7 +528,27 @@ export default function PatientAndTestDialog({
                     onClose={() => {
                         setShowInvoice(false)
                     }}
-                    onBackToEdit={() => setShowInvoice(false)}
+                    onBackToEdit={() => {
+                        console.log("🔄 Back to Edit - Patient Data:", generatedInvoice?.patient);
+                        setShowInvoice(false);
+
+                        const p =
+                            generatedInvoice?.patient && typeof generatedInvoice?.patient === "object"
+                                ? generatedInvoice.patient
+                                : { _id: generatedInvoice?.patientId };
+
+                        setPatientForm((prev) => {
+                            const pData = generatedInvoice?.patient || p || prev || {};
+                            return {
+                                ...prev,
+                                ...pData,
+                                _id: pData._id || prev?._id,
+                                patientId: pData.patientId || prev?.patientId,
+                            };
+                        });
+
+                    }}
+
                     onSuccess={() => {
                         setShowInvoice(false);
                         safeSetOpen(false);   // 👈 outer dialog close
