@@ -176,7 +176,8 @@ export default function App() {
               <Route
                 path="lab-performance"
                 element={
-                  <ProtectedRoute > //permission="view_lab_analytics"
+                  <ProtectedRoute > 
+                    {/* permission="view_lab_analytics" */}
                     <DashboardLayout>
                       <Analytics />
                     </DashboardLayout>

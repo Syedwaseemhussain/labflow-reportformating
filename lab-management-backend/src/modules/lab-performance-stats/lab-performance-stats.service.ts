@@ -1,7 +1,7 @@
 // lab-performance-stats.service.ts
 import { Injectable } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
-import { Model } from "mongoose";
+import { Model, Types } from "mongoose";
 import { PatientTest, PatientTestDocument } from "@/modules/laboratories/patient-tests/schemas/patient-test.schema";
 import dayjs from "dayjs";
 
@@ -12,14 +12,15 @@ export class LabPerformanceStatsService {
         @InjectModel(PatientTest.name) private patientTestModel: Model<PatientTestDocument>
     ) { }
 
-    async getTestsAnalytics(startDate: string, endDate: string) {
+    async getTestsAnalytics(startDate: string, endDate: string, labId :string) {
         const start = dayjs(startDate).startOf("day").toDate();
         const end = dayjs(endDate).endOf("day").toDate();
 
         const aggregation = await this.patientTestModel.aggregate([
             {
                 $match: {
-                    createdAt: { $gte: start, $lte: end }
+                    createdAt: { $gte: start, $lte: end },
+                     lab: new Types.ObjectId(labId)
                 }
             },
             // Join with labtests collection to get testCategory
@@ -101,8 +102,7 @@ export class LabPerformanceStatsService {
 
                             }
                         },
-                        { $sort: { revenue: -1 } }, // sort by revenue descending
-                        { $limit: 5 },
+                       
                         {
                             $project: {
                                 _id: 0,

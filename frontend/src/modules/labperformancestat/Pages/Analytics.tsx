@@ -39,7 +39,7 @@ export default function Analytics() {
 
     // Date Range State
     const [rangeOption, setRangeOption] = useState("7days");
-    const [startDate, setStartDate] = useState(dayjs().subtract(29, "day").format("YYYY-MM-DD"));
+    const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
     const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
 
     // Analytics Data
