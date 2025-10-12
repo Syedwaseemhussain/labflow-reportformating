@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { apiClient } from "@/lib/api";
+
 
 
 export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
@@ -214,6 +216,11 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
         //console.log("Each batchNo:", payload.consumptions.map(c => [c.batchNo, typeof c.batchNo]));
 
         await consumeForTestPerform(payload, token);
+      } else {
+        // ⚙️ Inventory disabled → manually update status to 'in-progress'
+        await apiClient.patch(`/patient-test/${test._id}/status`, {
+          status: "in-progress",
+        });
       }
       if (onTestStarted) onTestStarted(test._id);
       toast({ title: "Stock Consumed & Test In-Process" });

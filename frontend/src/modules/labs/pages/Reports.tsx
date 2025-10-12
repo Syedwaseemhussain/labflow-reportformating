@@ -115,10 +115,18 @@ export default function Reports() {
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [processingActions, setProcessingActions] = useState<Set<string>>(new Set());
-  const [viewMode, setViewMode] = useState<ViewMode>("grouped");
-
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem("reports-view-mode");
+    return (saved as ViewMode) || "flat";
+  });
   const { toast } = useToast();
   const { handleReportAction } = useReportActions();
+
+  //for view 
+   useEffect(() => {
+    localStorage.setItem("reports-view-mode", viewMode);
+  }, [viewMode]);
+
 
   // ✅ URL se referenceId auto-filter
   useEffect(() => {

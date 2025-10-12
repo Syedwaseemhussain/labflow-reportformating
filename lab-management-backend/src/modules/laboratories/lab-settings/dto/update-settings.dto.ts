@@ -63,6 +63,10 @@ export class UpdateSettingsDto {
   @IsBoolean()
   inventoryEnabled?: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  sampleCollectionEnabled?: boolean;
+
 
 
 

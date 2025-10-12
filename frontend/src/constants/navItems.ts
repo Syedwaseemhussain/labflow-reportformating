@@ -6,20 +6,26 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 
 
 export function navItems(labType: string) {
-  const { inventoryEnabled } = useLabFormat();
+  const { inventoryEnabled, sampleCollectionEnabled } = useLabFormat();
   const navItems = [
     { label: "Dashboard", path: "/dashboard", icon: Home },
 
     { label: "Register Patients", path: "/patients", icon: Users, permission: "view_patients" },
-    ...(Array.isArray(labType) && (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
-      ? [{
-        label: "Collect Samples ",
-        path: "/sample-collection",
-        icon: TestTube,
-        permission: "collect_samples",
-      }]
-      : []
-    ),
+
+    ...(sampleCollectionEnabled &&
+      Array.isArray(labType) &&
+      (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
+      ? [
+        {
+          label: "Collect Samples",
+          path: "/sample-collection",
+          icon: TestTube,
+          permission: "collect_samples",
+        },
+      ]
+      : []),
+
+
     // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
     { label: "Enter Test Results ", path: "/tests", icon: Microscope, permission: "view_tests_results" },
     { label: "Print & Share Reports", path: "/reports", icon: FileText, permission: "view_reports" },

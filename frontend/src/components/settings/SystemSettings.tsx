@@ -29,6 +29,7 @@ const schema = z.object({
   reportDecimalPlaces: z.coerce.number().min(0),
   timezone: z.string(),
   inventoryEnabled: z.boolean().default(false),
+  sampleCollectionEnabled: z.boolean().default(false),
 
   // themePreference: z.enum(['light', 'dark', 'system']),
 });
@@ -60,6 +61,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       reportDecimalPlaces: 1,
       timezone: "Asia/Karachi",
       inventoryEnabled: false,
+      sampleCollectionEnabled:false,
       //themePreference: 'system',
     },
   });
@@ -77,6 +79,8 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
         roundingPrecision: 0,
         reportDecimalPlaces: 1,
         timezone: "Asia/Karachi",
+        inventoryEnabled: false,
+        sampleCollectionEnabled: false,
         // themePreference: "system",
         ...res.data,
       };
@@ -219,8 +223,21 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
               </FormItem>
             )} />
 
+              {/* -----------Sample Collection Switch------------------- */}
+            <FormField name="sampleCollectionEnabled" control={form.control} render={({ field }) => (
+              <FormItem>
+                <div className="py-6 px-6 border bg-white rounded-xl shadow mb-6 flex items-center justify-between">
+                  <span className="text-lg font-semibold text-foreground">
+                    Enable Sample Collection
+                  </span>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </div>
 
-            <div className="grid grid-cols-2 gap-4">
+              </FormItem>
+            )} />
+
+
+            {/* <div className="grid grid-cols-2 gap-4">
               <FormField name="roundingPrecision" control={form.control} render={({ field }) => (
                 <FormItem>
                   <FormLabel>Rounding Precision</FormLabel>
@@ -234,7 +251,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                   <FormControl><Input type="number" {...field} /></FormControl>
                 </FormItem>
               )} />
-            </div>
+            </div> */}
 
             <FormField name="invoiceFooter" control={form.control} render={({ field }) => (
               <FormItem>

@@ -108,7 +108,8 @@ export default function TestsDisplay() {
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { getFullCollectionDateTime, formatDate, formatTime } = useLabFormat();
+  const { getFullCollectionDateTime, formatDate, inventoryEnabled,
+    sampleCollectionEnabled, } = useLabFormat();
 
   // --- State ---
   const [selectedTest, setSelectedTest] = useState<TestRecord | null>(null);
@@ -289,7 +290,7 @@ export default function TestsDisplay() {
   const handleTestStarted = (id: string) => updateTestStatus(id, "in-progress");
 
   const handleStartProcessing = (t: TestRecord) => {
-    if (t.testType?.toLowerCase() === "pathology" && !t.sampleNumber) {
+    if (sampleCollectionEnabled && t.testType?.toLowerCase() === "pathology" && !t.sampleNumber) {
       toast({
         title: "Sample must be collected first",
         variant: "destructive",
@@ -297,13 +298,14 @@ export default function TestsDisplay() {
       return;
     }
     setPerformTest(t);
-    setPerformDialogOpen(true);
+    //if (inventoryEnabled)
+    { setPerformDialogOpen(true); }
   };
 
   const renderActions = (t: TestRecord) => {
     switch (t.status) {
       case "pending":
-        const isDisabled = !t.sampleNumber; // agar sample collect nahi hua
+        const isDisabled = sampleCollectionEnabled && !t.sampleNumber; // agar sample collect nahi hua
         return (
           <IfHasPermission permission="process_test">
             <Button
@@ -636,17 +638,21 @@ export default function TestsDisplay() {
                                   </Button>
                                 </div>
                               )}
-                              <div className="mt-1">
-                                <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                  Sample: {first.sampleNumber || "Not Collected"}
-                                </span>
-                              </div>
+                              {sampleCollectionEnabled && (
+                                <div className="mt-1">
+                                  <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                    Sample: {first.sampleNumber || "Not Collected"}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div>
-                              <div className="font-medium">
-                                {first.sampleNumber || "Not Collected"}
-                              </div>
+                              {sampleCollectionEnabled && (
+                                <div className="font-medium">
+                                  {first.sampleNumber || "Not Collected"}
+                                </div>
+                              )}
                               <div className="text-xs text-muted-foreground">
                                 Patient: {first.patientName}
                               </div>
@@ -768,7 +774,9 @@ export default function TestsDisplay() {
                               </div>
                             ) : (
                               <div>
-                                <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
+                                {sampleCollectionEnabled && (
+                                  <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
+                                )}
                                 <div className="text-xs text-muted-foreground">{group.length} tests</div>
                                 {/* ✅ SAMPLE GROUPING HEADER MEIN BHI REFERENCE ID */}
                                 {first.referenceId && (
@@ -823,15 +831,37 @@ export default function TestsDisplay() {
                                   {groupBy === "patient" ? (
                                     // ✅ Show sample chip
                                     <div className="mt-1">
-                                      <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                        Sample: {t.sampleNumber || "Not Collected"}
-                                      </span>
+                                      {sampleCollectionEnabled && (
+                                        <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                          Sample: {t.sampleNumber || "Not Collected"}
+                                        </span>
+                                      )}
                                       {/* ✅ INDIVIDUAL TEST REFERENCE ID - CLICKABLE */}
                                       {t.referenceId && (
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          onClick={() => navigate(`/reports/${t._id}`)}
+                                          onClick={() => {
+                                            if (first.status === "completed" || first.status === "approved") {
+                                              // ✅ ALL TIME DATE RANGE SET KAREIN
+                                              const params = new URLSearchParams({
+                                                referenceId: first.referenceId,
+                                                patientId: first.patientId,
+                                                patientName: first.patientName,
+                                                rangeOption: "all", // ✅ ALL TIME
+                                                startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                                endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                              });
+
+                                              navigate(`/reports?${params.toString()}`);
+                                            } else {
+                                              toast({
+                                                title: "Report not available",
+                                                description: `Test is ${first.status}. Report will be available after completion.`,
+                                                variant: "destructive"
+                                              });
+                                            }
+                                          }}
                                           className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
                                         >
                                           <FileText className="h-3 w-3 mr-1" />
@@ -849,7 +879,27 @@ export default function TestsDisplay() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          onClick={() => navigate(`/reports/${t._id}`)}
+                                          onClick={() => {
+                                            if (first.status === "completed" || first.status === "approved") {
+                                              // ✅ ALL TIME DATE RANGE SET KAREIN
+                                              const params = new URLSearchParams({
+                                                referenceId: first.referenceId,
+                                                patientId: first.patientId,
+                                                patientName: first.patientName,
+                                                rangeOption: "all", // ✅ ALL TIME
+                                                startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                                endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                              });
+
+                                              navigate(`/reports?${params.toString()}`);
+                                            } else {
+                                              toast({
+                                                title: "Report not available",
+                                                description: `Test is ${first.status}. Report will be available after completion.`,
+                                                variant: "destructive"
+                                              });
+                                            }
+                                          }}
                                           className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
                                         >
                                           <FileText className="h-3 w-3 mr-1" />
@@ -884,12 +934,14 @@ export default function TestsDisplay() {
         </Card>
 
         {/* Dialogs + Pagination */}
+
         <TestPerformDialog
           open={performDialogOpen}
           onClose={() => setPerformDialogOpen(false)}
           test={performTest}
           onTestStarted={handleTestStarted}
         />
+
         <AddResultDialog
           test={
             selectedTest
