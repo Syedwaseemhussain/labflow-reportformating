@@ -21,6 +21,6 @@ export async function generateInvoiceNumber(
     { $inc: { seq: 1 } },
     { upsert: true, new: true }
   );
-  const padded = String(counter.seq).padStart(4, "0");
+  const padded = (counter.seq);
   return `${labShortCode}-INV-${dateStr}-${padded}`;
 }

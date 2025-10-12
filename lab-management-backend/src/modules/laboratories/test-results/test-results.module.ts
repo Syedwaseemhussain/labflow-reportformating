@@ -8,6 +8,7 @@ import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.gua
 import { SharedAuthModule } from '@/shared/common/shared-auth.module';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
+import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
 
 
 
@@ -18,6 +19,7 @@ import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/
       { name: PatientTest.name, schema: PatientTest },
       { name: Patient.name, schema: PatientSchema },
       { name: 'SampleCollection', schema: SampleCollectionSchema },
+      { name: Invoice.name, schema: InvoiceSchema },
 
     ]),
      SharedAuthModule,

@@ -64,6 +64,7 @@ const ACTION_GROUPS: Record<string, string[]> = {
     "create_user", "update_user", "delete_user", "assign_roles"
   ],
   view_roles: ["create_role", "update_role", "delete_role"],
+  view_lab_analytics: [],
 };
 
 const formatPermissionName = (perm: string): string => {
@@ -83,6 +84,7 @@ const getViewPermissions = (inventoryEnabled: boolean) => {
     "view_users_management",
     "view_doctor_referrals",
     "view_roles",
+    "view_lab_analytics",
   ];
 
   return [

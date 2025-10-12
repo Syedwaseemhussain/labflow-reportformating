@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { SampleCollectionForm } from "./SampleCollectionForm";
 import { createSampleCollection, fetchPendingSamplePatientsPaginated, fetchSampleInventoryForTests } from '@sample-collection/api/sampleCollectionApi';
 import { calculateAge } from "@/lib/utils";
@@ -15,6 +15,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { useNavigate } from "react-router-dom";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -35,7 +36,9 @@ export function PatientSampleList() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalPatients, setTotalPatients] = useState(0);
+  const [totalSamples, setTotalSamples] = useState(0);
   const [totalCollected, setTotalCollected] = useState(0);
+  const [referenceId, setReferenceId] = useState(0);
   const [visibleTests, setVisibleTests] = useState<Record<string, number>>({});
   const [inventoryLoading, setInventoryLoading] = useState(false);
   // -----DateRangeFilterBar-------
@@ -43,6 +46,8 @@ export function PatientSampleList() {
   const [startDate, setStartDate] = useState(""); // will be ISO string
   const [endDate, setEndDate] = useState("");
   const labTimezone = "Asia/Karachi"; // Or fetch from user/lab profile
+  const navigate = useNavigate();
+
 
 
 
@@ -70,15 +75,12 @@ export function PatientSampleList() {
           toDate: apiToDate,
         });
         //console.log("API Response", resp);
-        if (!resp?.data?.length) {
-          console.warn('No data received', {
-            params: { page, pageSize, searchTerm, fromDate: apiFromDate, toDate: apiToDate }
-          });
-        }
 
         setPatients(resp.data || []);
+        setTotalSamples(resp.totalSamples || 0);
         setTotalPatients(resp.totalPatients || 0);
         setTotalCollected(resp.totalCollected || 0);
+        setReferenceId(resp.referenceId || 0);
       } catch (error) {
         console.error('Failed to load patients:', error);
       } finally {
@@ -93,6 +95,7 @@ export function PatientSampleList() {
 
 
   const mappedPatients = useMemo(() => {
+    // console.log("Raw patients data:", patients); // ✅ Pehle raw data dekhein
     const patientsMap = new Map();
 
     patients.forEach((group) => {
@@ -114,30 +117,36 @@ export function PatientSampleList() {
         group.name ||
         group.fullName ||
         "";
+      const referenceId = group.referenceId || "";
 
       if (!mongoId) return; // skip bad records
+      const key = `${mongoId}_${referenceId || "noRef"}`;
 
-      if (!patientsMap.has(mongoId)) {
-        patientsMap.set(mongoId, {
+
+      if (!patientsMap.has(key)) {
+        patientsMap.set(key, {
           _id: mongoId,
-          id: mongoId,                        // for React key
+          id: key,                        // for React key
           patientId: displayId,                // ODC-PAT-xxxx
           name: name,
           dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
           gender: group.patientInfo?.gender || group.gender || "",
           contact: group.patientInfo?.contactNumber || group.contact || "",
+          referenceId: referenceId,
           tubeGroups: [],
           orders: [],
         });
       }
 
-      patientsMap.get(mongoId).tubeGroups.push({
+      patientsMap.get(key).tubeGroups.push({
         tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
         collectionDate: group._id?.collectionDate || group.collectionDate || "",
         tests: group.orders || [],
         sampleNumber: group.sampleNumber || "",
+        referenceId: referenceId,
       });
     });
+    //console.log("ReferenceId available:", referenceId);
 
     return Array.from(patientsMap.values());
   }, [patients]);
@@ -241,8 +250,14 @@ export function PatientSampleList() {
         <div className="flex gap-4 flex-1">
           <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
             <CardContent className="flex flex-col py-4 px-6 items-start">
-              <span className="text-xs text-blue-700 mb-1">Total Samples</span>
+              <span className="text-xs text-blue-700 mb-1">Total Patients</span>
               <span className="text-3xl font-extrabold text-blue-900">{totalPatients}</span>
+            </CardContent>
+          </Card>
+          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
+            <CardContent className="flex flex-col py-4 px-6 items-start">
+              <span className="text-xs text-blue-700 mb-1">Total Samples</span>
+              <span className="text-3xl font-extrabold text-blue-900">{totalSamples}</span>
             </CardContent>
           </Card>
           <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
@@ -329,6 +344,38 @@ export function PatientSampleList() {
                   <div className="text-xs text-gray-400">
                     Patient ID: {patient.patientId}
                   </div>
+                  <div className="text-xs text-gray-400">
+                    
+                    {patient.referenceId ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        // TestsDisplay.tsx mein ReferenceId click handler update karein
+                        onClick={() => {
+                          // ✅ ALL TIME DATE RANGE SET KAREIN
+                          const params = new URLSearchParams({
+                            referenceId: patient.referenceId,
+                            patientId: patient.patientId,
+                            patientName: patient.patientName,
+                            rangeOption: "all", // ✅ ALL TIME
+                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                          });
+
+                          navigate(`/tests?${params.toString()}`);
+                          
+                          
+                        }}
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                        >
+                        <FileText className="h-3 w-3 mr-1" />
+                        Ref: {patient.referenceId}
+                      </Button>
+                    ) : (
+                      "N/A"
+                    )}
+                  </div>
+
                 </div>
               </div>
             </CardHeader>
@@ -361,6 +408,7 @@ export function PatientSampleList() {
                             <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300">
                               Collection: {group.collectionDate}
                             </span>
+
                             <span className="inline-block px-2 py-0.5 rounded bg-blue-200 text-xs text-blue-800 border border-blue-400 font-semibold">
                               {sortedTests.length} Test{sortedTests.length > 1 ? "s" : ""}
                             </span>
@@ -429,7 +477,7 @@ export function PatientSampleList() {
         pageSizeOptions={[10, 25, 50, 100]}
         isLoading={loading}
       />
-    </div>
+    </div >
   );
 
 }

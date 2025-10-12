@@ -35,6 +35,7 @@ interface Report {
 
 interface ReportItemProps {
   report: Report;
+  referenceId?: string;
   isSelected: boolean;
   onToggleSelection: (id: string) => void;
   onAction: (action: string, report: Report) => void;
@@ -192,6 +193,12 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           <div className="font-semibold text-foreground">{patientName}</div>
           <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <span className="text-lab-blue">{patientId}</span>
+            {/* ✅ REFERENCE ID ADD KAREIN */}
+          {report.referenceId && (
+            <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs border border-purple-200 dark:border-purple-700 font-medium">
+              Ref: {report.referenceId}
+            </span>
+          )}
             <Badge
               variant="outline"
               className="border-blue-300 text-blue-800 text-[11px]"

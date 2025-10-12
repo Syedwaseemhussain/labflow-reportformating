@@ -6,6 +6,7 @@ import { Invoice, InvoiceDocument } from './schemas/invoice.schema';
 import { InvoiceCounterSchema } from './schemas/invoice-counter.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
+import { generateReferenceId } from '@/shared/common/utils/generate-reference-id';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
 import { User, UserDocument } from '@/modules/user-management/users/schemas/user.schema';
 import { Patient, PatientDocument } from '@/modules/patients/schemas/patient.schema';
@@ -78,7 +79,7 @@ export class InvoiceService {
   }
 
 
-
+// ----------- Create Invoice ----------------
   async createInvoice({
     patientId,
     tests,
@@ -109,14 +110,7 @@ export class InvoiceService {
     }
 
     const finalVisitDate = visitDate || new Date().toDateString();
-
-    const invoiceNumber = await generateInvoiceNumber(
-      user.labShortCode,
-      user.labId,
-      this.invoiceCounterModel
-    );
     let insertedTests;
-
     try {
 
       for (const test of tests) {
@@ -133,8 +127,6 @@ export class InvoiceService {
         }
       }
 
-
-
       insertedTests = await this.patientTestModel.insertMany(
         tests.map((test) => ({
           lab: new Types.ObjectId(user.labId),
@@ -144,7 +136,7 @@ export class InvoiceService {
           testName: test.testName,
           price: test.price,
           visitDate: finalVisitDate,
-          invoiceNumber,
+          //invoiceNumber,
           referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
           referredByName: test.referredByName || "",
         }))
@@ -153,9 +145,10 @@ export class InvoiceService {
       // ✅ After insertion, update doctor referrals
       for (const test of insertedTests) {
         if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({ 
+          const doctor = await this.doctorModel.findOne({
             _id: new Types.ObjectId(test.referredDoctorId),
-             labId: new Types.ObjectId(user.labId) });
+            labId: new Types.ObjectId(user.labId)
+          });
           if (doctor) {
             const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
 
@@ -184,7 +177,17 @@ export class InvoiceService {
       throw err; // any other error
     }
 
+    const invoiceNumber = await generateInvoiceNumber(
+      user.labShortCode,
+      user.labId,
+      this.invoiceCounterModel
+    );
 
+    const referenceId = await generateReferenceId(
+      user.labShortCode,
+      user.labId,
+      this.invoiceCounterModel
+    );
 
     const testIds = insertedTests.map((t) => t._id);
     const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
@@ -214,6 +217,7 @@ export class InvoiceService {
 
     const invoice: InvoiceDocument = new this.invoiceModel({
       invoiceNumber,
+      referenceId,
       patientId: new Types.ObjectId(patientId),
       testIds: testIds.map(tid => new Types.ObjectId(tid)),
       visitDate: finalVisitDate,
@@ -352,7 +356,7 @@ export class InvoiceService {
     };
   }
 
-  
+
 
 
 

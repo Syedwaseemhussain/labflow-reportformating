@@ -66,6 +66,8 @@ import PatientRoutes from "@/routes/PatientRoutes";
 //Summary
 import DailySummaryReport from "@/modules/dailysummary/components/DailySummaryReport";
 import Analytics from "@/modules/labperformancestat/Pages/Analytics";
+import LabPerformanceStats from "@/modules/labperformancestat/Pages/LabPerformanceStats";
+
 
 
 const queryClient = new QueryClient();
@@ -176,10 +178,9 @@ export default function App() {
               <Route
                 path="lab-performance"
                 element={
-                  <ProtectedRoute > 
-                    {/* permission="view_lab_analytics" */}
+                  <ProtectedRoute permission="view_lab_analytics" >
                     <DashboardLayout>
-                      <Analytics />
+                      <LabPerformanceStats />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }

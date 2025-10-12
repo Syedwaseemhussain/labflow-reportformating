@@ -11,6 +11,7 @@ import { CreateSampleCollectionDto, ConsumptionInputDto } from './dto/create-sam
 import { TestPerformConsumptionInputDto, ConsumeTestPerformDto } from './dto/consume-test-perform.dto';
 import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
 import { LabActiveStockService } from '@modules/inventory/lab-active-stock/lab-active-stock.service';
+import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -101,6 +102,7 @@ export class SampleCollectionService {
     @InjectModel(StockIssue.name) private stockIssueModel: Model<StockIssueDocument>,
     @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
     @InjectModel(StockConsumption.name) private stockConsumptionModel: Model<StockConsumptionDocument>,
+    @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
     private readonly labActiveStockService: LabActiveStockService,
 
   ) { }
@@ -296,7 +298,6 @@ export class SampleCollectionService {
         }
       },
 
-
       // Lookup patient info
       {
         $lookup: {
@@ -307,7 +308,7 @@ export class SampleCollectionService {
 
         }
       },
-      { $unwind: { path: "$patient", preserveNullAndEmptyArrays: false } }
+      { $unwind: { path: "$patient", preserveNullAndEmptyArrays: false } },     
     ];
   }
 
@@ -322,7 +323,8 @@ export class SampleCollectionService {
           { "patient.fullName": regex },
           { "patient.patientId": regex },
           { "patient.contactNumber": regex },
-          { "test.testName": regex }
+          { "test.testName": regex },
+          { "invoices.referenceId": regex },
         ]
       }
     });
@@ -382,6 +384,7 @@ export class SampleCollectionService {
           collectionDate: { $first: "$visitDate" },
           tubeRequirements: { $first: "$tubeRequirements" },
           tubeInfo: { $first: "$tubeInfo" },
+          
           orders: {
             $push: {
               id: "$_id",              //patienttestID
@@ -497,6 +500,7 @@ export class SampleCollectionService {
           contact: "$patientInfo.contactNumber",
           tubeType: 1,
           isBatch: { $gt: [{ $size: "$orders" }, 1] },
+          referenceId: 1,
           orders: {
             $sortArray: {
               input: "$orders",
@@ -537,7 +541,9 @@ export class SampleCollectionService {
         }
       },
       { $sort: { collectionTime: -1 } }
+
     ];
+
   }
 
 
@@ -549,7 +555,6 @@ export class SampleCollectionService {
     filters?: { search?: string; fromDate?: string; toDate?: string }
   ) {
     try {
-      // 1. Validate inputs and convert dates (ONCE)
       const { validatedPage, validatedLimit, dateRange } = this.validateInputs(
         labId,
         page,
@@ -557,63 +562,116 @@ export class SampleCollectionService {
         { from: filters?.fromDate, to: filters?.toDate }
       );
 
-      // 2. Build base pipeline
-      const pipeline: PipelineStage[] = [
+      // STAGE 1: Build base pipeline
+      const basePipeline: PipelineStage[] = [
         ...this.buildBasePipeline(labId, dateRange)
       ];
 
-      // 3. Apply search filter EARLY
+      // Apply search filter
       if (filters?.search) {
-        pipeline.push({
+        basePipeline.push({
           $match: {
             $or: [
               { "patient.fullName": new RegExp(filters.search, 'i') },
               { "patient.patientId": new RegExp(filters.search, 'i') },
               { "patient.contactNumber": new RegExp(filters.search, 'i') },
-              { "test.testName": new RegExp(filters.search, 'i') }
+              { "test.testName": new RegExp(filters.search, 'i') },
+              { "invoice.referenceId": new RegExp(filters.search, 'i') }
             ]
           }
         });
       }
 
-      // 4. Add grouping
-      pipeline.push(...this.getGroupingStage());
+      // STAGE 2: Get total SAMPLES count (for metrics)
+      const samplesCountPipeline = [...basePipeline, { $count: "totalSamples" }];
+      const samplesCountResult = await this.patientTestModel.aggregate(samplesCountPipeline);
+      const totalSamples = samplesCountResult[0]?.totalSamples || 0;
 
-      // 5. Get total count (without pagination)
-      const countPipeline = [...pipeline, { $count: "total" }];
-      const countResult = await this.patientTestModel.aggregate(countPipeline);
-      const totalPatients = countResult[0]?.total || 0;
+      // STAGE 3: Get total PATIENTS count (for pagination)
+      const patientsCountPipeline = [
+        ...basePipeline,
+        {
+          $group: {
+            _id: "$patient._id"
+          }
+        },
+        { $count: "totalPatients" }
+      ];
+      const patientsCountResult = await this.patientTestModel.aggregate(patientsCountPipeline);
+      const totalPatients = patientsCountResult[0]?.totalPatients || 0;
 
-      // 6. Get paginated data
-      const dataPipeline = [
-        ...pipeline,
+      // STAGE 4: Get paginated patient IDs
+      const patientIdsPipeline = [
+        ...basePipeline,
+        {
+          $group: {
+            _id: "$patient._id"
+          }
+        },
+        { $sort: { _id: 1 } } as const,
         { $skip: (validatedPage - 1) * validatedLimit },
         { $limit: validatedLimit }
       ];
+      const patientIdsResult = await this.patientTestModel.aggregate(patientIdsPipeline);
+      const patientIds = patientIdsResult.map(p => p._id);
+
+      // STAGE 5: If no patients, return empty
+      if (patientIds.length === 0) {
+        return {
+          data: [],
+          totalPages: Math.ceil(totalPatients / validatedLimit), // ✅ Patient-based pages
+          totalSamples, // ✅ 13 samples (for metrics)
+          totalPatients, // ✅ 3 patients (for pagination)
+          totalCollected: 0,
+          currentPage: validatedPage
+        };
+      }
+
+      // STAGE 6: Get full grouped data for paginated patients
+      const dataPipeline = [
+        ...basePipeline,
+        {
+          $match: {
+            "patient._id": { $in: patientIds }
+          }
+        },
+        ...this.getGroupingStage()
+      ];
       const data = await this.patientTestModel.aggregate(dataPipeline);
 
-      // 7. Get collected count (if still needed)
+      // Step 6b: Fetch invoices separately for these paginated patients
+      const invoices = await this.invoiceModel.find({
+        patientId: { $in: patientIds }
+      }).select({ patientId: 1, referenceId: 1 });
+
+      const invoiceMap = new Map();
+      invoices.forEach(inv => invoiceMap.set(inv.patientId.toString(), inv.referenceId));
+
+      // Merge invoice referenceId into aggregated patient data
+      const finalData = data.map(patient => ({
+        ...patient,
+        referenceId: invoiceMap.get(patient.patientMongoId.toString()) || null
+      }));
+      
+      // STAGE 7: Get collected SAMPLES count
       const collectedPipeline = [
-        ...pipeline,
-        { $match: { "orders.sampleStatus": "collected" } },
+        ...basePipeline,
+        { $match: { "sampleStatus": "collected" } },
         { $count: "collected" }
       ];
       const collectedResult = await this.patientTestModel.aggregate(collectedPipeline);
       const totalCollected = collectedResult[0]?.collected || 0;
 
       return {
-        data,
-        totalPages: Math.ceil(totalPatients / validatedLimit),
-        totalPatients,
-        totalCollected,
+         data: finalData,
+        totalPages: Math.ceil(totalPatients / validatedLimit), // ✅ 3/10 = 1 page
+        totalSamples, // (for metrics card)
+        totalPatients, // patients 
+        totalCollected, // ✅ Collected samples count
         currentPage: validatedPage
       };
     } catch (error) {
-      this.logger.error('Failed to fetch pending patients', {
-        error: error.message,
-        labId,
-        stack: error.stack
-      });
+      this.logger.error('Failed to fetch pending patients', error);
       throw new BadRequestException('Failed to fetch patient data');
     }
   }

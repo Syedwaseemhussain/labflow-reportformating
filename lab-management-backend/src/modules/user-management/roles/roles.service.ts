@@ -57,6 +57,7 @@ export class RolesService {
     'view_transactions',
     'manage_pricing',
 
+    'view_lab_analytics',
     'view_inventory',
     // Inventory Item Actions
     "check_lab_items",
@@ -131,6 +132,7 @@ export class RolesService {
     view_users: ['create_user', 'update_user', 'delete_user', 'assign_roles'],
     view_doctor_referrals: ['add_referral', 'edit_referral', 'view_profile'],
     view_roles: ['create_role', 'update_role', 'delete_role'],
+    view_lab_analytics: [],
   };
 
 

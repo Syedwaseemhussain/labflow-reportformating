@@ -3,10 +3,14 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { LabPerformanceStatsService } from "./lab-performance-stats.service";
 import { LabPerformanceStatsController } from "./lab-performance-stats.controller";
 import { PatientTest, PatientTestSchema } from "@/modules/laboratories/patient-tests/schemas/patient-test.schema";
+import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: PatientTest.name, schema: PatientTestSchema }])
+    MongooseModule.forFeature([
+      { name: PatientTest.name, schema: PatientTestSchema },
+      { name: Invoice.name, schema: InvoiceSchema },
+    ])
   ],
   controllers: [LabPerformanceStatsController],
   providers: [LabPerformanceStatsService],

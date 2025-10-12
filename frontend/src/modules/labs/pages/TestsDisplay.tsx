@@ -39,13 +39,8 @@ import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import Pagination from "@/components/Pagination";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "@/components/ui/select";
+import { useLocation } from "react-router-dom";
 
 // ---- Types ----
 type TestStatus = "pending" | "in-progress" | "completed" | "approved";
@@ -64,6 +59,7 @@ interface TestRecord {
   collectionSpot?: string;
   collectionDate?: string | null;
   collectionTime?: string;
+  referenceId?: string;
 }
 
 // ---- Status Styles ----
@@ -111,19 +107,23 @@ export default function TestsDisplay() {
   const { toast } = useToast();
   const { token, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { getFullCollectionDateTime, formatDate, formatTime } = useLabFormat();
 
   // --- State ---
   const [selectedTest, setSelectedTest] = useState<TestRecord | null>(null);
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [rangeOption, setRangeOption] = useState("today");
-  const [startDate, setStartDate] = useState(
-    dayjs().startOf("day").format("YYYY-MM-DD")
-  );
-  const [endDate, setEndDate] = useState(
-    dayjs().endOf("day").format("YYYY-MM-DD")
-  );
+  const urlParams = new URLSearchParams(location.search);
+  const [rangeOption, setRangeOption] = useState(() => {
+    return urlParams.get('rangeOption') || "today";
+  });
+  const [startDate, setStartDate] = useState(() => {
+    return urlParams.get('startDate') || dayjs().startOf("day").format("YYYY-MM-DD");
+  });
+  const [endDate, setEndDate] = useState(() => {
+    return urlParams.get('endDate') || dayjs().endOf("day").format("YYYY-MM-DD");
+  });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [performDialogOpen, setPerformDialogOpen] = useState(false);
@@ -135,6 +135,35 @@ export default function TestsDisplay() {
   const [tests, setTests] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+
+
+  // ✅ AUTO-FILTER FROM URL PARAMETERS
+  useEffect(() => {
+    const urlParams = new URLSearchParams(location.search);
+    const patientId = urlParams.get('patientId');
+    const referenceId = urlParams.get('referenceId');
+    const patientName = urlParams.get('patientName');
+
+    // ✅ REFERENCE ID  PRIORITY Basis
+    if (referenceId) {
+      setSampleSearch(referenceId);
+    }
+
+    // ✅ AGAR REFERENCE ID NAHI HAI TO PATIENT ID SE FILTER
+    else if (patientId) {
+      setSampleSearch(patientId);
+    }
+    // ✅ LAST OPTION PATIENT NAME
+    else if (patientName) {
+      setSampleSearch(patientName); // ✅ Auto-fill search box
+    }
+
+    // ✅ Agar specific filters chahiye to yahan apply kar sakte hain
+    if (patientId || referenceId) {
+      console.log('🔍 Additional filters:', { patientId, referenceId });
+    }
+  }, [location.search]);
+
 
   // Grouping toggle
   const [groupBy, setGroupBy] = useState<"sample" | "patient">(() => {
@@ -155,8 +184,15 @@ export default function TestsDisplay() {
     );
 
   // ---- API ----
+  // TestsDisplay.tsx - API call update karein
   useEffect(() => {
     setLoading(true);
+
+    const urlParams = new URLSearchParams(location.search);
+    const patientId = urlParams.get('patientId');
+    const referenceId = urlParams.get('referenceId');
+    const patientName = urlParams.get('patientName');
+
     apiClient
       .get("/patient-test/by-lab", {
         params: {
@@ -167,6 +203,10 @@ export default function TestsDisplay() {
           endDate,
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: debouncedSearchTerm.trim() || undefined,
+          // ✅ URL se aaye filters add karein
+          patientId: patientId || undefined,
+          referenceId: referenceId || undefined,
+          patientName: patientName || undefined,
         },
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -176,16 +216,7 @@ export default function TestsDisplay() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [
-    debouncedSearchTerm,
-    statusFilter,
-    page,
-    pageSize,
-    startDate,
-    endDate,
-    refreshKey,
-    token,
-  ]);
+  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, token, location.search]);
 
   // Map API → TestRecord
   const mappedTests = useMemo<TestRecord[]>(() => {
@@ -207,6 +238,7 @@ export default function TestsDisplay() {
             collectionSpot: t.collectionSpot ?? "-",
             collectionDate: t.collectionDate ?? null,
             collectionTime: t.collectionTime ?? "",
+            referenceId: t.referenceId || null,
           })
         )
         .filter((t) => t._id)
@@ -279,8 +311,8 @@ export default function TestsDisplay() {
               onClick={() => !isDisabled && handleStartProcessing(t)}
               disabled={isDisabled}
               className={`transition ${isDisabled
-                  ? "bg-blue-200 text-white cursor-not-allowed"
-                  : "bg-blue-600 text-white hover:bg-blue-700"
+                ? "bg-blue-200 text-white cursor-not-allowed"
+                : "bg-blue-600 text-white hover:bg-blue-700"
                 }`}
             >
               <Play className="h-4 w-4 mr-1" /> Start
@@ -558,6 +590,7 @@ export default function TestsDisplay() {
                     const cfg = STATUS_CONFIG[first.status];
                     return (
                       <TableRow key={first._id} className="hover:bg-muted/40">
+
                         <TableCell>
                           {groupBy === "patient" ? (
                             <div>
@@ -565,7 +598,44 @@ export default function TestsDisplay() {
                               <div className="text-xs text-muted-foreground">
                                 {first.patientId}
                               </div>
-                              {/* ✅ show Sample chip */}
+                              {/* ✅ REFERENCE ID ADD KAREIN */}
+                              {first.referenceId && (
+                                <div className="mt-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    // TestsDisplay.tsx mein ReferenceId click handler update karein
+                                    onClick={() => {
+                                      if (first.status === "completed" || first.status === "approved") {
+                                        // ✅ ALL TIME DATE RANGE SET KAREIN
+                                        const params = new URLSearchParams({
+                                          referenceId: first.referenceId,
+                                          patientId: first.patientId,
+                                          patientName: first.patientName,
+                                          rangeOption: "all", // ✅ ALL TIME
+                                          startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                          endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                        });
+
+                                        navigate(`/reports?${params.toString()}`);
+                                      } else {
+                                        toast({
+                                          title: "Report not available",
+                                          description: `Test is ${first.status}. Report will be available after completion.`,
+                                          variant: "destructive"
+                                        });
+                                      }
+                                    }}
+                                    className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-xs font-medium border border-purple-200 hover:bg-purple-100 hover:text-purple-800 transition-colors"
+                                  >
+                                    <FileText className="h-3 w-3 mr-1" />
+                                    Ref: {first.referenceId}
+                                    {!(first.status === "completed" || first.status === "approved") && (
+                                      <span className="ml-1 text-xs">({first.status})</span>
+                                    )}
+                                  </Button>
+                                </div>
+                              )}
                               <div className="mt-1">
                                 <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
                                   Sample: {first.sampleNumber || "Not Collected"}
@@ -577,10 +647,44 @@ export default function TestsDisplay() {
                               <div className="font-medium">
                                 {first.sampleNumber || "Not Collected"}
                               </div>
-                              {/* ✅ show Patient info */}
                               <div className="text-xs text-muted-foreground">
                                 Patient: {first.patientName}
                               </div>
+                              {/* ✅ REFERENCE ID ADD KAREIN */}
+                              {first.referenceId && (
+                                <div className="mt-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    // TestsDisplay.tsx mein ReferenceId click handler update karein
+                                    onClick={() => {
+                                      if (first.status === "completed" || first.status === "approved") {
+                                        // ✅ ALL TIME DATE RANGE SET KAREIN
+                                        const params = new URLSearchParams({
+                                          referenceId: first.referenceId,
+                                          patientId: first.patientId,
+                                          patientName: first.patientName,
+                                          rangeOption: "all", // ✅ ALL TIME
+                                          startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                          endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                        });
+
+                                        navigate(`/reports?${params.toString()}`);
+                                      } else {
+                                        toast({
+                                          title: "Report not available",
+                                          description: `Test is ${first.status}. Report will be available after completion.`,
+                                          variant: "destructive"
+                                        });
+                                      }
+                                    }}
+                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                                  >
+                                    <FileText className="h-3 w-3 mr-1" />
+                                    Ref: {first.referenceId}
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </TableCell>
@@ -626,11 +730,81 @@ export default function TestsDisplay() {
                                 <div className="font-medium">{first.patientName}</div>
                                 <div className="text-xs text-muted-foreground">{first.patientId}</div>
                                 <div className="text-xs text-muted-foreground">{group.length} tests</div>
+                                {/* ✅ REFERENCE ID HEADER - CLICKABLE */}
+                                {first.referenceId && (
+                                  <div className="mt-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      // TestsDisplay.tsx mein ReferenceId click handler update karein
+                                      onClick={() => {
+                                        if (first.status === "completed" || first.status === "approved") {
+                                          // ✅ ALL TIME DATE RANGE SET KAREIN
+                                          const params = new URLSearchParams({
+                                            referenceId: first.referenceId,
+                                            patientId: first.patientId,
+                                            patientName: first.patientName,
+                                            rangeOption: "all", // ✅ ALL TIME
+                                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                          });
+
+                                          navigate(`/reports?${params.toString()}`);
+                                        } else {
+                                          toast({
+                                            title: "Report not available",
+                                            description: `Test is ${first.status}. Report will be available after completion.`,
+                                            variant: "destructive"
+                                          });
+                                        }
+                                      }}
+                                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                                    >
+                                      <FileText className="h-3 w-3 mr-1" />
+                                      Ref: {first.referenceId}
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <div>
                                 <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
                                 <div className="text-xs text-muted-foreground">{group.length} tests</div>
+                                {/* ✅ SAMPLE GROUPING HEADER MEIN BHI REFERENCE ID */}
+                                {first.referenceId && (
+                                  <div className="mt-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      // TestsDisplay.tsx mein ReferenceId click handler update karein
+                                      onClick={() => {
+                                        if (first.status === "completed" || first.status === "approved") {
+                                          // ✅ ALL TIME DATE RANGE SET KAREIN
+                                          const params = new URLSearchParams({
+                                            referenceId: first.referenceId,
+                                            patientId: first.patientId,
+                                            patientName: first.patientName,
+                                            rangeOption: "all", // ✅ ALL TIME
+                                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
+                                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                                          });
+
+                                          navigate(`/reports?${params.toString()}`);
+                                        } else {
+                                          toast({
+                                            title: "Report not available",
+                                            description: `Test is ${first.status}. Report will be available after completion.`,
+                                            variant: "destructive"
+                                          });
+                                        }
+                                      }}
+                                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                                    >
+                                      <FileText className="h-3 w-3 mr-1" />
+                                      Ref: {first.referenceId}
+                                    </Button>
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -652,11 +826,36 @@ export default function TestsDisplay() {
                                       <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
                                         Sample: {t.sampleNumber || "Not Collected"}
                                       </span>
+                                      {/* ✅ INDIVIDUAL TEST REFERENCE ID - CLICKABLE */}
+                                      {t.referenceId && (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => navigate(`/reports/${t._id}`)}
+                                          className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                                        >
+                                          <FileText className="h-3 w-3 mr-1" />
+                                          Ref: {t.referenceId}
+                                        </Button>
+                                      )}
+
                                     </div>
                                   ) : (
                                     // ✅ Show patient info
                                     <div className="text-xs text-muted-foreground mt-1">
                                       Patient: {t.patientName}
+                                      {/* ✅ ADD REFERENCE ID BUTTON HERE TOO */}
+                                      {t.referenceId && (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => navigate(`/reports/${t._id}`)}
+                                          className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
+                                        >
+                                          <FileText className="h-3 w-3 mr-1" />
+                                          Ref: {t.referenceId}
+                                        </Button>
+                                      )}
                                     </div>
                                   )}
                                 </div>

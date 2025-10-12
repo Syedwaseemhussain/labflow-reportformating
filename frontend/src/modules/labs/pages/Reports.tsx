@@ -16,6 +16,7 @@ import Pagination from "@/components/Pagination";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import dayjs from "dayjs";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { useLocation } from "react-router-dom";
 
 interface Report {
   _id: string;
@@ -27,6 +28,7 @@ interface Report {
   reportedBy?: { name?: string; email?: string; role?: { name?: string } };
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
+  referenceId?: string;
 }
 
 interface GroupedReports {
@@ -95,6 +97,7 @@ type ViewMode = "flat" | "grouped";
 
 export default function Reports() {
   const { token, user } = useAuth();
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
   const [selectedReports, setSelectedReports] = useState<string[]>([]);
@@ -116,6 +119,50 @@ export default function Reports() {
 
   const { toast } = useToast();
   const { handleReportAction } = useReportActions();
+
+  // ✅ URL se referenceId auto-filter
+  useEffect(() => {
+    const urlParams = new URLSearchParams(location.search);
+    const referenceId = urlParams.get('referenceId');
+    const patientName = urlParams.get('patientName');
+    const patientId = urlParams.get('patientId');
+    const rangeOption = urlParams.get('rangeOption');
+    const startDateParam = urlParams.get('startDate');
+    const endDateParam = urlParams.get('endDate');
+
+    console.log('🔗 ALL URL Parameters:', {
+      referenceId, patientName, patientId, rangeOption, startDateParam, endDateParam
+    });
+
+    // ✅ DATE RANGE SET KAREIN AGAR URL SE AAYA HAI
+    if (rangeOption) {
+      setRangeOption(rangeOption);
+    }
+    if (startDateParam) {
+      setStartDate(startDateParam);
+    }
+    if (endDateParam) {
+      setEndDate(endDateParam);
+    }
+
+    // ✅ SEARCH FILTER SET KAREIN
+    if (referenceId) {
+      setSearchQuery(referenceId);
+      console.log('✅ Auto-filtering by referenceId:', referenceId);
+    } else if (patientId) {
+      setSearchQuery(patientId);
+      console.log('✅ Auto-filtering by patientId:', patientId);
+    } else if (patientName) {
+      setSearchQuery(patientName);
+      console.log('✅ Auto-filtering by patientName:', patientName);
+    }
+
+    // ✅ Reset to first page when URL filters come
+    if (referenceId || patientId || patientName) {
+      setPage(1);
+    }
+  }, [location.search]);
+
 
   // Group reports by patient and date
   const groupedReports = useMemo(() => {
@@ -143,7 +190,7 @@ export default function Reports() {
           ...(endDate && { endDate: dayjs(endDate).endOf("day").toISOString() }),         // ✅ full ISO
         });
 
-      //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
+        //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
 
         const res = await apiClient.get(`/test-results/reports?${params.toString()}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -461,6 +508,7 @@ export default function Reports() {
   const GroupItem = ({ group }: { group: GroupedReports }) => {
     const groupKey = `${group.patientId}-${group.date}`;
     const isExpanded = expandedGroups.has(groupKey);
+    const referenceId = group.reports[0]?.referenceId;
     const groupReportIds = group.reports.map(r => r._id);
     const allSelected = groupReportIds.every(id => selectedReports.includes(id));
     const someSelected = groupReportIds.some(id => selectedReports.includes(id));
@@ -504,6 +552,12 @@ export default function Reports() {
                 <span className="font-semibold text-gray-900 dark:text-gray-100 truncate text-base">
                   {group.patientName}
                 </span>
+                {/* ✅ REFERENCE ID ADD KAREIN */}
+                {referenceId && (
+                  <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded-md font-mono text-xs border border-purple-200 dark:border-purple-700">
+                    Ref: {referenceId}
+                  </span>
+                )}
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <span className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-md font-mono text-xs">
                     ID: {group.patientId}

@@ -191,7 +191,7 @@ const InvoicePDF = ({
   // Page sizes
   const getPageSize = () => {
     switch (layout) {
-      case "receipt": return { width: 226.77, height: 600};
+      case "receipt": return { width: 226.77, height: 600 };
       case "A5": return "A5";
       case "A4Half": return { width: 595.28, height: 841.89 };
       case "A4":
@@ -273,6 +273,7 @@ const InvoicePDF = ({
             ["Contact", patient.contactNumber],
             ["Date", formatDate(invoice?.createdAt || new Date())],
             ["Invoice #", invoice?.invoiceNumber || "N/A"],
+            ["Reference #", invoice?.referenceId || "N/A"],
           ].map(([label, value], idx) => (
             <View key={idx} style={{
               width: layout === "A4Half" ? "50%" : "33.33%",
@@ -303,110 +304,139 @@ const InvoicePDF = ({
           <View key={i} style={styles.tableRow}>
             <Text style={{ flex: 1 }}>{i + 1}</Text>
             <Text style={{ flex: 4 }}>{test.name}</Text>
-            <Text style={{ flex: 2, textAlign: "right" }}>
-              {formatCurrency(test.price)}
-            </Text>
+            {copyType !== "lab" && (
+              <Text style={{ flex: 2, textAlign: "right" }}>
+                {formatCurrency(test.price)}
+              </Text>
+            )}
           </View>
         ))}
       </View>
 
       {/* Financial Summary */}
-      <View style={styles.section}>
-        <View style={styles.row}>
-          <Text style={{ fontWeight: 700 }}>Subtotal:</Text>
-          <Text>{formatCurrency(total)}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={{ fontWeight: 700 }}>Discount:</Text>
-          <Text>{discount}% ({formatCurrency(total * discount / 100)})</Text>
-        </View>
-
-        <View style={styles.amountBox}>
+      {copyType !== "lab" && (
+        <View style={styles.section}>
           <View style={styles.row}>
-            <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
-              Total Amount:
-            </Text>
-            <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
-              {formatCurrency(totalAmount)}
-            </Text>
+            <Text style={{ fontWeight: 700 }}>Subtotal:</Text>
+            <Text>{formatCurrency(total)}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={{ fontWeight: 700 }}>Discount:</Text>
+            <Text>{discount}% ({formatCurrency(total * discount / 100)})</Text>
           </View>
 
-          {invoice?.paymentStatus === "Partially Paid" && (
-            <>
-              <View style={styles.row}>
-                <Text>Paid Amount:</Text>
-                <Text>{formatCurrency(paid)}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text>Due Amount:</Text>
-                <Text style={{ color: "red", fontWeight: 700 }}>
-                  {formatCurrency(due)}
-                </Text>
-              </View>
-            </>
-          )}
-
-          {invoice?.paymentStatus === "Paid" && (
+          <View style={styles.amountBox}>
             <View style={styles.row}>
-              <Text>Status:</Text>
-              <Text style={{ color: "green", fontWeight: 700 }}>PAID</Text>
+              <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
+                Total Amount:
+              </Text>
+              <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
+                {formatCurrency(totalAmount)}
+              </Text>
             </View>
-          )}
+
+            {invoice?.paymentStatus === "Partially Paid" && (
+              <>
+                <View style={styles.row}>
+                  <Text>Paid Amount:</Text>
+                  <Text>{formatCurrency(paid)}</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text>Due Amount:</Text>
+                  <Text style={{ color: "red", fontWeight: 700 }}>
+                    {formatCurrency(due)}
+                  </Text>
+                </View>
+              </>
+            )}
+
+            {invoice?.paymentStatus === "Paid" && (
+              <View style={styles.row}>
+                <Text>Status:</Text>
+                <Text style={{ color: "green", fontWeight: 700 }}>PAID</Text>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Patient Portal Access */}
-      <View style={[styles.section, { marginTop: 8 }]}>
-        <Text style={{ fontSize: 9, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
-          Online Report Access
-        </Text>
+      {copyType === "patient" && (
+        <View style={[styles.section, { marginTop: 8 }]}>
+          <Text style={{ fontSize: 10, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
+            Online Report Access
+          </Text>
 
-        <View style={{
-          flexDirection: "row",
-          alignItems: "flex-start",
-          justifyContent: "center"
-        }}>
-          {/* QR Code - Left Side */}
-          {qrImageBase64 && (
-            <Image
-              src={qrImageBase64}
-              style={{
-                width: layout === "A4Half" ? 50 : 60,
-                height: layout === "A4Half" ? 50 : 60,
-                marginRight: 8
-              }}
-            />
-          )}
+          <View style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            justifyContent: "center",
+            border: '1.5pt solid #3b82f6',
+            backgroundColor: "#f0f9ff",
+            padding: 8,
+            borderRadius: 4
+          }}>
+            {/* QR Code - Left Side */}
+            {qrImageBase64 && (
+              <View style={{
+                backgroundColor: "#fff",
+                padding: 3,
+                border: "1pt solid #cbd5e1",
+                borderRadius: 3,
+                marginRight: 10
+              }}>
+                <Image
+                  src={qrImageBase64}
+                  style={{
+                    width: layout === "A4Half" ? 55 : 65,
+                    height: layout === "A4Half" ? 55 : 65,
+                  }}
+                />
+              </View>
+            )}
 
-          {/* Login Info - Right Side */}
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 8, marginBottom: 2, fontWeight: 700 }}>
-              Login Credentials:
-            </Text>
-            <Text style={{ fontSize: 7, marginBottom: 1 }}>
-              URL: {baseUrl}/patient-login
-            </Text>
-            <Text style={{ fontSize: 7, marginBottom: 1 }}>
-              Login ID: {patient.patientId}
-            </Text>
-            <Text style={{ fontSize: 7 }}>
-              Password: {accessPin}
-            </Text>
-            <Text style={{ fontSize: 7, marginTop: 4, fontStyle: "italic" }}>
-              Scan QR or visit URL
-            </Text>
+            {/* Login Info - Right Side */}
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 9, marginBottom: 2, fontWeight: 700 }}>
+                Login Credentials:
+              </Text>
+              <Text style={{ fontSize: 9, marginBottom: 1 }}>
+                URL: {baseUrl}/patient-login
+              </Text>
+              <Text style={{ fontSize: 9, marginBottom: 1 }}>
+                Login ID: {patient.patientId}
+              </Text>
+              <Text style={{ fontSize: 9 }}>
+                Password: {accessPin}
+              </Text>
+              <Text style={{ fontSize: 7, marginTop: 4, fontStyle: "italic" }}>
+                Scan QR or visit URL
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
+      )}
 
-      {/* LabFlow Logo */}
-      <Image
-        src={NurrixLogoBase64}
-        style={[
-          styles.labflowLogo,
-          layout === "A4Half" && { width: 35, height: 35, bottom: 10, right: 10 }
-        ]}
-      />
+      {/* LabFlow Logo - END MEIN, BOX KE BAHAR */}
+      <View style={{
+        alignItems: "flex-end",
+        marginBottom: layout === "A4Half" ? 15 : 20,
+        marginTop: 4
+      }}>
+        <Image
+          src={NurrixLogoBase64}
+          style={[
+            layout === "A4Half" ? { width: 35, height: 35 } : { width: 40, height: 40 }
+          ]}
+        />
+        <Text style={{
+          fontSize: layout === "A4Half" ? 7 : 8,
+          color: "#666",
+          marginTop: 2
+        }}>
+          Labflow by Nurrix
+        </Text>
+      </View>
     </View>
   );
 
@@ -414,7 +444,7 @@ const InvoicePDF = ({
   return (
     <Document>
       {layout === "A4Half" ? (
-        <Page size="A4" style={styles.a4HalfPage}>
+        <Page size="A4"  orientation="landscape" style={styles.a4HalfPage}>
           <View style={styles.halfPageContainer}>
             <View style={styles.halfPage}>
               {renderInvoiceContent("patient")}
@@ -646,6 +676,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               <p className="font-semibold text-xs">Invoice #</p>
               <p>{invoice?.invoiceNumber || "N/A"}</p>
             </div>
+            <div>
+              <p className="font-semibold text-xs">Reference #</p>
+              <p>{invoice?.referenceId || "N/A"}</p>
+            </div>
+
             <div>
               <p className="font-semibold text-xs">Patient ID</p>
               <p>{patient.patientId}</p>

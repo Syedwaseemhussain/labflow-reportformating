@@ -26,6 +26,8 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { Pagination } from "@mui/material";
 import { useToast } from "@/components/ui/use-toast";
 import dayjs from "dayjs";
 
@@ -36,11 +38,18 @@ const COLORS = ["#0A2463", "#3E92CC", "#06D6A0", "#FFD700", "#FF6B6B", "#9B51E0"
 export default function Analytics() {
     const { toast } = useToast();
     const [loading, setLoading] = useState(true);
+    const labTimezone = "Asia/Karachi";
 
     // Date Range State
     const [rangeOption, setRangeOption] = useState("7days");
     const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
     const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+
 
     // Analytics Data
     const [stats, setStats] = useState<Stats>({
@@ -54,16 +63,25 @@ export default function Analytics() {
 
     useEffect(() => {
         fetchAnalytics();
-    }, [startDate, endDate]);
+    }, [startDate, endDate, page, pageSize, rangeOption]);
+
 
     const fetchAnalytics = async () => {
         try {
             setLoading(true);
-            const data = await fetchTestAnalytics({ startDate, endDate });
+            const data = await fetchTestAnalytics({ startDate, endDate, page, pageSize });
 
             setStats(data.stats || { totalTests: 0, totalRevenue: 0, avgTestsPerDay: 0, mostPopularTest: "" });
             setTestsByType(data.testsByType || []);
             setTestDetails(data.testDetails || []);
+
+            // ✅ handle pagination meta (if returned by backend)
+            if (data.pagination) {
+                setPage(data.pagination.page);
+                setPageSize(data.pagination.pageSize);
+                setTotalPages(data.pagination.totalPages);
+                setTotalCount(data.pagination.total);
+            }
         } catch (error: any) {
             console.error("Failed to fetch analytics:", error);
             toast({
@@ -87,211 +105,224 @@ export default function Analytics() {
     };
 
     return (
-        <div className="container mx-auto p-6 space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
-                        <BarChart3 className="h-8 w-8 text-primary" />
-                        Test Analytics
-                    </h1>
-                    <p className="text-muted-foreground mt-1">Detailed test statistics and performance metrics</p>
+        <IfHasPermission permission="view_lab_analytics">
+            <div className="container mx-auto p-6 space-y-6">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-foreground flex items-center gap-2">
+                            <BarChart3 className="h-8 w-8 text-primary" />
+                            Test Analytics
+                        </h1>
+                        <p className="text-muted-foreground mt-1">Detailed test statistics and performance metrics</p>
+                    </div>
+                    <Button onClick={handleExport} className="gap-2">
+                        <Download className="h-4 w-4" />
+                        Export Report
+                    </Button>
                 </div>
-                <Button onClick={handleExport} className="gap-2">
-                    <Download className="h-4 w-4" />
-                    Export Report
-                </Button>
-            </div>
 
-            {/* Date Range Filter */}
-            <DateRangeFilterBar
-                rangeOption={rangeOption}
-                setRangeOption={setRangeOption}
-                startDate={startDate}
-                setStartDate={setStartDate}
-                endDate={endDate}
-                setEndDate={setEndDate}
-            />
+                {/* Date Range Filter */}
+                <DateRangeFilterBar
+                    rangeOption={rangeOption}
+                    setRangeOption={setRangeOption}
+                    startDate={startDate}
+                    setStartDate={setStartDate}
+                    endDate={endDate}
+                    setEndDate={setEndDate}
+                    labTimezone={labTimezone}
+                />
 
-            {/* Summary Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-                    <CardContent className="p-6 flex items-center justify-between">
-                        <div>
-                            <p className="text-sm font-medium text-blue-700">Total Tests</p>
-                            <p className="text-3xl font-bold text-blue-900 mt-2">{loading ? "..." : stats.totalTests}</p>
-                        </div>
-                        <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center">
-                            <TestTube className="h-6 w-6 text-white" />
-                        </div>
-                    </CardContent>
-                </Card>
+                {/* Summary Stats */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-blue-700">Total Tests</p>
+                                <p className="text-3xl font-bold text-blue-900 mt-2">{loading ? "..." : stats.totalTests}</p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center">
+                                <TestTube className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-                    <CardContent className="p-6 flex items-center justify-between">
-                        <div>
-                            <p className="text-sm font-medium text-green-700">Total Revenue</p>
-                            <p className="text-3xl font-bold text-green-900 mt-2">
-                                {loading ? "..." : `Rs. ${stats.totalRevenue.toLocaleString()}`}
-                            </p>
-                        </div>
-                        <div className="h-12 w-12 rounded-full bg-green-500 flex items-center justify-center">
-                            <DollarSign className="h-6 w-6 text-white" />
-                        </div>
-                    </CardContent>
-                </Card>
+                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-green-700">Total Revenue</p>
+                                <p className="text-2xl font-bold text-green-900 mt-2">
+                                    {loading ? "..." : `Rs. ${stats.totalRevenue.toLocaleString()}`}
+                                </p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-green-500 flex items-center justify-center">
+                                <DollarSign className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-                    <CardContent className="p-6 flex items-center justify-between">
-                        <div>
-                            <p className="text-sm font-medium text-purple-700">Avg Tests/Day</p>
-                            <p className="text-3xl font-bold text-purple-900 mt-2">{loading ? "..." : stats.avgTestsPerDay.toFixed(1)}</p>
-                        </div>
-                        <div className="h-12 w-12 rounded-full bg-purple-500 flex items-center justify-center">
-                            <TrendingUp className="h-6 w-6 text-white" />
-                        </div>
-                    </CardContent>
-                </Card>
+                    <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-purple-700">Avg Tests/Day</p>
+                                <p className="text-2xl font-bold text-purple-900 mt-2">{loading ? "..." : stats.avgTestsPerDay.toFixed(1)}</p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-purple-500 flex items-center justify-center">
+                                <TrendingUp className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
-                    <CardContent className="p-6 flex items-center justify-between">
-                        <div>
-                            <p className="text-sm font-medium text-yellow-700">Most Popular</p>
-                            <p className="text-2xl font-bold text-yellow-900 mt-2">{loading ? "..." : stats.mostPopularTest}</p>
-                        </div>
-                        <div className="h-12 w-12 rounded-full bg-yellow-500 flex items-center justify-center">
-                            <Calendar className="h-6 w-6 text-white" />
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+                    <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-yellow-700">Most Popular</p>
+                                <p className="text-l font-bold text-yellow-900 mt-2">{loading ? "..." : stats.mostPopularTest}</p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-yellow-500 flex items-center justify-center">
+                                <Calendar className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
 
-            {/* Charts & Tables */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Bar Chart */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <BarChart3 className="h-5 w-5" /> Tests by Category
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <div className="h-[300px] flex items-center justify-center">Loading...</div>
-                        ) : (
-                            <ResponsiveContainer width="100%" height={300}>
-                                <BarChart data={testsByType}>
-                                    <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis dataKey="name" />
-                                    <YAxis />
-                                    <Tooltip />
-                                    <Legend />
-                                    <Bar dataKey="count" fill="#0A2463" name="Test Count" />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        )}
-                    </CardContent>
-                </Card>
+                {/* Charts & Tables */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Bar Chart */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <BarChart3 className="h-5 w-5" /> Tests by Category
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {!loading && testsByType.length === 0 ? (
+                                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                                    No data for selected period
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height={300}>
+                                    <BarChart data={testsByType}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="name" />
+                                        <YAxis />
+                                        <Tooltip />
+                                        <Legend />
+                                        <Bar dataKey="count" fill="#0A2463" name="Test Count" />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )}
+                        </CardContent>
+                    </Card>
 
-                {/* Pie Chart */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <DollarSign className="h-5 w-5" /> Top Revenue Generating Tests
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {loading ? (
-                            <div className="h-[300px] flex items-center justify-center">Loading...</div>
-                        ) : (
-                            <div className="space-y-3">
-                                {testDetails
-                                    .sort((a, b) => b.revenue - a.revenue)
-                                    .slice(0, 4) // Only top 4
-                                    .map((test, index) => (
-                                        <div key={index} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors">
-                                            <div className="flex items-center gap-3">
-                                                <div
-                                                    className="w-4 h-4 rounded-full flex-shrink-0"
-                                                    style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                                                />
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="font-medium text-sm truncate" title={test.testName}>
-                                                        {test.testName}
+                    {/* Pie Chart */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <DollarSign className="h-5 w-5" /> Top Revenue Generating Tests
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {loading ? (
+                                <div className="h-[300px] flex items-center justify-center">Loading...</div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {testDetails
+                                        .sort((a, b) => b.revenue - a.revenue)
+                                        .slice(0, 4) // Only top 4
+                                        .map((test, index) => (
+                                            <div key={index} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                                                <div className="flex items-center gap-3">
+                                                    <div
+                                                        className="w-4 h-4 rounded-full flex-shrink-0"
+                                                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                                                    />
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="font-medium text-sm truncate" title={test.testName}>
+                                                            {test.testName}
+                                                        </p>
+                                                        <Badge variant="outline" className="text-xs mt-1">
+                                                            {test.type}
+                                                        </Badge>
+                                                    </div>
+                                                </div>
+                                                <div className="text-right flex-shrink-0">
+                                                    <p className="font-bold text-green-600">Rs. {test.revenue.toLocaleString()}</p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {test.count} tests × Rs. {test.avgPrice.toLocaleString()}
                                                     </p>
-                                                    <Badge variant="outline" className="text-xs mt-1">
-                                                        {test.type}
-                                                    </Badge>
                                                 </div>
                                             </div>
-                                            <div className="text-right flex-shrink-0">
-                                                <p className="font-bold text-green-600">Rs. {test.revenue.toLocaleString()}</p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {test.count} tests × Rs. {test.avgPrice.toLocaleString()}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))}
+                                        ))}
 
-                                {/* Agar tests kam hon toh empty state */}
-                                {testDetails.length === 0 && !loading && (
-                                    <div className="text-center py-8 text-muted-foreground">
-                                        No test data available for the selected period
-                                    </div>
-                                )}
+                                    {/* Agar tests kam hon toh empty state */}
+                                    {testDetails.length === 0 && !loading && (
+                                        <div className="text-center py-8 text-muted-foreground">
+                                            No test data available for the selected period
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                </div>
+
+                {/* Detailed Test Table */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <TestTube className="h-5 w-5" /> Detailed Test Breakdown
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {loading ? (
+                            <div className="text-center py-8">Loading test details...</div>
+                        ) : (
+                            <div className="rounded-md border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Test Name</TableHead>
+                                            <TableHead>Category</TableHead>
+                                            <TableHead className="text-center">Count</TableHead>
+                                            <TableHead className="text-right">Total Revenue</TableHead>
+                                            {/* <TableHead className="text-right">Avg Price</TableHead> */}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {testDetails.map((test, index) => (
+                                            <TableRow key={index}>
+                                                <TableCell className="font-medium">{test.testName}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline">{test.type}</Badge>
+                                                </TableCell>
+                                                <TableCell className="text-center">
+                                                    <Badge className="bg-blue-100 text-blue-800">{test.count}</Badge>
+                                                </TableCell>
+                                                <TableCell className="text-right font-semibold">
+                                                    Rs. {test.revenue.toLocaleString()}
+                                                </TableCell>
+                                                {/* <TableCell className="text-right text-muted-foreground">
+                                                Rs. {test.avgPrice.toLocaleString()}
+                                            </TableCell> */}
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
                             </div>
                         )}
                     </CardContent>
+                    <Pagination
+                        count={totalPages}
+                        page={page}
+                        onChange={(e, value) => setPage(value)}
+                        color="primary"
+                    />
+
+
                 </Card>
-
             </div>
-
-            {/* Detailed Test Table */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <TestTube className="h-5 w-5" /> Detailed Test Breakdown
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {loading ? (
-                        <div className="text-center py-8">Loading test details...</div>
-                    ) : (
-                        <div className="rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Test Name</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead className="text-center">Count</TableHead>
-                                        <TableHead className="text-right">Total Revenue</TableHead>
-                                        {/* <TableHead className="text-right">Avg Price</TableHead> */}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {testDetails.map((test, index) => (
-                                        <TableRow key={index}>
-                                            <TableCell className="font-medium">{test.testName}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="outline">{test.type}</Badge>
-                                            </TableCell>
-                                            <TableCell className="text-center">
-                                                <Badge className="bg-blue-100 text-blue-800">{test.count}</Badge>
-                                            </TableCell>
-                                            <TableCell className="text-right font-semibold">
-                                                Rs. {test.revenue.toLocaleString()}
-                                            </TableCell>
-                                            {/* <TableCell className="text-right text-muted-foreground">
-                                                Rs. {test.avgPrice.toLocaleString()}
-                                            </TableCell> */}
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
+        </IfHasPermission>
     );
 }

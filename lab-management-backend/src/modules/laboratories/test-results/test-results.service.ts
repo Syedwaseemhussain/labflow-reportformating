@@ -7,7 +7,7 @@ import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
 import { Patient, PatientDocument } from '@modules/patients/schemas/patient.schema';
 import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
-
+import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
 
 @Injectable()
 export class TestResultsService {
@@ -23,6 +23,9 @@ export class TestResultsService {
 
     @InjectModel('SampleCollection')
     private readonly sampleCollectionModel: Model<SampleCollectionDocument>,
+
+    @InjectModel(Invoice.name)
+    private readonly invoiceModel: Model<InvoiceDocument>,
 
 
   ) { }
@@ -55,6 +58,36 @@ export class TestResultsService {
       return {
         ...report,
         status: computedStatus,
+      };
+    });
+  }
+
+  /**
+ * Add referenceId to test results data
+ */
+  private async addReferenceIdToResults(results: any[]) {
+    if (!results.length) return results;
+
+    // Get unique patient IDs
+    const patientIds = [...new Set(results.map(r =>
+      r.patient?._id?.toString() || r.patient.toString()
+    ))];
+
+    // Fetch invoices
+    const invoices = await this.invoiceModel.find({
+      patientId: { $in: patientIds.map(id => new Types.ObjectId(id)) }
+    }).select({ patientId: 1, referenceId: 1 }).lean();
+
+    // Create mapping
+    const invoiceMap = new Map();
+    invoices.forEach(inv => invoiceMap.set(inv.patientId.toString(), inv.referenceId));
+
+    // Add referenceId to each result
+    return results.map(result => {
+      const patientId = result.patient?._id?.toString() || result.patient.toString();
+      return {
+        ...result,
+        referenceId: invoiceMap.get(patientId) || null
       };
     });
   }
@@ -318,7 +351,8 @@ export class TestResultsService {
       .lean();
 
     // console.log('Results found to Lab Attendant:', results.length);
-    return this.computeStatuses(results);
+    const resultsWithStatus = this.computeStatuses(results);
+    return await this.addReferenceIdToResults(resultsWithStatus);
   }
 
   /**
@@ -354,7 +388,8 @@ export class TestResultsService {
       .sort({ createdAt: -1 })
       .lean();
     //console.log('Results found:', results.length);
-    return this.computeStatuses(results);
+    const resultsWithStatus = this.computeStatuses(results);
+    return await this.addReferenceIdToResults(resultsWithStatus);
   }
 
 
@@ -497,6 +532,37 @@ export class TestResultsService {
       },
       { $unwind: { path: "$reportedBy", preserveNullAndEmptyArrays: true } },
 
+      // ✅ CORRECTED: Invoice lookup by SPECIFIC TEST ID (not patient ID)
+      {
+        $lookup: {
+          from: "invoices",
+          let: { patientTestId: "$patientTest._id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $in: ["$$patientTestId", "$testIds"]
+                }
+              }
+            },
+            { $project: { referenceId: 1 } },
+            { $sort: { createdAt: -1 } }, // Latest invoice first
+            { $limit: 1 }
+          ],
+          as: "invoiceData"
+        }
+      },
+      {
+        $addFields: {
+          referenceId: {
+            $ifNull: [
+              { $arrayElemAt: ["$invoiceData.referenceId", 0] },
+              null
+            ]
+          }
+        }
+      },
+
       // Compute status inside aggregation
       {
         $addFields: {
@@ -556,7 +622,7 @@ export class TestResultsService {
         },
       },
 
-      // Search filter
+      // ✅ NOW SEARCH WILL WORK - referenceId available before search
       ...(search
         ? [
           {
@@ -566,6 +632,7 @@ export class TestResultsService {
                 { "patientTest.patient.patientId": { $regex: search, $options: "i" } },
                 { "patientTest.test.testName": { $regex: search, $options: "i" } },
                 { "patientTest.test.testType": { $regex: search, $options: "i" } },
+                { "referenceId": { $regex: search, $options: "i" } } // ✅ NOW THIS WILL WORK
               ],
             },
           },
@@ -587,7 +654,7 @@ export class TestResultsService {
           data: [
             { $sort: { createdAt: -1 } },
             { $skip: (page - 1) * limit },
-            { $limit: limit+1 },
+            { $limit: limit + 1 },
           ],
         },
       },
@@ -612,8 +679,7 @@ export class TestResultsService {
       return acc;
     }, {} as Record<string, number>);
 
-    // Extra safety: recompute statuses in Node.js (optional)
-    const finalData = this.computeStatuses(result.data || []);
+    let finalData = this.computeStatuses(result.data || []);
 
     return {
       data: finalData,
@@ -623,7 +689,6 @@ export class TestResultsService {
       totalPages: Math.ceil(result.metadata.total / limit),
     };
   }
-
 
 
 

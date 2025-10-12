@@ -273,13 +273,22 @@ export class PatientTestService {
 
   async getPaginatedTestsByLab(
     labId: string,
-    filters: { startDate?: string; endDate?: string; status?: string; search?: string },
+    filters: {
+      startDate?: string;
+      endDate?: string;
+      status?: string;
+      search?: string;
+      patientId?: string;
+      referenceId?: string;
+      patientName?: string;
+    },
     page: number = 1,
     limit: number = 20
   ) {
     if (!Types.ObjectId.isValid(labId)) throw new BadRequestException("Invalid labId");
 
-    const dataPipeline: PipelineStage[] = [
+    // ✅ BASE PIPELINE (without pagination)
+    const basePipeline: PipelineStage[] = [
       // STAGE 1: Base matching
       {
         $match: {
@@ -320,7 +329,7 @@ export class PatientTestService {
       },
       { $unwind: "$test" },
 
-      // STAGE 5: Join samples - FIRST join samples
+      // STAGE 5: Join samples
       {
         $lookup: {
           from: "samplecollections",
@@ -353,24 +362,100 @@ export class PatientTestService {
         }
       },
 
-      // STAGE 6: Search filter - NOW search after joining samples
-      ...(filters.search ? [{
-        $match: {
-          $or: [
-            { "patient.fullName": { $regex: filters.search, $options: "i" } },
-            { "test.testName": { $regex: filters.search, $options: "i" } },
-            { "samples.sampleNumber": { $regex: filters.search, $options: "i" } }, // ✅ NOW WORKS
-            { "samples.collectionSpot": { $regex: filters.search, $options: "i" } }
-          ]
+      // STAGE 6: Invoice lookup for referenceId
+      {
+        $lookup: {
+          from: "invoices",
+          let: { patientTestId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $in: ["$$patientTestId", "$testIds"]
+                }
+              }
+            },
+            { $project: { referenceId: 1 } },
+            { $limit: 1 }
+          ],
+          as: "invoiceData"
         }
-      }] : []),
+      },
 
-      // STAGE 7: Sort and paginate
+      // ✅ STAGE 7: COMBINED FILTERS (Better approach)
+      {
+        $match: {
+          // Patient ID filter
+          ...(filters.patientId && {
+            "patient.patientId": { $regex: filters.patientId, $options: "i" }
+          }),
+
+          // Patient Name filter  
+          ...(filters.patientName && {
+            "patient.fullName": { $regex: filters.patientName, $options: "i" }
+          }),
+
+          // Reference ID filter (FIXED)
+          ...(filters.referenceId && {
+            $expr: {
+              $gt: [
+                {
+                  $size: {
+                    $filter: {
+                      input: "$invoiceData",
+                      as: "inv",
+                      cond: {
+                        $eq: ["$$inv.referenceId", filters.referenceId] // ✅ EXACT MATCH
+                      }
+                    }
+                  }
+                },
+                0
+              ]
+            }
+          }),
+
+          // Search filter (if no specific filters applied)
+          ...(filters.search && !filters.patientId && !filters.referenceId && !filters.patientName && {
+            $or: [
+              { "patient.fullName": { $regex: filters.search, $options: "i" } },
+              { "test.testName": { $regex: filters.search, $options: "i" } },
+              { "samples.sampleNumber": { $regex: filters.search, $options: "i" } },
+              { "samples.collectionSpot": { $regex: filters.search, $options: "i" } },
+              {
+                $expr: {
+                  $gt: [
+                    {
+                      $size: {
+                        $filter: {
+                          input: "$invoiceData",
+                          as: "inv",
+                          cond: {
+                            $regexMatch: {
+                              input: "$$inv.referenceId",
+                              regex: filters.search,
+                              options: "i"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    0
+                  ]
+                }
+              }
+            ]
+          })
+        }
+      }
+    ];
+
+    // ✅ DATA PIPELINE (with pagination)
+    const dataPipeline: PipelineStage[] = [
+      ...basePipeline,
       { $sort: { createdAt: -1 } },
       { $skip: (page - 1) * limit },
       { $limit: limit },
-
-      // STAGE 8: Project final fields
       {
         $project: {
           _id: 1,
@@ -384,6 +469,7 @@ export class PatientTestService {
           collectionDate: { $arrayElemAt: ["$samples.collectionDate", 0] },
           collectionTime: { $arrayElemAt: ["$samples.collectionTime", 0] },
           sampleStatus: 1,
+          referenceId: { $arrayElemAt: ["$invoiceData.referenceId", 0] },
           _isSampleValid: {
             $and: [
               { $eq: ["$sampleStatus", "collected"] },
@@ -394,8 +480,9 @@ export class PatientTestService {
       }
     ];
 
+    // ✅ COUNT PIPELINE (correct approach)
     const countPipeline: PipelineStage[] = [
-      ...dataPipeline.slice(0, -3), // Exclude sort/skip/limit
+      ...basePipeline,
       { $count: "total" }
     ];
 

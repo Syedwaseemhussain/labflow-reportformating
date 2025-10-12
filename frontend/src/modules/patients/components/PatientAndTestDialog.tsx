@@ -360,7 +360,7 @@ export default function PatientAndTestDialog({
                                                                 {test.type}
                                                             </span>
                                                         </div>
-                                                        <span className="font-semibold text-primary">
+                                                        <span className="font-semibold ">
                                                             Rs. {test.price}
                                                         </span>
                                                     </div>

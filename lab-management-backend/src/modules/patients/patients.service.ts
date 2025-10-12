@@ -19,6 +19,7 @@ import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
 import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
+import { generateReferenceId } from '@/shared/common/utils/generate-reference-id';
 
 
 
@@ -468,7 +469,7 @@ export class PatientService {
 
       // 1.3 Create new patient if not found
       if (!patient) {
-        const { dobMode, referredBy, ...patientData } = body.patient;
+        const { dobMode, referredBy,ageYears, ...patientData } = body.patient;
         const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
         const newPatient = await this.patientModel.create([{
           ...patientData,
@@ -481,9 +482,14 @@ export class PatientService {
 
       // --- 2. Invoice Number ---
       const invoiceNumber = await generateInvoiceNumber(labShortCode, labId, this.invoiceCounterModel);
+      const referenceId = await generateReferenceId(labShortCode, labId, this.invoiceCounterModel);
 
       // --- 3. Duplicate Test Prevention ---
-      const visitDate = body.invoice?.visitDate || new Date();
+      //const visitDate = body.invoice?.visitDate || new Date();
+      const visitDate = new Date(
+        new Date(body.invoice?.visitDate || Date.now()).toDateString()
+      );
+
       for (const test of body.tests) {
         const exists = await this.patientTestModel.findOne({
           lab: new Types.ObjectId(labId),
@@ -575,6 +581,7 @@ export class PatientService {
       // --- 7. Create Invoice ---
       const invoice = new this.invoiceModel({
         invoiceNumber,
+        referenceId,
         patientId: new Types.ObjectId(patient._id),
         testIds: testIds.map(tid => new Types.ObjectId(tid)),
         visitDate,

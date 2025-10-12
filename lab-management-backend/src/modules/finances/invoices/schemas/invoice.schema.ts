@@ -8,14 +8,18 @@ export class Invoice {
   @Prop({ required: true, unique: true })
   invoiceNumber: string;
 
+  @Prop({ required: true })
+  referenceId: string;
+
+
   @Prop({ type: Types.ObjectId, ref: 'Patient', required: true })
   patientId: Types.ObjectId;
 
   @Prop({ type: [Types.ObjectId], ref: 'PatientTest', default: [] })
   testIds: Types.ObjectId[];
 
-  @Prop({ required: true })
-  visitDate: string;
+  @Prop({ type: Date, required: true })
+  visitDate: Date;
 
   @Prop({ type: Number, default: 0, required: true })
   subtotal: number; // Before discount, sum of all tests
@@ -31,8 +35,6 @@ export class Invoice {
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   createdBy: Types.ObjectId;
-
-
 
   @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
   labId: Types.ObjectId;
@@ -55,3 +57,5 @@ export const InvoiceSchema = SchemaFactory.createForClass(Invoice);
 
 InvoiceSchema.index({ labId: 1, createdAt: 1 });
 InvoiceSchema.index({ labId: 1, paymentStatus: 1 });
+InvoiceSchema.index({ labId: 1, referenceId: 1 }, { unique: true });
+InvoiceSchema.index({ patientId: 1, visitDate: 1 });
