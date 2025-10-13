@@ -3,36 +3,37 @@ export const DASHBOARD_CONFIG: Record<string, (string | string[])[]> = {
   owner: [
     [
       "totalTests",
-      "totalRevenue",
-      "patients",
+      "totalearning",
+      "actualcash",
       "pendingPayments",
+
     ],
-    ["referralCommission"],
+    ["patients", "referralCommission"],
     "revenue",
-    "inventoryStats",
-    [      
-      "criticalAlerts",
-      "inventoryQuickStats",
-      "topConsumedItems",
+    "inventoryStats:inventory",  // ✅ Inventory check
+    [
+      "criticalAlerts:inventory",      // ✅ Inventory check
+      "inventoryQuickStats:inventory", // ✅ Inventory check  
+      "topConsumedItems:inventory",    // ✅ Inventory check
     ],
     [
       "topTests",
       "financialSummary",
     ],
 
-    
+
   ],
   receptionist: ["patients", "todayRegistrations", "quickLinks"],
-  technician: ["pendingTests", "todaySamples", "inventoryQuickStats"],
+  technician: ["pendingTests", "todaySamples", "inventoryQuickStats:inventory" ],
   labDoctor: ["pendingReports", "myAssignedTests", "attachments"],
   finance: ["revenue", "unpaidInvoices", "financialSummary"],
   manager: [
     "staffOverview",
-    "inventoryAlerts",
+    "inventoryAlerts:inventory",
     "reportsOverview",
-    "criticalAlerts",
-    "inventoryQuickStats",
-    "topConsumedItems",
+    "criticalAlerts:inventory",
+   "inventoryQuickStats:inventory" ,
+    "topConsumedItems:inventory",
   ],
   commissionDoctor: ["referrals", "commissionSummary", "paymentHistory"],
 };

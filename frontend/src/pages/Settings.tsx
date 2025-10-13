@@ -17,6 +17,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabProfile } from "@/hooks/useLabProfile"; // ✅ custom hook
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
+import { useLocation } from "react-router-dom";
 
 
 const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "payments"];
@@ -33,6 +34,15 @@ export default function Settings({ isOnboarding = false }) {
   const [unlockedTabIndex, setUnlockedTabIndex] = useState(0);
 
   const [showBanner, setShowBanner] = useState(true);
+  const location = useLocation();
+
+
+  useEffect(() => {
+    const hash = location.hash.replace('#', '');
+    if (hash && ['profile', 'doctors', 'system', 'payments'].includes(hash)) {
+      setActiveTab(hash);
+    }
+  }, [location.hash]);
 
   useEffect(() => {
     const timeout = setTimeout(() => setShowBanner(false), 100000);

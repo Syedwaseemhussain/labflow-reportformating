@@ -30,6 +30,7 @@ import { fetchLabActiveStock, approveStockIssue, rejectStockIssue } from "@inven
 import { MarkIssueDialog } from "@inventory/components/MarkIssueDialog";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { TooltipWrapper } from "@/components/ui/tooltip";
+import { useLocation } from "react-router-dom";
 
 
 // --- Robust helper: consistent error toast ---
@@ -92,6 +93,7 @@ function groupLabActiveStock(data) {
 }
 
 export default function Inventory() {
+  const location = useLocation(); // ✅ Get current location
   const [activeTab, setActiveTab] = useState<"items" | "stock" | "issued" | "active">("items");
 
   const [editItem, setEditItem] = useState(null);
@@ -130,9 +132,15 @@ export default function Inventory() {
   const [showLabflowInventoryDialog, setShowLabflowInventoryDialog] = useState(false);
   const [importedItemIds, setImportedItemIds] = useState<string[]>([]);
 
-
-
   const { user: currentUser, token } = useAuth();
+
+  useEffect(() => {
+    const hash = location.hash.replace('#', '');
+    if (['items', 'stock', 'issued', 'active'].includes(hash)) {
+      setActiveTab(hash);
+    }
+  }, [location.hash]);
+
 
   // --- Pagination & filter hook for items ---
   const {

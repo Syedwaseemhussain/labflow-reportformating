@@ -6,10 +6,23 @@ import { Loader2, FlaskConical, Globe2 } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils"; // helper to combine classes conditionally
+import { useLocation } from "react-router-dom";
+
 
 export default function TestCreation() {
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<"lab" | "global">("lab");
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const hash = location.hash.replace('#', '');
+    if (hash === 'global') {
+      setActiveTab('global');
+    } else {
+      setActiveTab('lab'); // default to lab tab
+    }
+  }, [location.hash]);
+
 
   useEffect(() => {
     setLoading(true);

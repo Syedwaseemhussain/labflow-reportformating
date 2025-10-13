@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { navItems, superAdminNavItems } from "@/constants/navItems";
-import { LogOut, Activity } from "lucide-react";
+import { LogOut, Activity, Settings, ChevronDown } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useLabProfile } from "@/hooks/useLabProfile";
 import { normalizeRole } from "@/lib/normalizeRole";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 
 
 export function SideNav() {
@@ -24,7 +25,7 @@ export function SideNav() {
   const isSuperAdmin = rolePermissions.includes("super_admin_access");
   const navToRender = isSuperAdmin ? superAdminNavItems : navItems(labType);
 
-  // Owner logic — sari nav permissions do, baqi sab ko backend se
+  // Owner logic
   const roleName = normalizeRole(user?.role);
   const permissions =
     roleName === "owner"
@@ -35,17 +36,16 @@ export function SideNav() {
   const filteredNavItems = navToRender.filter(
     (item) => !item.permission || permissions.includes(item.permission)
   );
-  // console.log("user:", user);
-  // console.log("isSuperAdmin:", isSuperAdmin);
-  // console.log("navToRender:", navToRender);
-  // console.log("permissions:", permissions);
-  // console.log("filteredNavItems:", filteredNavItems);
 
   const handleLogout = () => {
     logout();
     toast({ title: "Logged out", description: "Session ended." });
     navigate("/login");
   };
+
+  // ✅ Settings ke liye special handling
+  const isSettingsActive = location.pathname === "/settings";
+  const currentSettingsTab = location.hash.replace('#', '') || 'profile';
 
   return (
     <div className="h-screen flex flex-col border-r bg-background text-foreground p-4 w-64">
@@ -58,33 +58,98 @@ export function SideNav() {
 
       <nav className="space-y-1 flex-1">
         <TooltipProvider delayDuration={150}>
-          {filteredNavItems.map((item) => (
-            <Tooltip key={item.path}>
-              <TooltipTrigger asChild>
-                <Link
-                  to={item.path}
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
-                    location.pathname === item.path
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  <item.icon className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              </TooltipTrigger>
+          {filteredNavItems.map((item) => {
+            const isActive = location.pathname === item.path;
 
-              {item.tooltip && (
-                <TooltipContent side="right" className="text-xs max-w-[180px]">
-                  {item.tooltip}
-                </TooltipContent>
-              )}
-            </Tooltip>
-          ))}
+            // ✅ Agar item ke subItems hain to dropdown show karein + direct navigation
+            if (item.subItems && item.subItems.length > 0) {
+              return (
+                <div key={item.path} className="relative group">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      {/* ✅ MAIN NAVIGATION BUTTON - Page navigate karega */}
+                      <Button
+                        variant="ghost"
+                        className={cn(
+                          "w-full justify-start rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
+                          isActive
+                            ? "bg-accent text-accent-foreground"
+                            : "text-muted-foreground"
+                        )}
+                        onClick={() => navigate(item.path)}
+                      >
+                        <div className="flex items-center gap-3 w-full">
+                          <item.icon className="h-5 w-5 shrink-0" />
+                          <span className="truncate flex-1 text-left">{item.label}</span>
+                        </div>
+                      </Button>
+                    </TooltipTrigger>
+
+                    {item.tooltip && (
+                      <TooltipContent side="right" className="text-xs max-w-[180px]">
+                        {item.tooltip}
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+
+                  {/* ✅ DROPDOWN TRIGGER BUTTON - Separate for dropdown only */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-1 top-1/2 transform -translate-y-1/2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <ChevronDown className="h-3 w-3" />
+                      </Button>
+                    </DropdownMenuTrigger>
+
+                    <DropdownMenuContent align="start" className="w-56">
+                      {item.subItems.map((subItem) => (
+                        <DropdownMenuItem
+                          key={subItem.path}
+                          onClick={() => navigate(subItem.path)}
+                          className="flex flex-col items-start py-2"
+                        >
+                          <span className="font-medium">{subItem.label}</span>
+                          <span className="text-xs text-muted-foreground mt-0.5">
+                            {subItem.description || subItem.tooltip}
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              );
+            }
+
+            // ✅ Regular nav items (jo subItems nahi rakhte)
+            return (
+              <Tooltip key={item.path}>
+                <TooltipTrigger asChild>
+                  <Link
+                    to={item.path}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground",
+                      isActive
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    <item.icon className="h-5 w-5 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                </TooltipTrigger>
+
+                {item.tooltip && (
+                  <TooltipContent side="right" className="text-xs max-w-[180px]">
+                    {item.tooltip}
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            );
+          })}
         </TooltipProvider>
-
-
       </nav>
 
       <div className="border-t pt-4 mt-auto">
@@ -99,3 +164,4 @@ export function SideNav() {
     </div>
   );
 }
+

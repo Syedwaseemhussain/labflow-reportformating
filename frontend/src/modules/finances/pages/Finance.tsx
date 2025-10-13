@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -36,6 +36,7 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { useLabBranding } from "@/hooks/useLabBranding";
+import { useLocation } from "react-router-dom";
 
 dayjs.extend(isBetween);
 
@@ -48,10 +49,19 @@ export default function Finance() {
   const [rangeOption, setRangeOption] = useState("7days");
   const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
-  const [activeTab, setActiveTab] = useState("overview");
+  //const [activeTab, setActiveTab] = useState("overview");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
+
+  useEffect(() => {
+    const hash = location.hash.replace('#', '');
+    if (['overview', 'income', 'expense', 'commission', 'unpaid'].includes(hash)) {
+      setActiveTab(hash);
+    }
+  }, [location.hash]);
 
   const refreshAll = () => setRefreshKey(prev => prev + 1);
 
@@ -83,7 +93,11 @@ export default function Finance() {
   const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
   const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
   const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0);
-  const collectionRate = overviewInvoices.length ? (paidInvoices.length / overviewInvoices.length) * 100 : 0;
+  const totalInvoiceAmount = overviewInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+  const collectionRate = totalInvoiceAmount > 0 ?
+    (totalIncome / totalInvoiceAmount) * 100 : 100;
+  const totalEarning = totalIncome + totalUnpaid;
+  const totalInvoicesCount = paidInvoices.length + unpaidInvoices.length;
 
   // Process data for each tab
   const processIncomeData = (invoices: any[]) => {
@@ -100,14 +114,21 @@ export default function Finance() {
 
   const kpiCards = [
     {
-      title: "Total Revenue",
-      value: totalIncome,
+      title: "Total Earning",
+      value: totalEarning,
       icon: TrendingUp,
-      color: "green",
-      description: `${paidInvoices.length} paid invoices`,
+      color: "blue",
+      description: `${totalInvoicesCount} invoices`,
     },
     {
-      title: "Outstanding Amount",
+      title: "Actual Cash",
+      value: totalIncome,
+      icon: DollarSign,
+      color: "green",
+      description: `${paidInvoices.length} collected invoices`,
+    },
+    {
+      title: "Outstanding",
       value: totalUnpaid,
       icon: CreditCard,
       color: "amber",
@@ -124,7 +145,7 @@ export default function Finance() {
       title: "Collection Rate",
       value: collectionRate,
       icon: PieChart,
-      color: "blue",
+      color: "purple", // ✅ Purple color for collection rate
       description: "Payment efficiency",
       isPercentage: true
     }
@@ -141,7 +162,7 @@ export default function Finance() {
             <h1 className="text-3xl font-bold text-gray-900">Financial Dashboard</h1>
             <p className="text-gray-600 mt-1">Track revenue, expenses, and financial performance</p>
           </div>
-          
+
           <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
             <DateRangeFilterBar
               rangeOption={rangeOption}
@@ -167,7 +188,8 @@ export default function Finance() {
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Grid update - lg:grid-cols-5 for 5 cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           {kpiCards.map((card, index) => (
             <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200">
               <CardContent className="p-5">
@@ -179,18 +201,18 @@ export default function Finance() {
                     </h3>
                     <p className="text-xs text-gray-500">{card.description}</p>
                   </div>
-                  <div className={`p-3 rounded-full ${
-                    card.color === "green" ? "bg-green-100" :
+                  <div className={`p-3 rounded-full ${card.color === "green" ? "bg-green-100" :
                     card.color === "amber" ? "bg-amber-100" :
-                    card.color === "red" ? "bg-red-100" :
-                    "bg-blue-100"
-                  }`}>
-                    <card.icon className={`h-5 w-5 ${
-                      card.color === "green" ? "text-green-600" :
+                      card.color === "red" ? "bg-red-100" :
+                        card.color === "purple" ? "bg-purple-100" : // ✅ Purple add kiya
+                          "bg-blue-100"
+                    }`}>
+                    <card.icon className={`h-5 w-5 ${card.color === "green" ? "text-green-600" :
                       card.color === "amber" ? "text-amber-600" :
-                      card.color === "red" ? "text-red-600" :
-                      "text-blue-600"
-                    }`} />
+                        card.color === "red" ? "text-red-600" :
+                          card.color === "purple" ? "text-purple-600" : // ✅ Purple add kiya
+                            "text-blue-600"
+                      }`} />
                   </div>
                 </div>
               </CardContent>
@@ -207,7 +229,7 @@ export default function Finance() {
               </TabsTrigger>
               <IfHasPermission permission="view_income">
                 <TabsTrigger value="income" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
-                  Income
+                  Invoices & Payments
                 </TabsTrigger>
               </IfHasPermission>
               <IfHasPermission permission="view_expenses">
@@ -222,11 +244,11 @@ export default function Finance() {
               </IfHasPermission>
               <IfHasPermission permission="view_commissions">
                 <TabsTrigger value="commission" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
-                  Commissions
+                  Doctor Commissions
                 </TabsTrigger>
               </IfHasPermission>
             </TabsList>
-            
+
             <Badge variant="outline" className="bg-blue-50 text-blue-700">
               {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
             </Badge>
@@ -282,10 +304,9 @@ export default function Finance() {
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
-                          className={`h-2 rounded-full ${
-                            collectionRate > 80 ? 'bg-green-500' :
+                          className={`h-2 rounded-full ${collectionRate > 80 ? 'bg-green-500' :
                             collectionRate > 60 ? 'bg-yellow-500' : 'bg-red-500'
-                          }`}
+                            }`}
                           style={{ width: `${collectionRate}%` }}
                         />
                       </div>

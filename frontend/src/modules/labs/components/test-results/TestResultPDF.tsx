@@ -3,7 +3,7 @@ import {
   Page,
   Text,
   View,
-  
+
   StyleSheet,
   Font,
   Image,
@@ -15,9 +15,19 @@ import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
+import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
+import LiberationSansItalic from "@/fonts/LiberationSans-Italic.ttf";
+
 
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
+Font.register({
+  family: "LiberationSans",
+  fonts: [
+    { src: LiberationSansItalic, fontStyle: "italic" },
+    { src: LiberationSansBold, fontWeight: "bold" },
+  ],
+});
 
 const HEADER_SPACE = 150;
 const FOOTER_HEIGHT = 40;
@@ -28,7 +38,7 @@ const styles = StyleSheet.create({
     fontSize: 10,  // Slightly smaller base font
     paddingTop: 4,
     paddingBottom: FOOTER_HEIGHT,
-    fontFamily: "Helvetica",
+    fontFamily: "LiberationSans",
     position: "relative",
     backgroundColor: "#fff",
   },
@@ -500,7 +510,7 @@ export const TestResultPDF = ({
                 <Text style={styles.value}>
                   {result?.sampleCollections?.collectionDate || result?.sampleCollection?.collectionTime || result?.sampleCollections?.createdAt
                     ? [
-                                              
+
                       formatDateTime(result?.sampleCollection?.createdAt || ""),
                     ]
                       .filter(Boolean)
@@ -638,10 +648,7 @@ export const TestResultPDF = ({
 
           {/* Table Body */}
           {result.parameters.map((param: any, idx: number) => {
-            const isNumeric = param.valueType === "number" && !isNaN(Number(param.value));
-            const currentResult = isNumeric
-              ? getResultIndicator(param.value, param.normalRange)
-              : null;
+            const { arrow, isOutOfRange, showArrow } = getResultIndicator(param.value, param.normalRange);
 
             const isLastRow = idx === result.parameters.length - 1;
 
@@ -663,17 +670,16 @@ export const TestResultPDF = ({
                   style={[
                     styles.currentValueCell,
                     styles.valueText,
-                    isNumeric && currentResult
+                    isOutOfRange
                       ? {
-                        fontFamily: currentResult.isOutOfRange ? "DejaVu" : "Helvetica",
-                        color: currentResult.isOutOfRange ? "#dc2626" : "#1e293b",
+                        fontFamily: "DejaVu",
+                        color: "#dc2626",
                       }
-                      : { fontFamily: "Helvetica-Bold", color: "#111" },
+                      : { fontFamily: "LiberationSans", color: "#111" },
                   ]}
                 >
-                  {isNumeric
-                    ? `${currentResult?.arrow || ""} ${param.value} ${param.unit || ""}`
-                    : `${param.value} ${param.unit || ""}`}
+                  {showArrow ? `${arrow} ` : ""}
+                  {param.value} {param.unit || ""}
                 </Text>
 
                 {/* Previous Results */}
@@ -697,12 +703,12 @@ export const TestResultPDF = ({
                             ? {
                               fontFamily: prevResult.isOutOfRange
                                 ? "DejaVu"
-                                : "Helvetica",
+                                : "LiberationSans",
                               color: prevResult.isOutOfRange
                                 ? "#dc2626"
                                 : "#374151",
                             }
-                            : { fontFamily: "Helvetica-Bold", color: "#333" },
+                            : { fontFamily: "DejaVu", color: "#333" },
                         ]}
                       >
                         {foundPrev

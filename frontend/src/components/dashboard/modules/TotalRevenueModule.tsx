@@ -22,12 +22,13 @@ export const TotalRevenueModule = ({ data, formatCurrency, selectedPeriod }) => 
 
   return (
     <StatCard
-      title="Total Revenue"
+      title="Actual Cash"
       value={formatCurrency(stat.value)}
       description={changeLine(stat.difference, selectedPeriod, formatCurrency)}
       trend={{ value: trendValue, isPositive: trendValue >= 0 }}
       icon={Banknote}
       iconColor="text-green-500"
     />
+    
   );
 };

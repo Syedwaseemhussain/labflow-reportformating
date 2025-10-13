@@ -40,11 +40,13 @@ export class InvoiceService {
 
   async getInvoicesByLabWithFilters(labId: string, query: any) {
     const filter: any = { labId: new Types.ObjectId(labId) };
-    const { status, startDate, endDate, search } = query;
+    const { status, paymentStatus, startDate, endDate, search } = query;
 
-    // 🔍 Filter by payment status (case-insensitive)
-    if (status && status !== "all") {
-      filter.paymentStatus = new RegExp(`^${status}$`, "i"); // ✅ corrected
+    const statusFilter = paymentStatus || status;
+    if (statusFilter && statusFilter !== "all") {
+      filter.paymentStatus = {
+        $regex: new RegExp(`^${statusFilter}$`, "i")  // ✅ Case insensitive
+      };
     }
 
     // 🔍 Filter by search (invoice number or patient full name)
@@ -71,15 +73,16 @@ export class InvoiceService {
     }
 
     // 🔁 Fetch filtered invoices with populated patient & user info
-    return this.invoiceModel
+    const result = await this.invoiceModel
       .find(filter)
       .sort({ createdAt: -1 })
       .populate('patientId', 'fullName contactNumber')
       .populate('createdBy', 'name');
+    return result;
   }
 
 
-// ----------- Create Invoice ----------------
+  // ----------- Create Invoice ----------------
   async createInvoice({
     patientId,
     tests,

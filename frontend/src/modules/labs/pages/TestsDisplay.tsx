@@ -576,8 +576,12 @@ export default function TestsDisplay() {
                     {groupBy === "sample" ? "Sample ID" : "Patient"}
                   </TableHead>
                   <TableHead>Test</TableHead>
-                  <TableHead>Collection Spot</TableHead>
-                  <TableHead>Date/Time</TableHead>
+                  {sampleCollectionEnabled && (
+                    <>
+                      <TableHead>Collection Spot</TableHead>
+                      <TableHead>Date/Time</TableHead>
+                    </>
+                  )}
                   <TableHead>Status</TableHead>
                   <TableHead className="w-[220px]">Actions</TableHead>
                 </TableRow>
@@ -628,7 +632,7 @@ export default function TestsDisplay() {
                                         });
                                       }
                                     }}
-                                    className="inline-flex items-center px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-xs font-medium border border-purple-200 hover:bg-purple-100 hover:text-purple-800 transition-colors"
+                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
                                   >
                                     <FileText className="h-3 w-3 mr-1" />
                                     Ref: {first.referenceId}
@@ -695,22 +699,24 @@ export default function TestsDisplay() {
                           )}
                         </TableCell>
                         <TableCell>{first.name}</TableCell>
-                        <TableCell>
-                          <MapPin className="h-4 w-4 inline mr-1 text-slate-400" />
-                          {first.collectionSpot || "-"}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="text-sm font-medium text-slate-700">
-                              {formatDate(first.collectionDate)}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {((first.collectionTime))}
-                            </span>
-                          </div>
-                        </TableCell>
-
-
+                        {sampleCollectionEnabled && (
+                          <>
+                            <TableCell>
+                              <MapPin className="h-4 w-4 inline mr-1 text-slate-400" />
+                              {first.collectionSpot || "-"}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="text-sm font-medium text-slate-700">
+                                  {first.collectionDate ? formatDate(first.collectionDate) : "-"}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {((first.collectionTime))}
+                                </span>
+                              </div>
+                            </TableCell>
+                          </>
+                        )}
                         <TableCell>
                           <Badge className={cfg.color}>
                             <cfg.icon className="h-3 w-3 mr-1" />

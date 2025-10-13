@@ -35,6 +35,7 @@ import { Search, Filter, Plus, Edit, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import LoadingScreen from "@/components/LoadingScreen";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { useLocation } from "react-router-dom";
 
 
 import RolesTab from "./RolesTab";
@@ -53,23 +54,34 @@ type User = {
 export default function UserManagement() {
   const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
   const [loading, setLoading] = useState(true);
-      useEffect(() => {
-          setLoading(true);
-          // simulate fetch delay
-          const timeout = setTimeout(() => setLoading(false), 800);
-          return () => clearTimeout(timeout);
-        }, []);
+  const location = useLocation(); // ✅ Get current location
 
-    if (loading) return <LoadingScreen/>;
+  useEffect(() => {
+    const hash = location.hash.replace('#', '');
+    if (hash === 'roles') {
+      setActiveTab('roles');
+    } else {
+      setActiveTab('users');
+    }
+  }, [location.hash]);
+
+  useEffect(() => {
+    setLoading(true);
+    // simulate fetch delay
+    const timeout = setTimeout(() => setLoading(false), 800);
+    return () => clearTimeout(timeout);
+  }, []);
+
+  if (loading) return <LoadingScreen />;
 
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">User Management</h1>
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="users">Staff Accounts</TabsTrigger>
           <IfHasPermission permission="view_roles">
-          <TabsTrigger value="roles">Roles</TabsTrigger>
+            <TabsTrigger value="roles">Roles & Permissions</TabsTrigger>
           </IfHasPermission>
         </TabsList>
         <TabsContent value="users">
@@ -191,10 +203,10 @@ function UsersTab() {
           </DropdownMenuContent>
         </DropdownMenu>
         <IfHasPermission permission="create_user">
-        <Button onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-2" />
-          Add User
-        </Button>
+          <Button onClick={() => setDialogOpen(true)}>
+            <Plus className="mr-2" />
+            Add User
+          </Button>
         </IfHasPermission>
       </div>
 
@@ -231,33 +243,33 @@ function UsersTab() {
                       <Button variant="ghost" size="icon">•••</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                     <IfHasPermission permission="update_user">
-                      <DropdownMenuItem
-                        onClick={() => {
+                      <IfHasPermission permission="update_user">
+                        <DropdownMenuItem
+                          onClick={() => {
 
-                          setCurrent(user);
-                          setDialogOpen(true);
-                        }}
-                      >
-                        <Edit className="mr-2 h-4 w-4" />
-                        Edit
-                      </DropdownMenuItem>
-                    </IfHasPermission>
+                            setCurrent(user);
+                            setDialogOpen(true);
+                          }}
+                        >
+                          <Edit className="mr-2 h-4 w-4" />
+                          Edit
+                        </DropdownMenuItem>
+                      </IfHasPermission>
 
 
-                     <IfHasPermission permission="delete_user">
-                      <DropdownMenuItem
-                        disabled={user.role?.name?.toLowerCase() === "owner"}
-                        onClick={() => {
-                          if (user.role?.name?.toLowerCase() === "owner") return;
-                          handleDelete(user._id);
-                        }}
-                        className={user.role?.name?.toLowerCase() === "owner" ? "opacity-60 cursor-not-allowed" : ""}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4 text-red-600" />
-                        {user.role?.name?.toLowerCase() === "owner" ? "Protected" : "Delete"}
-                      </DropdownMenuItem>
-                     </IfHasPermission>
+                      <IfHasPermission permission="delete_user">
+                        <DropdownMenuItem
+                          disabled={user.role?.name?.toLowerCase() === "owner"}
+                          onClick={() => {
+                            if (user.role?.name?.toLowerCase() === "owner") return;
+                            handleDelete(user._id);
+                          }}
+                          className={user.role?.name?.toLowerCase() === "owner" ? "opacity-60 cursor-not-allowed" : ""}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4 text-red-600" />
+                          {user.role?.name?.toLowerCase() === "owner" ? "Protected" : "Delete"}
+                        </DropdownMenuItem>
+                      </IfHasPermission>
 
 
                     </DropdownMenuContent>
@@ -283,13 +295,13 @@ function UsersTab() {
             defaultValues={
               current
                 ? {
-                    _id: current._id,
-                    name: current.name,
-                    email: current.email,
-                    mobile: current.mobile,
-                    role: current.role?._id,
-                    status: current.status,
-                  }
+                  _id: current._id,
+                  name: current.name,
+                  email: current.email,
+                  mobile: current.mobile,
+                  role: current.role?._id,
+                  status: current.status,
+                }
                 : undefined
             }
             onSuccess={handleFormSubmitSuccess}

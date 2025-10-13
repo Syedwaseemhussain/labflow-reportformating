@@ -400,10 +400,6 @@ export class OwnerDashboardService {
     return { prevStart, prevEnd };
   }
 
-
-  //-------------------------------------Daily Summary--------------------------------------//
-  // owner_dashboard.service.ts
-
   // ------------------------------------- Daily Summary (uses only injected models) -------------------------------------
 
   async getDailySummary(labId: string, date?: string) {
