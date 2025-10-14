@@ -15,7 +15,9 @@ import {
   getLabDayRange,
   getThisMonthLabRange,
   getLastMonthLabRange,
+  getLabDayStart, getLabDayEnd,
 } from "@/lib/dateUtils";
+import dayjs from "dayjs";
 
 interface Props {
   rangeOption: string;
@@ -74,15 +76,32 @@ export const DateRangeFilterBar = ({
   }, [rangeOption, labTimezone]);
 
   // Handlers for custom range
+  // ✅ FIXED HANDLERS
   const handleCustomStartDate = (val: string) => {
-    const { start } = getLabDayRange(val, labTimezone);
+    if (!val) return;
+
+    const start = getLabDayStart(val, labTimezone);
     setStartDate(start);
-  };
-  const handleCustomEndDate = (val: string) => {
-    const { end } = getLabDayRange(val, labTimezone);
-    setEndDate(end);
+
+    // If end date is not set or is before start, set end to same day
+    if (!endDate || new Date(endDate) < new Date(start)) {
+      const end = getLabDayEnd(val, labTimezone);
+      setEndDate(end);
+    }
   };
 
+  const handleCustomEndDate = (val: string) => {
+    if (!val) return;
+
+    const end = getLabDayEnd(val, labTimezone);
+    setEndDate(end);
+
+    // If start date is not set or is after end, set start to same day
+    if (!startDate || new Date(startDate) > new Date(end)) {
+      const start = getLabDayStart(val, labTimezone);
+      setStartDate(start);
+    }
+  };
   return (
     <div className="mb-4 flex flex-col md:flex-row justify-between gap-4">
       <div className="flex flex-col">
@@ -107,7 +126,7 @@ export const DateRangeFilterBar = ({
             <Label className="text-xs">Start</Label>
             <Input
               type="date"
-              value={startDate ? startDate.split("T")[0] : ""}
+              value={startDate ? dayjs(startDate).tz(labTimezone).format("YYYY-MM-DD") : ""}
               onChange={(e) => handleCustomStartDate(e.target.value)}
             />
           </div>
@@ -115,7 +134,7 @@ export const DateRangeFilterBar = ({
             <Label className="text-xs">End</Label>
             <Input
               type="date"
-              value={endDate ? endDate.split("T")[0] : ""}
+              value={endDate ? dayjs(endDate).tz(labTimezone).format("YYYY-MM-DD") : ""}
               onChange={(e) => handleCustomEndDate(e.target.value)}
             />
           </div>

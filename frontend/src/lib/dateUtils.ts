@@ -10,21 +10,35 @@ dayjs.extend(timezone);
  * - Pass date as string, Date, or Dayjs (defaults to now).
  * - Output: { start: ISOString, end: ISOString }
  */
-export function getLabDayRange(
-  date: string | Date | dayjs.Dayjs = new Date(),
-  labTimezone = "Asia/Karachi"
-) {
-  const start = dayjs(date).tz(labTimezone).startOf("day").utc().toISOString();
-  const end = dayjs(date).tz(labTimezone).endOf("day").utc().toISOString();
-  return { start, end };
+export function getLabDayStart(date = new Date(), labTimezone = "Asia/Karachi") {
+  return dayjs(date).tz(labTimezone).startOf("day").utc().toISOString();
+}
+
+export function getLabDayEnd(date = new Date(), labTimezone = "Asia/Karachi") {
+  return dayjs(date).tz(labTimezone).endOf("day").utc().toISOString();
+}
+
+export function getLabDayRange(date = new Date(), labTimezone = "Asia/Karachi") {
+  return {
+    start: getLabDayStart(date, labTimezone),
+    end: getLabDayEnd(date, labTimezone)
+  };
 }
 
 export function getTodayLabRange(labTimezone = "Asia/Karachi") {
-  return getLabDayRange(new Date(), labTimezone);
+  const today = dayjs().tz(labTimezone);
+  return {
+    start: today.startOf("day").utc().toISOString(),
+    end: today.endOf("day").utc().toISOString()
+  };
 }
 
 export function getYesterdayLabRange(labTimezone = "Asia/Karachi") {
-  return getLabDayRange(dayjs().subtract(1, "day"), labTimezone);
+  const yesterday = dayjs().tz(labTimezone).subtract(1, "day");
+  return {
+    start: yesterday.startOf("day").utc().toISOString(),
+    end: yesterday.endOf("day").utc().toISOString()
+  };
 }
 
 export function getLastNDaysLabRange(n: number, labTimezone = "Asia/Karachi") {
