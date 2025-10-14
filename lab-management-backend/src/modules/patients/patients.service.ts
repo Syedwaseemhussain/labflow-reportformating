@@ -485,10 +485,10 @@ export class PatientService {
       const referenceId = await generateReferenceId(labShortCode, labId, this.invoiceCounterModel);
 
       // --- 3. Duplicate Test Prevention ---
-      //const visitDate = body.invoice?.visitDate || new Date();
-      const visitDate = new Date(
-        new Date(body.invoice?.visitDate || Date.now()).toDateString()
-      );
+      const visitDate = body.invoice?.visitDate || new Date();
+      // const visitDate = new Date(
+      //   new Date(body.invoice?.visitDate || Date.now()).toDateString()
+      // );
 
       for (const test of body.tests) {
         const exists = await this.patientTestModel.findOne({

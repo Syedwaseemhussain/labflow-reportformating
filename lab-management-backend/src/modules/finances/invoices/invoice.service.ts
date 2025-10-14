@@ -112,7 +112,7 @@ export class InvoiceService {
       throw new BadRequestException("No tests provided");
     }
 
-    const finalVisitDate = visitDate || new Date().toDateString();
+    const finalVisitDate = visitDate ? new Date(visitDate) : new Date();
     let insertedTests;
     try {
 
@@ -121,7 +121,7 @@ export class InvoiceService {
           lab: new Types.ObjectId(user.labId),
           patient: new Types.ObjectId(patientId),
           test: new Types.ObjectId(test.test),
-          visitDate: finalVisitDate,
+          visitDate: new Date(finalVisitDate),
           status: { $in: ["pending", "in-progress"] }
         });
 
