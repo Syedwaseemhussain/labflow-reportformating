@@ -367,13 +367,10 @@ export class TestResultsService {
         { labId: new Types.ObjectId(labId) }
       ]
     }).exec() as PatientDocument | null;
-    //  console.log("Result of patient lookup:", patientDoc);
+
     if (!patientDoc) throw new NotFoundException("Patient not found");
 
-    // Mongoose ObjectId to string (guaranteed non-null after above check)
     const patientIdStr = patientDoc._id!.toString();
-
-    // console.log('Looking for results with patient:', patientIdStr, typeof patientIdStr);
 
     const results = await this.resultModel.find({
       patient: new Types.ObjectId(patientIdStr),
@@ -387,16 +384,33 @@ export class TestResultsService {
       .populate('createdBy')
       .sort({ createdAt: -1 })
       .lean();
-    //console.log('Results found:', results.length);
+
     const resultsWithStatus = this.computeStatuses(results);
-    return await this.addReferenceIdToResults(resultsWithStatus);
+
+    // 🔥 ADD THIS: Attach previous results to each result
+    const resultsWithPrevious = await Promise.all(
+      resultsWithStatus.map(async (result) => {
+        const previousResults = await this.getPreviousTestResults(
+          result.patient?._id?.toString() || result.patient.toString(),
+          result.test?._id?.toString() || result.test.toString(),
+          labId,
+          result._id.toString(),
+          2
+        );
+
+        return {
+          ...result,
+          previousResults: previousResults
+        };
+      })
+    );
+
+    return await this.addReferenceIdToResults(resultsWithPrevious);
   }
 
 
   async getSelfReportById(reportId: string, patientId: string, labId: string) {
-
-    //console.log('getSelfReportById params:', { reportId, patientId, labId });
-    // 1. Find the patient using patientId and lab (always returns _id as ObjectId)
+    // 1. Find the patient
     const patientDoc = await this.patientModel.findOne({
       patientId,
       $or: [
@@ -405,16 +419,13 @@ export class TestResultsService {
       ]
     }).lean();
 
-
-    //console.log("patientDoc found:", patientDoc);
-
     if (!patientDoc) throw new NotFoundException("Patient not found");
 
-    // 2. Find the report (add patient: patientDoc._id for extra strictness)
+    // 2. Find the report
     const report = await this.resultModel.findOne({
       _id: new Types.ObjectId(reportId),
       lab: new Types.ObjectId(labId),
-      patient: patientDoc._id, // <-- directly filter on patient _id (ObjectId)
+      patient: patientDoc._id,
     })
       .populate({
         path: 'patientTest',
@@ -426,28 +437,26 @@ export class TestResultsService {
       .populate('reportedBy', 'name email')
       .lean();
 
-    // Get previous results if report exists
+    if (!report) throw new NotFoundException("Report not found");
+
+    // 3. ✅ SIMPLE & CLEAN: Get previous results if they exist
     let previousResults: any[] = [];
+
     if (report) {
       previousResults = await this.getPreviousTestResults(
         report.patient.toString(),
         report.test.toString(),
         labId,
         report._id.toString(),
-        2
+        2 // Maximum 2 latest previous results
       );
     }
 
-    //console.log("report found:", report);
-
-    if (!report) throw new NotFoundException("Report not found");
-
-    // 3. (NO extra checks needed, since already filtered above)
     const computedReport = this.computeStatuses([report])[0];
 
     return {
       ...computedReport,
-      previousResults: previousResults
+      previousResults: previousResults // ✅ Jo mila wohi return karo
     };
   }
 

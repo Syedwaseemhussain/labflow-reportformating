@@ -659,7 +659,7 @@ export class PatientService {
         throw new NotFoundException("Invoice not found");
       }
 
-      const { dobMode, referredBy, ...cleanPatientData } = body.patient;
+      const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
 
       // 2. Update Patient
       await this.patientModel.findByIdAndUpdate(

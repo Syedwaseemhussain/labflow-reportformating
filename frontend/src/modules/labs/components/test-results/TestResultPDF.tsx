@@ -673,7 +673,7 @@ export const TestResultPDF = ({
                     isOutOfRange
                       ? {
                         fontFamily: "DejaVu",
-                        color: "#dc2626",
+                        color: "#040404ff",
                       }
                       : { fontFamily: "LiberationSans", color: "#111" },
                   ]}
@@ -705,7 +705,7 @@ export const TestResultPDF = ({
                                 ? "DejaVu"
                                 : "LiberationSans",
                               color: prevResult.isOutOfRange
-                                ? "#dc2626"
+                                ? "#050505ff"
                                 : "#374151",
                             }
                             : { fontFamily: "DejaVu", color: "#333" },

@@ -6,19 +6,62 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 
-// Helpers to read/write tokens
-const getAccessToken = (): string | null =>
-  localStorage.getItem('patientToken');
-const getRefreshToken = (): string | null =>
-  localStorage.getItem('patientRefreshToken');
-const setAccessToken = (token: string) =>
-  localStorage.setItem('patientToken', token);
+// ✅ Updated Helpers to read/write tokens - PatientAuthContext compatible
+const getPatientInfo = () => {
+  if (typeof window !== 'undefined') {
+    const patientInfo = localStorage.getItem('patientInfo');
+    if (patientInfo) {
+      try {
+        return JSON.parse(patientInfo);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+};
+
+const getAccessToken = (): string | null => {
+  const patientInfo = getPatientInfo();
+  return patientInfo?.token || null;
+};
+
+const getRefreshToken = (): string | null => {
+  // Agar refresh token patientInfo mein hai to wahan se lein, warna alag se
+  const patientInfo = getPatientInfo();
+  return patientInfo?.refreshToken || localStorage.getItem('patientRefreshToken');
+};
+
+const setAccessToken = (token: string) => {
+  const patientInfo = getPatientInfo();
+  if (patientInfo) {
+    const updatedInfo = { ...patientInfo, token };
+    localStorage.setItem('patientInfo', JSON.stringify(updatedInfo));
+  } else {
+    // Fallback: agar patientInfo nahi hai to direct store karein
+    localStorage.setItem('patientToken', token);
+  }
+};
+
+const setRefreshToken = (refreshToken: string) => {
+  const patientInfo = getPatientInfo();
+  if (patientInfo) {
+    const updatedInfo = { ...patientInfo, refreshToken };
+    localStorage.setItem('patientInfo', JSON.stringify(updatedInfo));
+  } else {
+    // Fallback
+    localStorage.setItem('patientRefreshToken', refreshToken);
+  }
+};
+
 const clearTokens = () => {
+  localStorage.removeItem('patientInfo');
   localStorage.removeItem('patientToken');
   localStorage.removeItem('patientRefreshToken');
 };
- const API_BASE_URL = "http://localhost:3000";
-// ✅ Correct Vite style base URL
+
+const API_BASE_URL = "http://localhost:3000";
+
 export const patientApiClient: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || API_BASE_URL,
 });
@@ -66,7 +109,13 @@ patientApiClient.interceptors.response.use(
               `${import.meta.env.VITE_API_URL}/patient-access/refresh`,
               { refreshToken },
             );
+
+            // ✅ Updated token storage
             setAccessToken(data.access_token);
+            if (data.refresh_token) {
+              setRefreshToken(data.refresh_token);
+            }
+
             onRefreshed(data.access_token);
           } catch {
             clearTokens();
@@ -98,3 +147,8 @@ patientApiClient.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+// ✅ Additional helper for usePatientReportActions
+export const getPatientToken = (): string | null => {
+  return getAccessToken();
+};

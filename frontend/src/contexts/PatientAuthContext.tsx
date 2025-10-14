@@ -13,6 +13,7 @@ interface PatientInfo {
   patientId: string;
   name: string;
   token: string;
+  refreshToken?: string;
 }
 
 interface PatientAuthContextType {
@@ -64,6 +65,8 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       });
 
       const token: string = res.data.token;
+      const refreshToken: string = res.data.refreshToken; 
+
       const info: PatientInfo = {
         patientId: res.data.patientId,
         name: res.data.name,

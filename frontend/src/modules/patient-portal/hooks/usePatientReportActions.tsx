@@ -16,14 +16,14 @@ export function usePatientReportActions() {
 
   // 🟢 Helper: Fetch branding by labId
   const fetchBrandingByLabId = async (labId: string) => {
-      if (!labId) return null;
-      try {
-        const res = await patientApiClient.get(`/lab/${labId}/profile`);
-        console.log("Lab Branding API Response:", res.data);
-        return res.data;
-        } catch (err) {
-        return null; // or show toast
-      }
+    if (!labId) return null;
+    try {
+      const res = await patientApiClient.get(`/lab/${labId}/profile`);
+      console.log("Lab Branding API Response:", res.data);
+      return res.data;
+    } catch (err) {
+      return null; // or show toast
+    }
   };
 
   const fetchFullReportById = async (testResultId: string) => {
@@ -39,6 +39,9 @@ export function usePatientReportActions() {
       const res = await patientApiClient.get(`/test-results/self/${testResultId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      console.log('📋 Full Report Data:', res.data);
+      console.log('📊 Previous Results:', res.data.previousResults);
+      console.log('🔢 Previous Results Count:', res.data.previousResults?.length);
       return res.data;
     } catch (err) {
       toast({
@@ -53,14 +56,19 @@ export function usePatientReportActions() {
 
   const generateAndDownloadPDF = async (result: any, fileName: string, branding: any, printMode?: "plain" | "letterhead") => {
     const blob = await pdf(
-      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      <TestResultPDF
+        result={result}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        previousResults={result.previousResults}
+      />
     ).toBlob();
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any,branding: any, printMode?: "plain" | "letterhead") => {
+  const generateAndOpenPDF = async (result: any, branding: any, printMode?: "plain" | "letterhead") => {
     if (typeof window === "undefined") return;
-    console.log("[PatientPortal] TestResultPDF call", { result, branding });
+    // console.log("[PatientPortal] TestResultPDF call", { result, branding });
 
     const pdfWindow = window.open("", "_blank");
     if (!pdfWindow) {
@@ -79,7 +87,12 @@ export function usePatientReportActions() {
     );
 
     const blob = await pdf(
-      <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
+      <TestResultPDF
+        result={result}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        previousResults={result.previousResults}
+      />
     ).toBlob();
 
     const url = URL.createObjectURL(blob);
@@ -87,30 +100,36 @@ export function usePatientReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-   const generateAndSharePDF = async (result: any,branding: any, printMode?: "plain" | "letterhead") => {
-      const blob = await pdf(
-        <TestResultPDF result={result} branding={branding} plainMode={printMode === "plain"} />
-      ).toBlob();
+  const generateAndSharePDF = async (result: any, branding: any, printMode?: "plain" | "letterhead") => {
+    const blob = await pdf(
+      <TestResultPDF
+        result={result}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        previousResults={result.previousResults}
+      />
+    ).toBlob();
 
-      const file = new File([blob], "report.pdf", { type: "application/pdf" });
-      if (
-        navigator.share &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({ title: "Lab Report", files: [file] });
-        } catch (error) {
-          toast({ title: "Sharing cancelled or failed", variant: "default" });
-        }
-      } else {
-        toast({
-          title: "Sharing not supported",
-          description: "Your device or browser does not support PDF sharing.",
-          variant: "destructive",
-        });
+
+    const file = new File([blob], "report.pdf", { type: "application/pdf" });
+    if (
+      navigator.share &&
+      navigator.canShare &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        await navigator.share({ title: "Lab Report", files: [file] });
+      } catch (error) {
+        toast({ title: "Sharing cancelled or failed", variant: "default" });
       }
-    };
+    } else {
+      toast({
+        title: "Sharing not supported",
+        description: "Your device or browser does not support PDF sharing.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleReportAction = async (
     action: "download" | "print" | "view" | "share",
@@ -148,12 +167,12 @@ export function usePatientReportActions() {
       report?.patientTest?.lab ||
       fullReportData?.patientTest?.lab;
 
-        let branding = null;
-        if (labId) {
-          branding = await fetchBrandingByLabId(labId);
-            console.log("[PatientPortal] LAB BRANDING for PDF:", { labId, branding });
+    let branding = null;
+    if (labId) {
+      branding = await fetchBrandingByLabId(labId);
+      console.log("[PatientPortal] LAB BRANDING for PDF:", { labId, branding });
 
-        }
+    }
 
     const computedStatus = fullReportData.status || "pending";
     const finalReportPayload = { ...fullReportData, status: computedStatus };
@@ -168,10 +187,10 @@ export function usePatientReportActions() {
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(finalReportPayload,branding, printMode);
+        await generateAndOpenPDF(finalReportPayload, branding, printMode);
         break;
       case "share":
-        await generateAndSharePDF(finalReportPayload,branding, printMode);
+        await generateAndSharePDF(finalReportPayload, branding, printMode);
         break;
     }
   };

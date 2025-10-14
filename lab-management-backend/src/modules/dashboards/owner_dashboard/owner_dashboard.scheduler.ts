@@ -31,7 +31,7 @@ export class OwnerDashboardScheduler {
     const labs = await this.labModel.find({
       email: { $exists: true, $ne: '' }
     }, { email: 1, name: 1, tagline: 1, address: 1 })
-      .limit(2) // Testing ke liye sirf 2 labs
+    //  .limit(2) // Testing ke liye sirf 2 labs
       .lean();
 
     if (!labs.length) {
