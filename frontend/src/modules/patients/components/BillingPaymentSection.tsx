@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import PaymentMethodsView from "@finances/components/PaymentMethodsView";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-
 export default function BillingPaymentSection({
     status, setStatus,
     paidAmount, setPaidAmount,
@@ -28,9 +27,9 @@ export default function BillingPaymentSection({
     ...rest
 }) {
     return (
-        <Card className="w-full shadow-none border-none bg-transparent p-0">
+        <Card className="w-full shadow-none border-none bg-transparent p-0 dark:bg-transparent">
             <CardHeader className="px-0 pt-0 pb-2">
-                <CardTitle className="text-xl font-bold">Billing & Payment</CardTitle>
+                <CardTitle className="text-xl font-bold dark:text-white">Billing & Payment</CardTitle>
             </CardHeader>
             <CardContent className="px-0 pt-0">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
@@ -38,7 +37,7 @@ export default function BillingPaymentSection({
                     <div className="space-y-5">
                         {/* Payment Status */}
                         <div>
-                            <Label className="font-medium mb-2 block">Payment Status</Label>
+                            <Label className="font-medium mb-2 block dark:text-white">Payment Status</Label>
                             <RadioGroup
                                 value={status}
                                 onValueChange={val => {
@@ -49,8 +48,17 @@ export default function BillingPaymentSection({
                             >
                                 {["Paid", "Unpaid", "Partially Paid"].map(option => (
                                     <div className="flex items-center space-x-2" key={option}>
-                                        <RadioGroupItem value={option} id={option.toLowerCase()} />
-                                        <label htmlFor={option.toLowerCase()}>{option}</label>
+                                        <RadioGroupItem 
+                                            value={option} 
+                                            id={option.toLowerCase()} 
+                                            className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600"
+                                        />
+                                        <label 
+                                            htmlFor={option.toLowerCase()}
+                                            className="dark:text-white"
+                                        >
+                                            {option}
+                                        </label>
                                     </div>
                                 ))}
                             </RadioGroup>
@@ -59,13 +67,14 @@ export default function BillingPaymentSection({
                         {/* Amount Received */}
                         {status === "Partially Paid" && (
                             <div>
-                                <Label className="mb-1 font-medium block">Amount Received</Label>
+                                <Label className="mb-1 font-medium block dark:text-white">Amount Received</Label>
                                 <Input
                                     type="number"
                                     min="1"
                                     placeholder="Enter amount"
                                     value={paidAmount === 0 ? "" : paidAmount}
                                     onChange={e => setPaidAmount(Number(e.target.value))}
+                                    className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                                 />
                             </div>
                         )}
@@ -73,12 +82,14 @@ export default function BillingPaymentSection({
                         {/* Payment Method */}
                         {showPaymentMethod && (
                             <div>
-                                <Label className="block mb-1 font-medium">Payment Method</Label>
+                                <Label className="block mb-1 font-medium dark:text-white">Payment Method</Label>
                                 {methods.filter(m => m.isActive).length === 0 ? (
                                     <div className="space-y-2">
-                                        <p className="text-sm text-muted-foreground">No Payment Methods found.</p>
+                                        <p className="text-sm text-muted-foreground dark:text-gray-400">
+                                            No Payment Methods found.
+                                        </p>
                                         <button
-                                            className="text-blue-600 underline text-sm"
+                                            className="text-blue-600 underline text-sm dark:text-blue-400"
                                             onClick={() => setIsPaymentMethodDialogOpen(true)}
                                         >
                                             ➕ Add Payment Method
@@ -86,7 +97,7 @@ export default function BillingPaymentSection({
                                     </div>
                                 ) : (
                                     <select
-                                        className="w-full border px-3 py-2 rounded-md"
+                                        className="w-full border px-3 py-2 rounded-md dark:bg-gray-800 dark:border-gray-600 dark:text-white"
                                         value={paymentMethod}
                                         onChange={e => {
                                             const val = e.target.value;
@@ -94,9 +105,15 @@ export default function BillingPaymentSection({
                                             if (val !== "Card/Bank") setBankName("");
                                         }}
                                     >
-                                        <option value="">Select method</option>
+                                        <option value="" className="dark:bg-gray-800">Select method</option>
                                         {methods.filter(m => m.isActive).map(m => (
-                                            <option key={m._id} value={m.name}>{m.name}</option>
+                                            <option 
+                                                key={m._id} 
+                                                value={m.name}
+                                                className="dark:bg-gray-800"
+                                            >
+                                                {m.name}
+                                            </option>
                                         ))}
                                     </select>
                                 )}
@@ -104,12 +121,14 @@ export default function BillingPaymentSection({
                                 {/* Bank Name */}
                                 {showBankNameField && paymentMethod === "Bank" && cards.some(c => c.isActive) && (
                                     <div className="mt-3">
-                                        <Label className="block mb-1 font-medium">Bank Name</Label>
+                                        <Label className="block mb-1 font-medium dark:text-white">Bank Name</Label>
                                         {cards.length === 0 ? (
-                                            <p className="text-sm text-muted-foreground">Loading bank cards...</p>
+                                            <p className="text-sm text-muted-foreground dark:text-gray-400">
+                                                Loading bank cards...
+                                            </p>
                                         ) : (
                                             <select
-                                                className="w-full border px-3 py-2 rounded-md"
+                                                className="w-full border px-3 py-2 rounded-md dark:bg-gray-800 dark:border-gray-600 dark:text-white"
                                                 value={bankName}
                                                 onChange={e => {
                                                     const selectedBank = e.target.value;
@@ -120,9 +139,13 @@ export default function BillingPaymentSection({
                                                     setDiscount(matched?.discountPercentage || 0);
                                                 }}
                                             >
-                                                <option value="">Select bank</option>
+                                                <option value="" className="dark:bg-gray-800">Select bank</option>
                                                 {cards.filter(c => c.isActive).map(card => (
-                                                    <option key={card._id} value={card.bankName}>
+                                                    <option 
+                                                        key={card._id} 
+                                                        value={card.bankName}
+                                                        className="dark:bg-gray-800"
+                                                    >
                                                         {card.bankName} ({card.discountPercentage}%)
                                                     </option>
                                                 ))}
@@ -130,7 +153,6 @@ export default function BillingPaymentSection({
                                         )}
                                     </div>
                                 )}
-
                             </div>
                         )}
                     </div>
@@ -139,19 +161,20 @@ export default function BillingPaymentSection({
                     <div className="flex flex-col gap-6 justify-between h-full">
                         {/* Discount */}
                         <div>
-                            <Label className="block mb-1 font-medium">Discount %</Label>
+                            <Label className="block mb-1 font-medium dark:text-white">Discount %</Label>
                             <Input
                                 type="number"
                                 min="0"
                                 placeholder="Discount"
                                 value={discount === 0 ? "" : discount}
                                 onChange={e => setDiscount(e.target.value === "" ? undefined : Number(e.target.value))}
+                                className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                             />
                         </div>
 
                         {/* Referral Doctor */}
-                        <div>
-                            <Label className="text-sm font-medium block mb-1">Referral Doctor</Label>
+                        <div className="relative">
+                            <Label className="text-sm font-medium block mb-1 dark:text-white">Referral Doctor</Label>
                             <Input
                                 placeholder="Search or type doctor name"
                                 value={searchDoctor}
@@ -160,22 +183,23 @@ export default function BillingPaymentSection({
                                     setShowSuggestions(true);
                                     setReferralDoctor("");
                                 }}
+                                className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                             />
                             {searchDoctor && filteredDoctors.length > 0 && showSuggestions && !referralDoctor && (
-                                <div className="border p-2 rounded-md bg-white shadow-md max-h-48 overflow-y-auto mt-2">
+                                <div className="absolute w-full border p-2 rounded-md bg-white dark:bg-gray-800 dark:border-gray-600 shadow-md max-h-48 overflow-y-auto mt-1 z-10">
                                     {filteredDoctors.map((doctor) => (
                                         <div
                                             key={doctor._id}
-                                            className="p-2 hover:bg-blue-50 cursor-pointer rounded"
+                                            className="p-2 hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer rounded"
                                             onClick={() => {
                                                 setReferralDoctor(doctor._id);
                                                 setSearchDoctor(doctor.doctorName);
                                                 setShowSuggestions(false);
                                             }}
                                         >
-                                            <span className="font-semibold">{doctor.doctorName}</span>
+                                            <span className="font-semibold dark:text-white">{doctor.doctorName}</span>
                                             {doctor.specialization && (
-                                                <span className="text-xs text-muted-foreground ml-1">
+                                                <span className="text-xs text-muted-foreground dark:text-gray-400 ml-1">
                                                     ({doctor.specialization})
                                                 </span>
                                             )}
@@ -189,9 +213,9 @@ export default function BillingPaymentSection({
 
                 {/* Payment Methods Dialog */}
                 <Dialog open={isPaymentMethodDialogOpen} onOpenChange={setIsPaymentMethodDialogOpen}>
-                    <DialogContent className="max-w-2xl">
+                    <DialogContent className="max-w-2xl dark:bg-gray-900 dark:text-white">
                         <DialogHeader>
-                            <DialogTitle>Add Payment Method</DialogTitle>
+                            <DialogTitle className="dark:text-white">Add Payment Method</DialogTitle>
                         </DialogHeader>
                         <PaymentMethodsView mode="dialog-only" onSuccess={fetchMethods} />
                     </DialogContent>
@@ -200,4 +224,3 @@ export default function BillingPaymentSection({
         </Card>
     );
 }
-

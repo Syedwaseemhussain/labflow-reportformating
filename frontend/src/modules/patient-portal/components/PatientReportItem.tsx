@@ -10,23 +10,39 @@ import {
   Share2,
   Eye,
   CalendarRange,
+  Lock,
 } from "lucide-react";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface ReportItemProps {
-  report: any; // Use your Report interface
+  report: any;
   onAction: (action: string, report: any) => void;
+  isDisabled?: boolean;
 }
 
 export const PatientReportItem: React.FC<ReportItemProps> = ({
   report,
   onAction,
+  isDisabled = false,
 }) => {
   const { formatDate } = useLabFormat();
   const isMobile = useIsMobile();
 
-  const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
+  // ✅ FIXED: Case insensitive payment check
+  const isReportAccessible = !isDisabled && report.paymentStatus?.toLowerCase() === 'paid';
+
+  
+
+  const handleAction = (action: string) => {
+    if (!isReportAccessible) {
+      return;
+    }
+    onAction(action, report);
+  };
+
+  const commonButtonClass = `h-9 w-9 rounded-full hover:bg-muted transition-colors ${!isReportAccessible ? "opacity-50 cursor-not-allowed" : ""
+    }`;
 
   const actionButtons = (
     <>
@@ -34,9 +50,9 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         variant="ghost"
         size="icon"
         className={commonButtonClass}
-        onClick={() =>{onAction("view", report)}}
-        title="View Report"
-        disabled={report.status !== "completed"}
+        onClick={() => handleAction("view")}
+        title={isReportAccessible ? "View Report" : "Payment Required"}
+        disabled={report.status !== "completed" || !isReportAccessible}
       >
         <Eye className="h-4 w-4" />
       </Button>
@@ -45,39 +61,97 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         variant="ghost"
         size="icon"
         className={commonButtonClass}
-        onClick={() => onAction("download", report)}
-        title="Download Report"
-        disabled={report.status !== "completed"}
+        onClick={() => handleAction("download")}
+        title={isReportAccessible ? "Download Report" : "Payment Required"}
+        disabled={report.status !== "completed" || !isReportAccessible}
       >
         <ArrowDownToLine className="h-4 w-4" />
       </Button>
 
       <Button
-         variant="ghost"
-         size="icon"
-         className={commonButtonClass}
-         onClick={() => onAction("share", report)}
-         title="Share Report"
-          disabled={report.status === "pending"}
-          >
-          <Share2 className="h-4 w-4" />
+        variant="ghost"
+        size="icon"
+        className={commonButtonClass}
+        onClick={() => handleAction("share")}
+        title={isReportAccessible ? "Share Report" : "Payment Required"}
+        disabled={report.status === "pending" || !isReportAccessible}
+      >
+        <Share2 className="h-4 w-4" />
       </Button>
     </>
   );
 
+  // ✅ FIXED: Payment Status Badge (case insensitive)
+  const PaymentStatusBadge = () => {
+    const normalizedStatus = report.paymentStatus?.toLowerCase();
+
+    if (normalizedStatus === 'paid') {
+      return null;
+    }
+
+    const getPaymentConfig = () => {
+      switch (normalizedStatus) {
+        case 'unpaid':
+          return {
+            color: 'bg-red-100 text-red-800 border-red-200',
+            icon: Lock,
+            label: 'Unpaid'
+          };
+        case 'partial':
+          return {
+            color: 'bg-amber-100 text-amber-800 border-amber-200',
+            icon: Lock,
+            label: `Partial (${report.paidAmount || 0}/${report.totalAmount || 0})`
+          };
+        default:
+          return {
+            color: 'bg-gray-100 text-gray-800 border-gray-200',
+            icon: Lock,
+            label: 'Payment Required'
+          };
+      }
+    };
+
+    const config = getPaymentConfig();
+
+    return (
+      <Badge className={`text-xs ${config.color} font-medium`}>
+        <div className="flex items-center gap-1">
+          <config.icon className="h-3 w-3" />
+          <span>{config.label}</span>
+        </div>
+      </Badge>
+    );
+  };
+
   return (
-    <div className="flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 bg-card">
+    <div className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 bg-card ${!isReportAccessible ? "opacity-70" : ""
+      }`}>
       {/* Patient Info + Test */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
-        <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white shrink-0">
-          <FileText className="h-5 w-5" />
+        <div className={`p-3 rounded-lg text-white shrink-0 ${isReportAccessible
+            ? "bg-gradient-to-br from-lab-blue to-lab-teal"
+            : "bg-gradient-to-br from-gray-400 to-gray-500"
+          }`}>
+          {isReportAccessible ? (
+            <FileText className="h-5 w-5" />
+          ) : (
+            <Lock className="h-5 w-5" />
+          )}
         </div>
 
         <div className="flex flex-col gap-1 w-full">
-          <div className="font-semibold text-foreground">
+          <div className="font-semibold text-foreground flex items-center gap-2">
             {report.patientTest?.test?.testName || "Unnamed"}
+            <PaymentStatusBadge />
           </div>
-          
+
+          {/* ✅ Show payment warning message */}
+          {!isReportAccessible && (
+            <div className="text-xs text-red-600 font-medium mt-1">
+              Complete payment to access this report
+            </div>
+          )}
         </div>
       </div>
 
@@ -90,11 +164,11 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
 
         <Badge
           variant="outline"
-          className={`${
-            report.status === "completed"
+          className={`${report.status === "completed"
               ? "bg-green-100 text-green-800"
               : "bg-gray-100 text-gray-800"
-          } px-3 py-1 uppercase text-xs font-semibold tracking-wider`}
+            } px-3 py-1 uppercase text-xs font-semibold tracking-wider ${!isReportAccessible ? "opacity-60" : ""
+            }`}
         >
           {report.status}
         </Badge>

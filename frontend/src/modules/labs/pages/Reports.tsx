@@ -29,6 +29,9 @@ interface Report {
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
   referenceId?: string;
+  paymentStatus?: "paid" | "unpaid" | "partial";
+  paidAmount?: number;
+  totalAmount?: number;
 }
 
 interface GroupedReports {
@@ -123,7 +126,7 @@ export default function Reports() {
   const { handleReportAction } = useReportActions();
 
   //for view 
-   useEffect(() => {
+  useEffect(() => {
     localStorage.setItem("reports-view-mode", viewMode);
   }, [viewMode]);
 
@@ -138,9 +141,9 @@ export default function Reports() {
     const startDateParam = urlParams.get('startDate');
     const endDateParam = urlParams.get('endDate');
 
-    console.log('🔗 ALL URL Parameters:', {
-      referenceId, patientName, patientId, rangeOption, startDateParam, endDateParam
-    });
+    // console.log('🔗 ALL URL Parameters:', {
+    //   referenceId, patientName, patientId, rangeOption, startDateParam, endDateParam
+    // });
 
     // ✅ DATE RANGE SET KAREIN AGAR URL SE AAYA HAI
     if (rangeOption) {
@@ -196,6 +199,7 @@ export default function Reports() {
           ...(searchQuery && { search: searchQuery }),
           ...(startDate && { startDate: dayjs(startDate).startOf("day").toISOString() }), // ✅ full ISO
           ...(endDate && { endDate: dayjs(endDate).endOf("day").toISOString() }),         // ✅ full ISO
+          includePaymentStatus: "true",
         });
 
         //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
@@ -355,6 +359,51 @@ export default function Reports() {
     } else {
       setSelectedReports(allReportIds);
     }
+  };
+
+  // Payment Status Badge Component
+  const PaymentStatusBadge = ({ paymentStatus, paidAmount, totalAmount }: {
+    paymentStatus?: string;
+    paidAmount?: number;
+    totalAmount?: number;
+  }) => {
+    if (!paymentStatus || paymentStatus === 'paid') {
+      return null; // Paid hai to kuch nahi show karenge
+    }
+
+    const getPaymentConfig = (status: string) => {
+      switch (status?.toLowerCase()) {
+        case 'unpaid':
+          return {
+            color: 'bg-red-100 text-red-800 border-red-200',
+            icon: AlertCircle,
+            label: 'Unpaid'
+          };
+        case 'partial':
+          return {
+            color: 'bg-amber-100 text-amber-800 border-amber-200',
+            icon: AlertCircle,
+            label: `Partial (${paidAmount || 0}/${totalAmount || 0})`
+          };
+        default:
+          return {
+            color: 'bg-gray-100 text-gray-800 border-gray-200',
+            icon: AlertCircle,
+            label: status || 'Unknown'
+          };
+      }
+    };
+
+    const config = getPaymentConfig(paymentStatus);
+
+    return (
+      <Badge className={`text-xs ${config.color} font-medium`}>
+        <div className="flex items-center gap-1">
+          <config.icon className="h-3 w-3" />
+          <span className="capitalize">{config.label}</span>
+        </div>
+      </Badge>
+    );
   };
 
   const getTabTitle = (tab: string) => {
@@ -524,6 +573,24 @@ export default function Reports() {
       processingActions.has(`group-download-${group.patientId}`) ||
       processingActions.has(`group-share-${group.patientId}`);
 
+    // ✅ FIXED: Group level payment status check
+    const allUnpaidInGroup = group.reports.every(report =>
+      report.paymentStatus && (report.paymentStatus === 'unpaid' || report.paymentStatus === 'Unpaid in Group')
+    );
+
+    const hasPartialPayments = group.reports.some(report =>
+      report.paymentStatus && (report.paymentStatus === 'partial' || report.paymentStatus === 'Partially Paid')
+    );
+
+    const hasUnpaidReports = group.reports.some(report =>
+      report.paymentStatus && (report.paymentStatus === 'unpaid' || report.paymentStatus === 'Unpaid in Group')
+    );
+
+    // ✅ FIXED: Correct variable name
+    const partialPaymentsInGroup = group.reports.filter(report =>
+      report.paymentStatus && (report.paymentStatus === 'partial' || report.paymentStatus === 'Partially Paid')
+    );
+
     return (
       <div className="border-b border-gray-200 dark:border-gray-700 transition-all duration-200 hover:bg-gray-50/50 dark:hover:bg-gray-800/50">
         {/* Enhanced Group Header */}
@@ -560,12 +627,33 @@ export default function Reports() {
                 <span className="font-semibold text-gray-900 dark:text-gray-100 truncate text-base">
                   {group.patientName}
                 </span>
+
+                {/* ✅ FIXED: GROUP LEVEL PAYMENT STATUS */}
+                <div className="flex items-center gap-2">
+                  {/* Sirf tabhi show karein jab sare reports unpaid hon */}
+                  {allUnpaidInGroup && (
+                    <Badge className="bg-red-100 text-red-800 border-red-200 text-xs">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      Unpaid in Group
+                    </Badge>
+                  )}
+
+                  {/* Partial payments ke liye alag badge */}
+                  {hasPartialPayments && !allUnpaidInGroup && (
+                    <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-xs">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      Partial Payments
+                    </Badge>
+                  )}
+                </div>
+
                 {/* ✅ REFERENCE ID ADD KAREIN */}
                 {referenceId && (
                   <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded-md font-mono text-xs border border-purple-200 dark:border-purple-700">
                     Ref: {referenceId}
                   </span>
                 )}
+
                 <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
                   <span className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-md font-mono text-xs">
                     ID: {group.patientId}
@@ -594,9 +682,10 @@ export default function Reports() {
                 </div>
               </div>
             </div>
+
             {/* Group action buttons */}
-            <div className="flex gap-1  ">
-              <IfHasPermission permission="generate_report">
+            <div className="flex gap-1">
+              <IfHasPermission permission="print_report">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -645,57 +734,6 @@ export default function Reports() {
               </IfHasPermission>
             </div>
           </div>
-
-          {/* Enhanced Group Actions
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-            <IfHasPermission permission="generate_report">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleGroupAction("print", group);
-                }}
-                disabled={isProcessing}
-                className="h-9 w-9 p-0 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-all hover:scale-105"
-                title={`Print all ${group.reports.length} reports for ${group.patientName}`}
-              >
-                <Printer className="h-4 w-4" />
-              </Button>
-            </IfHasPermission>
-
-            <IfHasPermission permission="download_report">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleGroupAction("download", group);
-                }}
-                disabled={isProcessing}
-                className="h-9 w-9 p-0 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/30 transition-all hover:scale-105"
-                title={`Download all ${group.reports.length} reports for ${group.patientName}`}
-              >
-                <ArrowDownToLine className="h-4 w-4" />
-              </Button>
-            </IfHasPermission>
-
-            <IfHasPermission permission="share_report">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleGroupAction("share", group);
-                }}
-                disabled={isProcessing}
-                className="h-9 w-9 p-0 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-all hover:scale-105"
-                title={`Share all ${group.reports.length} reports for ${group.patientName}`}
-              >
-                <Share className="h-4 w-4" />
-              </Button>
-            </IfHasPermission>
-          </div> */}
         </div>
 
         {/* Enhanced Group Content */}
@@ -715,6 +753,14 @@ export default function Reports() {
                       <span className="font-medium text-gray-900 dark:text-gray-100">
                         {report.patientTest?.test?.testName || 'Unknown Test'}
                       </span>
+
+                      {/* ✅ INDIVIDUAL REPORT PAYMENT STATUS */}
+                      <PaymentStatusBadge
+                        paymentStatus={report.paymentStatus}
+                        paidAmount={report.paidAmount}
+                        totalAmount={report.totalAmount}
+                      />
+
                       <Badge variant="outline" className="text-xs w-fit">
                         {report.patientTest?.test?.testType || 'Unknown Type'}
                       </Badge>
@@ -736,7 +782,7 @@ export default function Reports() {
 
                   {/* Individual Report Actions */}
                   <div className="flex gap-1">
-                    <IfHasPermission permission="generate_report">
+                    <IfHasPermission permission="print_report">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -786,6 +832,8 @@ export default function Reports() {
   const FlatListView = () => (
     <div className="divide-y divide-gray-200 dark:divide-gray-700">
       {reports.map((report, index) => (
+
+
         <ReportItem
           key={report._id}
           report={report}
@@ -912,7 +960,7 @@ export default function Reports() {
                     </Badge>
                   )}
 
-                  <IfHasPermission permission="generate_report">
+                  <IfHasPermission permission="print_report">
                     <Button
                       variant="outline"
                       onClick={getBulkActionHandler("print")}

@@ -44,9 +44,21 @@ export class InvoiceService {
 
     const statusFilter = paymentStatus || status;
     if (statusFilter && statusFilter !== "all") {
-      filter.paymentStatus = {
-        $regex: new RegExp(`^${statusFilter}$`, "i")  // ✅ Case insensitive
-      };
+      switch (statusFilter.toLowerCase()) {
+        case "unpaid":
+          filter.paymentStatus = { $in: ["Unpaid", "Partially Paid"] };
+          break;
+        case "paid":
+          filter.paymentStatus = "Paid";
+          break;
+        case "partially paid":
+          filter.paymentStatus = "Partially Paid";
+          break;
+        default:
+          filter.paymentStatus = {
+            $regex: new RegExp(`^${statusFilter}$`, "i")
+          };
+      }
     }
 
     // 🔍 Filter by search (invoice number or patient full name)
@@ -95,159 +107,187 @@ export class InvoiceService {
     discount,
   }: {
     patientId: string;
-    tests: { test: string; testName: string; price: number, referredDoctorId?: string, referredByName?: string; }[];
+    tests: { test: string; testName: string; price: number; referredDoctorId?: string; referredByName?: string; }[];
     visitDate?: string;
-    user: {
-      _id: string;
-      labId: string;
-      labShortCode: string;
-    };
+    user: { _id: string; labId: string; labShortCode: string };
     paymentStatus: string;
     paymentMethod?: string;
     bankName?: string;
     paidAmount?: number;
     discount?: number;
   }) {
-    if (!tests || tests.length === 0) {
+    if (!tests?.length) {
       throw new BadRequestException("No tests provided");
     }
 
     const finalVisitDate = visitDate ? new Date(visitDate) : new Date();
-    let insertedTests;
-    try {
 
+    // ✅ FIX 1: Proper typing for variables
+    let insertedTests: any[] = [];
+    let invoice: InvoiceDocument | null = null; // Explicit type
+
+    try {
+      // ✅ STEP 1: Duplicate test prevention
       for (const test of tests) {
         const exists = await this.patientTestModel.findOne({
           lab: new Types.ObjectId(user.labId),
           patient: new Types.ObjectId(patientId),
           test: new Types.ObjectId(test.test),
-          visitDate: new Date(finalVisitDate),
-          status: { $in: ["pending", "in-progress"] }
+          visitDate: finalVisitDate,
+          status: { $in: ["pending", "in-progress"] },
         });
-
         if (exists) {
-          throw new BadRequestException(`Test "${test.testName}" already exists for this patient, wait for report.`);
+          throw new BadRequestException(
+            `Test "${test.testName}" already exists for this patient (pending/in-progress).`
+          );
         }
       }
 
-      insertedTests = await this.patientTestModel.insertMany(
-        tests.map((test) => ({
-          lab: new Types.ObjectId(user.labId),
-          patient: new Types.ObjectId(patientId),
-          assignedBy: new Types.ObjectId(user._id),
-          test: new Types.ObjectId(test.test),
-          testName: test.testName,
-          price: test.price,
-          visitDate: finalVisitDate,
-          //invoiceNumber,
-          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-          referredByName: test.referredByName || "",
-        }))
-      );
+      // ✅ STEP 2: Generate invoice numbers
+      const [invoiceNumber, referenceId] = await Promise.all([
+        generateInvoiceNumber(user.labShortCode, user.labId, this.invoiceCounterModel),
+        generateReferenceId(user.labShortCode, user.labId, this.invoiceCounterModel),
+      ]);
 
-      // ✅ After insertion, update doctor referrals
-      for (const test of insertedTests) {
-        if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({
-            _id: new Types.ObjectId(test.referredDoctorId),
-            labId: new Types.ObjectId(user.labId)
-          });
-          if (doctor) {
-            const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+      // ✅ STEP 3: Prepare and insert test data
+      const testData = tests.map((test) => ({
+        lab: new Types.ObjectId(user.labId),
+        patient: new Types.ObjectId(patientId),
+        assignedBy: new Types.ObjectId(user._id),
+        test: new Types.ObjectId(test.test),
+        testName: test.testName,
+        price: test.price,
+        visitDate: finalVisitDate,
+        invoiceNumber,
+        referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+        referredByName: test.referredByName || "",
+        status: "pending" as const,
+      }));
 
-            await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
-              $push: {
-                patients: {
-                  patient: test.patient,
-                  test: test.test,
-                  testName: test.testName,
-                  testPrice: test.price,
-                  visitDate: test.visitDate,
-                  commissionEarned,
-                },
-              },
+      insertedTests = await this.patientTestModel.insertMany(testData, { ordered: false });
+
+      // ✅ STEP 4: Calculate totals
+      const testIds = insertedTests.map((t) => t._id);
+      const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
+      const discountAmount =
+        typeof discount === "number" && discount > 0
+          ? Math.round(subtotal * (discount / 100))
+          : 0;
+      const totalAmount = subtotal - discountAmount;
+
+      // ✅ STEP 5: Payment status logic
+      let status: "Unpaid" | "Partially Paid" | "Paid" = "Unpaid";
+      let finalPaidAmount = 0;
+
+      if (paymentStatus === "Paid") {
+        status = "Paid";
+        finalPaidAmount = totalAmount;
+      } else if (paymentStatus === "Partially Paid") {
+        if (!paidAmount || paidAmount <= 0) {
+          throw new BadRequestException("Partial payment must include a valid amount.");
+        }
+        finalPaidAmount = Math.min(paidAmount, totalAmount);
+        status = finalPaidAmount >= totalAmount ? "Paid" : "Partially Paid";
+      }
+
+      // ✅ FIX 2: Proper invoice creation with type assertion
+      invoice = new this.invoiceModel({
+        invoiceNumber,
+        referenceId,
+        patientId: new Types.ObjectId(patientId),
+        testIds: testIds.map((tid) => new Types.ObjectId(tid)),
+        visitDate: finalVisitDate,
+        subtotal,
+        discount: discount || 0,
+        totalAmount,
+        paidAmount: finalPaidAmount,
+        createdBy: new Types.ObjectId(user._id),
+        paymentStatus: status,
+        paymentMethod,
+        bankName,
+        labId: new Types.ObjectId(user.labId),
+      }) as InvoiceDocument; // ✅ Type assertion
+
+      await invoice.save();
+
+      // ✅ STEP 6: Update doctor commissions (non-critical)
+      try {
+        for (const test of insertedTests) {
+          if (test.referredDoctorId) {
+            const doctor = await this.doctorModel.findOne({
+              _id: new Types.ObjectId(test.referredDoctorId),
+              labId: new Types.ObjectId(user.labId),
             });
+            if (doctor) {
+              const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+              await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+                $push: {
+                  patients: {
+                    patient: test.patient,
+                    test: test.test,
+                    testName: test.testName,
+                    testPrice: test.price,
+                    visitDate: test.visitDate,
+                    commissionEarned,
+                  },
+                },
+              });
+            }
           }
         }
+      } catch (commissionError) {
+        console.error("Doctor commission update failed:", commissionError);
       }
-    } catch (err) {
-      // DUPLICATE error (E11000, code: 11000)
-      if (err?.code === 11000) {
+
+      // ✅ STEP 7: Generate access pin (non-critical)
+      try {
+        // ✅ FIX 3: Null check before using invoice
+        if (invoice) {
+          await this.patientAccessService.generateAccessPin(
+            patientId,
+            user.labId,
+            invoice.id.toString()
+          );
+        }
+      } catch (pinError) {
+        console.error("Access pin generation failed:", pinError);
+      }
+
+      return { invoice, tests: insertedTests };
+    } catch (error: any) {
+      console.error("Invoice creation failed, rolling back:", error);
+
+      // ✅ FIX 4: Proper null checks in rollback
+      // Rollback tests if inserted
+      if (insertedTests.length > 0) {
+        const testIds = insertedTests.map((t) => t._id);
+        await this.patientTestModel
+          .deleteMany({ _id: { $in: testIds } })
+          .catch((rollbackError) =>
+            console.error("Rollback failed for tests:", rollbackError)
+          );
+      }
+
+      // Rollback invoice if created
+      if (invoice && '_id' in invoice) {
+        await this.invoiceModel
+          .deleteOne({ _id: invoice._id })
+          .catch((rollbackError) =>
+            console.error("Rollback failed for invoice:", rollbackError)
+          );
+      }
+
+      // Handle duplicate key error
+      if (error?.code === 11000) {
         throw new BadRequestException(
-          "Pending Report! Please wait for previous report. Patient already registered for this test (pending). "
+          "Pending Report! Please wait for previous report. Patient already registered for this test."
         );
       }
-      throw err; // any other error
+
+      throw error;
     }
-
-    const invoiceNumber = await generateInvoiceNumber(
-      user.labShortCode,
-      user.labId,
-      this.invoiceCounterModel
-    );
-
-    const referenceId = await generateReferenceId(
-      user.labShortCode,
-      user.labId,
-      this.invoiceCounterModel
-    );
-
-    const testIds = insertedTests.map((t) => t._id);
-    const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
-    const discountAmount = (typeof discount === 'number' && discount > 0)
-      ? Math.round(subtotal * (discount / 100))
-      : 0;
-    const totalAmount = subtotal - discountAmount;
-
-    let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-    let finalPaidAmount = 0;
-
-    if (paymentStatus === 'Paid') {
-      status = 'Paid';
-      finalPaidAmount = totalAmount;
-    } else if (paymentStatus === 'Partially Paid') {
-      if (!paidAmount || paidAmount <= 0) {
-        throw new BadRequestException("Partial payment must include a valid amount.");
-      }
-      if (paidAmount >= totalAmount) {
-        status = 'Paid';
-        finalPaidAmount = totalAmount;
-      } else {
-        status = 'Partially Paid';
-        finalPaidAmount = paidAmount;
-      }
-    }
-
-    const invoice: InvoiceDocument = new this.invoiceModel({
-      invoiceNumber,
-      referenceId,
-      patientId: new Types.ObjectId(patientId),
-      testIds: testIds.map(tid => new Types.ObjectId(tid)),
-      visitDate: finalVisitDate,
-      subtotal,
-      discount: discount || 0,
-      totalAmount,
-      paidAmount: finalPaidAmount,
-      createdBy: new Types.ObjectId(user._id),
-      paymentStatus: status,
-      paymentMethod,
-      bankName,
-      labId: new Types.ObjectId(user.labId),
-    });
-
-    await invoice.save();
-    await this.patientAccessService.generateAccessPin(
-      patientId,
-      user.labId,
-      invoice.id.toString(),
-    );
-
-
-    return {
-      invoice,
-      tests: insertedTests,
-    };
   }
+
 
   //--------------------------------------Update Invoice----------------------------
 

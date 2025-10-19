@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { useToast, useErrorToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { useTestOptions } from "@/hooks/useTestOptions";
+import { apiClient } from "@/lib/api";
 
 
 // Define the form schema with validations
@@ -76,11 +77,10 @@ export default function PatientRegistration() {
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       // Generate a random patient ID
-      const response = await axios.post('/patients', data, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setPatientId(response.data.patient.patientId); // ✅ real from backend
+      const response = await apiClient.post('/patients', data);
 
+      const newPatientId = response.data.patient.patientId;
+      setPatientId(newPatientId);
 
       // Show success notification
       toast({
@@ -107,11 +107,9 @@ export default function PatientRegistration() {
 
     try {
       // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const response = await apiClient.post('/patients', data);
 
-      // Generate a random patient ID
-      const randomId = Math.floor(10000 + Math.random() * 90000);
-      const newPatientId = `PAT-${randomId}`;
+      const newPatientId = response.data.patient.patientId;
 
       // Show success notification
       toast({

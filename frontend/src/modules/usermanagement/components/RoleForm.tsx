@@ -55,16 +55,16 @@ const ACTION_GROUPS: Record<string, string[]> = {
   view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status"],
   view_tests_results: ["process_test", "complete_test", "write_report"],
   view_sample_collections: ["collect_samples"],
-  view_reports: ["share_report", "download_report"],
+  view_reports: ['print_report',"share_report", "download_report"],
   view_finance: ["view_income", "view_expenses", "view_commissions", "view_unpaid"],
   view_inventory: INVENTORY_ACTIONS,
   view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
   view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods"],
   view_users_management: [
-    "create_user", "update_user", "delete_user", "assign_roles"
+    "view_users", "create_user", "update_user", "delete_user", "assign_roles"
   ],
   view_roles: ["create_role", "update_role", "delete_role"],
-  view_lab_analytics: [],
+  view_lab_analytics: ["view_lab_analytics", "view_lab_referenceIds", "export_lab_referenceIds"],
 };
 
 const formatPermissionName = (perm: string): string => {

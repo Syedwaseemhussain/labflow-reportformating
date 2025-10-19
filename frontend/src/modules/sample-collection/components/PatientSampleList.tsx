@@ -19,10 +19,6 @@ import { useNavigate } from "react-router-dom";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-
-
-
-
 export function PatientSampleList() {
   const { user } = useAuth();
   const [patients, setPatients] = useState<any[]>([]);
@@ -41,20 +37,15 @@ export function PatientSampleList() {
   const [referenceId, setReferenceId] = useState(0);
   const [visibleTests, setVisibleTests] = useState<Record<string, number>>({});
   const [inventoryLoading, setInventoryLoading] = useState(false);
-  // -----DateRangeFilterBar-------
-  const [rangeOption, setRangeOption] = useState("today"); // default: Today
-  const [startDate, setStartDate] = useState(""); // will be ISO string
+  
+  // Date Range State
+  const [rangeOption, setRangeOption] = useState("today");
+  const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const labTimezone = "Asia/Karachi"; // Or fetch from user/lab profile
+  const labTimezone = "Asia/Karachi";
   const navigate = useNavigate();
 
-
-
-
-
   const { formatDate } = useLabFormat();
-
-
 
   useEffect(() => {
     if (!startDate || !endDate) return;
@@ -62,10 +53,8 @@ export function PatientSampleList() {
     async function loadPatients() {
       setLoading(true);
       try {
-
         const apiFromDate = startDate ? dayjs(startDate).tz(labTimezone).startOf('day').utc().toISOString() : undefined;
         const apiToDate = endDate ? dayjs(endDate).tz(labTimezone).endOf('day').utc().toISOString() : undefined;
-        //console.log('→ API dates:',startDate, endDate);
 
         const resp = await fetchPendingSamplePatientsPaginated({
           page,
@@ -74,7 +63,6 @@ export function PatientSampleList() {
           fromDate: apiFromDate,
           toDate: apiToDate,
         });
-        //console.log("API Response", resp);
 
         setPatients(resp.data || []);
         setTotalSamples(resp.totalSamples || 0);
@@ -90,44 +78,24 @@ export function PatientSampleList() {
 
     loadPatients();
   }, [page, pageSize, searchTerm, startDate, endDate, reload]);
-  //console.log("Fetching with params", { page, pageSize, searchTerm, startDate, endDate });
-
-
 
   const mappedPatients = useMemo(() => {
-    // console.log("Raw patients data:", patients); // ✅ Pehle raw data dekhein
     const patientsMap = new Map();
 
     patients.forEach((group) => {
-      // extract Mongo _id & display patientId
-      const mongoId =
-        group.patientMongoId ||            // fallback if _id is id
-        ""; // fallback
-      //console.log("MongoId", mongoId);
-
-      const displayId =
-        group.patientInfo?.patientId ||
-        group.patientId ||
-        group._id?.patientId ||
-        "";
-
-      const name =
-        group.patientInfo?.name ||
-        group.patientInfo?.fullName ||
-        group.name ||
-        group.fullName ||
-        "";
+      const mongoId = group.patientMongoId || "";
+      const displayId = group.patientInfo?.patientId || group.patientId || group._id?.patientId || "";
+      const name = group.patientInfo?.name || group.patientInfo?.fullName || group.name || group.fullName || "";
       const referenceId = group.referenceId || "";
 
-      if (!mongoId) return; // skip bad records
+      if (!mongoId) return;
       const key = `${mongoId}_${referenceId || "noRef"}`;
-
 
       if (!patientsMap.has(key)) {
         patientsMap.set(key, {
           _id: mongoId,
-          id: key,                        // for React key
-          patientId: displayId,                // ODC-PAT-xxxx
+          id: key,
+          patientId: displayId,
           name: name,
           dateOfBirth: group.patientInfo?.dateOfBirth || group.dateOfBirth || null,
           gender: group.patientInfo?.gender || group.gender || "",
@@ -146,16 +114,9 @@ export function PatientSampleList() {
         referenceId: referenceId,
       });
     });
-    //console.log("ReferenceId available:", referenceId);
 
     return Array.from(patientsMap.values());
   }, [patients]);
-
-
-  //console.log("Patient", patients);
-  //console.log("fromDate", fromDate, "toDate", toDate);
-
-
 
   const handleCollectSample = (patient: any, order: any) => {
     setSelectedPatient({ ...patient, singleOrder: order });
@@ -164,15 +125,9 @@ export function PatientSampleList() {
   };
 
   const handleCollectAllSamples = async (group: any, patient: any) => {
-
-    // All test ids for this tube group
     const testIds = group.tests.map((t: any) => t.testId);
-
-    // Fetch inventory items required for these tests (from backend)
     const labId = patient.labId || user?.labId;
     const inventoryItems = await fetchSampleInventoryForTests({ labId, testIds });
-    //console.log("Inventory Items", inventoryItems);
-    //console.log("Groups",group.tests) ;
 
     setSelectedPatient({
       ...patient,
@@ -181,7 +136,6 @@ export function PatientSampleList() {
       multipleOrders: group.tests.map((t: any) => ({
         id: t.id,
         testId: t.test || t.testId,
-        //patientTestId: t._id || t.id, 
         testName: t.testName,
         orderDate: t.orderDate,
         sampleStatus: t.sampleStatus,
@@ -194,8 +148,6 @@ export function PatientSampleList() {
     setActionType("collect");
     setShowForm(true);
   };
-
-
 
   const handleCloseForm = () => {
     setShowForm(false);
@@ -217,59 +169,54 @@ export function PatientSampleList() {
   };
 
   if (showForm && selectedPatient) {
-    // console.log("selectedPatient", selectedPatient);
     return (
       <SampleCollectionForm
         patient={{
           _id: selectedPatient._id,
           patientId: selectedPatient.patientId,
           name: selectedPatient.name,
-          //dateOfBirth: selectedPatient.dateOfBirth,
           gender: selectedPatient.gender,
-          //contact: selectedPatient.contact,
           testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
           orderDate: selectedPatient.tests?.[0]?.orderDate,
           sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
           patientId: selectedPatient.patientId,
         }}
-
         order={selectedPatient.singleOrder}
         multipleOrders={selectedPatient.multipleOrders}
         inventoryItems={selectedPatient.inventoryItems || []}
         actionType={actionType}
         onClose={handleCloseForm}
       />
-
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 dark:bg-gray-900 dark:text-white">
       <div className="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-4 mb-8">
         {/* Metrics Cards */}
         <div className="flex gap-4 flex-1">
-          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
+          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition dark:bg-blue-900/20 dark:border-blue-800">
             <CardContent className="flex flex-col py-4 px-6 items-start">
-              <span className="text-xs text-blue-700 mb-1">Total Patients</span>
-              <span className="text-3xl font-extrabold text-blue-900">{totalPatients}</span>
+              <span className="text-xs text-blue-700 mb-1 dark:text-blue-300">Total Patients</span>
+              <span className="text-3xl font-extrabold text-blue-900 dark:text-blue-100">{totalPatients}</span>
             </CardContent>
           </Card>
-          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
+          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition dark:bg-blue-900/20 dark:border-blue-800">
             <CardContent className="flex flex-col py-4 px-6 items-start">
-              <span className="text-xs text-blue-700 mb-1">Total Samples</span>
-              <span className="text-3xl font-extrabold text-blue-900">{totalSamples}</span>
+              <span className="text-xs text-blue-700 mb-1 dark:text-blue-300">Total Samples</span>
+              <span className="text-3xl font-extrabold text-blue-900 dark:text-blue-100">{totalSamples}</span>
             </CardContent>
           </Card>
-          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition">
+          <Card className="min-w-[160px] max-w-[220px] w-full sm:w-[200px] border-blue-100 bg-blue-50 shadow-xs hover:shadow-md transition dark:bg-green-900/20 dark:border-green-800">
             <CardContent className="flex flex-col py-4 px-6 items-start">
-              <span className="text-xs text-green-600 mb-1 font-medium">Samples Collected</span>
-              <span className="text-3xl font-extrabold text-green-600">{totalCollected}</span>
-              <span className="text-xs text-muted-foreground mt-1">in selected date range</span>
+              <span className="text-xs text-green-600 mb-1 font-medium dark:text-green-400">Samples Collected</span>
+              <span className="text-3xl font-extrabold text-green-600 dark:text-green-400">{totalCollected}</span>
+              <span className="text-xs text-muted-foreground mt-1 dark:text-gray-400">in selected date range</span>
             </CardContent>
           </Card>
         </div>
 
-        {/* Filter Date Range  */}
+        {/* Filter Date Range */}
         <div className="md:ml-6 flex-shrink-0">
           <DateRangeFilterBar
             rangeOption={rangeOption}
@@ -285,16 +232,16 @@ export function PatientSampleList() {
 
       {/* Search Bar */}
       <div className="mb-2">
-        <Card className="shadow-xs">
+        <Card className="shadow-xs dark:bg-gray-800 dark:border-gray-700">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
+            <CardTitle className="flex items-center gap-2 text-lg dark:text-white">
               <Search className="h-5 w-5" />
               Search Patients
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground dark:text-gray-400" />
               <Input
                 placeholder="Search by patient name, ID, or test..."
                 value={searchTerm}
@@ -302,7 +249,7 @@ export function PatientSampleList() {
                   setPage(1);
                   setSearchTerm(e.target.value);
                 }}
-                className="pl-10 rounded-full border-blue-100 shadow-md"
+                className="pl-10 rounded-full border-blue-100 shadow-md dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
             </div>
           </CardContent>
@@ -312,11 +259,11 @@ export function PatientSampleList() {
       {/* Patients List */}
       <div className="grid gap-4">
         {mappedPatients.length === 0 && !loading && (
-          <Card>
+          <Card className="dark:bg-gray-800 dark:border-gray-700">
             <CardContent className="py-12 text-center">
-              <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="font-semibold text-lg mb-2">No patients found</h3>
-              <p className="text-muted-foreground">
+              <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4 dark:text-gray-400" />
+              <h3 className="font-semibold text-lg mb-2 dark:text-white">No patients found</h3>
+              <p className="text-muted-foreground dark:text-gray-400">
                 Try adjusting your search terms or check if there are any pending samples.
               </p>
             </CardContent>
@@ -326,48 +273,42 @@ export function PatientSampleList() {
         {mappedPatients.map((patient) => (
           <Card
             key={patient.id}
-            className="transition mb-4 border-blue-100 shadow-sm hover:shadow-lg cursor-pointer"
+            className="transition mb-4 border-blue-100 shadow-sm hover:shadow-lg cursor-pointer dark:bg-gray-800 dark:border-gray-700 dark:hover:shadow-gray-700"
           >
             <CardHeader
-              className="select-none"
+              className="select-none dark:bg-gray-800"
               onClick={() => handleExpandPatient(patient.id)}
             >
               <div className="flex items-center gap-4">
-                <div className="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-2xl font-bold text-blue-600 shadow">
+                <div className="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-2xl font-bold text-blue-600 shadow dark:bg-blue-900 dark:text-blue-300">
                   {patient.name?.[0] || "?"}
                 </div>
                 <div className="flex-1">
-                  <div className="font-semibold text-lg">{patient.name}</div>
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="font-semibold text-lg dark:text-white">{patient.name}</div>
+                  <div className="text-xs text-gray-500 mt-1 dark:text-gray-400">
                     {patient.gender} | {calculateAge(patient.dateOfBirth)} | {patient.contact}
                   </div>
-                  <div className="text-xs text-gray-400">
+                  <div className="text-xs text-gray-400 dark:text-gray-500">
                     Patient ID: {patient.patientId}
                   </div>
-                  <div className="text-xs text-gray-400">
-                    
+                  <div className="text-xs text-gray-400 dark:text-gray-500">
                     {patient.referenceId ? (
                       <Button
                         variant="ghost"
                         size="sm"
-                        // TestsDisplay.tsx mein ReferenceId click handler update karein
                         onClick={() => {
-                          // ✅ ALL TIME DATE RANGE SET KAREIN
                           const params = new URLSearchParams({
                             referenceId: patient.referenceId,
                             patientId: patient.patientId,
-                            patientName: patient.patientName,
-                            rangeOption: "all", // ✅ ALL TIME
-                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
-                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
+                            patientName: patient.name,
+                            rangeOption: "all",
+                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"),
+                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD")
                           });
-
                           navigate(`/tests?${params.toString()}`);
-                          
-                          
                         }}
-                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
-                        >
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs dark:from-purple-900/20 dark:to-indigo-900/20 dark:text-purple-300 dark:border-purple-700/30 dark:hover:from-purple-800/30 dark:hover:to-indigo-800/30"
+                      >
                         <FileText className="h-3 w-3 mr-1" />
                         Ref: {patient.referenceId}
                       </Button>
@@ -375,22 +316,21 @@ export function PatientSampleList() {
                       "N/A"
                     )}
                   </div>
-
                 </div>
               </div>
             </CardHeader>
 
             {openPatientId === patient.id && (
-              <CardContent>
+              <CardContent className="dark:bg-gray-800">
                 {patient.tubeGroups?.length > 0 && patient.tubeGroups.map((group: any, idx: number) => {
                   const sortedTests = [...group.tests].sort((a, b) => a.testName.localeCompare(b.testName));
                   return (
                     <div
                       key={`${group.tubeType}-${idx}`}
-                      className="rounded-xl bg-gradient-to-br from-blue-50 to-blue-100 p-5 mb-5 border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                      className="rounded-xl bg-gradient-to-br from-blue-50 to-blue-100 p-5 mb-5 border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center gap-4 dark:from-blue-900/20 dark:to-blue-800/20 dark:border-blue-700"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-200 flex items-center justify-center text-blue-700 text-xl">
+                        <div className="w-10 h-10 rounded-full bg-blue-200 flex items-center justify-center text-blue-700 text-xl dark:bg-blue-800 dark:text-blue-300">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                               strokeWidth={2}
@@ -401,15 +341,14 @@ export function PatientSampleList() {
                           </svg>
                         </div>
                         <div>
-                          <div className="font-bold text-md text-blue-900">
+                          <div className="font-bold text-md text-blue-900 dark:text-blue-100">
                             {group.tubeType || "Unlabeled Tube"}
                           </div>
                           <div className="flex gap-2 mt-1">
-                            <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300">
+                            <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300 dark:bg-blue-800 dark:text-blue-300 dark:border-blue-600">
                               Collection: {group.collectionDate}
                             </span>
-
-                            <span className="inline-block px-2 py-0.5 rounded bg-blue-200 text-xs text-blue-800 border border-blue-400 font-semibold">
+                            <span className="inline-block px-2 py-0.5 rounded bg-blue-200 text-xs text-blue-800 border border-blue-400 font-semibold dark:bg-blue-700 dark:text-blue-200 dark:border-blue-500">
                               {sortedTests.length} Test{sortedTests.length > 1 ? "s" : ""}
                             </span>
                           </div>
@@ -418,11 +357,11 @@ export function PatientSampleList() {
                       <div className="flex-1">
                         <ul className="ml-2 mt-2 space-y-1">
                           {sortedTests.map((test) => (
-                            <li key={test.testId} className="flex items-center gap-2 text-sm text-gray-700">
-                              <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                            <li key={test.testId} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                              <span className="w-2 h-2 rounded-full bg-blue-400 dark:bg-blue-500"></span>
                               <span>{test.testName}</span>
                               {test.sampleNumber && (
-                                <span className="ml-2 px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold border border-green-300">
+                                <span className="ml-2 px-2 py-0.5 rounded bg-green-100 text-green-800 text-xs font-semibold border border-green-300 dark:bg-green-800 dark:text-green-300 dark:border-green-600">
                                   Sample: {test.sampleNumber}
                                 </span>
                               )}
@@ -432,11 +371,11 @@ export function PatientSampleList() {
                       </div>
                       {group.tests.every(test => test.sampleStatus === "collected") ? (
                         <div className="flex items-center gap-4">
-                          <Button variant="secondary" disabled className="flex items-center gap-2 mt-3 sm:mt-0 shadow">
+                          <Button variant="secondary" disabled className="flex items-center gap-2 mt-3 sm:mt-0 shadow bg-green-100 text-green-700 dark:bg-green-800 dark:text-green-300">
                             ✅ Collected
                           </Button>
                           {group.sampleNumber && (
-                            <span className="ml-2 px-3 py-1 rounded bg-green-50 text-green-700 text-sm font-semibold border border-green-200">
+                            <span className="ml-2 px-3 py-1 rounded bg-green-50 text-green-700 text-sm font-semibold border border-green-200 dark:bg-green-800 dark:text-green-300 dark:border-green-600">
                               Sample ID: {group.sampleNumber}
                             </span>
                           )}
@@ -445,7 +384,7 @@ export function PatientSampleList() {
                         <IfHasPermission permission="process_test">
                           <Button
                             variant="primary"
-                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow"
+                            className="flex items-center gap-2 mt-3 sm:mt-0 shadow bg-accent hover:bg-accent/90 text-accent-foreground"
                             onClick={() => handleCollectAllSamples(group, patient)}
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -477,7 +416,6 @@ export function PatientSampleList() {
         pageSizeOptions={[10, 25, 50, 100]}
         isLoading={loading}
       />
-    </div >
+    </div>
   );
-
 }

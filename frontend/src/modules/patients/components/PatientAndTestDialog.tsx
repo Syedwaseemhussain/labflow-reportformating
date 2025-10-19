@@ -2,8 +2,8 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Search, ShoppingCart, TestTube, UserPlus } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Plus, Trash2, Search, ShoppingCart, TestTube, UserPlus, X } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import BillingPaymentSection from "./BillingPaymentSection";
@@ -69,8 +69,10 @@ export default function PatientAndTestDialog({
     const [generatedInvoice, setGeneratedInvoice] = useState<any>(null);
     const [showInvoice, setShowInvoice] = useState(false);
 
+    // Mobile state for tabs
+    const [activeTab, setActiveTab] = useState<"patient" | "tests">("patient");
+
     /** ---------------------- Derived Data ---------------------- */
-    // All available lab tests flattened
     const allTests = useMemo(
         () =>
             testTypes.flatMap((type) =>
@@ -79,7 +81,6 @@ export default function PatientAndTestDialog({
         [testTypes, testNames]
     );
 
-    // Filter tests
     const filteredTests = useMemo(
         () =>
             allTests.filter(
@@ -91,7 +92,6 @@ export default function PatientAndTestDialog({
         [allTests, selectedTests, search]
     );
 
-    // Doctors filtered based on search
     const filteredDoctors = useMemo(
         () =>
             doctors.filter((doctor) =>
@@ -100,7 +100,6 @@ export default function PatientAndTestDialog({
         [doctors, searchDoctor]
     );
 
-    // Price calculation
     const subtotal = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
     const discountValue = Number(billing?.discount || 0);
     const discountAmount = subtotal * (discountValue / 100);
@@ -137,7 +136,6 @@ export default function PatientAndTestDialog({
         }
     };
 
-    // Scroll highlighted into view
     useEffect(() => {
         if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
             optionRefs.current[highlightedIndex]?.scrollIntoView({
@@ -195,8 +193,6 @@ export default function PatientAndTestDialog({
 
     const cleanPatientData = (patientData: any) => {
         const cleanedData = { ...patientData };
-       // if ("ageYears" in cleanedData) delete cleanedData.ageYears;
-
         if (patientData.dobMode === "age" && patientData.ageYears) {
             const birthYear = new Date().getFullYear() - Math.floor(patientData.ageYears);
             cleanedData.dateOfBirth = new Date(birthYear, 0, 1);
@@ -251,7 +247,7 @@ export default function PatientAndTestDialog({
             onSuccess?.(res.data);
             setGeneratedInvoice({
                 ...res.data.invoice,
-                patient: res.data.patient, // <-- ensure patient info stored
+                patient: res.data.patient,
             });
             setShowInvoice(true);
         } catch (err: any) {
@@ -266,258 +262,336 @@ export default function PatientAndTestDialog({
     /** ---------------------- Normalized Patient ---------------------- */
     const normalizedPatient = generatedInvoice?.patient || patientForm;
 
+    /** ---------------------- Mobile Tabs ---------------------- */
+    const MobileTabs = () => (
+        <div className="flex border-b border-gray-200 dark:border-gray-700 mb-4 lg:hidden">
+            <button
+                className={`flex-1 py-3 px-4 text-center font-medium ${activeTab === "patient"
+                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
+                    : "text-gray-500 dark:text-gray-400"}`}
+                onClick={() => setActiveTab("patient")}
+            >
+                <UserPlus className="h-4 w-4 mx-auto mb-1" />
+                Patient Info
+            </button>
+            <button
+                className={`flex-1 py-3 px-4 text-center font-medium ${activeTab === "tests"
+                    ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
+                    : "text-gray-500 dark:text-gray-400"}`}
+                onClick={() => setActiveTab("tests")}
+            >
+                <TestTube className="h-4 w-4 mx-auto mb-1" />
+                Tests & Billing
+                {selectedTests.length > 0 && (
+                    <Badge className="ml-1 h-5 w-5 p-0 text-xs bg-blue-500">
+                        {selectedTests.length}
+                    </Badge>
+                )}
+            </button>
+        </div>
+    );
+
     /** ---------------------- UI ---------------------- */
     return (
         <>
             <Dialog open={open} onOpenChange={safeSetOpen}>
-                {/* modal={false}> */}
-                <DialogContent
-                    className="animate-fade-in"
-                    style={{
-                        maxWidth: "95vw",
-                        width: "78vw",
-                        padding: 0,
-                        overflowX: "hidden",
-                        overflowY: "auto",
-                        maxHeight: "90vh",
-                    }}
-                >
-                    <div className="flex flex-col md:flex-row gap-2 w-full max-w-screen-xl px-4 py-2 mx-auto">
-                        {/* LEFT: Patient Registration */}
-                        <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white">
-                            <CardContent className="pt-6 px-7">
-                                <PatientRegistrationForm
-                                    onSubmitSuccess={setPatientForm}
-                                    onChange={setPatientForm}
-                                    submitLabel="Register"
-                                    isSubmitting={false}
-                                    showSubmitButton={false}
-                                />
-                                {Object.values(patientError).map(
-                                    (msg, idx) =>
-                                        msg && (
-                                            <div key={idx} className="text-red-500 text-xs mt-1">
-                                                {msg}
-                                            </div>
-                                        )
-                                )}
-                            </CardContent>
-                        </Card>
+                <DialogContent className="animate-fade-in p-0 max-w-[95vw] w-[95vw] lg:w-[78vw] h-[90dvh] lg:max-h-[90vh] overflow-hidden flex flex-col">
+                    {/* Mobile Header */}
+                    <div className="flex items-center justify-between p-4 border-b lg:hidden flex-shrink-0">
+                        <DialogTitle className="text-lg font-semibold">
+                            {activeTab === "patient" ? "Patient Registration" : "Tests & Billing"}
+                        </DialogTitle>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => safeSetOpen(false)}
+                            className="h-8 w-8 p-0"
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
 
-                        {/* RIGHT: Tests + Billing */}
-                        <Card className="flex-1 min-w-[340px] max-w-[570px] shadow-lg rounded-2xl border border-border bg-white">
-                            <CardHeader className="border-b border-muted pb-3 px-7 pt-6 bg-gradient-to-r from-blue-100 to-transparent">
-                                <div className="flex items-center gap-2">
-                                    <TestTube className="h-7 w-7 text-sky-500" />
-                                    <span className="text-2xl font-bold text-sky-700 tracking-tight">
-                                        Select Laboratory Tests
-                                    </span>
-                                    {selectedTests.length > 0 && (
-                                        <Badge
-                                            variant="secondary"
-                                            className="ml-auto text-sm px-3 py-1 rounded-full bg-sky-100 text-sky-700"
+                    {/* Scrollable Content Area */}
+                    <div className="flex-1 overflow-auto">
+                        <div className="flex flex-col lg:flex-row gap-4 w-full px-4 py-2 lg:py-4 mx-auto min-h-0">
+                            {/* Mobile Tabs */}
+                            <MobileTabs />
+
+                            {/* LEFT: Patient Registration */}
+                            <Card className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "patient" ? "hidden lg:block" : "block"
+                                }`}>
+                                <CardContent className="pt-4 lg:pt-6 px-4 lg:px-7">
+                                    <div className="flex items-center justify-between mb-4 lg:hidden">
+                                        <h3 className="text-lg font-semibold flex items-center gap-2">
+                                            <UserPlus className="h-5 w-5" />
+                                            Patient Details
+                                        </h3>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setActiveTab("tests")}
                                         >
-                                            <ShoppingCart className="h-4 w-4 mr-1" />
-                                            {selectedTests.length} selected
-                                        </Badge>
+                                            Next: Tests
+                                        </Button>
+                                    </div>
+                                    <PatientRegistrationForm
+                                        onSubmitSuccess={setPatientForm}
+                                        onChange={setPatientForm}
+                                        submitLabel="Register"
+                                        isSubmitting={false}
+                                        showSubmitButton={false}
+                                    />
+                                    {Object.values(patientError).map(
+                                        (msg, idx) =>
+                                            msg && (
+                                                <div key={idx} className="text-red-500 dark:text-red-400 text-xs mt-1">
+                                                    {msg}
+                                                </div>
+                                            )
                                     )}
-                                </div>
-                            </CardHeader>
-                            <CardContent className="pt-6 px-7 space-y-7">
-                                {/* Test Search + Add */}
-                                <div className="flex gap-3 items-center">
-                                    <div className="flex-1 relative">
-                                        <Input
-                                            ref={inputRef}
-                                            placeholder="Type test name or category, use Arrow keys + Enter"
-                                            value={search}
-                                            onChange={(e) => {
-                                                setSearch(e.target.value);
-                                                setHighlightedIndex(0);
-                                            }}
-                                            onKeyDown={handleKeyDown}
-                                            autoFocus
-                                            className="h-12 pl-10 text-base"
-                                        />
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                </CardContent>
+                            </Card>
 
-                                        {search && filteredTests.length > 0 && (
-                                            <div className="absolute w-full z-20 bg-white border rounded shadow mt-1 max-h-52 overflow-y-auto">
-                                                {filteredTests.slice(0, 10).map((test, idx) => (
-                                                    <div
-                                                        key={test._id}
-                                                        ref={(el) => (optionRefs.current[idx] = el)}
-                                                        className={`flex items-center justify-between px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
-                                                            ? "bg-accent text-accent-foreground"
-                                                            : "hover:bg-accent hover:text-accent-foreground"
-                                                            }`}
-                                                        onMouseEnter={() => setHighlightedIndex(idx)}
-                                                        onClick={() => addTest(test)}
-                                                    >
-                                                        <div>
-                                                            <span className="font-medium">{test.testName}</span>
-                                                            <span className="text-xs text-muted-foreground ml-2">
-                                                                {test.type}
+                            {/* RIGHT: Tests + Billing */}
+                            <Card className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "tests" ? "hidden lg:block" : "block"
+                                }`}>
+                                <CardHeader className="border-b border-muted pb-3 px-4 lg:px-7 pt-4 lg:pt-6 bg-gradient-to-r from-blue-100 to-transparent dark:from-gray-800 dark:to-transparent dark:border-gray-700 flex-shrink-0">
+                                    <div className="flex items-center gap-2">
+                                        <TestTube className="h-6 w-6 lg:h-7 lg:w-7 text-sky-500" />
+                                        <span className="text-xl lg:text-2xl font-bold text-sky-700 dark:text-white tracking-tight">
+                                            Select Laboratory Tests
+                                        </span>
+                                        {selectedTests.length > 0 && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="ml-auto text-sm px-2 lg:px-3 py-1 rounded-full bg-sky-100 text-sky-700 dark:bg-gray-700 dark:text-gray-200"
+                                            >
+                                                <ShoppingCart className="h-3 w-3 lg:h-4 lg:w-4 mr-1" />
+                                                {selectedTests.length} selected
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </CardHeader>
+
+                                <CardContent className="pt-4 lg:pt-6 px-4 lg:px-7 space-y-4 lg:space-y-7 overflow-auto flex-1">
+                                    {/* Mobile Back Button */}
+                                    <div className="flex items-center justify-between lg:hidden flex-shrink-0">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setActiveTab("patient")}
+                                            className="flex items-center gap-2"
+                                        >
+                                            <X className="h-4 w-4" />
+                                            Back
+                                        </Button>
+                                        <div className="text-sm text-gray-500 dark:text-gray-400">
+                                            Step 2 of 2
+                                        </div>
+                                    </div>
+
+                                    {/* Test Search + Add */}
+                                    <div className="flex gap-3 items-center flex-shrink-0">
+                                        <div className="flex-1 relative">
+                                            <Input
+                                                ref={inputRef}
+                                                placeholder="Search tests..."
+                                                value={search}
+                                                onChange={(e) => {
+                                                    setSearch(e.target.value);
+                                                    setHighlightedIndex(0);
+                                                }}
+                                                onKeyDown={handleKeyDown}
+                                                autoFocus
+                                                className="h-12 pl-10 text-base dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                                            />
+                                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground dark:text-gray-400" />
+
+                                            {search && filteredTests.length > 0 && (
+                                                <div className="absolute w-full z-20 bg-white dark:bg-gray-800 border dark:border-gray-600 rounded shadow-lg mt-1 max-h-52 overflow-y-auto">
+                                                    {filteredTests.slice(0, 8).map((test, idx) => (
+                                                        <div
+                                                            key={test._id}
+                                                            ref={(el) => (optionRefs.current[idx] = el)}
+                                                            className={`flex items-center justify-between px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
+                                                                ? "bg-blue-100 dark:bg-gray-700 text-accent-foreground"
+                                                                : "hover:bg-gray-100 dark:hover:bg-gray-700"
+                                                                }`}
+                                                            onMouseEnter={() => setHighlightedIndex(idx)}
+                                                            onClick={() => addTest(test)}
+                                                        >
+                                                            <div className="flex-1 min-w-0">
+                                                                <span className="font-medium dark:text-white truncate block">
+                                                                    {test.testName}
+                                                                </span>
+                                                                <span className="text-xs text-muted-foreground dark:text-gray-400">
+                                                                    {test.type}
+                                                                </span>
+                                                                {test.timeRequired && (
+                                                                    <span className="text-xs text-muted-foreground dark:text-gray-400">
+                                                                        • {test.timeRequired}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <span className="font-semibold dark:text-white whitespace-nowrap ml-2">
+                                                                Rs. {test.price}
                                                             </span>
                                                         </div>
-                                                        <span className="font-semibold ">
-                                                            Rs. {test.price}
-                                                        </span>
-                                                    </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {testError && (
+                                        <div className="text-red-500 dark:text-red-400 text-xs mt-1">{testError}</div>
+                                    )}
+
+                                    {/* Selected Tests */}
+                                    <div className="flex-1 min-h-0">
+                                        <h3 className="font-semibold text-lg flex items-center gap-2 mb-2 flex-shrink-0">
+                                            <ShoppingCart className="h-5 w-5" />
+                                            Selected Tests
+                                        </h3>
+                                        {selectedTests.length > 0 ? (
+                                            <div className="space-y-2 max-h-[200px] lg:max-h-[300px] overflow-auto">
+                                                {selectedTests.map((test, idx) => (
+                                                    <Card
+                                                        key={test._id}
+                                                        className="border border-muted-foreground/10 rounded-lg bg-sky-50/40 dark:bg-gray-800/50 dark:border-gray-600"
+                                                    >
+                                                        <CardContent className="p-3 lg:p-4 flex items-center justify-between">
+                                                            <div className="flex-1 flex items-center gap-3 min-w-0">
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="text-xs font-bold min-w-[2rem] justify-center bg-sky-100 text-sky-700 dark:bg-gray-700 dark:text-gray-200 flex-shrink-0"
+                                                                >
+                                                                    {idx + 1}
+                                                                </Badge>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <h4 className="font-medium text-foreground dark:text-white truncate">
+                                                                        {test.testName}
+                                                                    </h4>
+                                                                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                                                        <span className="text-base lg:text-lg font-bold text-primary dark:text-blue-300">
+                                                                            Rs. {test.price}
+                                                                        </span>
+                                                                        {test.type && (
+                                                                            <Badge variant="outline" className="text-xs dark:border-gray-600 dark:text-gray-300">
+                                                                                {test.type}
+                                                                            </Badge>
+                                                                        )}
+                                                                        {test.timeRequired && (
+                                                                            <span className="text-xs text-muted-foreground dark:text-gray-400">
+                                                                                • {test.timeRequired}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => handleRemoveTest(test._id)}
+                                                                className="text-destructive flex-shrink-0 ml-2"
+                                                            >
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </CardContent>
+                                                    </Card>
                                                 ))}
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-xl border-2 border-dashed border-muted-foreground/25 bg-white/50 dark:bg-gray-800/50 dark:border-gray-600 p-6 text-center">
+                                                <TestTube className="h-8 w-8 lg:h-12 lg:w-12 mx-auto mb-2 lg:mb-4 text-muted-foreground/50 dark:text-gray-500" />
+                                                <p className="text-muted-foreground dark:text-gray-400 text-sm">No tests selected yet</p>
+                                                <p className="text-xs text-muted-foreground/75 dark:text-gray-500 mt-1">
+                                                    Search above to add tests
+                                                </p>
                                             </div>
                                         )}
                                     </div>
-                                </div>
-                                {testError && (
-                                    <div className="text-red-500 text-xs mt-1">{testError}</div>
-                                )}
 
-                                {/* Selected Tests */}
-                                <div>
-                                    <h3 className="font-semibold text-lg flex items-center gap-2 mb-2">
-                                        <ShoppingCart className="h-5 w-5" />
-                                        Selected Tests
-                                    </h3>
-                                    {selectedTests.length > 0 ? (
-                                        <div className="space-y-2">
-                                            {selectedTests.map((test, idx) => (
-                                                <Card
-                                                    key={test._id}
-                                                    className="border border-muted-foreground/10 rounded-lg bg-sky-50/40"
-                                                >
-                                                    <CardContent className="p-4 flex items-center justify-between">
-                                                        <div className="flex-1 flex items-center gap-3">
-                                                            <Badge
-                                                                variant="secondary"
-                                                                className="text-xs font-bold min-w-[2rem] justify-center bg-sky-100 text-sky-700"
-                                                            >
-                                                                {idx + 1}
-                                                            </Badge>
-                                                            <div>
-                                                                <h4 className="font-medium text-foreground">
-                                                                    {test.testName}
-                                                                </h4>
-                                                                <div className="flex items-center gap-2 mt-1">
-                                                                    <span className="text-lg font-bold text-primary">
-                                                                        Rs. {test.price}
-                                                                    </span>
-                                                                    {test.type && (
-                                                                        <Badge variant="outline" className="text-xs">
-                                                                            {test.type}
-                                                                        </Badge>
-                                                                    )}
-                                                                    {test.timeRequired && (
-                                                                        <span className="text-xs text-muted-foreground">
-                                                                            • {test.timeRequired}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => handleRemoveTest(test._id)}
-                                                            className="text-destructive"
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
+                                    {/* Total */}
+                                    <div className="flex pt-4 lg:pt-6 pb-2 flex-shrink-0">
+                                        <div className="ml-auto text-xl lg:text-2xl font-extrabold text-sky-500 dark:text-blue-400">
+                                            Total Payable:{" "}
+                                            <span className="text-primary dark:text-blue-300">Rs. {totalPrice}</span>
                                         </div>
-                                    ) : (
-                                        <div className="rounded-xl border-2 border-dashed border-muted-foreground/25 bg-white/50 p-6 text-center">
-                                            <TestTube className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                                            <p className="text-muted-foreground">No tests selected yet</p>
-                                            <p className="text-sm text-muted-foreground/75 mt-1">
-                                                Type above to get started
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Total */}
-                                <div className="flex pt-6 pb-3">
-                                    <div className="ml-auto text-2xl font-extrabold text-sky-500">
-                                        Total Payable:{" "}
-                                        <span className="text-primary">Rs. {totalPrice}</span>
                                     </div>
-                                </div>
 
-                                {/* Billing Section */}
-                                <BillingPaymentSection
-                                    value={billing}
-                                    onChange={setBilling}
-                                    errors={billingError}
-                                    doctors={doctors}
-                                    methods={methods}
-                                    cards={cards}
-                                    isPaymentMethodDialogOpen={isPaymentMethodDialogOpen}
-                                    setIsPaymentMethodDialogOpen={setIsPaymentMethodDialogOpen}
-                                    fetchMethods={fetchMethods}
-                                    filteredDoctors={filteredDoctors}
-                                    status={billing.status}
-                                    setStatus={(val) => handleBillingFieldChange("status", val)}
-                                    paidAmount={billing.paidAmount}
-                                    setPaidAmount={(val) => handleBillingFieldChange("paidAmount", val)}
-                                    paymentMethod={billing.paymentMethod}
-                                    setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
-                                    bankName={billing.bankName}
-                                    setBankName={(val) => handleBillingFieldChange("bankName", val)}
-                                    discount={billing.discount}
-                                    setDiscount={(val) => handleBillingFieldChange("discount", val)}
-                                    referralDoctor={selectedDoctorId}
-                                    setReferralDoctor={(val) => {
-                                        setSelectedDoctorId(val);
-                                        handleBillingFieldChange("referralDoctor", val);
-                                    }}
-                                    searchDoctor={searchDoctor}
-                                    setSearchDoctor={(val) => {
-                                        setSearchDoctor(val);
-                                        handleBillingFieldChange("searchDoctor", val);
-                                    }}
-                                    showSuggestions={billing.showSuggestions}
-                                    setShowSuggestions={(val) =>
-                                        handleBillingFieldChange("showSuggestions", val)
-                                    }
-                                    showPaymentMethod={showPaymentMethod}
-                                    setShowPaymentMethod={setShowPaymentMethod}
-                                />
+                                    {/* Billing Section */}
+                                    <div className="border-t pt-4 lg:pt-6 flex-shrink-0">
+                                        <BillingPaymentSection
+                                            value={billing}
+                                            onChange={setBilling}
+                                            errors={billingError}
+                                            doctors={doctors}
+                                            methods={methods}
+                                            cards={cards}
+                                            isPaymentMethodDialogOpen={isPaymentMethodDialogOpen}
+                                            setIsPaymentMethodDialogOpen={setIsPaymentMethodDialogOpen}
+                                            fetchMethods={fetchMethods}
+                                            filteredDoctors={filteredDoctors}
+                                            status={billing.status}
+                                            setStatus={(val) => handleBillingFieldChange("status", val)}
+                                            paidAmount={billing.paidAmount}
+                                            setPaidAmount={(val) => handleBillingFieldChange("paidAmount", val)}
+                                            paymentMethod={billing.paymentMethod}
+                                            setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
+                                            bankName={billing.bankName}
+                                            setBankName={(val) => handleBillingFieldChange("bankName", val)}
+                                            discount={billing.discount}
+                                            setDiscount={(val) => handleBillingFieldChange("discount", val)}
+                                            referralDoctor={selectedDoctorId}
+                                            setReferralDoctor={(val) => {
+                                                setSelectedDoctorId(val);
+                                                handleBillingFieldChange("referralDoctor", val);
+                                            }}
+                                            searchDoctor={searchDoctor}
+                                            setSearchDoctor={(val) => {
+                                                setSearchDoctor(val);
+                                                handleBillingFieldChange("searchDoctor", val);
+                                            }}
+                                            showSuggestions={billing.showSuggestions}
+                                            setShowSuggestions={(val) =>
+                                                handleBillingFieldChange("showSuggestions", val)
+                                            }
+                                            showPaymentMethod={showPaymentMethod}
+                                            setShowPaymentMethod={setShowPaymentMethod}
+                                        />
+                                    </div>
 
-                                {Object.values(billingError).map(
-                                    (msg, idx) =>
-                                        msg && (
-                                            <div key={idx} className="text-red-500 text-xs mt-1">
-                                                {msg}
-                                            </div>
-                                        )
-                                )}
+                                    {Object.values(billingError).map(
+                                        (msg, idx) =>
+                                            msg && (
+                                                <div key={idx} className="text-red-500 dark:text-red-400 text-xs mt-1">
+                                                    {msg}
+                                                </div>
+                                            )
+                                    )}
 
-                                {/* Final Button */}
-                                {/* Final Actions */}
-                                <div className="pt-8 flex flex-col md:flex-row justify-center md:justify-end gap-3 px-2">
-                                    <Button
-                                        variant="outline"
-                                        size="lg"
-                                        className="w-full md:w-auto"
-                                        onClick={() => safeSetOpen(false)} // 👈 close dialog
-                                    >
-                                        Close
-                                    </Button>
+                                    {/* Final Actions */}
+                                    <div className="pt-6 lg:pt-8 flex flex-col lg:flex-row justify-center lg:justify-end gap-3 flex-shrink-0">
+                                        <Button
+                                            variant="outline"
+                                            size="lg"
+                                            className="w-full lg:w-auto order-2 lg:order-1"
+                                            onClick={() => safeSetOpen(false)}
+                                        >
+                                            Close
+                                        </Button>
 
-                                    <Button
-                                        size="lg"
-                                        className="w-full md:w-auto"
-                                        onClick={handleRegisterAndCreateTests}
-                                    >
-                                        Register & Create Invoice
-                                    </Button>
-                                </div>
-
-                            </CardContent>
-                        </Card>
+                                        <Button
+                                            size="lg"
+                                            className="w-full lg:w-auto order-1 lg:order-2"
+                                            onClick={handleRegisterAndCreateTests}
+                                        >
+                                            Register & Create Invoice
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -526,32 +600,29 @@ export default function PatientAndTestDialog({
                 <InvoiceDialog
                     open={showInvoice}
                     onClose={() => {
-                        setShowInvoice(false)
+                        setShowInvoice(false);
+                        safeSetOpen(false);
+                        setPatientForm(null);
+                        setSelectedTests([]);
+                        setBilling({
+                            status: "",
+                            paidAmount: 0,
+                            paymentMethod: "",
+                            bankName: "",
+                            discount: 0,
+                            referralDoctor: "",
+                            searchDoctor: "",
+                            showSuggestions: false,
+                        });
+                        onSuccess?.();
                     }}
                     onBackToEdit={() => {
-                        console.log("🔄 Back to Edit - Patient Data:", generatedInvoice?.patient);
                         setShowInvoice(false);
-
-                        const p =
-                            generatedInvoice?.patient && typeof generatedInvoice?.patient === "object"
-                                ? generatedInvoice.patient
-                                : { _id: generatedInvoice?.patientId };
-
-                        setPatientForm((prev) => {
-                            const pData = generatedInvoice?.patient || p || prev || {};
-                            return {
-                                ...prev,
-                                ...pData,
-                                _id: pData._id || prev?._id,
-                                patientId: pData.patientId || prev?.patientId,
-                            };
-                        });
-
+                        setActiveTab("tests");
                     }}
-
                     onSuccess={() => {
                         setShowInvoice(false);
-                        safeSetOpen(false);   // 👈 outer dialog close
+                        safeSetOpen(false);
                         setPatientForm(null);
                         setSelectedTests([]);
                         setBilling({
@@ -575,9 +646,10 @@ export default function PatientAndTestDialog({
                     discount={billing.discount}
                     totalAmount={totalPrice}
                     invoice={generatedInvoice}
+                    showCloseConfirm={true}
+                    closeConfirmMessage="You'll return to patient registration form."
                 />
-            )
-            }
+            )}
         </>
     );
 }

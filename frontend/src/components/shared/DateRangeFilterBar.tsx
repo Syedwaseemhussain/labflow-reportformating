@@ -12,7 +12,6 @@ import {
   getTodayLabRange,
   getYesterdayLabRange,
   getLastNDaysLabRange,
-  getLabDayRange,
   getThisMonthLabRange,
   getLastMonthLabRange,
   getLabDayStart, getLabDayEnd,
@@ -75,8 +74,11 @@ export const DateRangeFilterBar = ({
     }
   }, [rangeOption, labTimezone]);
 
-  // Handlers for custom range
-  // ✅ FIXED HANDLERS
+  // ✅ Get today's date in lab timezone for max date restriction
+  const getTodayDate = () => {
+    return dayjs().tz(labTimezone).format("YYYY-MM-DD");
+  };
+
   const handleCustomStartDate = (val: string) => {
     if (!val) return;
 
@@ -102,20 +104,51 @@ export const DateRangeFilterBar = ({
       setStartDate(start);
     }
   };
+
   return (
     <div className="mb-4 flex flex-col md:flex-row justify-between gap-4">
       <div className="flex flex-col">
         <Select value={rangeOption} onValueChange={setRangeOption}>
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger className="w-[200px] dark:bg-gray-800 dark:border-gray-600 dark:text-white">
             <SelectValue placeholder="Select Range" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="today">Today</SelectItem>
-            <SelectItem value="yesterday">Yesterday</SelectItem>
-            <SelectItem value="7days">7 Days</SelectItem>
-            <SelectItem value="thisMonth">This Month</SelectItem>
-            <SelectItem value="lastMonth">Last Month</SelectItem>
-            <SelectItem value="custom">Custom Range</SelectItem>
+          <SelectContent className="dark:bg-gray-800 dark:border-gray-600">
+            <SelectItem 
+              value="today" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              Today
+            </SelectItem>
+            <SelectItem 
+              value="yesterday" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              Yesterday
+            </SelectItem>
+            <SelectItem 
+              value="7days" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              Last 7 Days
+            </SelectItem>
+            <SelectItem 
+              value="thisMonth" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              This Month
+            </SelectItem>
+            <SelectItem 
+              value="lastMonth" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              Last Month
+            </SelectItem>
+            <SelectItem 
+              value="custom" 
+              className="dark:text-gray-300 dark:focus:bg-gray-700"
+            >
+              Custom Range
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -123,19 +156,23 @@ export const DateRangeFilterBar = ({
       {rangeOption === "custom" && (
         <div className="flex items-end gap-3">
           <div className="flex flex-col">
-            <Label className="text-xs">Start</Label>
+            <Label className="text-xs dark:text-gray-300">Start Date</Label>
             <Input
               type="date"
               value={startDate ? dayjs(startDate).tz(labTimezone).format("YYYY-MM-DD") : ""}
               onChange={(e) => handleCustomStartDate(e.target.value)}
+              className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:[color-scheme:dark]"
+              max={getTodayDate()} // ✅ Future dates restrict karein
             />
           </div>
           <div className="flex flex-col">
-            <Label className="text-xs">End</Label>
+            <Label className="text-xs dark:text-gray-300">End Date</Label>
             <Input
               type="date"
               value={endDate ? dayjs(endDate).tz(labTimezone).format("YYYY-MM-DD") : ""}
               onChange={(e) => handleCustomEndDate(e.target.value)}
+              className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:[color-scheme:dark]"
+              max={getTodayDate()} // ✅ Future dates restrict karein
             />
           </div>
         </div>

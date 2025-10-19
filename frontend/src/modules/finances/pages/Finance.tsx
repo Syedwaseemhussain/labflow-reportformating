@@ -49,13 +49,13 @@ export default function Finance() {
   const [rangeOption, setRangeOption] = useState("7days");
   const [startDate, setStartDate] = useState(dayjs().subtract(6, 'day').format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
-  //const [activeTab, setActiveTab] = useState("overview");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
 
+  
   useEffect(() => {
     const hash = location.hash.replace('#', '');
     if (['overview', 'income', 'expense', 'commission', 'unpaid'].includes(hash)) {
@@ -145,11 +145,12 @@ export default function Finance() {
       title: "Collection Rate",
       value: collectionRate,
       icon: PieChart,
-      color: "purple", // ✅ Purple color for collection rate
+      color: "purple",
       description: "Payment efficiency",
       isPercentage: true
     }
   ];
+  
 
   if (overviewLoading) return <LoadingScreen />;
 
@@ -159,8 +160,8 @@ export default function Finance() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex-1">
-            <h1 className="text-3xl font-bold text-gray-900">Financial Dashboard</h1>
-            <p className="text-gray-600 mt-1">Track revenue, expenses, and financial performance</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Financial Dashboard</h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">Track revenue, expenses, and financial performance</p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
@@ -187,31 +188,30 @@ export default function Finance() {
           </div>
         </div>
 
-        {/* KPI Cards */}
-        {/* Grid update - lg:grid-cols-5 for 5 cards */}
+        {/* KPI Cards - Dark Theme Fixed */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           {kpiCards.map((card, index) => (
-            <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200">
+            <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200 dark:bg-gray-800 dark:border-gray-700">
               <CardContent className="p-5">
                 <div className="flex items-start justify-between">
                   <div className="space-y-2 flex-1">
-                    <p className="text-sm font-medium text-gray-600">{card.title}</p>
-                    <h3 className="text-2xl font-bold text-gray-900">
+                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{card.title}</p>
+                    <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
                       {card.isPercentage ? `${card.value.toFixed(1)}%` : formatCurrency(card.value)}
                     </h3>
-                    <p className="text-xs text-gray-500">{card.description}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{card.description}</p>
                   </div>
-                  <div className={`p-3 rounded-full ${card.color === "green" ? "bg-green-100" :
-                    card.color === "amber" ? "bg-amber-100" :
-                      card.color === "red" ? "bg-red-100" :
-                        card.color === "purple" ? "bg-purple-100" : // ✅ Purple add kiya
-                          "bg-blue-100"
+                  <div className={`p-3 rounded-full ${card.color === "green" ? "bg-green-100 dark:bg-green-900/30" :
+                    card.color === "amber" ? "bg-amber-100 dark:bg-amber-900/30" :
+                      card.color === "red" ? "bg-red-100 dark:bg-red-900/30" :
+                        card.color === "purple" ? "bg-purple-100 dark:bg-purple-900/30" :
+                          "bg-blue-100 dark:bg-blue-900/30"
                     }`}>
-                    <card.icon className={`h-5 w-5 ${card.color === "green" ? "text-green-600" :
-                      card.color === "amber" ? "text-amber-600" :
-                        card.color === "red" ? "text-red-600" :
-                          card.color === "purple" ? "text-purple-600" : // ✅ Purple add kiya
-                            "text-blue-600"
+                    <card.icon className={`h-5 w-5 ${card.color === "green" ? "text-green-600 dark:text-green-400" :
+                      card.color === "amber" ? "text-amber-600 dark:text-amber-400" :
+                        card.color === "red" ? "text-red-600 dark:text-red-400" :
+                          card.color === "purple" ? "text-purple-600 dark:text-purple-400" :
+                            "text-blue-600 dark:text-blue-400"
                       }`} />
                   </div>
                 </div>
@@ -220,36 +220,51 @@ export default function Finance() {
           ))}
         </div>
 
-        {/* Tabs */}
+        {/* Tabs - Dark Theme Fixed */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-2 p-1 bg-gray-100 rounded-lg">
-              <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+              <TabsTrigger
+                value="overview"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+              >
                 Overview
               </TabsTrigger>
               <IfHasPermission permission="view_income">
-                <TabsTrigger value="income" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                <TabsTrigger
+                  value="income"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                >
                   Invoices & Payments
                 </TabsTrigger>
               </IfHasPermission>
               <IfHasPermission permission="view_expenses">
-                <TabsTrigger value="expense" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                <TabsTrigger
+                  value="expense"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                >
                   Expenses
                 </TabsTrigger>
               </IfHasPermission>
               <IfHasPermission permission="view_unpaid">
-                <TabsTrigger value="unpaid" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                <TabsTrigger
+                  value="unpaid"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                >
                   Unpaid
                 </TabsTrigger>
               </IfHasPermission>
               <IfHasPermission permission="view_commissions">
-                <TabsTrigger value="commission" className="data-[state=active]:bg-white data-[state=active]:shadow-sm rounded-md">
+                <TabsTrigger
+                  value="commission"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                >
                   Doctor Commissions
                 </TabsTrigger>
               </IfHasPermission>
             </TabsList>
 
-            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
               {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
             </Badge>
           </div>
@@ -264,56 +279,56 @@ export default function Finance() {
             />
           </div>
 
-          {/* Tab Contents */}
+          {/* Tab Contents - Dark Theme Fixed */}
           <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardContent className="p-6">
-                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-                    <DollarSign className="h-5 w-5 text-green-600" />
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2 dark:text-white">
+                    <DollarSign className="h-5 w-5 text-green-600 dark:text-green-400" />
                     Revenue Summary
                   </h3>
                   <div className="space-y-4">
-                    <div className="flex justify-between items-center pb-2 border-b">
-                      <span className="text-gray-600">Total Collected</span>
-                      <span className="font-semibold text-green-600">{formatCurrency(totalIncome)}</span>
+                    <div className="flex justify-between items-center pb-2 border-b dark:border-gray-600">
+                      <span className="text-gray-600 dark:text-gray-400">Total Collected</span>
+                      <span className="font-semibold text-green-600 dark:text-green-400">{formatCurrency(totalIncome)}</span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b">
-                      <span className="text-gray-600">Pending Collection</span>
-                      <span className="font-semibold text-amber-600">{formatCurrency(totalUnpaid)}</span>
+                    <div className="flex justify-between items-center pb-2 border-b dark:border-gray-600">
+                      <span className="text-gray-600 dark:text-gray-400">Pending Collection</span>
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">{formatCurrency(totalUnpaid)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-gray-600">Total Invoices</span>
-                      <span className="font-semibold">{overviewInvoices.length}</span>
+                      <span className="text-gray-600 dark:text-gray-400">Total Invoices</span>
+                      <span className="font-semibold dark:text-white">{overviewInvoices.length}</span>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardContent className="p-6">
-                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-                    <PieChart className="h-5 w-5 text-blue-600" />
+                  <h3 className="font-semibold text-lg mb-4 flex items-center gap-2 dark:text-white">
+                    <PieChart className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     Performance Metrics
                   </h3>
                   <div className="space-y-4">
                     <div>
-                      <div className="flex justify-between text-sm mb-2">
+                      <div className="flex justify-between text-sm mb-2 dark:text-gray-300">
                         <span>Collection Rate</span>
                         <span className="font-semibold">{collectionRate.toFixed(1)}%</span>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                         <div
-                          className={`h-2 rounded-full ${collectionRate > 80 ? 'bg-green-500' :
-                            collectionRate > 60 ? 'bg-yellow-500' : 'bg-red-500'
+                          className={`h-2 rounded-full ${collectionRate > 80 ? 'bg-green-500 dark:bg-green-400' :
+                            collectionRate > 60 ? 'bg-yellow-500 dark:bg-yellow-400' : 'bg-red-500 dark:bg-red-400'
                             }`}
                           style={{ width: `${collectionRate}%` }}
                         />
                       </div>
                     </div>
                     <div className="flex justify-between items-center pt-2">
-                      <span className="text-gray-600">Avg. Invoice Value</span>
-                      <span className="font-semibold">
+                      <span className="text-gray-600 dark:text-gray-400">Avg. Invoice Value</span>
+                      <span className="font-semibold dark:text-white">
                         {formatCurrency(paidInvoices.length ? totalIncome / paidInvoices.length : 0)}
                       </span>
                     </div>

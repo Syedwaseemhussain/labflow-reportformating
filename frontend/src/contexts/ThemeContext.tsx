@@ -12,9 +12,9 @@ interface ThemeContextProps {
 const ThemeContext = createContext<ThemeContextProps | null>(null);
 
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  // Destructure hydrated state and logout for auth-driven operations
   const { user, setUser, hydrated, logout } = useAuth();
   const [theme, setThemeState] = useState<ThemePreference>("system");
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const applyTheme = (themePref: ThemePreference) => {
     const root = document.documentElement;
@@ -35,6 +35,9 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     setThemeState(value);
     applyTheme(value);
 
+    // ✅ IMMEDIATELY save to localStorage
+    localStorage.setItem("labflow_theme", value);
+
     if (user) {
       // Update backend, auto-logout on 401
       apiClient
@@ -46,32 +49,48 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Update user context locally
       setUser({ ...user, themePreference: value });
-    } else {
-      // Persist for guests
-      localStorage.setItem("themePreference", value);
     }
   };
 
   useEffect(() => {
-    // Wait for auth context to hydrate before reading saved preferences
-    if (!hydrated) return;
+    // ✅ IMMEDIATE initialization - don't wait for hydration
+    const savedTheme = localStorage.getItem("labflow_theme") as ThemePreference;
+    const userTheme = user?.themePreference;
 
-    const saved =
-      user?.themePreference ||
-      (localStorage.getItem("themePreference") as ThemePreference) ||
-      "system";
+    let initialTheme: ThemePreference = "system";
 
-    setThemeState(saved);
-    applyTheme(saved);
+    if (userTheme) {
+      initialTheme = userTheme;
+    } else if (savedTheme) {
+      initialTheme = savedTheme;
+    }
 
+    setThemeState(initialTheme);
+    applyTheme(initialTheme);
+    setIsInitialized(true);
+  }, []); // ✅ Empty dependency - run only once on mount
+
+  useEffect(() => {
+    // ✅ Sync with user theme preference when user changes
+    if (user?.themePreference && user.themePreference !== theme) {
+      setThemeState(user.themePreference);
+      applyTheme(user.themePreference);
+      localStorage.setItem("labflow_theme", user.themePreference);
+    }
+  }, [user?.themePreference]);
+
+  // ✅ System theme change listener
+  useEffect(() => {
     const systemWatcher = window.matchMedia("(prefers-color-scheme: dark)");
     const handleSystemChange = () => {
-      if (saved === "system") applyTheme("system");
+      if (theme === "system") {
+        applyTheme("system");
+      }
     };
 
     systemWatcher.addEventListener("change", handleSystemChange);
     return () => systemWatcher.removeEventListener("change", handleSystemChange);
-  }, [hydrated, user?.themePreference]);
+  }, [theme]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme }}>

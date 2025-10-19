@@ -10,13 +10,15 @@ import { BrowserRouter } from "react-router-dom";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        {/* <PatientAuthProvider> */}
-          <ThemeProvider>
-            <App />
-          </ThemeProvider>
-        {/* </PatientAuthProvider> */}
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          {/* <PatientAuthProvider> */}
+
+          <App />
+
+          {/* </PatientAuthProvider> */}
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

@@ -13,9 +13,18 @@ import { useToast } from "@/components/ui/use-toast";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { apiClient } from "@/lib/api";
 
+interface Batch {
+  batchId: string;
+  batchNo?: string;
+  available: number;
+  unit?: string;
+  issuanceId?: string | null;
+  expiry?: string;
+}
 
 
 export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
+  const [isLoading, setIsLoading] = useState(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [regents, setRegents] = useState([]);
   const [inventoryStocks, setInventoryStocks] = useState([]);
@@ -71,6 +80,7 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
               r.batchId = r.batches[0].batchId;
               r.batchNo = r.batches[0].batchNo;
               r.issuanceId = r.batches[0].issuanceId ?? "";
+              r.quantity = Math.min(r.quantity, firstBatch.available);
             }
           });
 
@@ -150,40 +160,47 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
   const handleBatchChange = (idx, compositeKey) => {
     // compositeKey = "batchId|issuanceId"
     const [batchId, issuanceId = ""] = String(compositeKey).split("|");
-    setRegents(prev =>
-      prev.map((r, i) => {
-        if (i !== idx) return r;
-        // Find batch by BOTH batchId and issuanceId (issuance-aware)
-        let batch = (r.batches || []).find(
-          b =>
-            String(b.batchId) === batchId &&
-            String(b.issuanceId || "") === issuanceId
-        );
-        if (!batch) {
-          // fallback: select by batchId only (if issuanceId empty)
-          batch = (r.batches || []).find(b => String(b.batchId) === batchId);
-        }
-        if (!batch) return r; // no update if not found
 
-        // unit normalize: "tests" -> "test"
-        const nextUnit =
-          (batch.unit || r.unit || "").toLowerCase() === "tests"
-            ? "test"
-            : batch.unit || r.unit;
-        return {
-          ...r,
-          batchId: batch.batchId,
-          batchNo: batch.batchNo ? String(batch.batchNo) : undefined,
-          unit: nextUnit,
-          issuanceId: batch.issuanceId || "",
-        };
-      })
+    setRegents(prev => prev.map((r, i) => {
+      if (i !== idx) return r;
+      // Find batch by BOTH batchId and issuanceId (issuance-aware)
+
+      const batches = r.batches || [];
+
+      // Find batch with safe comparison
+      const batch = batches.find(b =>
+        String(b.batchId) === batchId &&
+        String(b.issuanceId ?? "") === issuanceId &&
+        b.available > 0
+      ) || batches.find(b =>
+        String(b.batchId) === batchId &&
+        b.available > 0
+      );
+
+
+      if (!batch) return r; // no update if not found
+
+      // unit normalize: "tests" -> "test"
+      const nextUnit =
+        (batch.unit || r.unit || "").toLowerCase() === "tests"
+          ? "test"
+          : batch.unit || r.unit;
+      return {
+        ...r,
+        batchId: batch.batchId,
+        batchNo: batch.batchNo ? String(batch.batchNo) : undefined,
+        unit: nextUnit,
+        issuanceId: batch.issuanceId || "",
+        quantity: Math.min(r.quantity, batch.available)
+      };
+    })
     );
   };
 
-  const canSave = regents.length > 0 && regents.every(r => !!r.batchId && r.quantity > 0);
+  const canSave = !inventoryEnabled || (regents.length > 0 && regents.every(r => !!r.batchId && r.quantity > 0));
 
   const handleSave = async () => {
+    setIsLoading(true);
     if (inventoryEnabled && (!regents.length || !regents.every(r => !!r.batchId && r.quantity > 0))) {
       toast({
         title: "Please select at least one valid stock batch before starting the test.",
@@ -227,6 +244,8 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
       onClose();
     } catch (e) {
       toast({ title: "Failed to start test", description: e.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
     }
   };
 

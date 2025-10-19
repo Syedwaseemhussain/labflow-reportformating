@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import MarkAsPaidDialog from "@finances/components/MarkAsPaidDialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
@@ -52,6 +52,7 @@ export const TransactionTable = ({
   const { formatCurrency } = useLabFormat();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
+   
   return (
     <Card>
       <CardHeader>
@@ -84,10 +85,14 @@ export const TransactionTable = ({
             ) : (
               data.map((inv) => {
                 const status = inv.paymentStatus || "Unpaid";
-                const statusLc = status.toLowerCase();
+                const statusLc = status.toLowerCase().trim();
                 const isPaid = statusLc === "paid";
                 const isPartial = statusLc === "partially paid";
                 const isExpense = inv.type === "expense";
+
+                // ✅ Calculate remaining amount for partial payments
+                const remainingAmount = Math.max((inv.totalAmount || 0) - (inv.paidAmount || 0), 0);
+                const paidAmount = inv.paidAmount || 0;
 
                 return (
                   <TableRow key={inv._id}>
@@ -120,6 +125,18 @@ export const TransactionTable = ({
                               </Badge>
                             </div>
                           )}
+
+                          {/* ✅ SHOW PARTIAL PAYMENT DETAILS */}
+                          {isPartial && (
+                            <div className="mt-1 flex gap-2 text-xs">
+                              <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                                Paid: {formatCurrency(paidAmount)}
+                              </Badge>
+                              <Badge variant="outline" className="bg-orange-50 text-orange-700">
+                                Due: {formatCurrency(remainingAmount)}
+                              </Badge>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         inv.patientId?.fullName || inv.description || "—"
@@ -132,26 +149,35 @@ export const TransactionTable = ({
                     <TableCell className="whitespace-nowrap">
                       <Badge
                         variant="outline"
-                        className={`${
-                          isPaid
+                        className={`${isPaid
                             ? "bg-green-100 text-green-800 border-green-200"
                             : isPartial
-                            ? "bg-yellow-100 text-yellow-800 border-yellow-200"
-                            : "bg-red-100 text-red-800 border-red-200"
-                        }`}
+                              ? "bg-orange-100 text-orange-800 border-orange-200" // ✅ Orange for partial
+                              : "bg-red-100 text-red-800 border-red-200"
+                          }`}
                       >
                         {status}
+                        {/* {isPartial && ` (${formatCurrency(paidAmount)}/${formatCurrency(inv.totalAmount || 0)})`} */}
                       </Badge>
                     </TableCell>
 
                     <TableCell className="text-right font-medium whitespace-nowrap">
-                      <span className={isExpense ? "text-red-600" : (isPaid ? "text-green-600" : "text-red-600")}>
+                      <span className={
+                        isExpense
+                          ? "text-red-600"
+                          : isPaid
+                            ? "text-green-600"
+                            : isPartial
+                              ? "text-orange-600" // ✅ Orange for partial payments
+                              : "text-red-600"
+                      }>
                         {isExpense
                           ? `- ${formatCurrency(inv.totalAmount)}`
-                          : (isPaid
-                              ? `+ ${formatCurrency(inv.totalAmount)}`
-                              : `- ${formatCurrency(Math.max((inv.totalAmount || 0) - (inv.paidAmount || 0), 0))}`
-                            )
+                          : isPaid
+                            ? `+ ${formatCurrency(inv.totalAmount)}`
+                            : isPartial
+                              ? `- ${formatCurrency(remainingAmount)}` // ✅ Show remaining amount for partial
+                              : `- ${formatCurrency(inv.totalAmount)}`
                         }
                       </span>
                     </TableCell>

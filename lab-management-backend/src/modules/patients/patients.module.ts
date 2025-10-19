@@ -10,6 +10,7 @@ import { Invoice, InvoiceSchema } from '@modules/finances/invoices/schemas/invoi
 import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
 import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
+import { Lab, LabSchema } from '@modules/laboratories/labs/schemas/labs.schema';
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module'; 
 
 
@@ -21,6 +22,8 @@ import { PatientAccessModule } from '@/modules/patient-access/patient-access.mod
       { name: Doctor.name, schema: DoctorSchema },
       { name: Invoice.name, schema: InvoiceSchema },
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
+      { name: Lab.name, schema: LabSchema }
+
     ]),
     UsersModule, SharedAuthModule,PatientAccessModule,
   ],

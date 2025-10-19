@@ -53,7 +53,8 @@ export class CreatePatientDto {
   @Transform(({ value }) => value?.trim().toLowerCase())
   gender!: string; // 'male' | 'female' | 'other'
 
-  @IsNotEmpty()
+  //@IsNotEmpty()
+  @IsOptional()
   @IsMobilePhone('en-PK', {}, { message: 'Invalid Pakistani mobile number' })
   @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\D/g, '') : value))
   contactNumber!: string;

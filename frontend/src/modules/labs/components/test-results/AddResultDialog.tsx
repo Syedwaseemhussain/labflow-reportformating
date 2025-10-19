@@ -250,6 +250,7 @@ export function AddResultDialog({
       });
 
       updateStatus?.(test?.id, "completed");
+       toast({ title: "Result saved successfully" });
       onOpenChange(false);
     } catch (error: any) {
       toast({

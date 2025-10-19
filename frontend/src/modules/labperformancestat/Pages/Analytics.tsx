@@ -313,12 +313,50 @@ export default function Analytics() {
                             </div>
                         )}
                     </CardContent>
-                    <Pagination
-                        count={totalPages}
-                        page={page}
-                        onChange={(e, value) => setPage(value)}
-                        color="primary"
-                    />
+                    <div className="flex items-center justify-between px-2 py-4 border-t border-gray-200 dark:border-gray-700">
+                        <div className="text-sm text-gray-600 dark:text-gray-400">
+                            Showing page {page} of {totalPages} • {totalCount} total records
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage(prev => Math.max(prev - 1, 1))}
+                                disabled={page === 1}
+                                className="dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                            >
+                                Previous
+                            </Button>
+
+                            <div className="flex items-center gap-1">
+                                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                                    const pageNum = i + 1;
+                                    return (
+                                        <Button
+                                            key={pageNum}
+                                            variant={pageNum === page ? "default" : "outline"}
+                                            size="sm"
+                                            onClick={() => setPage(pageNum)}
+                                            className="w-8 h-8 p-0"
+                                        >
+                                            {pageNum}
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={page === totalPages}
+                                className="dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                            >
+                                Next
+                            </Button>
+                        </div>
+                    </div>
 
 
                 </Card>

@@ -60,9 +60,11 @@ interface InvoiceDialogProps {
   discount: number;
   totalAmount: number;
   invoice?: any;
+  showCloseConfirm?: boolean;
+  closeConfirmMessage?: string;
 }
 
-// PDF Styles
+// PDF Styles (unchanged - PDF print layout remains same)
 const styles = StyleSheet.create({
   page: {
     padding: 15,
@@ -158,7 +160,7 @@ const styles = StyleSheet.create({
   },
 });
 
-// PDF Component - FIXED: Remove hooks from PDF component
+// PDF Component (unchanged)
 const InvoicePDF = ({
   patient,
   accessPin,
@@ -170,14 +172,14 @@ const InvoicePDF = ({
   formatDate,
   layout,
   logoBase64,
-  branding, // ✅ Branding data as prop
+  branding,
 }: InvoiceDialogProps & {
   accessPin?: string;
   formatCurrency: (amount: number) => string;
   formatDate: (date: Date | string) => string;
   layout: "A5" | "receipt" | "A4" | "A4Half";
   logoBase64?: string | null;
-  branding?: any; // ✅ Branding data passed as prop
+  branding?: any;
 }) => {
   const total = tests.reduce((sum, t) => sum + (t.price || 0), 0);
   const paid = invoice?.paidAmount || 0;
@@ -188,7 +190,6 @@ const InvoicePDF = ({
   const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
   const qrImageBase64 = generateQRCodeBase64(qrString);
 
-  // Page sizes
   const getPageSize = () => {
     switch (layout) {
       case "receipt": return { width: 226.77, height: 600 };
@@ -199,17 +200,14 @@ const InvoicePDF = ({
     }
   };
 
-  // Render invoice content for a single copy
   const renderInvoiceContent = (copyType?: "patient" | "lab") => (
     <View style={layout === "A4Half" ? { padding: 6 } : {}}>
-      {/* Copy Label for A4 Half */}
       {layout === "A4Half" && (
         <Text style={styles.copyLabel}>
           {copyType === "patient" ? "PATIENT COPY" : "LAB COPY"}
         </Text>
       )}
 
-      {/* Branding Section */}
       <View style={[styles.section, { alignItems: "center" }]}>
         {logoBase64 && (
           <Image
@@ -250,14 +248,12 @@ const InvoicePDF = ({
         )}
       </View>
 
-      {/* Watermark */}
       {invoice?.paymentStatus !== "Paid" && (
         <Text style={styles.watermark}>
           {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
         </Text>
       )}
 
-      {/* Patient Information */}
       <View style={styles.section}>
         <Text style={[
           styles.header,
@@ -287,7 +283,6 @@ const InvoicePDF = ({
         </View>
       </View>
 
-      {/* Tests Table */}
       <View style={styles.section}>
         <Text style={[
           styles.header,
@@ -313,7 +308,6 @@ const InvoicePDF = ({
         ))}
       </View>
 
-      {/* Financial Summary */}
       {copyType !== "lab" && (
         <View style={styles.section}>
           <View style={styles.row}>
@@ -360,7 +354,6 @@ const InvoicePDF = ({
         </View>
       )}
 
-      {/* Patient Portal Access */}
       {copyType === "patient" && (
         <View style={[styles.section, { marginTop: 8 }]}>
           <Text style={{ fontSize: 10, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
@@ -376,7 +369,6 @@ const InvoicePDF = ({
             padding: 8,
             borderRadius: 4
           }}>
-            {/* QR Code - Left Side */}
             {qrImageBase64 && (
               <View style={{
                 backgroundColor: "#fff",
@@ -395,7 +387,6 @@ const InvoicePDF = ({
               </View>
             )}
 
-            {/* Login Info - Right Side */}
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 9, marginBottom: 2, fontWeight: 700 }}>
                 Login Credentials:
@@ -417,7 +408,6 @@ const InvoicePDF = ({
         </View>
       )}
 
-      {/* LabFlow Logo - END MEIN, BOX KE BAHAR */}
       <View style={{
         alignItems: "flex-end",
         marginBottom: layout === "A4Half" ? 15 : 20,
@@ -440,11 +430,10 @@ const InvoicePDF = ({
     </View>
   );
 
-  // Main PDF Structure
   return (
     <Document>
       {layout === "A4Half" ? (
-        <Page size="A4"  orientation="landscape" style={styles.a4HalfPage}>
+        <Page size="A4" orientation="landscape" style={styles.a4HalfPage}>
           <View style={styles.halfPageContainer}>
             <View style={styles.halfPage}>
               {renderInvoiceContent("patient")}
@@ -463,7 +452,7 @@ const InvoicePDF = ({
   );
 };
 
-// Main Dialog Component
+// Main Dialog Component - DARK THEME FIXED
 const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   open,
   onClose,
@@ -473,21 +462,22 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   discount,
   totalAmount,
   invoice = null,
+  showCloseConfirm = true,
+  closeConfirmMessage = "Invoice hasn't been printed yet."
 }) => {
-  const { branding } = useLabBranding(); // ✅ Hooks moved to main component
-  const { formatCurrency, formatDate } = useLabFormat(); // ✅ Hooks moved to main component
+  const { branding } = useLabBranding();
+  const { formatCurrency, formatDate } = useLabFormat();
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [selectedLayout, setSelectedLayout] = useState<"receipt" | "A5" | "A4" | "A4Half">("A4Half");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [accessPin, setAccessPin] = useState("");
   const [printed, setPrinted] = useState(false);
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [showCloseConfirmDialog, setShowCloseConfirmDialog] = useState(false);
 
   const API_BASE_URL = "http://localhost:8080";
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
 
-  // Fetch access pin
   useEffect(() => {
     const fetchAccessPin = async () => {
       if (!invoice?._id) return;
@@ -501,7 +491,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     fetchAccessPin();
   }, [invoice?._id]);
 
-  // Convert logo to base64
   useEffect(() => {
     const fetchLogo = async () => {
       if (!branding?.logoUrl) return;
@@ -519,8 +508,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   }, [branding?.logoUrl]);
 
   const handleClose = () => {
-    if (!printed) {
-      setShowCloseConfirm(true);
+    if (!printed && showCloseConfirm) {
+      setShowCloseConfirmDialog(true);
     } else {
       onClose();
     }
@@ -549,11 +538,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           discount={discount}
           totalAmount={totalAmount}
           invoice={invoice}
-          formatCurrency={formatCurrency} // ✅ Passed as prop
-          formatDate={formatDate} // ✅ Passed as prop
+          formatCurrency={formatCurrency}
+          formatDate={formatDate}
           layout={layout}
           logoBase64={logoBase64}
-          branding={branding} // ✅ Passed as prop
+          branding={branding}
         />
       ).toBlob();
 
@@ -577,11 +566,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
   return (
     <>
-      {/* Print Layout Selection Dialog */}
+      {/* Print Layout Selection Dialog - DARK THEME FIXED */}
       <Dialog open={layoutDialogOpen} onOpenChange={setLayoutDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
-            <DialogTitle>Select Print Layout</DialogTitle>
+            <DialogTitle className="dark:text-white">Select Print Layout</DialogTitle>
           </DialogHeader>
 
           <RadioGroup
@@ -590,28 +579,28 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           >
             <div className="space-y-3">
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="A4Half" id="r4" />
-                <Label htmlFor="r4" className="font-medium">
+                <RadioGroupItem value="A4Half" id="r4" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
+                <Label htmlFor="r4" className="font-medium dark:text-white">
                   A4 Half Landscape (Recommended)
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="receipt" id="r1" />
-                <Label htmlFor="r1">80mm Receipt</Label>
+                <RadioGroupItem value="receipt" id="r1" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
+                <Label htmlFor="r1" className="dark:text-white">80mm Receipt</Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="A5" id="r2" />
-                <Label htmlFor="r2">A5 Layout</Label>
+                <RadioGroupItem value="A5" id="r2" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
+                <Label htmlFor="r2" className="dark:text-white">A5 Layout</Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="A4" id="r3" />
-                <Label htmlFor="r3">A4 Full Page</Label>
+                <RadioGroupItem value="A4" id="r3" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
+                <Label htmlFor="r3" className="dark:text-white">A4 Full Page</Label>
               </div>
             </div>
           </RadioGroup>
 
           <div className="flex justify-end gap-3 pt-4">
-            <Button variant="ghost" onClick={() => setLayoutDialogOpen(false)}>
+            <Button variant="ghost" onClick={() => setLayoutDialogOpen(false)} className="dark:text-white dark:hover:bg-gray-800">
               Cancel
             </Button>
             <Button onClick={() => handlePrint(selectedLayout)}>
@@ -621,24 +610,24 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* Close Confirmation Dialog */}
-      <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
-        <DialogContent>
+      {/* Close Confirmation Dialog - DARK THEME FIXED */}
+      <Dialog open={showCloseConfirmDialog} onOpenChange={setShowCloseConfirmDialog}>
+        <DialogContent className="dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
-            <DialogTitle>Close Invoice?</DialogTitle>
+            <DialogTitle className="dark:text-white">Close Invoice?</DialogTitle>
           </DialogHeader>
-          <div className="py-4">
+          <div className="py-4 dark:text-white">
             Are you sure you want to close? <br />
             <b>Invoice hasn't been printed yet.</b>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setShowCloseConfirm(false)}>
+            <Button variant="ghost" onClick={() => setShowCloseConfirmDialog(false)} className="dark:text-white dark:hover:bg-gray-800">
               Cancel
             </Button>
             <Button
               variant="destructive"
               onClick={() => {
-                setShowCloseConfirm(false);
+                setShowCloseConfirmDialog(false);
                 onClose();
               }}
             >
@@ -648,79 +637,80 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* Main Invoice Dialog - Displaying Invoice Summary */}
-      <Dialog open={open} onOpenChange={(val) => { if (!val) handleClose(); }}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      {/* Main Invoice Dialog - DARK THEME FIXED */}
+      <Dialog
+        open={open}
+        onOpenChange={(val) => { if (!val) handleClose(); }}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
             <div className="flex items-center justify-between mb-4">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200"
+                className="px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700"
                 onClick={() => onBackToEdit?.()}
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back to Edit</span>
               </Button>
-              <DialogTitle className="text-lg font-bold">
+              <DialogTitle className="text-lg font-bold dark:text-white">
                 Invoice Summary
               </DialogTitle>
-              <div className="w-20"></div> {/* Spacer for alignment */}
+              <div className="w-20"></div>
             </div>
           </DialogHeader>
 
-          {/* Compact Patient Info */}
-          <div className="grid grid-cols-3 gap-3 text-sm mb-4 p-3 bg-blue-50 rounded-lg">
+          {/* Compact Patient Info - DARK THEME FIXED */}
+          <div className="grid grid-cols-3 gap-3 text-sm mb-4 p-3 bg-blue-50 rounded-lg dark:bg-blue-900/20">
             <div>
-              <p className="font-semibold text-xs">Invoice #</p>
-              <p>{invoice?.invoiceNumber || "N/A"}</p>
+              <p className="font-semibold text-xs dark:text-blue-200">Invoice #</p>
+              <p className="dark:text-white">{invoice?.invoiceNumber || "N/A"}</p>
             </div>
             <div>
-              <p className="font-semibold text-xs">Reference #</p>
-              <p>{invoice?.referenceId || "N/A"}</p>
-            </div>
-
-            <div>
-              <p className="font-semibold text-xs">Patient ID</p>
-              <p>{patient.patientId}</p>
+              <p className="font-semibold text-xs dark:text-blue-200">Reference #</p>
+              <p className="dark:text-white">{invoice?.referenceId || "N/A"}</p>
             </div>
             <div>
-              <p className="font-semibold text-xs">Date</p>
-              <p>{formatDate(invoice?.createdAt || new Date())}</p>
+              <p className="font-semibold text-xs dark:text-blue-200">Patient ID</p>
+              <p className="dark:text-white">{patient.patientId}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-xs dark:text-blue-200">Date</p>
+              <p className="dark:text-white">{formatDate(invoice?.createdAt || new Date())}</p>
             </div>
             <div className="col-span-2">
-              <p className="font-semibold text-xs">Name</p>
-              <p>{patient.fullName}</p>
+              <p className="font-semibold text-xs dark:text-blue-200">Name</p>
+              <p className="dark:text-white">{patient.fullName}</p>
             </div>
             <div>
-              <p className="font-semibold text-xs">Status</p>
-              <span className={`font-semibold ${invoice?.paymentStatus === 'Paid' ? 'text-green-600' :
-                invoice?.paymentStatus === 'Partially Paid' ? 'text-orange-600' : 'text-red-600'
+              <p className="font-semibold text-xs dark:text-blue-200">Status</p>
+              <span className={`font-semibold ${invoice?.paymentStatus === 'Paid' ? 'text-green-600 dark:text-green-400' :
+                invoice?.paymentStatus === 'Partially Paid' ? 'text-orange-600 dark:text-orange-400' : 'text-red-600 dark:text-red-400'
                 }`}>
                 {invoice?.paymentStatus || 'Unpaid'}
               </span>
             </div>
           </div>
 
-          {/* Compact Tests Table */}
+          {/* Compact Tests Table - DARK THEME FIXED */}
           <div className="mb-4">
-            <h3 className="text-sm font-semibold mb-2">Tests Conducted ({tests.length})</h3>
-            <div className="border rounded-lg overflow-hidden">
+            <h3 className="text-sm font-semibold mb-2 dark:text-white">Tests Conducted ({tests.length})</h3>
+            <div className="border rounded-lg overflow-hidden dark:border-gray-600">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50">
+                <thead className="bg-gray-50 dark:bg-gray-800">
                   <tr>
-                    <th className="text-left p-2 w-8">#</th>
-                    <th className="text-left p-2">Test Name</th>
-                    <th className="text-right p-2 w-20">Price</th>
+                    <th className="text-left p-2 w-8 dark:text-white">#</th>
+                    <th className="text-left p-2 dark:text-white">Test Name</th>
+                    <th className="text-right p-2 w-20 dark:text-white">Price</th>
                   </tr>
                 </thead>
                 <tbody>
                   {tests.map((test, i) => (
-                    <tr key={i} className="border-t">
-                      <td className="p-2">{i + 1}</td>
-                      <td className="p-2">{test.name}</td>
-                      <td className="p-2 text-right">{formatCurrency(test.price)}</td>
+                    <tr key={i} className="border-t dark:border-gray-600">
+                      <td className="p-2 dark:text-white">{i + 1}</td>
+                      <td className="p-2 dark:text-white">{test.name}</td>
+                      <td className="p-2 text-right dark:text-white">{formatCurrency(test.price)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -728,28 +718,28 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </div>
           </div>
 
-          {/* Compact Totals */}
-          <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg">
-            <div className="flex justify-between">
+          {/* Compact Totals - DARK THEME FIXED */}
+          <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-800">
+            <div className="flex justify-between dark:text-white">
               <span>Subtotal:</span>
               <span>{formatCurrency(tests.reduce((sum, t) => sum + (t.price || 0), 0))}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between dark:text-white">
               <span>Discount:</span>
               <span>{discount}%</span>
             </div>
-            <div className="flex justify-between font-semibold text-base border-t pt-2">
-              <span>Total Amount:</span>
-              <span className="text-blue-600">{formatCurrency(totalAmount)}</span>
+            <div className="flex justify-between font-semibold text-base border-t pt-2 dark:border-gray-600">
+              <span className="dark:text-white">Total Amount:</span>
+              <span className="text-blue-600 dark:text-blue-400">{formatCurrency(totalAmount)}</span>
             </div>
 
             {invoice?.paymentStatus === "Partially Paid" && (
               <>
-                <div className="flex justify-between text-green-600">
+                <div className="flex justify-between text-green-600 dark:text-green-400">
                   <span>Paid:</span>
                   <span>{formatCurrency(invoice?.paidAmount || 0)}</span>
                 </div>
-                <div className="flex justify-between text-red-600 font-semibold">
+                <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold">
                   <span>Due:</span>
                   <span>{formatCurrency(Math.max(totalAmount - (invoice?.paidAmount || 0), 0))}</span>
                 </div>
@@ -757,8 +747,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             )}
           </div>
 
-          {/* QR Code Section */}
-          <div className="flex items-center gap-4 p-3 bg-green-50 rounded-lg mb-4">
+          {/* QR Code Section - DARK THEME FIXED */}
+          <div className="flex items-center gap-4 p-3 bg-green-50 rounded-lg mb-4 dark:bg-green-900/20">
             <div className="flex-shrink-0">
               <QRCodeCanvas
                 value={`${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`}
@@ -766,21 +756,21 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               />
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-sm mb-1">Online Report Access</p>
-              <p className="text-xs text-gray-600 mb-1">
-                <span className="font-medium">URL:</span> {baseUrl}/patient-login
+              <p className="font-semibold text-sm mb-1 dark:text-white">Online Report Access</p>
+              <p className="text-xs text-gray-600 mb-1 dark:text-gray-400">
+                <span className="font-medium dark:text-gray-300">URL:</span> {baseUrl}/patient-login
               </p>
-              <p className="text-xs text-gray-600 mb-1">
-                <span className="font-medium">Login ID:</span> {patient.patientId}
+              <p className="text-xs text-gray-600 mb-1 dark:text-gray-400">
+                <span className="font-medium dark:text-gray-300">Login ID:</span> {patient.patientId}
               </p>
-              <p className="text-xs text-gray-600">
-                <span className="font-medium">PIN:</span> {accessPin || "Loading..."}
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                <span className="font-medium dark:text-gray-300">PIN:</span> {accessPin || "Loading..."}
               </p>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap gap-2 pt-4 border-t">
+          <div className="flex flex-wrap gap-2 pt-4 border-t dark:border-gray-600">
             <Button
               size="sm"
               onClick={() => setLayoutDialogOpen(true)}
@@ -814,7 +804,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 link.download = `Invoice_${patient.patientId}.pdf`;
                 link.click();
               }}
-              className="flex items-center gap-2 flex-1 min-w-[120px]"
+              className="flex items-center gap-2 flex-1 min-w-[120px] dark:border-gray-600 dark:text-white dark:hover:bg-gray-800"
             >
               <Download className="w-4 h-4" />
               Download

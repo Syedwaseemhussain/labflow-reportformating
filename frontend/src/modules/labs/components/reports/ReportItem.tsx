@@ -10,6 +10,7 @@ import {
   Eye,
   CalendarRange,
   MoreVertical,
+  AlertCircle, // ✅ Payment status ke liye icon add karen
 } from "lucide-react";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import {
@@ -27,10 +28,15 @@ interface Report {
     _id: string;
     patient?: { fullName?: string; patientId?: string };
     test?: { testName?: string; testType?: string };
-  }| null;
+  } | null;
   reportedBy?: { name?: string; email?: string; role?: { name?: string } };
   createdAt: string;
   status: "pending" | "in-progress" | "completed" | "approved";
+  // ✅ Payment Status Properties Add Karen
+  paymentStatus?: "paid" | "unpaid" | "partial";
+  paidAmount?: number;
+  totalAmount?: number;
+  referenceId?: string;
 }
 
 interface ReportItemProps {
@@ -42,6 +48,54 @@ interface ReportItemProps {
   index: number;
   getStatusColor: (status?: string) => string;
 }
+
+// ✅ Payment Status Badge Component
+const PaymentStatusBadge = ({ paymentStatus, paidAmount, totalAmount }: {
+  paymentStatus?: string;
+  paidAmount?: number;
+  totalAmount?: number;
+}) => {
+  if (!paymentStatus || paymentStatus === 'paid') {
+    return null; // Paid hai to kuch nahi show karenge
+  }
+
+  const getPaymentConfig = (status: string) => {
+
+    const normalizedStatus = status?.toLowerCase().trim();
+
+    switch (status?.toLowerCase()) {
+      case 'unpaid':
+        return {
+          color: 'bg-red-100 text-red-800 border-red-200',
+          icon: AlertCircle,
+          label: 'Unpaid'
+        };
+      case 'partially paid':
+        return {
+          color: 'bg-amber-100 text-amber-800 border-amber-200',
+          icon: AlertCircle,
+          label: `Partial paid`
+        };
+      default:
+        return {
+          color: 'bg-gray-100 text-gray-800 border-gray-200',
+          icon: AlertCircle,
+          label: status || 'Unknown'
+        };
+    }
+  };
+
+  const config = getPaymentConfig(paymentStatus);
+
+  return (
+    <Badge className={`text-xs ${config.color} font-medium border`}>
+      <div className="flex items-center gap-1">
+        <config.icon className="h-3 w-3" />
+        <span className="capitalize">{config.label}</span>
+      </div>
+    </Badge>
+  );
+};
 
 export const ReportItem: React.FC<ReportItemProps> = ({
   report,
@@ -69,57 +123,57 @@ export const ReportItem: React.FC<ReportItemProps> = ({
 
   const actionButtons = (
     <>
-    <IfHasPermission permission="view_reports">
-      <Button
-        variant="ghost"
-        size="icon"
-        className={commonButtonClass}
-        onClick={() => onAction("view", report)}
-        title="View Report"
-        disabled={report.status === "pending"}
-      >
-        <Eye className="h-4 w-4" />
-      </Button>
+      <IfHasPermission permission="view_reports">
+        <Button
+          variant="ghost"
+          size="icon"
+          className={commonButtonClass}
+          onClick={() => onAction("view", report)}
+          title="View Report"
+          disabled={report.status === "pending"}
+        >
+          <Eye className="h-4 w-4" />
+        </Button>
       </IfHasPermission>
 
       <IfHasPermission permission="download_report">
-      <Button
-        variant="ghost"
-        size="icon"
-        className={commonButtonClass}
-        onClick={() => onAction("download", report)}
-        title="Download Report"
-        disabled={report.status === "pending"}
-      >
-        <ArrowDownToLine className="h-4 w-4" />
-      </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={commonButtonClass}
+          onClick={() => onAction("download", report)}
+          title="Download Report"
+          disabled={report.status === "pending"}
+        >
+          <ArrowDownToLine className="h-4 w-4" />
+        </Button>
       </IfHasPermission>
 
-      <IfHasPermission permission="generate_report">
-      <Button
-        variant="ghost"
-        size="icon"
-        className={commonButtonClass}
-        onClick={() => onAction("print", report)}
-        title="Print Report"
-        disabled={report.status === "pending"}
-      >
-        <Printer className="h-4 w-4" />
-      </Button>
+      <IfHasPermission permission="print_report">
+        <Button
+          variant="ghost"
+          size="icon"
+          className={commonButtonClass}
+          onClick={() => onAction("print", report)}
+          title="Print Report"
+          disabled={report.status === "pending"}
+        >
+          <Printer className="h-4 w-4" />
+        </Button>
       </IfHasPermission>
 
       <IfHasPermission permission="share_report">
-      <Button
-        variant="ghost"
-        size="icon"
-        className={commonButtonClass}
-        onClick={() => onAction("share", report)}
-        title="Share Report"
-        disabled={report.status === "pending"}
-      >
-        <Share2 className="h-4 w-4" />
-      </Button>
-     </IfHasPermission>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={commonButtonClass}
+          onClick={() => onAction("share", report)}
+          title="Share Report"
+          disabled={report.status === "pending"}
+        >
+          <Share2 className="h-4 w-4" />
+        </Button>
+      </IfHasPermission>
     </>
   );
 
@@ -172,9 +226,8 @@ export const ReportItem: React.FC<ReportItemProps> = ({
 
   return (
     <div
-      className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 ${
-        index % 2 === 0 ? "bg-card" : "bg-muted"
-      }`}
+      className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 ${index % 2 === 0 ? "bg-card" : "bg-muted"
+        }`}
     >
       {/* Patient Info + Test */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
@@ -193,12 +246,21 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           <div className="font-semibold text-foreground">{patientName}</div>
           <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <span className="text-lab-blue">{patientId}</span>
-            {/* ✅ REFERENCE ID ADD KAREIN */}
-          {report.referenceId && (
-            <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs border border-purple-200 dark:border-purple-700 font-medium">
-              Ref: {report.referenceId}
-            </span>
-          )}
+
+            {/* ✅ REFERENCE ID */}
+            {report.referenceId && (
+              <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs border border-purple-200 dark:border-purple-700 font-medium">
+                Ref: {report.referenceId}
+              </span>
+            )}
+
+            {/* ✅ PAYMENT STATUS - Sirf unpaid/partial mein show hoga */}
+            <PaymentStatusBadge
+              paymentStatus={report.paymentStatus}
+              paidAmount={report.paidAmount}
+              totalAmount={report.totalAmount}
+            />
+
             <Badge
               variant="outline"
               className="border-blue-300 text-blue-800 text-[11px]"
@@ -235,7 +297,7 @@ export const ReportItem: React.FC<ReportItemProps> = ({
         </Badge>
 
         <div className="flex flex-wrap items-center gap-1">
-            {actionButtons}
+          {actionButtons}
         </div>
       </div>
     </div>

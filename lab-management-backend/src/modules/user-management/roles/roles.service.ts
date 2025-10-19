@@ -47,6 +47,7 @@ export class RolesService {
     'view_reports',
     'share_report',
     'download_report',
+    'print_report',
 
     'view_finance',
     'view_income',
@@ -58,6 +59,9 @@ export class RolesService {
     'manage_pricing',
 
     'view_lab_analytics',
+    'view_lab_referenceIds',
+    'export_lab_referenceIds',
+
     'view_inventory',
     // Inventory Item Actions
     "check_lab_items",

@@ -76,32 +76,35 @@ export function TopBar({ className = '', onToggleSidebar }: TopBarProps) {
   };
 
   return (
-    <div className={`flex items-center justify-between px-4 py-2 shadow-sm bg-white ${className}`}>
+    <div className={`flex items-center justify-between px-4 py-2 shadow-sm bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 ${className}`}>
       {/* ☰ Mobile Hamburger */}
       <button
-        className="md:hidden text-gray-700 focus:outline-none"
+        className="md:hidden text-gray-700 dark:text-gray-300 focus:outline-none hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md p-1 transition-colors"
         onClick={onToggleSidebar}
       >
         <Menu className="w-6 h-6" />
       </button>
 
       {/* Placeholder Title or Logo */}
-      <div className="text-lg font-semibold text-gray-800">LabFlow³⁶⁰</div>
+      <div className="text-lg font-semibold text-gray-800 dark:text-white">LabFlow³⁶⁰</div>
 
       <div className="flex items-center gap-3">
         {/* 🔔 Notifications */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="relative">
-            <Bell className="w-5 h-5" />
+          <DropdownMenuTrigger className="relative p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+            <Bell className="w-5 h-5 text-gray-700 dark:text-gray-300" />
             {notifications > 0 && (
-              <Badge className="absolute -top-2 -right-2 text-xs">
+              <Badge className="absolute -top-1 -right-1 text-xs bg-red-500 text-white dark:bg-red-600">
                 {notifications}
               </Badge>
             )}
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-            <DropdownMenuItem onClick={clearNotifications}>
+          <DropdownMenuContent className="dark:bg-gray-800 dark:border-gray-700">
+            <DropdownMenuLabel className="dark:text-white">Notifications</DropdownMenuLabel>
+            <DropdownMenuItem 
+              onClick={clearNotifications}
+              className="dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:bg-gray-700"
+            >
               Clear All
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -109,22 +112,36 @@ export function TopBar({ className = '', onToggleSidebar }: TopBarProps) {
 
         {/* 👤 Profile Menu */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-1">
-            <UserCircle className="w-6 h-6" />
+          <DropdownMenuTrigger className="flex items-center gap-1 p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+            <UserCircle className="w-6 h-6 text-gray-700 dark:text-gray-300" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuLabel>{user?.name || "User"}</DropdownMenuLabel>
-            <DropdownMenuItem disabled>
-              {user?.role?.name || "Role"}
+          <DropdownMenuContent className="dark:bg-gray-800 dark:border-gray-700 w-56">
+            <DropdownMenuLabel className="dark:text-white">
+              {user?.name || "User"}
+            </DropdownMenuLabel>
+            <DropdownMenuItem 
+              disabled 
+              className="dark:text-gray-400 dark:focus:bg-transparent"
+            >
+              {getRoleName(user?.role?.name || "Role")}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={navigateToProfile}>
+            <DropdownMenuSeparator className="dark:bg-gray-700" />
+            <DropdownMenuItem 
+              onClick={navigateToProfile}
+              className="dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:bg-gray-700"
+            >
               <User className="mr-2 h-4 w-4" /> Profile
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={navigateToSettings}>
+            <DropdownMenuItem 
+              onClick={navigateToSettings}
+              className="dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:bg-gray-700"
+            >
               <Settings className="mr-2 h-4 w-4" /> Settings
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleLogout}>
+            <DropdownMenuItem 
+              onClick={handleLogout}
+              className="dark:text-gray-300 dark:hover:bg-gray-700 dark:focus:bg-gray-700 text-red-600 dark:text-red-400"
+            >
               <LogOut className="mr-2 h-4 w-4" /> Logout
             </DropdownMenuItem>
           </DropdownMenuContent>

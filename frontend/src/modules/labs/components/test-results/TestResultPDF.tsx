@@ -28,8 +28,8 @@ Font.register({
     { src: LiberationSansBold, fontWeight: "bold" },
   ],
 });
-
-const HEADER_SPACE = 150;
+const PAGE_MARGIN_HORIZONTAL = 30;
+const HEADER_SPACE = 175;
 const FOOTER_HEIGHT = 40;
 
 const styles = StyleSheet.create({
@@ -38,6 +38,8 @@ const styles = StyleSheet.create({
     fontSize: 10,  // Slightly smaller base font
     paddingTop: 4,
     paddingBottom: FOOTER_HEIGHT,
+     paddingLeft: PAGE_MARGIN_HORIZONTAL,
+    paddingRight: PAGE_MARGIN_HORIZONTAL,
     fontFamily: "LiberationSans",
     position: "relative",
     backgroundColor: "#fff",
@@ -47,15 +49,15 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     justifyContent: "space-between", // Better spacing
     marginBottom: 10, // Reduced margin
-    borderBottom: "1 solid #eee",
+    borderBottom: "1 solid #000000",
     paddingBottom: 5,
-    paddingTop: 5,
+    paddingTop: 10,
     width: "100%",
   },
   logo: {
-    width: 54, // Smaller logo
-    height: 54,
-    marginRight: 12,
+    width: 65, // Smaller logo
+    height: 65,
+    marginRight: 15,
     alignSelf: "flex-start",
   },
   headerTextCol: {
@@ -66,18 +68,18 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   labName: {
-    fontSize: 20, // Smaller title
+    fontSize: 25, // Smaller title
     fontWeight: "bold",
-    marginBottom: 2,
+    marginBottom: 3,
     color: "#1e295b",
     letterSpacing: 0.8,
     width: "100%",
   },
   tagline: {
-    fontSize: 12,
+    fontSize: 14,
     fontStyle: "italic",
     color: "#497ca9",
-    marginBottom: 2,
+    marginBottom: 3,
     width: "100%",
   },
   address: {
@@ -117,7 +119,7 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: 6,
     padding: 8,
-    border: "1 solid #e3e8ef",
+    border: "1 solid #000000",
     borderRadius: 4,
     backgroundColor: "#f9fbfd",
   },
@@ -126,7 +128,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     marginBottom: 2,
     color: "#223366",
-    borderBottom: "1 solid #e2e2e2",
+    borderBottom: "1 solid #000000",
     paddingBottom: 2,
   },
   patientGrid: {
@@ -140,7 +142,7 @@ const styles = StyleSheet.create({
   },
   patientColumn: {
     flex: 1,
-    paddingRight: 8,
+    paddingRight: 15,
   },
   patientItem: {
     marginBottom: 1,
@@ -165,14 +167,14 @@ const styles = StyleSheet.create({
   },
   table: {
     marginTop: 4,
-    border: "1 solid #cbd5e1",
+    border: "1 solid #000000",
     borderRadius: 3,
     overflow: "hidden",
     backgroundColor: "#ffffff",
   },
   tableRow: {
     flexDirection: "row",
-    borderBottom: "1 solid #e2e8f0",
+    borderBottom: "1 solid #000000",
     minHeight: 12,
     alignItems: "center",
   },
@@ -183,7 +185,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     backgroundColor: "#f1f5f9",
     color: "#1e293b",
-    borderBottom: "1 solid #cbd5e1",
+    borderBottom: "1 solid #000000",
     minHeight: 24,
   },
   tableHeaderCell: {
@@ -508,7 +510,7 @@ export const TestResultPDF = ({
                 <Text style={styles.label}>Sample Time:</Text>
                 {/* Sample Time */}
                 <Text style={styles.value}>
-                  {result?.sampleCollections?.collectionDate || result?.sampleCollection?.collectionTime || result?.sampleCollections?.createdAt
+                  {result?.sampleCollection?.collectionDate || result?.sampleCollection?.collectionTime || result?.sampleCollection?.createdAt
                     ? [
 
                       formatDateTime(result?.sampleCollection?.createdAt || ""),
@@ -571,7 +573,7 @@ export const TestResultPDF = ({
             <View style={styles.patientColumn}>
               <Text style={styles.patientItem}>
                 <Text style={styles.label}>Reporting Time:</Text>
-                <Text style={styles.value}>
+                 <Text style={[styles.value, { fontSize: 8 }]}> 
                   {result?.reportedAt
                     ? formatDateTime(result.reportedAt)
                     : result?.updatedAt

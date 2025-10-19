@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
@@ -359,21 +359,20 @@ export class TestResultsService {
    * Get reports by patient code (patient self view)
    */
   async getReportsSelfPatient(patientId: string, labId: string) {
-    //console.log("Looking for Self patient report:", { patientId, labId });
+    // 1. Patient find karein
     const patientDoc = await this.patientModel.findOne({
       patientId,
       $or: [
         { lab: new Types.ObjectId(labId) },
         { labId: new Types.ObjectId(labId) }
       ]
-    }).exec() as PatientDocument | null;
+    }).exec();
 
     if (!patientDoc) throw new NotFoundException("Patient not found");
 
-    const patientIdStr = patientDoc._id!.toString();
-
+    // 2. Test results fetch karein
     const results = await this.resultModel.find({
-      patient: new Types.ObjectId(patientIdStr),
+      patient: patientDoc._id,
       lab: new Types.ObjectId(labId),
     })
       .populate({
@@ -385,16 +384,89 @@ export class TestResultsService {
       .sort({ createdAt: -1 })
       .lean();
 
-    const resultsWithStatus = this.computeStatuses(results);
+    if (results.length === 0) return [];
 
-    // 🔥 ADD THIS: Attach previous results to each result
+    // 3. Payment invoices single query mein fetch karein
+    const patientTestIds = results.map(result =>
+      (result as any).patientTest?._id || (result as any).patientTest
+    ).filter(Boolean);
+
+    const invoices = await this.invoiceModel.find({
+      testIds: { $in: patientTestIds },
+      labId: new Types.ObjectId(labId),
+    })
+      .select('testIds paymentStatus paidAmount totalAmount')
+      .lean();
+
+    // 4. Payment map create karein
+    const paymentMap = new Map();
+    invoices.forEach(invoice => {
+      invoice.testIds.forEach((testId: Types.ObjectId) => {
+        paymentMap.set(testId.toString(), {
+          paymentStatus: invoice.paymentStatus,
+          paidAmount: invoice.paidAmount,
+          totalAmount: invoice.totalAmount
+        });
+      });
+    });
+
+    // 5. Results ke saath payment data merge karein
+    const resultsWithPayment = results.map(result => {
+      const resultAny = result as any;
+      const patientTestId = resultAny.patientTest?._id?.toString() || resultAny.patientTest?.toString();
+      const invoiceData = paymentMap.get(patientTestId);
+
+      return {
+        ...resultAny,
+        paymentStatus: invoiceData?.paymentStatus || 'unpaid',
+        paidAmount: invoiceData?.paidAmount || 0,
+        totalAmount: invoiceData?.totalAmount || 0
+      };
+    });
+
+    const resultsWithStatus = this.computeStatuses(resultsWithPayment);
+
+    // 6. Previous results add karein
     const resultsWithPrevious = await Promise.all(
       resultsWithStatus.map(async (result) => {
         const previousResults = await this.getPreviousTestResults(
-          result.patient?._id?.toString() || result.patient.toString(),
-          result.test?._id?.toString() || result.test.toString(),
+          result.patient?._id?.toString() || (result as any).patient.toString(),
+          result.test?._id?.toString() || (result as any).test.toString(),
           labId,
-          result._id.toString(),
+          (result as any)._id.toString(),
+          2
+        );
+
+        return {
+          ...result,
+          previousResults
+        };
+      })
+    );
+
+    return await this.addReferenceIdToResults(resultsWithPrevious);
+  }
+  // ✅ OPTIMIZED: Single query for all previous results
+  private async getPreviousResultsForAll(results: any[], labId: string) {
+    if (results.length === 0) return results;
+
+    const patientTestPairs = results.map(result => ({
+      patientId: result.patient?._id?.toString() || (result as any).patient.toString(),
+      testId: result.test?._id?.toString() || (result as any).test.toString(),
+      currentResultId: (result as any)._id.toString()
+    }));
+
+    // Yahan pe aap ek hi query mein sabke previous results fetch kar sakte hain
+    // Implementation depends on your getPreviousTestResults function
+
+    // For now, returning as is to maintain functionality
+    return await Promise.all(
+      results.map(async (result) => {
+        const previousResults = await this.getPreviousTestResults(
+          result.patient?._id?.toString() || (result as any).patient.toString(),
+          result.test?._id?.toString() || (result as any).test.toString(),
+          labId,
+          (result as any)._id.toString(),
           2
         );
 
@@ -404,8 +476,6 @@ export class TestResultsService {
         };
       })
     );
-
-    return await this.addReferenceIdToResults(resultsWithPrevious);
   }
 
 
@@ -439,27 +509,57 @@ export class TestResultsService {
 
     if (!report) throw new NotFoundException("Report not found");
 
-    // 3. ✅ SIMPLE & CLEAN: Get previous results if they exist
+    // ✅ FIXED: Invoice table se payment status fetch karein
+    const reportAny = report as any;
+    const patientTestId = reportAny.patientTest?._id || reportAny.patientTest;
+
+    const invoice = await this.invoiceModel.findOne({
+      testIds: patientTestId,
+      labId: new Types.ObjectId(labId),
+    })
+      .select('paymentStatus paidAmount totalAmount')
+      .lean();
+
+    console.log("💰 getSelfReportById - Invoice payment status:", {
+      reportId: reportId,
+      patientTestId: patientTestId,
+      invoicePaymentStatus: invoice?.paymentStatus,
+      invoicePaidAmount: invoice?.paidAmount,
+      invoiceTotalAmount: invoice?.totalAmount
+    });
+
+    // ✅ Payment check from invoice
+    const paymentStatus = invoice?.paymentStatus;
+    if (!paymentStatus || paymentStatus.toLowerCase() !== 'paid') {
+      throw new ForbiddenException(
+        `Payment required to access this report. Current status: ${paymentStatus || 'unpaid'}`
+      );
+    }
+
+    // 3. Get previous results if they exist
     let previousResults: any[] = [];
 
     if (report) {
       previousResults = await this.getPreviousTestResults(
-        report.patient.toString(),
-        report.test.toString(),
+        reportAny.patient.toString(),
+        reportAny.test.toString(),
         labId,
-        report._id.toString(),
-        2 // Maximum 2 latest previous results
+        reportAny._id.toString(),
+        2
       );
     }
 
     const computedReport = this.computeStatuses([report])[0];
 
+    // ✅ Payment fields add karein response mein
     return {
       ...computedReport,
-      previousResults: previousResults // ✅ Jo mila wohi return karo
+      paymentStatus: paymentStatus,
+      paidAmount: invoice?.paidAmount,
+      totalAmount: invoice?.totalAmount,
+      previousResults: previousResults
     };
   }
-
 
 
   /**
@@ -554,8 +654,15 @@ export class TestResultsService {
                 }
               }
             },
-            { $project: { referenceId: 1 } },
-            { $sort: { createdAt: -1 } }, // Latest invoice first
+            {
+              $project: {
+                referenceId: 1,
+                paymentStatus: 1,
+                paidAmount: 1,
+                totalAmount: 1
+              }
+            },
+            { $sort: { createdAt: -1 } },
             { $limit: 1 }
           ],
           as: "invoiceData"
@@ -567,6 +674,25 @@ export class TestResultsService {
             $ifNull: [
               { $arrayElemAt: ["$invoiceData.referenceId", 0] },
               null
+            ]
+          },
+          // ✅ SAB FIELDS EK HI $addFields KE ANDAR
+          paymentStatus: {
+            $ifNull: [
+              { $arrayElemAt: ["$invoiceData.paymentStatus", 0] },
+              "unpaid"
+            ]
+          },
+          paidAmount: {
+            $ifNull: [
+              { $arrayElemAt: ["$invoiceData.paidAmount", 0] },
+              0
+            ]
+          },
+          totalAmount: {
+            $ifNull: [
+              { $arrayElemAt: ["$invoiceData.totalAmount", 0] },
+              0
             ]
           }
         }

@@ -30,6 +30,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
 
     "share_report",
     "download_report",
+    'print_report',
 
     "edit_invoice",
     "check_transactions",
@@ -39,6 +40,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "manage_system_preferences",
     "payments_methods",
 
+    "view_users", 
     "create_user",
     "update_user",
     "delete_user",
@@ -54,6 +56,9 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
 
     // Sample Collections
     "collect_samples",
+
+    "view_lab_referenceIds",
+    "export_lab_referenceIds"
   ];
 
   const inventoryPermissions = [

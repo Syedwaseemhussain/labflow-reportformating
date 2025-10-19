@@ -278,8 +278,8 @@ export function AddEditTestDialog({
   useEffect(() => {
     if (!open) return;
 
-    if (editingTest ) {
-    //if (editingTest) {
+    if (editingTest) {
+      //if (editingTest) {
       // Reset form fields
       form.reset({
         testType: editingTest.testType || "",
@@ -554,7 +554,7 @@ export function AddEditTestDialog({
               />
               <FormItem>
                 <FormLabel>Aliases</FormLabel>
-                <Autocomplete
+                <div className="border border-gray-300 dark:border-gray-600 rounded-md text-black dark:text-white">                  <Autocomplete
                   multiple
                   freeSolo
                   filterSelectedOptions
@@ -563,9 +563,11 @@ export function AddEditTestDialog({
                   onInputChange={(_, value) => fetchAliasSuggestions(value)}
                   onChange={(_, value) => setAliases(value as string[])}
                   renderInput={params => (
-                    <TextField {...params} placeholder="Add or select aliases" variant="outlined" />
+                    <TextField {...params} placeholder="Add or select aliases" variant="outlined"
+                     />
                   )}
                 />
+                </div>
               </FormItem>
             </div>
             {/* Price and Time */}
@@ -658,7 +660,7 @@ export function AddEditTestDialog({
               </Card>
             )}
             {/* Sample Collection Items */}
-            {selectedDept === "Pathology" && inventoryEnabled &&  (
+            {selectedDept === "Pathology" && inventoryEnabled && (
               <Card className="mb-4">
                 <CardHeader>
                   <CardTitle>Sample Collection Items</CardTitle>
@@ -748,83 +750,83 @@ export function AddEditTestDialog({
             )}
             {/* Chemical / Reagent Usage Section */}
             {inventoryEnabled && (
-            <Card className="mb-4">
-              <CardHeader>
-                <CardTitle>
-                  {selectedDept === "Radiology"
-                    ? "Radiology Supplies / Consumables"
-                    : "Chemical / Reagent Usage"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {reagentItems.map((item, idx) => {
-                  const info = reagentOptions.find(x => x._id === item.itemId) || {};
-                  return (
-                    <div key={idx} className="flex gap-2 items-center mb-2">
-                      <Select
-                        value={item.itemId}
-                        onValueChange={val =>
-                          setReagentItems(items =>
-                            items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
-                          )
-                        }
-                      >
-                        <SelectTrigger className="w-64">
-                          <SelectValue placeholder="Select item" />
-                        </SelectTrigger>
-                        <SelectContent className="max-h-60 overflow-y-auto">
-                          {reagentOptions.map(opt => (
-                            <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
-                          ))}
-                          {reagentOptions.length === 0 && (
-                            <div className="py-3 text-center text-sm text-muted-foreground">
-                              No items found
-                            </div>
-                          )}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        type="number"
-                        className="w-24"
-                        min={0.01}
-                        step="any"
-                        value={item.quantity || ""}
-                        onChange={e =>
-                          setReagentItems(items =>
-                            items.map((it, i) =>
-                              i === idx ? { ...it, quantity: Number(e.target.value) } : it
+              <Card className="mb-4">
+                <CardHeader>
+                  <CardTitle>
+                    {selectedDept === "Radiology"
+                      ? "Radiology Supplies / Consumables"
+                      : "Chemical / Reagent Usage"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {reagentItems.map((item, idx) => {
+                    const info = reagentOptions.find(x => x._id === item.itemId) || {};
+                    return (
+                      <div key={idx} className="flex gap-2 items-center mb-2">
+                        <Select
+                          value={item.itemId}
+                          onValueChange={val =>
+                            setReagentItems(items =>
+                              items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
                             )
-                          )
-                        }
-                      />
-                      <span>
-                        {info.unit || ""}
-                        {info.unit && info.size ? " / " : ""}
-                        {info.size || ""}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        className="text-destructive"
-                        type="button"
-                        onClick={() => setReagentItems(items => items.filter((_, i) => i !== idx))}
-                      >
-                        ×
-                      </Button>
-                    </div>
-                  );
-                })}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setReagentItems(items => [...items, { itemId: "", quantity: 1, phase: "test-perform" }])}
-                  className="mt-2"
-                >
-                  {selectedDept === "Radiology"
-                    ? "+ Add Supply Item"
-                    : "+ Add Chemical/Reagent"}
-                </Button>
-              </CardContent>
-            </Card>
+                          }
+                        >
+                          <SelectTrigger className="w-64">
+                            <SelectValue placeholder="Select item" />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-60 overflow-y-auto">
+                            {reagentOptions.map(opt => (
+                              <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
+                            ))}
+                            {reagentOptions.length === 0 && (
+                              <div className="py-3 text-center text-sm text-muted-foreground">
+                                No items found
+                              </div>
+                            )}
+                          </SelectContent>
+                        </Select>
+                        <Input
+                          type="number"
+                          className="w-24"
+                          min={0.01}
+                          step="any"
+                          value={item.quantity || ""}
+                          onChange={e =>
+                            setReagentItems(items =>
+                              items.map((it, i) =>
+                                i === idx ? { ...it, quantity: Number(e.target.value) } : it
+                              )
+                            )
+                          }
+                        />
+                        <span>
+                          {info.unit || ""}
+                          {info.unit && info.size ? " / " : ""}
+                          {info.size || ""}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          className="text-destructive"
+                          type="button"
+                          onClick={() => setReagentItems(items => items.filter((_, i) => i !== idx))}
+                        >
+                          ×
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setReagentItems(items => [...items, { itemId: "", quantity: 1, phase: "test-perform" }])}
+                    className="mt-2"
+                  >
+                    {selectedDept === "Radiology"
+                      ? "+ Add Supply Item"
+                      : "+ Add Chemical/Reagent"}
+                  </Button>
+                </CardContent>
+              </Card>
             )}
             <DialogFooter>
               <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>

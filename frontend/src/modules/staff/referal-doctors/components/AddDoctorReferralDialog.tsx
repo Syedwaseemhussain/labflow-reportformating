@@ -23,10 +23,14 @@ export function AddDoctorReferralDialog({
   onAddReferral,
   initialData,
 }: AddDoctorReferralDialogProps) {
-  const { register, handleSubmit, reset, setValue } = useForm<DoctorReferral>();
+  const { register, handleSubmit, reset, setValue, watch } = useForm<DoctorReferral>();
   const [contact, setContact] = useState<string>("");
   const [specialization, setSpecialization] = useState<string>("");
   const { user, token } = useAuth();
+
+  // Watch form values to sync with state
+  const watchContact = watch("contact");
+  const watchSpecialization = watch("specialization");
 
   useEffect(() => {
     if (initialData) {
@@ -38,7 +42,29 @@ export function AddDoctorReferralDialog({
       setSpecialization("");
       setContact("");
     }
-  }, [initialData, reset]);
+  }, [initialData, reset, isOpen]); // ✅ isOpen add kiya
+
+  // Sync contact state with form
+  useEffect(() => {
+    if (watchContact !== contact) {
+      setContact(watchContact || "");
+    }
+  }, [watchContact]);
+
+  // Sync specialization state with form
+  useEffect(() => {
+    if (watchSpecialization !== specialization) {
+      setSpecialization(watchSpecialization || "");
+    }
+  }, [watchSpecialization]);
+
+  const handleClose = () => {
+    // Clear all data properly
+    reset();
+    setSpecialization("");
+    setContact("");
+    onClose();
+  };
 
   const onSubmit = (data: DoctorReferral) => {
     const commissionValue = Number(data.commission);
@@ -68,93 +94,115 @@ export function AddDoctorReferralDialog({
       specialization,
     });
 
+    // Clear form after successful submission
     reset();
     setSpecialization("");
     setContact("");
     onClose();
   };
 
+  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, "");
+    if (value.length > 4) {
+      value = value.slice(0, 4) + '-' + value.slice(4, 11);
+    }
+    setContact(value);
+    setValue("contact", value, { shouldValidate: true });
+  };
+
+  const handleSpecializationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setSpecialization(value);
+    setValue("specialization", value, { shouldValidate: true });
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg p-0">
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-lg p-0 dark:bg-gray-900 dark:border-gray-700">
         <DialogHeader className="px-6 pt-6 pb-2">
-          <DialogTitle>
+          <DialogTitle className="dark:text-white">
             {initialData ? "Edit Doctor Referral" : "Add New Doctor Referral"}
           </DialogTitle>
         </DialogHeader>
 
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="bg-white rounded-xl shadow-lg mx-auto px-6 pt-2 pb-6 space-y-6"
+          className="bg-white dark:bg-gray-800 rounded-xl shadow-lg mx-auto px-6 pt-2 pb-6 space-y-6"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {/* Doctor Name */}
             <div>
-              <Label>Doctor Name</Label>
+              <Label className="dark:text-white">Doctor Name</Label>
               <Input
                 {...register("doctorName", { required: true })}
-                className="mt-1"
+                className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 placeholder="Dr. Ahmed Khan"
               />
             </div>
+
+            {/* Specialization */}
             <div>
-              <Label>Specialization</Label>
+              <Label className="dark:text-white">Specialization</Label>
               <Input
                 placeholder="Select or type specialization"
                 list="specialization-options"
                 value={specialization}
-                onChange={e => setSpecialization(e.target.value)}
-                className="mt-1"
+                onChange={handleSpecializationChange}
+                className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
               <datalist id="specialization-options">
                 {specializationOptions.map(opt => (
                   <option key={opt} value={opt} />
                 ))}
               </datalist>
-              <div className="text-xs text-muted-foreground mt-1">
+              <div className="text-xs text-muted-foreground dark:text-gray-400 mt-1">
                 Pick from suggestions or type your own. It will be saved.
               </div>
             </div>
 
+            {/* Contact Number */}
             <div>
-              <Label>Contact Number</Label>
+              <Label className="dark:text-white">Contact Number</Label>
               <Input
                 placeholder="03XX-XXXXXXX"
                 value={contact}
-                {...register("contact")}
-                onChange={e => {
-                  let value = e.target.value.replace(/\D/g, "");
-                  if (value.length > 4) {
-                    value = value.slice(0, 4) + '-' + value.slice(4, 11);
-                  }
-                  setContact(value);
-                  setValue("contact", value);
-                }}
-                className="mt-1"
+                onChange={handleContactChange}
+                className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
             </div>
+
+            {/* Hospital/Clinic */}
             <div>
-              <Label>Hospital/Clinic</Label>
+              <Label className="dark:text-white">Hospital/Clinic</Label>
               <Input
                 {...register("hospital")}
-                className="mt-1"
+                className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 placeholder="e.g. Shifa Hospital"
               />
             </div>
+
+            {/* Commission */}
             <div>
-              <Label>Commission %</Label>
+              <Label className="dark:text-white">Commission %</Label>
               <Input
                 type="number"
                 min={0}
                 max={100}
                 {...register("commission", { required: true })}
-                className="mt-1"
+                className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                 placeholder="10"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-2 border-t mt-6">
-            <Button variant="outline" type="button" onClick={onClose}>
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 pt-2 border-t dark:border-gray-700 mt-6">
+            <Button
+              variant="outline"
+              type="button"
+              onClick={handleClose}
+              className="dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
+            >
               Cancel
             </Button>
             <Button type="submit" className="font-bold">

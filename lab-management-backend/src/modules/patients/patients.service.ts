@@ -16,6 +16,7 @@ import { UpdatePatientDto } from './dto/update-patient.dto';
 import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
 import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
+import { Lab, LabDocument } from '@modules/laboratories/labs/schemas/labs.schema';
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
 import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
@@ -40,8 +41,12 @@ export class PatientService {
     @InjectModel(Doctor.name)
     private doctorModel: Model<DoctorDocument>,
 
+    @InjectModel(Lab.name)
+    private labModel: Model<LabDocument>,
+
     @InjectModel('InvoiceCounter')
     private invoiceCounterModel: Model<any>,
+
 
     @InjectConnection()
     private readonly connection: Connection,
@@ -58,7 +63,21 @@ export class PatientService {
   private toObjId(id: string) {
     return new Types.ObjectId(id);
   }
+  // Simple sequential - most professional
+  private async generatePatientId(labId: Types.ObjectId): Promise<string> {
+    const lab = await this.labModel.findByIdAndUpdate(
+      labId,
+      { $inc: { patientsCount: 1 } },
+      { new: true }
+    ).select('shortCode patientsCount').lean();
 
+    if (!lab) {
+      throw new BadRequestException('Lab not found');
+    }
+
+    return `${lab.shortCode}-PAT-${lab.patientsCount}`;
+  }
+  // Output: SDC-PAT-1, SDC-PAT-2, SDC-PAT-3...
   // If your controller calls create(payload) (recommended):
   async create(payload: CreatePatientDto & { labId: string }) {
     const labId = new Types.ObjectId(payload.labId);
@@ -175,9 +194,11 @@ export class PatientService {
 
     // ---- Create ----
     try {
+      const patientId = await this.generatePatientId(labId);
       const doc = await this.patientModel.create({
         ...data,
         labId,
+        patientId,
       });
       return doc;
     } catch (e: any) {
@@ -190,9 +211,8 @@ export class PatientService {
     }
   }
 
-  // patient.service.ts mein yeh simple method add karo
+  // Calculate Age
   private calculateAge(patient: any): string {
-    // 1. Exact DOB available hai to
     if (patient.dateOfBirth) {
       const birthDate = new Date(patient.dateOfBirth);
       const today = new Date();
@@ -201,12 +221,15 @@ export class PatientService {
       let months = today.getMonth() - birthDate.getMonth();
       let days = today.getDate() - birthDate.getDate();
 
-      // Simple adjustment
+      // Correct day adjustment
       if (days < 0) {
         months--;
-        // Previous month ke days add karo
-        days += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+        // Get last day of previous month
+        const lastDayOfPrevMonth = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+        days += lastDayOfPrevMonth;
       }
+
+      // Correct month adjustment  
       if (months < 0) {
         years--;
         months += 12;
@@ -217,15 +240,15 @@ export class PatientService {
       return `${days} days`;
     }
 
-    // 2. Sirf year pata hai to (common in Pakistan)
     if (patient.birthYear) {
-      const years = new Date().getFullYear() - patient.birthYear;
-      return `${years} years`;
+      const currentYear = new Date().getFullYear();
+      const years = currentYear - patient.birthYear;
+      return years <= 0 ? "N/A" : `${years} years`;
     }
 
-    // 3. Kuch nahi pata to
     return "N/A";
   }
+
 
 
 
@@ -443,6 +466,7 @@ export class PatientService {
     if (body.isUpdate && body.existingInvoiceId) {
       return await this.updateQuickTest(body, labId, body.existingInvoiceId);
     }
+     const labObjectId = new Types.ObjectId(labId);
 
     try {
       // --- 1. Patient FIND/CREATE LOGIC ---
@@ -461,7 +485,7 @@ export class PatientService {
       // 1.2 By idType/idNumber
       if (!patient && body.patient.idType && body.patient.idNumber) {
         patient = await this.patientModel.findOne({
-          labId: new Types.ObjectId(labId),
+          labId: labObjectId,
           idType: body.patient.idType,
           idNumber: body.patient.idNumber,
         });
@@ -469,8 +493,9 @@ export class PatientService {
 
       // 1.3 Create new patient if not found
       if (!patient) {
-        const { dobMode, referredBy,ageYears, ...patientData } = body.patient;
-        const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
+        const { dobMode, referredBy, ageYears, ...patientData } = body.patient;
+         labId: labObjectId;
+        const patientId = await this.generatePatientId(labObjectId);
         const newPatient = await this.patientModel.create([{
           ...patientData,
           labId: new Types.ObjectId(labId),
@@ -490,22 +515,24 @@ export class PatientService {
       //   new Date(body.invoice?.visitDate || Date.now()).toDateString()
       // );
 
-      for (const test of body.tests) {
-        const exists = await this.patientTestModel.findOne({
-          lab: new Types.ObjectId(labId),
-          patient: patient._id,
-          test: new Types.ObjectId(test.test),
-          visitDate,
-          status: { $in: ["pending", "in-progress"] }
-        });
+      const tests = body.tests.map(t => new Types.ObjectId(t.test));
+      const existingTests = await this.patientTestModel.find({
+        lab: labObjectId,
+        patient: patient._id,
+        test: { $in: tests },
+        visitDate,
+        status: { $in: ["pending", "in-progress"] }
+      });
 
-        if (exists) throw new BadRequestException(`Test "${test.testName}" already exists for this patient!`);
+      if (existingTests.length > 0) {
+        const duplicateNames = existingTests.map(t => t.testName).join(', ');
+        throw new BadRequestException(`Tests already assigned: ${duplicateNames}`);
       }
 
       // --- 4. Insert Tests ---
       const insertedTests = await this.patientTestModel.insertMany(
         body.tests.map(test => ({
-          lab: new Types.ObjectId(labId),
+          lab: labObjectId,
           patient: new Types.ObjectId(patient._id),
           assignedBy: body.invoice.createdBy ? new Types.ObjectId(body.invoice.createdBy) : undefined,
           test: new Types.ObjectId(test.test),
@@ -519,34 +546,57 @@ export class PatientService {
         }))
       );
 
-      // --- 5. Doctor Referral Commission Update ---
-      console.log('Starting doctor commission updates...');
 
       // --- 5. Doctor Referral Commission Update ---
-      for (const test of insertedTests) {
-        console.log(test.referredDoctorId);
-        if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({
-            _id: new Types.ObjectId(test.referredDoctorId),
-            labId: new Types.ObjectId(labId)
-          });
-          if (doctor) {
-            const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
 
-            await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
-              $push: {
-                patients: {
-                  patient: test.patient,
-                  test: test.test,
-                  testName: test.testName,
-                  testPrice: test.price,
-                  visitDate: test.visitDate,
-                  commissionEarned,
+      const doctorIds = insertedTests
+        .map(t => t.referredDoctorId)
+        .filter(id => id && Types.ObjectId.isValid(id))
+        .map(id => new Types.ObjectId(id));
+
+      if (doctorIds.length > 0) {
+        // 1. Bulk fetch doctors
+        const doctors = await this.doctorModel.find({
+          _id: { $in: doctorIds },
+          labId: labObjectId
+        });
+
+        const doctorMap = new Map(doctors.map(d => [
+          (d._id as Types.ObjectId).toString(), d]));
+
+        const bulkOps: any[] = [];
+
+        for (const test of insertedTests) {
+          if (!test.referredDoctorId) continue;
+          const doctor = doctorMap.get(test.referredDoctorId.toString());
+
+          if (!doctor) continue;
+          const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: doctor._id },
+              update: {
+                $push: {
+                  patients: {
+                    patient: test.patient,
+                    test: test.test,
+                    testName: test.testName,
+                    testPrice: test.price,
+                    visitDate: test.visitDate,
+                    commissionEarned,
+                  },
                 },
               },
-            });
-          }
+            },
+          });
         }
+
+        if (bulkOps.length > 0) {
+          await this.doctorModel.bulkWrite(bulkOps);
+        }
+
+
       }
 
 
@@ -593,7 +643,7 @@ export class PatientService {
         paymentStatus: status,
         paymentMethod: body.invoice.paymentMethod,
         bankName: body.invoice.bankName,
-        labId: new Types.ObjectId(labId),
+        labId: labObjectId,
       });
 
       await invoice.save();

@@ -17,6 +17,7 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 //import { useTheme } from "@/contexts/ThemeContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { Package, TestTube } from "lucide-react";
 
 // ✅ Inline Zod schema + type
 const schema = z.object({
@@ -61,7 +62,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       reportDecimalPlaces: 1,
       timezone: "Asia/Karachi",
       inventoryEnabled: false,
-      sampleCollectionEnabled:false,
+      sampleCollectionEnabled: false,
       //themePreference: 'system',
     },
   });
@@ -213,26 +214,48 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
             {/* -----------Inventory Switch------------------- */}
             <FormField name="inventoryEnabled" control={form.control} render={({ field }) => (
               <FormItem>
-                <div className="py-6 px-6 border bg-white rounded-xl shadow mb-6 flex items-center justify-between">
-                  <span className="text-lg font-semibold text-foreground">
-                    Enable Inventory Management
-                  </span>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                <div className="py-6 px-6 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 rounded-xl shadow-sm mb-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                  <div className="flex items-center gap-3">
+                    <Package className="h-6 w-6 text-blue-500 dark:text-blue-400" />
+                    <div>
+                      <span className="text-lg font-semibold text-foreground dark:text-white block">
+                        Enable Inventory Management
+                      </span>
+                      <span className="text-sm text-muted-foreground dark:text-gray-400">
+                        Track stock levels and manage supplies
+                      </span>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    className="data-[state=checked]:bg-blue-600 dark:data-[state=checked]:bg-blue-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
+                  />
                 </div>
-
               </FormItem>
             )} />
 
-              {/* -----------Sample Collection Switch------------------- */}
+            {/* -----------Sample Collection Switch------------------- */}
             <FormField name="sampleCollectionEnabled" control={form.control} render={({ field }) => (
               <FormItem>
-                <div className="py-6 px-6 border bg-white rounded-xl shadow mb-6 flex items-center justify-between">
-                  <span className="text-lg font-semibold text-foreground">
-                    Enable Sample Collection
-                  </span>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                <div className="py-6 px-6 border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 rounded-xl shadow-sm mb-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                  <div className="flex items-center gap-3">
+                    <TestTube className="h-6 w-6 text-green-500 dark:text-green-400" />
+                    <div>
+                      <span className="text-lg font-semibold text-foreground dark:text-white block">
+                        Enable Sample Collection
+                      </span>
+                      <span className="text-sm text-muted-foreground dark:text-gray-400">
+                        Manage sample tracking and collection process
+                      </span>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    className="data-[state=checked]:bg-green-600 dark:data-[state=checked]:bg-green-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
+                  />
                 </div>
-
               </FormItem>
             )} />
 

@@ -47,7 +47,7 @@ import { getLabId } from "@/lib/getLabId";
 import { apiClient } from "@/lib/api";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
-import { Pagination } from "@mui/material";
+import Pagination from "@/components/Pagination";
 import TestTypeDistribution from "./TestTypeDistribution";
 
 // ✅ Debounce hook
@@ -94,13 +94,8 @@ export default function MyLabTests() {
 
   // ✅ Pagination
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 10,
-    total: 0,
-    pages: 1,
-  });
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
 
   // ✅ Stats
   const [stats, setStats] = useState<any[]>([]);
@@ -109,16 +104,23 @@ export default function MyLabTests() {
   const fetchTests = useCallback(async () => {
     try {
       const res = await apiClient.get("/lab-tests", {
-        params: { page, limit, search: debouncedSearch },
+        params: { 
+          page, 
+          limit: pageSize,  // ✅ LIMIT PARAMETER ADD KAREIN
+          search: debouncedSearch 
+        },
         headers: { Authorization: `Bearer ${token}` },
       });
+      
+      // ✅ PROPERLY SET DATA AUR TOTAL
       setTests(res.data?.data || []);
-      setPagination(res.data?.pagination || pagination);
+      setTotal(res.data?.pagination?.total || res.data?.total || 0);
+      
     } catch (err: any) {
       console.error(err);
       toast({ title: "Failed to fetch lab tests.", variant: "destructive" });
     }
-  }, [page, limit, debouncedSearch, token]);
+  }, [page, pageSize, debouncedSearch, token]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -199,11 +201,9 @@ export default function MyLabTests() {
     }
   };
 
-
-
   return (
-    <div className="w-full animate-fade-in max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8">
-       {/* Test Categories & Distribution */}
+    <div className="w-full animate-fade-in max-w-screen-xl ">
+      {/* Test Categories & Distribution */}
       <TestTypeDistribution stats={stats} loading={loadingStats} showStatusCards />
 
       {/* 🔹 Search + Add Button Row */}
@@ -235,8 +235,6 @@ export default function MyLabTests() {
           </Button>
         </IfHasPermission>
       </div>
-
-
 
       {/* Table */}
       {tests.length === 0 ? (
@@ -296,10 +294,17 @@ export default function MyLabTests() {
         </div>
       )}
 
-      {/* Pagination */}
-      <div className="flex justify-center mt-4">
-        <Pagination count={pagination.pages} page={page} onChange={(e, value) => setPage(value)} color="primary" />
-      </div>
+      {/* ✅ PAGINATION - ONLY SHOW IF TOTAL > 0 */}
+      {total > 0 && (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[20, 50, 75, 100]}
+        />
+      )}
 
       {/* Dialog */}
       <AddEditTestDialog

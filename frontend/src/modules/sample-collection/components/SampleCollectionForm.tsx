@@ -36,7 +36,7 @@ interface SampleCollectionFormProps {
     sampleStatus: string;
     patientId?: string;
   };
-  multipleOrders?: {id :string; testId: string; testName: string; orderDate?: string }[];
+  multipleOrders?: { id: string; testId: string; testName: string; orderDate?: string }[];
   inventoryItems?: any[];
   actionType: "collect" | "collected";
   onClose: () => void;
@@ -229,13 +229,13 @@ export function SampleCollectionForm({
         ? [patient.testId]
         : [];
 
-    const patientTestIds= multipleOrders && multipleOrders.length > 0
-          ? multipleOrders.map(test => test.id).filter(Boolean) // YEH LINE ADD KARO
-          : patient?.id
-            ? [patient.id]
-            : [];
+    const patientTestIds = multipleOrders && multipleOrders.length > 0
+      ? multipleOrders.map(test => test.id).filter(Boolean) // YEH LINE ADD KARO
+      : patient?.id
+        ? [patient.id]
+        : [];
 
-       console.log('Test+PatientId', testIds, patientTestIds )     
+    console.log('Test+PatientId', testIds, patientTestIds)
 
 
 
@@ -266,7 +266,7 @@ export function SampleCollectionForm({
         collectedBy: user?._id,
         notes: formData.notes,
         testIds,
-        patientTestIds,        
+        patientTestIds,
         consumptions: formData.items.map((item, idx) => ({
           id: item._id,
           itemId: item.inventoryId,
@@ -507,12 +507,12 @@ export function SampleCollectionForm({
 
                           </Select>
                           <span className="mx-1 text-gray-300 dark:text-gray-700">|</span>
-                          <span>
+                          <span className="flex items-center">
                             <input
                               type="number"
                               min={1}
                               max={(item.batches?.find(b => toStr(b.batchId) === selectedBatchId)?.available || 99)}
-                              className="w-14 border rounded px-1 text-right"
+                              className="w-14 border border-input bg-background text-foreground rounded-md px-2 py-1 text-right text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 dark:focus:ring-offset-gray-900"
                               value={item.quantityUsed}
                               onChange={e => {
                                 const value = Number(e.target.value);
@@ -524,7 +524,7 @@ export function SampleCollectionForm({
                                 }));
                               }}
                             />
-                            <span className="text-xs text-muted-foreground ml-1">{item.unit}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{item.unit}</span>
                           </span>
                           {item.required && (
                             <span className="ml-2 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-200 text-xs font-semibold">

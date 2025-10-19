@@ -18,9 +18,9 @@ import {
 import { apiClient } from "@/lib/api";
 
 export default function Profile() {
-  const { user, hydrated } = useAuth();
+  const { user, hydrated, setUser } = useAuth();
   const { toast } = useToast();
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { refresh } = useLabFormat();
 
   const [formData, setFormData] = useState({
@@ -32,52 +32,66 @@ export default function Profile() {
     themePreference: "system",
   });
 
+  const [isLoading, setIsLoading] = useState(true);
 
-   {/*useEffect(() => {
-       if (user) {
-        setFormData({
-          name: user.name || "",
-          email: user.email || "",
-          mobile: user.mobile || "",
-          jobTitle: user.jobTitle || "",
-          department: user.department || "",
-          themePreference: user.themePreference || "system",
-        });
-      }
-    }, [user]);*/}
-
-
-
-    useEffect(() => {
+  useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem("labflow_token"); // or use from useAuth()
-
+        const token = localStorage.getItem("labflow_token");
         const res = await apiClient.get("/users/me", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
         const data = res.data;
+
+        // ✅ Pehle localStorage se theme lein, phir server se
+        const localStorageTheme = localStorage.getItem("labflow-theme") as "light" | "dark" | "system";
+        const serverTheme = data.themePreference;
+        const finalTheme = localStorageTheme || serverTheme || "system";
+
         setFormData({
           name: data.name || "",
           email: data.email || "",
           mobile: data.mobile || "",
           jobTitle: data.jobTitle || "",
           department: data.department || "",
-          themePreference: data.themePreference || "system",
+          themePreference: finalTheme,
         });
+
+        // ✅ ThemeContext ko bhi update karein
+        if (finalTheme !== theme) {
+          setTheme(finalTheme);
+        }
+
       } catch (err) {
-        toast({ title: "Error", description: "Failed to load profile" });
+        toast({
+          title: "Error",
+          description: "Failed to load profile",
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoading(false);
       }
     };
 
+    if (hydrated) {
+      fetchProfile();
+    }
+  }, [hydrated]);
 
-    fetchProfile();
-  }, []);
+  // ✅ Form data aur current theme sync karein
+  useEffect(() => {
+    if (theme && formData.themePreference !== theme) {
+      setFormData(prev => ({
+        ...prev,
+        themePreference: theme,
+      }));
+    }
+  }, [theme]);
 
-  if (!hydrated) return <div>Loading...</div>;
-      if (!user) return <div>Not logged in.</div>;
+  if (!hydrated || isLoading) return <div>Loading...</div>;
+  if (!user) return <div>Not logged in.</div>;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -87,18 +101,46 @@ export default function Profile() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.patch("/users/me", {
+      const updateData = {
         name: formData.name,
         mobile: formData.mobile,
-        //jobTitle: formData.jobTitle,
-        //department: formData.department,
+        jobTitle: formData.jobTitle,
+        department: formData.department,
         themePreference: formData.themePreference,
+      };
+
+      // ✅ Server mein save karein
+      await apiClient.patch("/users/me", updateData);
+
+      // ✅ User context update karein
+      if (setUser) {
+        setUser(prev => prev ? { ...prev, ...updateData } : prev);
+      }
+
+      // ✅ LocalStorage mein theme save karein (important!)
+      localStorage.setItem("labflow-theme", formData.themePreference);
+
+      toast({
+        title: "Profile updated",
+        description: "Changes saved successfully."
       });
-      toast({ title: "Profile updated", description: "Changes saved." });
+
       refresh();
     } catch (err) {
-      toast({ title: "Update failed", variant: "destructive", description: "Unable to save changes." });
+      toast({
+        title: "Update failed",
+        variant: "destructive",
+        description: "Unable to save changes."
+      });
     }
+  };
+
+  const handleThemeChange = (val: string) => {
+    const themeValue = val as "light" | "dark" | "system";
+    
+    // ✅ Dono jagah save karein
+    setFormData((prev) => ({ ...prev, themePreference: themeValue }));
+    setTheme(themeValue); // ✅ Ye automatically localStorage mein save karega
   };
 
   const getRoleName = (role: string) => {
@@ -113,103 +155,111 @@ export default function Profile() {
 
   return (
     <div className="animate-fade-in">
-      <h1 className="text-3xl font-bold mb-6">My Profile</h1>
+      <h1 className="text-3xl font-bold mb-6 dark:text-white">My Profile</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="col-span-1 lg:col-span-2">
+        <Card className="col-span-1 lg:col-span-2 dark:bg-gray-800 dark:border-gray-700">
           <CardHeader>
-            <CardTitle>Personal Information</CardTitle>
-            <CardDescription>Update your personal details</CardDescription>
+            <CardTitle className="dark:text-white">Personal Information</CardTitle>
+            <CardDescription className="dark:text-gray-400">
+              Update your personal details
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Full Name</Label>
+                  <Label htmlFor="name" className="dark:text-gray-300">Full Name</Label>
                   <Input
                     id="name"
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
                     placeholder="Enter your full name"
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email" className="dark:text-gray-300">Email</Label>
                   <Input
                     id="email"
                     name="email"
                     type="email"
                     value={formData.email}
                     readOnly
-
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="mobile">Phone Number</Label>
+                <Label htmlFor="mobile" className="dark:text-gray-300">Phone Number</Label>
                 <Input
                   id="mobile"
                   name="mobile"
                   value={formData.mobile}
                   onChange={handleChange}
                   placeholder="Enter your phone number"
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
+                <Label htmlFor="role" className="dark:text-gray-300">Role</Label>
                 <Input
                   id="role"
                   value={getRoleName(typeof user?.role === "string" ? user.role : user?.role?.name || "")}
-
                   readOnly
-
+                  className="dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="jobTitle">Job Title</Label>
+                  <Label htmlFor="jobTitle" className="dark:text-gray-300">Job Title</Label>
                   <Input
                     id="jobTitle"
                     name="jobTitle"
                     value={formData.jobTitle}
                     onChange={handleChange}
                     placeholder="Your position"
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="department">Department</Label>
+                  <Label htmlFor="department" className="dark:text-gray-300">Department</Label>
                   <Input
                     id="department"
                     name="department"
                     value={formData.department}
                     onChange={handleChange}
                     placeholder="Your department"
+                    className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label>Theme Preference</Label>
+                <Label className="dark:text-gray-300">Theme Preference</Label>
                 <Select
                   value={formData.themePreference}
-                  onValueChange={(val) => {
-                    setFormData((prev) => ({ ...prev, themePreference: val }));
-                    setTheme(val);
-                  }}
+                  onValueChange={handleThemeChange}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     <SelectValue placeholder="Select Theme" />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="light">Light</SelectItem>
-                    <SelectItem value="dark">Dark</SelectItem>
-                    <SelectItem value="system">System Default</SelectItem>
+                  <SelectContent className="dark:bg-gray-800 dark:border-gray-700">
+                    <SelectItem value="light" className="dark:text-gray-300 dark:focus:bg-gray-700">Light</SelectItem>
+                    <SelectItem value="dark" className="dark:text-gray-300 dark:focus:bg-gray-700">Dark</SelectItem>
+                    <SelectItem value="system" className="dark:text-gray-300 dark:focus:bg-gray-700">System Default</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Current theme: <strong>{theme}</strong>
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  Theme preference is saved in your browser
+                </p>
               </div>
 
               <Button type="submit" className="mt-4">

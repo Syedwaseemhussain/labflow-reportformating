@@ -213,33 +213,37 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
   // --- UI ---
   return (
-    <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4">
+    <div className="space-y-6 px-4 sm:px-6 md:px-8 py-4 dark:bg-gray-900 dark:text-white">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Patient Test Summary</h2>
+        <h2 className="text-2xl font-bold dark:text-white">Patient Test Summary</h2>
       </div>
 
-      <Card className="p-4">
+      <Card className="p-4 dark:bg-gray-800 dark:border-gray-700">
         {/* Patient Details */}
-        <CardHeader><CardTitle>Patient Details</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="dark:text-white">Patient Details</CardTitle>
+        </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
-            <p><strong>Patient ID:</strong> {normalizedPatient.patientId}</p>
-            <p><strong>Name:</strong> {normalizedPatient.fullName}</p>
-            <p><strong>Age:</strong> {normalizedPatient.age}</p>
-            <p><strong>Gender:</strong> {normalizedPatient.gender.charAt(0).toUpperCase() + normalizedPatient.gender.slice(1)}</p>
-            <p><strong>Contact:</strong> {normalizedPatient.contactNumber}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 dark:text-gray-200">
+            <p><strong className="dark:text-gray-300">Patient ID:</strong> {normalizedPatient.patientId}</p>
+            <p><strong className="dark:text-gray-300">Name:</strong> {normalizedPatient.fullName}</p>
+            <p><strong className="dark:text-gray-300">Age:</strong> {normalizedPatient.age}</p>
+            <p><strong className="dark:text-gray-300">Gender:</strong> {normalizedPatient.gender.charAt(0).toUpperCase() + normalizedPatient.gender.slice(1)}</p>
+            <p><strong className="dark:text-gray-300">Contact:</strong> {normalizedPatient.contactNumber}</p>
           </div>
         </CardContent>
 
         {/* Assign Tests */}
-        <CardHeader><CardTitle>Assign Tests</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="dark:text-white">Assign Tests</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-4">
           {/* Global Search Bar */}
           <div className="relative">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground dark:text-gray-400" />
             <Input
               placeholder="Search and use Enter/Arrow keys to add test..."
-              className="pl-8"
+              className="pl-8 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               value={testSearchQuery}
               onChange={(e) => {
                 setTestSearchQuery(e.target.value);
@@ -270,21 +274,20 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
             {/* Suggestions dropdown */}
             {testSearchQuery && filteredTestOptions.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full bg-white border rounded-md shadow-lg max-h-60 overflow-y-auto">
+              <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto">
                 {filteredTestOptions.map((testItem, idx) => (
                   <div
                     key={testItem._id}
-
+                    ref={(el) => (optionRefs.current[idx] = el)}
                     className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
-                      ? "bg-accent text-accent-foreground"
-                      : "hover:bg-accent hover:text-accent-foreground"
+                        ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
+                        : "hover:bg-gray-100 dark:hover:bg-gray-600"
                       }`}
-
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleQuickAddTest(testItem)}
                   >
-                    <p className="font-medium">{testItem.testName}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="font-medium dark:text-white">{testItem.testName}</p>
+                    <p className="text-xs text-muted-foreground dark:text-gray-400">
                       {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
                     </p>
                   </div>
@@ -294,7 +297,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
             {/* No results */}
             {testSearchQuery && filteredTestOptions.length === 0 && (
-              <div className="absolute z-10 mt-1 w-full bg-white border rounded-md shadow-lg p-2 text-sm text-muted-foreground">
+              <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg p-2 text-sm text-muted-foreground dark:text-gray-400">
                 No tests found
               </div>
             )}
@@ -302,11 +305,11 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
           {/* Selected Tests */}
           {selectedTests.map((test, index) => (
-            <div key={test._id || index} className="grid grid-cols-1 gap-4 border p-3 rounded-md">
+            <div key={test._id || index} className="grid grid-cols-1 gap-4 border dark:border-gray-600 p-3 rounded-md bg-gray-50 dark:bg-gray-700/50">
               <div className="flex justify-between items-center">
                 <div>
-                  <p className="font-medium">{test.name}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="font-medium dark:text-white">{test.name}</p>
+                  <p className="text-sm text-muted-foreground dark:text-gray-400">
                     {test.type} • Rs. {test.price} • {test.timeRequired}
                   </p>
                 </div>
@@ -315,22 +318,23 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                   size="icon"
                   variant="ghost"
                   onClick={() => handleRemoveTest(index)}
+                  className="dark:text-gray-400 dark:hover:text-white"
                 >
-                  <X className="w-4 h-4 text-destructive" />
+                  <X className="w-4 h-4 text-destructive dark:text-red-400" />
                 </Button>
               </div>
             </div>
           ))}
 
           {duplicateTestError && (
-            <div className="text-red-500 text-sm mt-2">{duplicateTestError}</div>
+            <div className="text-red-500 dark:text-red-400 text-sm mt-2">{duplicateTestError}</div>
           )}
         </CardContent>
 
         {/* Totals */}
         <div className="flex pt-6 pb-3">
-          <div className="ml-auto text-2xl font-extrabold text-sky-700">
-            Total Payable: <span className="text-primary">Rs. {totalAmount.toFixed(2)}</span>
+          <div className="ml-auto text-2xl font-extrabold text-sky-700 dark:text-blue-400">
+            Total Payable: <span className="text-primary dark:text-blue-300">Rs. {totalAmount.toFixed(2)}</span>
           </div>
         </div>
 
