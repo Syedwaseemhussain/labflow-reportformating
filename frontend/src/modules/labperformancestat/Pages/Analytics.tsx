@@ -13,9 +13,6 @@ import {
     Tooltip,
     Legend,
     ResponsiveContainer,
-    PieChart,
-    Pie,
-    Cell,
 } from "recharts";
 import {
     Table,
@@ -27,13 +24,23 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
-import { Pagination } from "@mui/material";
 import { useToast } from "@/components/ui/use-toast";
 import dayjs from "dayjs";
+import { exportAnalyticsToExcel, exportAnalyticsToPDF } from "../utils/analyticsExportUtils";
 
 import { fetchTestAnalytics, Stats, TestByType, TestDetail } from "../api/labPerformanceStatsApi";
+import { ExportDialog } from "../components/ExportDialog";
 
 const COLORS = ["#0A2463", "#3E92CC", "#06D6A0", "#FFD700", "#FF6B6B", "#9B51E0"];
+
+// ✅ Analytics ke liye Export Columns Define Karen
+const analyticsExportColumns = [
+    { id: "testName", label: "Test Name", selected: true },
+    { id: "type", label: "Category", selected: true },
+    { id: "count", label: "Test Count", selected: true },
+    { id: "revenue", label: "Total Revenue", selected: true },
+    { id: "avgPrice", label: "Average Price", selected: false },
+];
 
 export default function Analytics() {
     const { toast } = useToast();
@@ -50,6 +57,9 @@ export default function Analytics() {
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
 
+    // ✅ Export State ADD KAREN
+    const [exportDialogOpen, setExportDialogOpen] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
     // Analytics Data
     const [stats, setStats] = useState<Stats>({
@@ -65,7 +75,6 @@ export default function Analytics() {
         fetchAnalytics();
     }, [startDate, endDate, page, pageSize, rangeOption]);
 
-
     const fetchAnalytics = async () => {
         try {
             setLoading(true);
@@ -75,7 +84,6 @@ export default function Analytics() {
             setTestsByType(data.testsByType || []);
             setTestDetails(data.testDetails || []);
 
-            // ✅ handle pagination meta (if returned by backend)
             if (data.pagination) {
                 setPage(data.pagination.page);
                 setPageSize(data.pagination.pageSize);
@@ -97,16 +105,60 @@ export default function Analytics() {
         }
     };
 
-    const handleExport = () => {
-        toast({
-            title: "Exporting...",
-            description: "Analytics report will be downloaded shortly",
-        });
+    // ✅ Export Handler for Analytics
+    const handleExport = (format: "excel" | "pdf", columns: string[]) => {
+        setExporting(true);
+        try {
+            // ✅ Analytics data ko export format mein prepare karen
+            const exportData = testDetails.map(test => ({
+                testName: test.testName,
+                type: test.type,
+                count: test.count,
+                revenue: test.revenue,
+                avgPrice: test.avgPrice,
+            }));
+
+            let filename: string;
+
+            if (format === "excel") {
+                filename = exportAnalyticsToExcel(exportData, columns, startDate, endDate);
+            } else {
+                filename = exportAnalyticsToPDF(exportData, columns, startDate, endDate, analyticsExportColumns);
+            }
+
+            toast({
+                title: `${format.toUpperCase()} Export Successful`,
+                description: `${exportData.length} records exported as ${filename}`,
+            });
+        } catch (error) {
+            console.error("Export error:", error);
+            toast({
+                variant: "destructive",
+                title: "Export Failed",
+                description: "Failed to generate export file",
+            });
+        } finally {
+            setExporting(false);
+            setExportDialogOpen(false);
+        }
+    };
+
+    // ✅ Open Export Dialog
+    const openExportDialog = () => {
+        if (testDetails.length === 0) {
+            toast({
+                variant: "destructive",
+                title: "No Data to Export",
+                description: "There are no analytics records to export for the selected date range",
+            });
+            return;
+        }
+        setExportDialogOpen(true);
     };
 
     return (
         <IfHasPermission permission="view_lab_analytics">
-            <div className="container mx-auto p-6 space-y-6">
+            <div className="container mx-auto p-6 space-y-6 dark:bg-gray-900 dark:text-gray-100">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
@@ -116,9 +168,14 @@ export default function Analytics() {
                         </h1>
                         <p className="text-muted-foreground mt-1">Detailed test statistics and performance metrics</p>
                     </div>
-                    <Button onClick={handleExport} className="gap-2">
+                    {/* ✅ Button ko openExportDialog se connect karen */}
+                    <Button
+                        onClick={openExportDialog}
+                        className="gap-2"
+                        disabled={exporting || loading}
+                    >
                         <Download className="h-4 w-4" />
-                        Export Report
+                        {exporting ? "Exporting..." : "Export Report"}
                     </Button>
                 </div>
 
@@ -135,11 +192,13 @@ export default function Analytics() {
 
                 {/* Summary Stats */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 dark:from-blue-900/20 dark:to-blue-800/20 dark:border-blue-700">
                         <CardContent className="p-6 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-blue-700">Total Tests</p>
-                                <p className="text-3xl font-bold text-blue-900 mt-2">{loading ? "..." : stats.totalTests}</p>
+                                <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Total Tests</p>
+                                <p className="text-3xl font-bold text-blue-900 dark:text-blue-100 mt-2">
+                                    {loading ? "..." : stats.totalTests}
+                                </p>
                             </div>
                             <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center">
                                 <TestTube className="h-6 w-6 text-white" />
@@ -147,11 +206,11 @@ export default function Analytics() {
                         </CardContent>
                     </Card>
 
-                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 dark:from-green-900/20 dark:to-green-800/20 dark:border-green-700">
                         <CardContent className="p-6 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-green-700">Total Revenue</p>
-                                <p className="text-2xl font-bold text-green-900 mt-2">
+                                <p className="text-sm font-medium text-green-700 dark:text-green-300">Total Revenue</p>
+                                <p className="text-2xl font-bold text-green-900 dark:text-green-100 mt-2">
                                     {loading ? "..." : `Rs. ${stats.totalRevenue.toLocaleString()}`}
                                 </p>
                             </div>
@@ -161,11 +220,13 @@ export default function Analytics() {
                         </CardContent>
                     </Card>
 
-                    <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                    <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 dark:from-purple-900/20 dark:to-purple-800/20 dark:border-purple-700">
                         <CardContent className="p-6 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-purple-700">Avg Tests/Day</p>
-                                <p className="text-2xl font-bold text-purple-900 mt-2">{loading ? "..." : stats.avgTestsPerDay.toFixed(1)}</p>
+                                <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Avg Tests/Day</p>
+                                <p className="text-2xl font-bold text-purple-900 dark:text-purple-100 mt-2">
+                                    {loading ? "..." : stats.avgTestsPerDay.toFixed(1)}
+                                </p>
                             </div>
                             <div className="h-12 w-12 rounded-full bg-purple-500 flex items-center justify-center">
                                 <TrendingUp className="h-6 w-6 text-white" />
@@ -173,11 +234,13 @@ export default function Analytics() {
                         </CardContent>
                     </Card>
 
-                    <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+                    <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200 dark:from-yellow-900/20 dark:to-yellow-800/20 dark:border-yellow-700">
                         <CardContent className="p-6 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-yellow-700">Most Popular</p>
-                                <p className="text-l font-bold text-yellow-900 mt-2">{loading ? "..." : stats.mostPopularTest}</p>
+                                <p className="text-sm font-medium text-yellow-700 dark:text-yellow-300">Most Popular</p>
+                                <p className="text-l font-bold text-yellow-900 dark:text-yellow-100 mt-2">
+                                    {loading ? "..." : stats.mostPopularTest}
+                                </p>
                             </div>
                             <div className="h-12 w-12 rounded-full bg-yellow-500 flex items-center justify-center">
                                 <Calendar className="h-6 w-6 text-white" />
@@ -224,21 +287,26 @@ export default function Analytics() {
                         </CardHeader>
                         <CardContent>
                             {loading ? (
-                                <div className="h-[300px] flex items-center justify-center">Loading...</div>
+                                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                                    Loading...
+                                </div>
                             ) : (
                                 <div className="space-y-3">
                                     {testDetails
                                         .sort((a, b) => b.revenue - a.revenue)
-                                        .slice(0, 4) // Only top 4
+                                        .slice(0, 4)
                                         .map((test, index) => (
-                                            <div key={index} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                                            <div
+                                                key={index}
+                                                className="flex items-center justify-between p-3 border rounded-lg bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors border-gray-200 dark:border-gray-700"
+                                            >
                                                 <div className="flex items-center gap-3">
                                                     <div
                                                         className="w-4 h-4 rounded-full flex-shrink-0"
                                                         style={{ backgroundColor: COLORS[index % COLORS.length] }}
                                                     />
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="font-medium text-sm truncate" title={test.testName}>
+                                                        <p className="font-medium text-sm truncate text-foreground" title={test.testName}>
                                                             {test.testName}
                                                         </p>
                                                         <Badge variant="outline" className="text-xs mt-1">
@@ -247,7 +315,9 @@ export default function Analytics() {
                                                     </div>
                                                 </div>
                                                 <div className="text-right flex-shrink-0">
-                                                    <p className="font-bold text-green-600">Rs. {test.revenue.toLocaleString()}</p>
+                                                    <p className="font-bold text-green-600 dark:text-green-400">
+                                                        Rs. {test.revenue.toLocaleString()}
+                                                    </p>
                                                     <p className="text-xs text-muted-foreground">
                                                         {test.count} tests × Rs. {test.avgPrice.toLocaleString()}
                                                     </p>
@@ -255,7 +325,7 @@ export default function Analytics() {
                                             </div>
                                         ))}
 
-                                    {/* Agar tests kam hon toh empty state */}
+                                    {/* Empty state */}
                                     {testDetails.length === 0 && !loading && (
                                         <div className="text-center py-8 text-muted-foreground">
                                             No test data available for the selected period
@@ -265,7 +335,6 @@ export default function Analytics() {
                             )}
                         </CardContent>
                     </Card>
-
                 </div>
 
                 {/* Detailed Test Table */}
@@ -287,7 +356,6 @@ export default function Analytics() {
                                             <TableHead>Category</TableHead>
                                             <TableHead className="text-center">Count</TableHead>
                                             <TableHead className="text-right">Total Revenue</TableHead>
-                                            {/* <TableHead className="text-right">Avg Price</TableHead> */}
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -298,14 +366,13 @@ export default function Analytics() {
                                                     <Badge variant="outline">{test.type}</Badge>
                                                 </TableCell>
                                                 <TableCell className="text-center">
-                                                    <Badge className="bg-blue-100 text-blue-800">{test.count}</Badge>
+                                                    <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                                                        {test.count}
+                                                    </Badge>
                                                 </TableCell>
                                                 <TableCell className="text-right font-semibold">
                                                     Rs. {test.revenue.toLocaleString()}
                                                 </TableCell>
-                                                {/* <TableCell className="text-right text-muted-foreground">
-                                                Rs. {test.avgPrice.toLocaleString()}
-                                            </TableCell> */}
                                             </TableRow>
                                         ))}
                                     </TableBody>
@@ -357,9 +424,16 @@ export default function Analytics() {
                             </Button>
                         </div>
                     </div>
-
-
                 </Card>
+
+                {/* ✅ ADD ExportDialog for Analytics */}
+                <ExportDialog
+                    open={exportDialogOpen}
+                    onOpenChange={setExportDialogOpen}
+                    onExport={handleExport}
+                    availableColumns={analyticsExportColumns}
+                    dataCount={testDetails.length}
+                />
             </div>
         </IfHasPermission>
     );

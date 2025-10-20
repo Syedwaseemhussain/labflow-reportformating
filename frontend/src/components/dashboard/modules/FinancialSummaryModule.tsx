@@ -38,9 +38,9 @@ export const FinancialSummaryModule = ({ data, formatCurrency }) => (
             {formatCurrency(data.financialSummary.unpaidAmount)}
           </p>
         </div>
-        <div className="p-3 border rounded-md bg-gray-50 flex justify-between">
-          <p className="font-medium">Net Profit</p>
-          <p className="font-medium text-green-600">
+        <div className="p-4 border rounded-lg bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center border-gray-200 dark:border-gray-700 hover:shadow-sm transition-shadow">
+          <p className="font-medium text-gray-900 dark:text-gray-100">Net Profit</p>
+          <p className="font-bold text-green-600 dark:text-green-400 text-lg">
             {formatCurrency(data.financialSummary.netProfit)}
           </p>
         </div>

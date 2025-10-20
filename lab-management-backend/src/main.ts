@@ -32,7 +32,7 @@ async function bootstrap() {
   app.enableCors({
     origin: [
       'http://localhost:8080',
-      'http://192.168.1.12:8080',
+      'http://192.168.1.10:8080',
       'https://labflow.onrender.com',
       'https://www.labflow.onrender.com',
       'https://labflow.nurrix.com',

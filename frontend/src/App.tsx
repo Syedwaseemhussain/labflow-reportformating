@@ -68,7 +68,8 @@ import DailySummaryReport from "@/modules/dailysummary/components/DailySummaryRe
 import Analytics from "@/modules/labperformancestat/Pages/Analytics";
 import LabPerformanceStats from "@/modules/labperformancestat/Pages/LabPerformanceStats";
 
-
+import { PWAInstallPrompt } from './components/pwa/PWAInstallPrompt';
+import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
 
 const queryClient = new QueryClient();
 
@@ -84,6 +85,9 @@ export default function App() {
         {/* ⚠️ No BrowserRouter here */}
         <SuperAdminAuthProvider>
           <Toaster />
+
+          <OfflineIndicator />
+          <PWAInstallPrompt />
 
           {/* 🔓 Public / Unauth routes */}
           {!user && (
