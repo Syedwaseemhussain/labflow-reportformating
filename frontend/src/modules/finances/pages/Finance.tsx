@@ -55,7 +55,7 @@ export default function Finance() {
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
 
-  
+
   useEffect(() => {
     const hash = location.hash.replace('#', '');
     if (['overview', 'income', 'expense', 'commission', 'unpaid'].includes(hash)) {
@@ -150,7 +150,7 @@ export default function Finance() {
       isPercentage: true
     }
   ];
-  
+
 
   if (overviewLoading) return <LoadingScreen />;
 
@@ -223,17 +223,16 @@ export default function Finance() {
         {/* Tabs - Dark Theme Fixed */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-x-auto">
               <TabsTrigger
                 value="overview"
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
-              >
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"            >
                 Overview
               </TabsTrigger>
               <IfHasPermission permission="view_income">
                 <TabsTrigger
                   value="income"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"
                 >
                   Invoices & Payments
                 </TabsTrigger>
@@ -241,15 +240,15 @@ export default function Finance() {
               <IfHasPermission permission="view_expenses">
                 <TabsTrigger
                   value="expense"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
-                >
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"                >
                   Expenses
+
                 </TabsTrigger>
               </IfHasPermission>
               <IfHasPermission permission="view_unpaid">
                 <TabsTrigger
                   value="unpaid"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"
                 >
                   Unpaid
                 </TabsTrigger>
@@ -257,14 +256,13 @@ export default function Finance() {
               <IfHasPermission permission="view_commissions">
                 <TabsTrigger
                   value="commission"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md text-gray-700 dark:text-gray-300 transition-colors"
-                >
-                  Doctor Commissions
+                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"                >
+                  Dr Commissions
                 </TabsTrigger>
               </IfHasPermission>
             </TabsList>
 
-            <Badge variant="outline" className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+            <Badge variant="outline"  className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs sm:text-sm px-3 py-1 self-start sm:self-auto">
               {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
             </Badge>
           </div>

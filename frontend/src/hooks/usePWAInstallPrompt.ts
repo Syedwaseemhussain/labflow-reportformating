@@ -11,6 +11,8 @@ interface PWAInstallHook {
     isAlreadyInstalled: boolean;
     installResult: InstallResult | null;
     manualInstructions?: 'ios' | 'android' | 'desktop';
+    showManualInstructions: boolean;
+    dismissPrompt: () => void; // ✅ Added missing function
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -18,12 +20,23 @@ interface BeforeInstallPromptEvent extends Event {
     userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-export function usePWAInstallPrompt(fallbackDelay = 8000): PWAInstallHook {
+export function usePWAInstallPrompt(fallbackDelay = 3000): PWAInstallHook {
     const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
     const [isInstallable, setIsInstallable] = useState(false);
     const [isAlreadyInstalled, setIsAlreadyInstalled] = useState(false);
     const [installResult, setInstallResult] = useState<InstallResult | null>(null);
     const [manualInstructions, setManualInstructions] = useState<'ios' | 'android' | 'desktop' | undefined>(undefined);
+    const [showManualInstructions, setShowManualInstructions] = useState(false);
+
+    // Detect platform
+    const detectPlatform = useCallback((): 'ios' | 'android' | 'desktop' => {
+        const ua = navigator.userAgent;
+        if (/iPad|iPhone|iPod/.test(ua)) return 'ios';
+        if (/Android/.test(ua)) return 'android';
+        return 'desktop';
+    }, []);
+
+    const isIOS = detectPlatform() === 'ios';
 
     const checkInstallationStatus = useCallback((): boolean => {
         const installed =
@@ -32,6 +45,20 @@ export function usePWAInstallPrompt(fallbackDelay = 8000): PWAInstallHook {
 
         setIsAlreadyInstalled(installed);
         return installed;
+    }, []);
+
+    // ✅ Added dismissPrompt function
+    const dismissPrompt = useCallback(() => {
+        // Store dismissal in localStorage for 7 days
+        localStorage.setItem('pwa-prompt-dismissed', Date.now().toString());
+
+        // Clear all states
+        setDeferredPrompt(null);
+        setIsInstallable(false);
+        setShowManualInstructions(false);
+        setManualInstructions(undefined);
+
+        console.log('PWA prompt dismissed');
     }, []);
 
     const trackInstallEvent = useCallback((event: string, metadata?: any) => {
@@ -46,60 +73,74 @@ export function usePWAInstallPrompt(fallbackDelay = 8000): PWAInstallHook {
     }, []);
 
     useEffect(() => {
+        // Check if user previously dismissed the prompt (within 7 days)
+        const dismissedTime = localStorage.getItem('pwa-prompt-dismissed');
+        if (dismissedTime) {
+            const dismissedDate = parseInt(dismissedTime);
+            const sevenDaysAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
+            if (dismissedDate > sevenDaysAgo) {
+                return; // Don't show prompt if dismissed within 7 days
+            } else {
+                // Clear expired dismissal
+                localStorage.removeItem('pwa-prompt-dismissed');
+            }
+        }
+
         if (checkInstallationStatus()) return;
 
         const handleBeforeInstallPrompt = (e: Event) => {
             e.preventDefault();
             setDeferredPrompt(e as BeforeInstallPromptEvent);
             setIsInstallable(true);
-
-            if (process.env.NODE_ENV === 'production') {
-                trackInstallEvent('pwa_install_prompt_shown');
-            }
+            setManualInstructions(undefined);
+            setShowManualInstructions(false);
         };
 
-        window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        // Only listen for beforeinstallprompt on non-iOS devices
+        if (!isIOS) {
+            window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        }
 
         const fallbackTimer = setTimeout(() => {
             if (!isInstallable && !checkInstallationStatus()) {
-                const ua = navigator.userAgent;
-                let platform: 'ios' | 'android' | 'desktop' = 'desktop';
+                const platform = detectPlatform();
 
-                if (/iPad|iPhone|iPod/.test(ua)) platform = 'ios';
-                else if (/Android/.test(ua)) platform = 'android';
-
-                setManualInstructions(platform);
-                setIsInstallable(true);
-
-                if (process.env.NODE_ENV === 'production') {
-                    trackInstallEvent('pwa_manual_fallback_activated');
+                // For iOS, always show install button with manual instructions
+                if (platform === 'ios') {
+                    setManualInstructions('ios');
+                    setIsInstallable(true);
+                }
+                // For Android/Desktop, only show if native prompt not available
+                else if (!deferredPrompt) {
+                    setManualInstructions(platform);
+                    setIsInstallable(true);
                 }
             }
         }, fallbackDelay);
 
         return () => {
-            window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+            if (!isIOS) {
+                window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+            }
             clearTimeout(fallbackTimer);
         };
-    }, [isInstallable, fallbackDelay, checkInstallationStatus, trackInstallEvent]);
+    }, [isInstallable, fallbackDelay, checkInstallationStatus, isIOS, detectPlatform, deferredPrompt]);
 
     const promptInstall = useCallback(async (): Promise<boolean> => {
         if (checkInstallationStatus()) {
-            setIsInstallable(false);
-            setManualInstructions(undefined);
+            dismissPrompt(); // Use dismissPrompt instead of manual state clearing
             return true;
         }
 
-        const ua = navigator.userAgent;
-        const platform: 'ios' | 'android' | 'desktop' =
-            /iPad|iPhone|iPod/.test(ua) ? 'ios' :
-                /Android/.test(ua) ? 'android' : 'desktop';
+        const platform = detectPlatform();
 
-        if (process.env.NODE_ENV === 'production') {
-            trackInstallEvent('pwa_install_initiated', { platform });
+        // iOS: Show manual instructions modal
+        if (platform === 'ios' || manualInstructions === 'ios') {
+            setShowManualInstructions(true);
+            return false; // No actual installation happens
         }
 
-        // ✅ Native PWA installation
+        // Android/Desktop: Try native installation
         if (deferredPrompt) {
             try {
                 await deferredPrompt.prompt();
@@ -108,27 +149,22 @@ export function usePWAInstallPrompt(fallbackDelay = 8000): PWAInstallHook {
                 const result: InstallResult = { outcome: choice.outcome, platform };
                 setInstallResult(result);
 
-                setDeferredPrompt(null);
-                setIsInstallable(false);
-                setManualInstructions(undefined);
-
-                if (process.env.NODE_ENV === 'production') {
-                    trackInstallEvent(`pwa_install_${choice.outcome}`, { platform });
-                }
+                // Clear states after installation attempt
+                dismissPrompt();
 
                 return choice.outcome === 'accepted';
             } catch (error) {
-                if (process.env.NODE_ENV === 'production') {
-                    trackInstallEvent('pwa_install_error', { platform, error: 'Install failed' });
-                }
+                console.error('PWA installation failed:', error);
+                // On error, show manual instructions
+                setShowManualInstructions(true);
                 return false;
             }
         }
 
-        // ✅ Manual installation flow
-        setIsInstallable(false);
-        return true;
-    }, [deferredPrompt, checkInstallationStatus, trackInstallEvent]);
+        // Fallback for Android/Desktop without native prompt
+        setShowManualInstructions(true);
+        return false;
+    }, [deferredPrompt, checkInstallationStatus, manualInstructions, detectPlatform, dismissPrompt]);
 
     return {
         isInstallable: isInstallable && !isAlreadyInstalled,
@@ -136,5 +172,7 @@ export function usePWAInstallPrompt(fallbackDelay = 8000): PWAInstallHook {
         isAlreadyInstalled,
         installResult,
         manualInstructions,
+        showManualInstructions,
+        dismissPrompt, // ✅ Now properly returned
     };
 }

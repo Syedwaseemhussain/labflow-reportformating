@@ -493,28 +493,31 @@ export default function Inventory() {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 justify-start sm:justify-end">
             <IfHasPermission permission="add_stock">
               {(!inventoryItems || inventoryItems.length === 0) ? (
                 <TooltipWrapper tooltip="Please add at least one Item first">
-                  <Button disabled>
-                    <Plus /> Add Stock
+                  <Button disabled size="sm" className="text-xs sm:text-sm">
+                    <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                    Add Stock
                   </Button>
                 </TooltipWrapper>
               ) : (
-                <Button onClick={handleAddBatchClick}>
-                  <Plus /> Add Stock
+                <Button onClick={handleAddBatchClick} size="sm" className="text-xs sm:text-sm">
+                  <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                  Add Stock
                 </Button>
               )}
 
             </IfHasPermission>
             <IfHasPermission permission="add_item">
-              <Button onClick={handleAddItemClick}>
-                <Plus /> Add Item
+              <Button onClick={handleAddItemClick} size="sm" className="text-xs sm:text-sm">
+                <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                Add Item
               </Button>
             </IfHasPermission>
             <IfHasPermission permission="labflow_inventory">
-              <Button variant="secondary" onClick={() => setShowLabflowInventoryDialog(true)}>
+              <Button variant="secondary" onClick={() => setShowLabflowInventoryDialog(true)} size="sm" className="text-xs sm:text-sm">
                 Import Inventory
               </Button>
             </IfHasPermission>
@@ -535,33 +538,32 @@ export default function Inventory() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid grid-cols-4">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-2 w-full">
             <IfHasPermission permission="check_active_stock">
               <TabsTrigger value="active"
-                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm"
-              >
+                className="text-xs sm:text-sm py-2 data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm truncate">
                 Lab Active Stock</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_stock">
               <TabsTrigger value="stock"
-                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                className="text-xs sm:text-sm py-2 data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm truncate">
                 Lab Store</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_log">
               <TabsTrigger value="issued"
-                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                className="text-xs sm:text-sm py-2 data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm truncate">
                 Issued Items</TabsTrigger>
             </IfHasPermission>
             <IfHasPermission permission="check_lab_items">
               <TabsTrigger value="items"
-                className="data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm">
+                className="text-xs sm:text-sm py-2 data-[state=active]:bg-[#45b6fe] data-[state=active]:text-white data-[state=active]:shadow-sm truncate">
                 My Lab Items</TabsTrigger>
             </IfHasPermission>
           </TabsList>
 
           {/* Items Tab */}
-          <TabsContent value="items" className="mt-4">
-            <div className="flex gap-4 mb-4">
+          <TabsContent value="items" className="mt-3 sm:mt-4 space-y-3 sm:space-y-4">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
               <Input
                 placeholder="Search..."
                 value={filters.search || ""}
@@ -569,6 +571,7 @@ export default function Inventory() {
                   setItemPage(1);
                   setFilters({ ...filters, search: e.target.value });
                 }}
+                 className="text-sm sm:text-base"
               />
               <Select
                 value={filters.category || "all"}

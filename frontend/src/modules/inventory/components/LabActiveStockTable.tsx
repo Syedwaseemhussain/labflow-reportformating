@@ -180,88 +180,88 @@ export function LabActiveStockTable() {
   }, [statusFilter, showNewOnly, search]);
 
   async function reloadData() {
-  setLoading(true);
-  try {
-    const res = await fetchLabActiveStock(page, pageSize);
-    const groupMap = new Map<string, GroupedItem>();
+    setLoading(true);
+    try {
+      const res = await fetchLabActiveStock(page, pageSize);
+      const groupMap = new Map<string, GroupedItem>();
 
-    for (const row of res.data as Batch[]) {
-      const availabilityUnit = getAvailabilityUnit(row.type, row.unit, row.entryMode);
-      row.displayUnit = availabilityUnit;
+      for (const row of res.data as Batch[]) {
+        const availabilityUnit = getAvailabilityUnit(row.type, row.unit, row.entryMode);
+        row.displayUnit = availabilityUnit;
 
-      const groupKey = String(row.itemId).trim();
-      if (!groupKey) continue;
+        const groupKey = String(row.itemId).trim();
+        if (!groupKey) continue;
 
-      // ✅ Initialize group if not present
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, {
-          itemId: groupKey,
-          itemName: row.itemName || (row as any).name || "",
-          color: (row as any).color || "",
-          type: row.type || "",
-          totalQuantity: 0,
-          sizeBuckets: {},
-          batches: [],
+        // ✅ Initialize group if not present
+        if (!groupMap.has(groupKey)) {
+          groupMap.set(groupKey, {
+            itemId: groupKey,
+            itemName: row.itemName || (row as any).name || "",
+            color: (row as any).color || "",
+            type: row.type || "",
+            totalQuantity: 0,
+            sizeBuckets: {},
+            batches: [],
+          });
+        }
+
+        const group = groupMap.get(groupKey)!;
+
+        // ✅ Accumulate quantities only for approved batches
+        if (row.status === "approved" && (row.available ?? row.quantity ?? 0) > 0) {
+          group.sizeBuckets[availabilityUnit] =
+            (group.sizeBuckets[availabilityUnit] || 0) + (row.available ?? 0);
+          group.totalQuantity += row.available ?? 0;
+        }
+
+        // ✅ Make batchKey completely unique
+        const batchKey = `${row.itemId}-${row.batchNumber}-${row.status}-${row.issuedTo || ""}`;
+        //const batchKey = `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`;
+
+        // ✅ Check existence using the same batchKey structure
+        const batchExists = group.batches.some(
+          (b) =>
+            `${b.itemId}-${b.batchNumber}-${b.status}-${b.issuedTo || ""}` ===
+            //`${b.itemId}-${b.batchNumber}-${b.issuedTo || ""}`===
+            batchKey
+        );
+
+        if (!batchExists) {
+          group.batches.push(row);
+        }
+      }
+
+      // ✅ Sort batches by status priority
+      groupMap.forEach((g) => {
+        g.batches.sort((a, b) => {
+          const order = (s: IssueStatus) =>
+            s === "pending"
+              ? 0
+              : s === "approved"
+                ? 1
+                : s === "partial_rejection"
+                  ? 2
+                  : 3;
+          return order(a.status) - order(b.status);
         });
-      }
-
-      const group = groupMap.get(groupKey)!;
-
-      // ✅ Accumulate quantities only for approved batches
-      if (row.status === "approved" && (row.available ?? row.quantity ?? 0) > 0) {
-        group.sizeBuckets[availabilityUnit] =
-          (group.sizeBuckets[availabilityUnit] || 0) + (row.available ?? 0);
-        group.totalQuantity += row.available ?? 0;
-      }
-
-      // ✅ Make batchKey completely unique
-      const batchKey = `${row.itemId}-${row.batchNumber}-${row.status}-${row.issuedTo || ""}`;
-      //const batchKey = `${row.itemId}-${row.batchNumber}-${row.issuedTo || ""}`;
-
-      // ✅ Check existence using the same batchKey structure
-      const batchExists = group.batches.some(
-        (b) =>
-          `${b.itemId}-${b.batchNumber}-${b.status}-${b.issuedTo || ""}` ===
-          //`${b.itemId}-${b.batchNumber}-${b.issuedTo || ""}`===
-          batchKey
-      );
-
-      if (!batchExists) {
-        group.batches.push(row);
-      }
-    }
-
-    // ✅ Sort batches by status priority
-    groupMap.forEach((g) => {
-      g.batches.sort((a, b) => {
-        const order = (s: IssueStatus) =>
-          s === "pending"
-            ? 0
-            : s === "approved"
-            ? 1
-            : s === "partial_rejection"
-            ? 2
-            : 3;
-        return order(a.status) - order(b.status);
       });
-    });
 
-    
 
-    setSummaries(Array.from(groupMap.values()));
-    setTotal(res.total ?? 0);
 
-    // ✅ Auto-adjust filter if no pending exists
-    if (statusFilter === "pending") {
-      const hasPending = Array.from(groupMap.values()).some((g) =>
-        g.batches.some((b) => b.status === "pending")
-      );
-      if (!hasPending) setStatusFilter("approved");
+      setSummaries(Array.from(groupMap.values()));
+      setTotal(res.total ?? 0);
+
+      // ✅ Auto-adjust filter if no pending exists
+      if (statusFilter === "pending") {
+        const hasPending = Array.from(groupMap.values()).some((g) =>
+          g.batches.some((b) => b.status === "pending")
+        );
+        if (!hasPending) setStatusFilter("approved");
+      }
+    } finally {
+      setLoading(false);
     }
-  } finally {
-    setLoading(false);
   }
-}
 
   async function handleExpandGroup(itemId: string) {
     //console.log('🔍 Expanding group for itemId:', itemId);
@@ -479,15 +479,19 @@ export function LabActiveStockTable() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 mb-2">
-          <label className="font-medium text-sm">Low Stock Threshold:</label>
-          <input
-            type="number"
-            min={0}
-            value={globalThreshold}
-            onChange={e => setGlobalThreshold(Number(e.target.value))}
-            className="w-20 px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring focus:ring-primary/30"
-          />
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center mb-4">
+          <div className="flex items-center gap-2">
+            <label className="font-medium text-sm whitespace-nowrap text-gray-700 dark:text-gray-300">
+              Low Stock Threshold:
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={globalThreshold}
+              onChange={e => setGlobalThreshold(Number(e.target.value))}
+              className="w-20 px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-primary/50 dark:focus:ring-primary/30 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 transition-colors"
+            />
+          </div>
           <IfHasPermission permission="issue_fromstock">
             <div className="flex-grow"></div>
             <button
@@ -518,7 +522,8 @@ export function LabActiveStockTable() {
                   className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border/50"
                   onClick={() => handleExpandGroup(group.itemId)}
                 >
-                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                  
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="text-muted-foreground">{isOpen ? "▼" : "▶"}</span>
                     {group.color && (
                       <div
@@ -534,7 +539,7 @@ export function LabActiveStockTable() {
                     </Badge>
                   </div>
 
-                  <div className="flex items-center gap-4 flex-wrap">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 ml-7 sm:ml-0">
                     <div className="flex gap-2">
                       {pendingCount > 0 && (
                         <Badge className="bg-amber-100 text-amber-700 text-xs">{pendingCount} pending</Badge>
