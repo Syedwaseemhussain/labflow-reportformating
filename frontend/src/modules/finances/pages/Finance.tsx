@@ -66,21 +66,14 @@ export default function Finance() {
   const refreshAll = () => setRefreshKey(prev => prev + 1);
 
   // Data fetching for each tab - separate to avoid confusion
-  const { data: overviewInvoices = [], loading: overviewLoading } = useFilteredData("/invoices/filter", {
-    startDate,
-    endDate,
-  }, [startDate, endDate, refreshKey]);
+  // const { data: overviewInvoices = [], loading: overviewLoading } = useFilteredData("/invoices/filter", {
+  //   startDate,
+  //   endDate,
+  // }, [startDate, endDate, refreshKey]);
 
-  const { data: paidInvoices = [], loading: incomeLoading } = useFilteredData("/invoices/filter", {
+  const { data: allInvoices = [], loading: invoicesLoading } = useFilteredData("/invoices/filter", {
     startDate,
-    endDate,
-    paymentStatus: "paid"
-  }, [startDate, endDate, refreshKey]);
-
-  const { data: unpaidInvoices = [], loading: unpaidLoading } = useFilteredData("/invoices/filter", {
-    startDate,
-    endDate,
-    paymentStatus: "unpaid"
+    endDate
   }, [startDate, endDate, refreshKey]);
 
   const { data: expenses = [], loading: expensesLoading } = useFilteredData(
@@ -89,15 +82,27 @@ export default function Finance() {
     [startDate, endDate, refreshKey]
   );
 
+  // ✅ CLIENT-SIDE FILTERING
+  const paidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Paid' || inv.paymentStatus === 'Adjusted');
+  const unpaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Unpaid');
+  const partiallyPaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Partially Paid');
+
   // Simple calculations - no complex memo dependencies
-  const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+  const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0)
+    + partiallyPaidInvoices.reduce((sum, i) => sum + (i.paidAmount || 0), 0);
+
   const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-  const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0);
-  const totalInvoiceAmount = overviewInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
-  const collectionRate = totalInvoiceAmount > 0 ?
-    (totalIncome / totalInvoiceAmount) * 100 : 100;
+
+  const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0)
+    + partiallyPaidInvoices.reduce((sum, i) => sum + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0);
+
+  const totalInvoiceAmount = allInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+  const collectionRate = totalInvoiceAmount > 0 ? (totalIncome / totalInvoiceAmount) * 100 : 100;
   const totalEarning = totalIncome + totalUnpaid;
-  const totalInvoicesCount = paidInvoices.length + unpaidInvoices.length;
+
+  // ✅ CORRECT COUNT (Include partially paid)
+  const totalInvoicesCount = allInvoices.length;
+
 
   // Process data for each tab
   const processIncomeData = (invoices: any[]) => {
@@ -132,7 +137,7 @@ export default function Finance() {
       value: totalUnpaid,
       icon: CreditCard,
       color: "amber",
-      description: `${unpaidInvoices.length} pending invoices`,
+      description: `${unpaidInvoices.length + partiallyPaidInvoices.length} pending invoices`,
     },
     {
       title: "Total Expenses",
@@ -152,7 +157,7 @@ export default function Finance() {
   ];
 
 
-  if (overviewLoading) return <LoadingScreen />;
+  if (invoicesLoading) return <LoadingScreen />;
 
   return (
     <IfHasPermission permission="view_finance">
@@ -262,7 +267,7 @@ export default function Finance() {
               </IfHasPermission>
             </TabsList>
 
-            <Badge variant="outline"  className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs sm:text-sm px-3 py-1 self-start sm:self-auto">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs sm:text-sm px-3 py-1 self-start sm:self-auto">
               {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
             </Badge>
           </div>
@@ -297,7 +302,7 @@ export default function Finance() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-gray-600 dark:text-gray-400">Total Invoices</span>
-                      <span className="font-semibold dark:text-white">{overviewInvoices.length}</span>
+                      <span className="font-semibold dark:text-white">{allInvoices.length}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -361,7 +366,7 @@ export default function Finance() {
             <IfHasPermission permission="view_unpaid">
               <TransactionTable
                 title="Unpaid Invoices"
-                data={unpaidInvoices}
+                data={[...unpaidInvoices, ...partiallyPaidInvoices]}
                 tab="unpaid-income"
                 onSuccess={refreshAll}
               />

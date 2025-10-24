@@ -17,6 +17,9 @@ export interface Stats {
   completedTests?: number;
   cancelledTests?: number;
   completionRate?: number;
+  newTestsToday: number;  
+  oldPendingCompleted: number;
+  oldPendingRemaining: number;
 }
 
 export interface TestByType {

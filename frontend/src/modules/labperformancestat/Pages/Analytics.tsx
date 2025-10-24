@@ -141,9 +141,9 @@ export default function Analytics() {
             const exportData = testDetails.map(test => ({
                 testName: test.testName,
                 type: test.type,
-                count: test.count,
-                revenue: test.revenue,
-                avgPrice: test.avgPrice,
+                count: test.count || 0,
+                 revenue: test.revenue || 0,
+                avgPrice: test.avgPrice || 0,
             }));
 
             let filename: string;
@@ -246,13 +246,29 @@ export default function Analytics() {
                                     {loading ? "..." : (stats.completedTests + stats.inProgressTests)}
                                 </p>
 
+                                {/* ✅ NEW: Old Pending Tests Breakdown */}
+                                {/* <div className="text-xs text-blue-600 dark:text-blue-400 mt-1 space-y-1">
+                                    <div className="flex justify-between">
+                                        <span>New Tests Today:</span>
+                                        <span className="font-semibold">{stats.newTestsToday || 0}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Old Pending Completed:</span>
+                                        <span className="font-semibold">{stats.oldPendingCompleted || 0}</span>
+                                    </div>
+                                    <div className="flex justify-between border-t border-blue-200 pt-1">
+                                        <span>Total Processed:</span>
+                                        <span className="font-semibold">
+                                            {stats.newTestsToday + stats.oldPendingCompleted}
+                                        </span>
+                                    </div>
+                                </div> */}
                             </div>
                             <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center">
                                 <TestTube className="h-6 w-6 text-white" />
                             </div>
                         </CardContent>
                     </Card>
-
 
                     {/* ✅ NEW: Pending Tests Card */}
                     <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 dark:from-orange-900/20 dark:to-orange-800/20 dark:border-orange-700">

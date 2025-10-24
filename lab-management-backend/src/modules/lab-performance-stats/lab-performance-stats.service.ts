@@ -5,6 +5,7 @@ import { Model, Types, PipelineStage } from "mongoose";
 import { PatientTest, PatientTestDocument } from "@/modules/laboratories/patient-tests/schemas/patient-test.schema";
 import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
 import { LabSettings, LabSettingsDocument } from "../laboratories/lab-settings/schemas/lab-settings.schema";
+import { TestResult, TestResultDocument } from "../laboratories/test-results/schemas/test-result.schema";
 
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -16,6 +17,7 @@ export class LabPerformanceStatsService {
         @InjectModel(PatientTest.name) private patientTestModel: Model<PatientTestDocument>,
         @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
         @InjectModel(LabSettings.name) private readonly labsettingsModel: Model<LabSettingsDocument>,
+        @InjectModel(TestResult.name) private readonly testResultModel : Model<TestResultDocument>
 
     ) { }
 
@@ -30,7 +32,67 @@ export class LabPerformanceStatsService {
         const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
         const skip = (page - 1) * pageSize;
 
-        // ✅ 1. INVOICES SE REVENUE CALCULATE KARO
+        // ✅ 1. NEW: Get old pending tests completed today
+        const oldPendingCompletedAgg = await this.testResultModel.aggregate([
+            {
+                $match: {
+                    // Visit date is before today but completed today
+                    visitDate: { $lt: start }, // Previous days
+                    updatedAt: { $gte: start, $lte: end },  // Completed day
+                    lab: new Types.ObjectId(labId),
+                    status: "completed"
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    oldPendingCompleted: { $sum: 1 }
+                }
+            }
+        ]);
+
+        // ✅ 2. NEW: Get new tests received today
+        const newTestsTodayAgg = await this.patientTestModel.aggregate([
+            {
+                $match: {
+                    // Created today AND visit date is today
+                    createdAt: { $gte: start, $lte: end },
+                    visitDate: { $gte: start, $lte: end },
+                    lab: new Types.ObjectId(labId)
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    newTestsToday: { $sum: 1 }
+                }
+            }
+        ]);
+
+        // ✅ 3. NEW: Get remaining old pending tests
+        const oldPendingRemainingAgg = await this.patientTestModel.aggregate([
+            {
+                $match: {
+                    // Visit date before today AND still pending/in-progress
+                    visitDate: { $lt: start },
+                    updatedAt: { $lt: start },
+                    lab: new Types.ObjectId(labId),
+                    status: { $in: ["pending"] }
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    oldPendingRemaining: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const oldPendingCompleted = oldPendingCompletedAgg[0]?.oldPendingCompleted || 0;
+        const newTestsToday = newTestsTodayAgg[0]?.newTestsToday || 0;
+        const oldPendingRemaining = oldPendingRemainingAgg[0]?.oldPendingRemaining || 0;
+
+        // ✅ 4. INVOICES SE REVENUE CALCULATE KARO
         const invoiceAggregation = await this.invoiceModel.aggregate([
             {
                 $match: {
@@ -59,7 +121,7 @@ export class LabPerformanceStatsService {
             totalInvoices: 0
         };
 
-        // ✅ 2. PATIENT TESTS SE TEST COUNTS & ANALYTICS
+        // ✅ 5. PATIENT TESTS SE TEST COUNTS & ANALYTICS
         const testAggregation = await this.patientTestModel.aggregate([
             {
                 $match: {
@@ -99,6 +161,7 @@ export class LabPerformanceStatsService {
                                 completedTests: {
                                     $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] }
                                 },
+                                totalRevenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
                             }
                         }
                     ],
@@ -112,7 +175,8 @@ export class LabPerformanceStatsService {
                                         $ifNull: ["$testInfo.testCategory", "Uncategorized"],
                                     },
                                 },
-                                count: { $sum: 1 }
+                                count: { $sum: 1 },
+                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
                             }
                         },
                         { $sort: { count: -1 } },
@@ -121,7 +185,8 @@ export class LabPerformanceStatsService {
                             $project: {
                                 _id: 0,
                                 name: "$_id.category",
-                                count: 1
+                                count: 1,
+                                revenue: 1
                             }
                         }
                     ],
@@ -137,6 +202,7 @@ export class LabPerformanceStatsService {
                                     },
                                 },
                                 count: { $sum: 1 },
+                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
                             }
                         },
                         { $count: "total" }
@@ -151,7 +217,9 @@ export class LabPerformanceStatsService {
                                         $ifNull: ["$testInfo.testCategory", "Uncategorized"],
                                     },
                                 },
-                                count: { $sum: 1 }
+                                count: { $sum: 1 },
+                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } },
+                                avgPrice: { $avg: { $ifNull: ["$testInfo.price", 0] } } 
                             }
                         },
                         {
@@ -159,7 +227,9 @@ export class LabPerformanceStatsService {
                                 _id: 0,
                                 testName: "$_id.testName",
                                 type: "$_id.type",
-                                count: 1
+                                count: 1,
+                                revenue: 1,
+                                 avgPrice: 1
                             }
                         },
                         { $sort: { count: -1 } },
@@ -169,10 +239,16 @@ export class LabPerformanceStatsService {
 
                     // Most popular test
                     mostPopularTest: [
-                        { $group: { _id: "$testName", count: { $sum: 1 } } },
+                        {
+                            $group: {
+                                _id: "$testName",
+                                count: { $sum: 1 },
+                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
+                            }
+                        },
                         { $sort: { count: -1 } },
                         { $limit: 1 },
-                        { $project: { _id: 0, testName: "$_id" } }
+                        { $project: { _id: 0, testName: "$_id", revenue: 1 } }
                     ]
                 }
             }
@@ -185,7 +261,7 @@ export class LabPerformanceStatsService {
             totalTests: 0, pendingTests: 0, inProgressTests: 0, completedTests: 0
         };
 
-        // ✅ 3. COMBINE BOTH RESULTS
+        // ✅ 6. COMBINE BOTH RESULTS
         return {
             stats: {
                 totalTests: testStats.totalTests,
@@ -198,7 +274,11 @@ export class LabPerformanceStatsService {
                 avgTestsPerDay: testStats.totalTests / (dayjs(endDate).diff(dayjs(startDate), "day") + 1),
                 completionRate: testStats.totalTests > 0 ?
                     (testStats.completedTests / testStats.totalTests) * 100 : 0,
-                mostPopularTest: testResult.mostPopularTest?.[0]?.testName || ""
+                mostPopularTest: testResult.mostPopularTest?.[0]?.testName || "",
+                newTestsToday: newTestsToday,
+                oldPendingCompleted: oldPendingCompleted,
+                oldPendingRemaining: oldPendingRemaining,
+                totalProcessedToday: newTestsToday + oldPendingCompleted,
             },
             testsByType: testResult.testsByType || [],
             testDetails: testResult.testDetailsPaged || [],

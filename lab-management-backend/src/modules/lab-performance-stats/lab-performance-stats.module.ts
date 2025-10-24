@@ -5,13 +5,15 @@ import { LabPerformanceStatsController } from "./lab-performance-stats.controlle
 import { PatientTest, PatientTestSchema } from "@/modules/laboratories/patient-tests/schemas/patient-test.schema";
 import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
 import { LabSettings, LabSettingsSchema } from "../laboratories/lab-settings/schemas/lab-settings.schema";
+import { TestResult, TestResultSchema } from "../laboratories/test-results/schemas/test-result.schema";
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: PatientTest.name, schema: PatientTestSchema },
       { name: Invoice.name, schema: InvoiceSchema },
-      {name : LabSettings.name, schema: LabSettingsSchema}
+      {name : LabSettings.name, schema: LabSettingsSchema},
+      {name: TestResult.name, schema: TestResultSchema},
     ])
   ],
   controllers: [LabPerformanceStatsController],

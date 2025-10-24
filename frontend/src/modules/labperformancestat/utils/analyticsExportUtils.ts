@@ -18,6 +18,11 @@ export interface ExportColumn {
     selected: boolean;
 }
 
+// ✅ HELPER FUNCTION FOR SAFE NUMBER FORMATTING
+const safeToLocaleString = (value: number | undefined | null): string => {
+    return (value || 0).toLocaleString();
+};
+
 export const exportAnalyticsToExcel = (
     analyticsData: AnalyticsExportItem[],
     selectedColumns: string[],
@@ -29,19 +34,21 @@ export const exportAnalyticsToExcel = (
         selectedColumns.forEach(col => {
             switch (col) {
                 case "testName":
-                    row["Test Name"] = item.testName;
+                    row["Test Name"] = item.testName || 'N/A';
                     break;
                 case "type":
-                    row["Category"] = item.type;
+                    row["Category"] = item.type || 'Uncategorized';
                     break;
                 case "count":
-                    row["Test Count"] = item.count;
+                    row["Test Count"] = item.count || 0;
                     break;
                 case "revenue":
-                    row["Total Revenue"] = `Rs. ${item.revenue.toLocaleString()}`;
+                    // ✅ FIX: Use helper function for safe formatting
+                    row["Total Revenue"] = `Rs. ${safeToLocaleString(item.revenue)}`;
                     break;
                 case "avgPrice":
-                    row["Average Price"] = `Rs. ${item.avgPrice.toLocaleString()}`;
+                    // ✅ FIX: Use helper function for safe formatting
+                    row["Average Price"] = `Rs. ${safeToLocaleString(item.avgPrice)}`;
                     break;
             }
         });
@@ -87,15 +94,17 @@ export const exportAnalyticsToPDF = (
         return selectedColumns.map(col => {
             switch (col) {
                 case "testName":
-                    return item.testName;
+                    return item.testName || 'N/A';
                 case "type":
-                    return item.type;
+                    return item.type || 'Uncategorized';
                 case "count":
-                    return item.count.toString();
+                    return (item.count || 0).toString();
                 case "revenue":
-                    return `Rs. ${item.revenue.toLocaleString()}`;
+                    // ✅ FIX: Use helper function for safe formatting
+                    return `Rs. ${safeToLocaleString(item.revenue)}`;
                 case "avgPrice":
-                    return `Rs. ${item.avgPrice.toLocaleString()}`;
+                    // ✅ FIX: Use helper function for safe formatting
+                    return `Rs. ${safeToLocaleString(item.avgPrice)}`;
                 default:
                     return "";
             }
