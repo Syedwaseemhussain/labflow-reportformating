@@ -294,6 +294,10 @@ export class PatientTestService {
   ) {
     if (!Types.ObjectId.isValid(labId)) throw new BadRequestException("Invalid labId");
 
+    // ✅ 1. Lab timezone fetch karo
+    const labSettings = await this.labSettingsModel.findOne({ labId: new Types.ObjectId(labId) });
+    const labTimezone = labSettings?.timezone || "Asia/Karachi";
+
     // ✅ BASE PIPELINE (without pagination)
     const basePipeline: PipelineStage[] = [
       // STAGE 1: Base matching
@@ -308,8 +312,8 @@ export class PatientTestService {
       ...(filters.startDate && filters.endDate ? [{
         $match: {
           visitDate: {
-            $gte: dayjs(filters.startDate).startOf("day").toDate(),
-            $lte: dayjs(filters.endDate).endOf("day").toDate()
+            $gte: dayjs.utc(filters.startDate).tz(labTimezone).startOf('day').toDate(),
+            $lte: dayjs.utc(filters.endDate).tz(labTimezone).endOf('day').toDate()
           }
         }
       }] : []),

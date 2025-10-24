@@ -44,11 +44,12 @@ export class OwnerDashboardService {
       labId: new Types.ObjectId(labId),
     });
     if (!settings) throw new Error("Lab settings not found");
+    const labTimezone = settings.timezone || "Asia/Karachi";
 
     const labObjectId = new Types.ObjectId(labId);
-    const utcStart = new Date(startDate);
-    const utcEnd = new Date(endDate);
-    const { prevStart, prevEnd } = this.makePreviousRange(utcStart, utcEnd);
+    const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
+    const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
+    const { prevStart, prevEnd } = this.makePreviousRange(start, end);
 
     const activeTestsMatch = {
       lab: labObjectId,
@@ -77,7 +78,7 @@ export class OwnerDashboardService {
               {
                 $match: {
                   ...activeTestsMatch,
-                  visitDate: { $gte: utcStart, $lte: utcEnd }
+                  visitDate: { $gte: start, $lte: end }
                 }
               },
               { $count: "count" },
@@ -100,7 +101,7 @@ export class OwnerDashboardService {
         {
           $match: {
             ...activeTestsMatch,
-            visitDate: { $gte: prevStart, $lte: utcEnd }
+            visitDate: { $gte: prevStart, $lte: end }
           }
         },
         {
@@ -108,7 +109,7 @@ export class OwnerDashboardService {
             patient: 1,
             period: {
               $cond: [
-                { $and: [{ $gte: ["$visitDate", utcStart] }, { $lte: ["$visitDate", utcEnd] }] },
+                { $and: [{ $gte: ["$visitDate", start] }, { $lte: ["$visitDate", end] }] },
                 "current",
                 "previous",
               ],
@@ -121,7 +122,7 @@ export class OwnerDashboardService {
 
       // 3. Revenue & unpaid (single aggregation)
       this.invoiceModel.aggregate([
-        { $match: { labId: labObjectId, createdAt: { $gte: prevStart, $lte: utcEnd } } },
+        { $match: { labId: labObjectId, createdAt: { $gte: prevStart, $lte: end } } },
         {
           $project: {
             createdAt: 1,
@@ -137,7 +138,7 @@ export class OwnerDashboardService {
             currentPaid: {
               $sum: {
                 $cond: [
-                  { $and: [{ $gte: ["$createdAt", utcStart] }, { $lte: ["$createdAt", utcEnd] }] },
+                  { $and: [{ $gte: ["$createdAt", start] }, { $lte: ["$createdAt", end] }] },
                   "$paid",
                   0,
                 ],
@@ -155,7 +156,7 @@ export class OwnerDashboardService {
             currentUnpaid: {
               $sum: {
                 $cond: [
-                  { $and: [{ $gte: ["$createdAt", utcStart] }, { $lte: ["$createdAt", utcEnd] }] },
+                  { $and: [{ $gte: ["$createdAt", start] }, { $lte: ["$createdAt", end] }] },
                   "$unpaid",
                   0,
                 ],
@@ -178,14 +179,14 @@ export class OwnerDashboardService {
       this.doctorModel.aggregate([
         { $match: { labId: labObjectId } },
         { $unwind: "$payments" },
-        { $match: { "payments.date": { $gte: prevStart, $lte: utcEnd } } },
+        { $match: { "payments.date": { $gte: prevStart, $lte: end } } },
         {
           $group: {
             _id: null,
             current: {
               $sum: {
                 $cond: [
-                  { $and: [{ $gte: ["$payments.date", utcStart] }, { $lte: ["$payments.date", utcEnd] }] },
+                  { $and: [{ $gte: ["$payments.date", start] }, { $lte: ["$payments.date", end] }] },
                   { $ifNull: ["$payments.amount", 0] },
                   0,
                 ],
@@ -206,7 +207,7 @@ export class OwnerDashboardService {
 
       // 5. Expenses (current only)
       this.expenseModel.aggregate([
-        { $match: { labId: labObjectId, createdAt: { $gte: utcStart, $lte: utcEnd } } },
+        { $match: { labId: labObjectId, createdAt: { $gte: start, $lte: end } } },
         { $group: { _id: "$category", total: { $sum: "$amount" } } },
       ]),
 
@@ -215,7 +216,7 @@ export class OwnerDashboardService {
         {
           $match: {
             ...activeTestsMatch,
-            visitDate: { $gte: utcStart, $lte: utcEnd }
+            visitDate: { $gte: start, $lte: end }
           }
         },
         {

@@ -4,6 +4,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types, PipelineStage } from "mongoose";
 import { PatientTest, PatientTestDocument } from "@/modules/laboratories/patient-tests/schemas/patient-test.schema";
 import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
+import { LabSettings, LabSettingsDocument } from "../laboratories/lab-settings/schemas/lab-settings.schema";
 
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -14,13 +15,19 @@ export class LabPerformanceStatsService {
     constructor(
         @InjectModel(PatientTest.name) private patientTestModel: Model<PatientTestDocument>,
         @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
+        @InjectModel(LabSettings.name) private readonly labsettingsModel: Model<LabSettingsDocument>,
 
     ) { }
 
     // Get Test Stats
     async getTestsAnalytics(startDate: string, endDate: string, labId: string, page = 1, pageSize = 10) {
-        const start = dayjs.utc(startDate).toDate();
-        const end = dayjs.utc(endDate).toDate();
+        const labSettings = await this.labsettingsModel.findOne({ labId: new Types.ObjectId(labId) });
+        const labTimezone = labSettings?.timezone || "Asia/Karachi";
+
+
+
+        const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
+        const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
         const skip = (page - 1) * pageSize;
 
         // ✅ 1. INVOICES SE REVENUE CALCULATE KARO
@@ -206,6 +213,8 @@ export class LabPerformanceStatsService {
 
     //Get ReferenceID stats
     async getReferenceStats(labId: string, startDate: string, endDate: string, page = 1, limit = 20) {
+        const labSettings = await this.labsettingsModel.findOne({ labId: new Types.ObjectId(labId) });
+        const labTimezone = labSettings?.timezone || "Asia/Karachi";
 
         const matchStage: any = {
             labId: new Types.ObjectId(labId),
@@ -213,15 +222,13 @@ export class LabPerformanceStatsService {
         };
 
         if (startDate && endDate) {
-            const start = dayjs(startDate);
-            const end = dayjs(endDate);
+            const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
+            const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
 
-            if (start.isValid() && end.isValid()) {
-                matchStage.createdAt = {
-                    $gte: start.startOf("day").toDate(),
-                    $lte: end.endOf("day").toDate(),
-                };
-            }
+            matchStage.createdAt = {
+                $gte: start,
+                $lte: end,
+            };
         }
 
 
