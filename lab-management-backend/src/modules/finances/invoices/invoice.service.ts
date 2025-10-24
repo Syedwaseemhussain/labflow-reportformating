@@ -11,6 +11,10 @@ import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
 import { User, UserDocument } from '@/modules/user-management/users/schemas/user.schema';
 import { Patient, PatientDocument } from '@/modules/patients/schemas/patient.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
+import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+dayjs.extend(utc);
 
 
 
@@ -33,13 +37,23 @@ export class InvoiceService {
     @InjectModel('InvoiceCounter')
     private invoiceCounterModel: Model<any>,
 
+    @InjectModel(LabSettings.name)
+    private labSettingsModel: Model<LabSettings>,
+
     private readonly patientAccessService: PatientAccessService,
 
 
   ) { }
 
   async getInvoicesByLabWithFilters(labId: string, query: any) {
+
+    const labSettings = await this.labSettingsModel.findOne({
+      labId: new Types.ObjectId(labId)
+    });
+    const labTimezone = labSettings?.timezone || "Asia/Karachi";
+
     const filter: any = { labId: new Types.ObjectId(labId) };
+
     const { status, paymentStatus, startDate, endDate, search } = query;
 
     const statusFilter = paymentStatus || status;
@@ -54,7 +68,7 @@ export class InvoiceService {
         case "partially paid":
           filter.paymentStatus = "Partially Paid";
           break;
-        
+
         default:
           filter.paymentStatus = {
             $regex: new RegExp(`^${statusFilter}$`, "i")
@@ -73,16 +87,13 @@ export class InvoiceService {
 
     // 📅 Filter by date range (inclusive)
     if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999); // ✅ extend to end of day
+      const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
+      const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
 
       filter.createdAt = {
         $gte: start,
         $lte: end,
       };
-
-      //console.log("📅 Date range:", start.toISOString(), end.toISOString());
     }
 
     // 🔁 Fetch filtered invoices with populated patient & user info
@@ -402,18 +413,26 @@ export class InvoiceService {
 
 
 
-
+  //------------------------------Get Invoice-------------------
 
   async getTotalRevenue(labId: string, query: any): Promise<number> {
+    const labSettings = await this.labSettingsModel.findOne({
+      labId: new Types.ObjectId(labId)
+    });
+    const labTimezone = labSettings?.timezone || "Asia/Karachi";
+    
     const filter: any = {
       labId: new Types.ObjectId(labId),
       paymentStatus: 'Paid',
     };
 
     if (query.startDate && query.endDate) {
+      const start = dayjs(query.startDate).tz(labTimezone).startOf('day').toDate();
+      const end = dayjs(query.endDate).tz(labTimezone).endOf('day').toDate();
+
       filter.createdAt = {
-        $gte: new Date(query.startDate),
-        $lte: new Date(query.endDate),
+        $gte: start,
+        $lte: end,
       };
     }
 

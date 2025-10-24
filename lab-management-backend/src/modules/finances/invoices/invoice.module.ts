@@ -22,6 +22,7 @@ import { BankCardController } from './bank-card/bank-card.controller';
 import { BankCardService } from './bank-card/bank-card.service'; // ❌ previously '../../' — now ✅ '../'
 
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
+import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { PatientAccessModule } from '@/modules/patient-access/patient-access.mod
       { name: BankCard.name, schema: BankCardSchema },
       { name: Doctor.name, schema: DoctorSchema },
       { name: Patient.name, schema: PatientSchema },
+      {name: LabSettings.name, schema: LabSettingsSchema},
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),
      PatientAccessModule,
