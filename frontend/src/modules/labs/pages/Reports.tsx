@@ -185,7 +185,6 @@ export default function Reports() {
   }, [startDate, endDate, rangeOption]);
 
   // Fetch reports from server with all filters
-  // Fetch reports from server with all filters
   useEffect(() => {
     const fetchReports = async () => {
       if (!token) return;

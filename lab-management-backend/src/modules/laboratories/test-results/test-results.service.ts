@@ -520,14 +520,6 @@ export class TestResultsService {
       .select('paymentStatus paidAmount totalAmount')
       .lean();
 
-    console.log("💰 getSelfReportById - Invoice payment status:", {
-      reportId: reportId,
-      patientTestId: patientTestId,
-      invoicePaymentStatus: invoice?.paymentStatus,
-      invoicePaidAmount: invoice?.paidAmount,
-      invoiceTotalAmount: invoice?.totalAmount
-    });
-
     // ✅ Payment check from invoice
     const paymentStatus = invoice?.paymentStatus;
     if (!paymentStatus || paymentStatus.toLowerCase() !== 'paid') {

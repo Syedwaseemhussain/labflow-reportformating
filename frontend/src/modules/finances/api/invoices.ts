@@ -1,4 +1,4 @@
-import { apiClient } from "../api"; // 👈 or adjust path if needed
+import { apiClient } from "@/lib/api"; // 👈 or adjust path if needed
 
 
 

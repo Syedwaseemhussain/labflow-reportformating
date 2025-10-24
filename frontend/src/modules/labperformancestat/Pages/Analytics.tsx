@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BarChart3, TrendingUp, TestTube, DollarSign, Download, Calendar } from "lucide-react";
+import { BarChart3, TrendingUp, TestTube, DollarSign, Download, Calendar, Clock, FileText } from "lucide-react";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import {
     BarChart,
@@ -49,8 +49,8 @@ export default function Analytics() {
 
     // Date Range State
     const [rangeOption, setRangeOption] = useState("7days");
-    const [startDate, setStartDate] = useState(dayjs().subtract(6, "day").format("YYYY-MM-DD"));
-    const [endDate, setEndDate] = useState(dayjs().format("YYYY-MM-DD"));
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
@@ -71,16 +71,44 @@ export default function Analytics() {
     const [testsByType, setTestsByType] = useState<TestByType[]>([]);
     const [testDetails, setTestDetails] = useState<TestDetail[]>([]);
 
+
+
     useEffect(() => {
-        fetchAnalytics();
+        if (startDate && endDate) {
+            fetchAnalytics(); // Only fetches data once dates are ready
+        }
     }, [startDate, endDate, page, pageSize, rangeOption]);
 
     const fetchAnalytics = async () => {
+        // console.log("🔄 fetchAnalytics CALLED");
+        // console.log("📅 Date Check:", {
+        //     startDate,
+        //     endDate,
+        //     actualStart: dayjs(startDate).format(),
+        //     actualEnd: dayjs(endDate).format()
+        // });
         try {
             setLoading(true);
             const data = await fetchTestAnalytics({ startDate, endDate, page, pageSize });
 
-            setStats(data.stats || { totalTests: 0, totalRevenue: 0, avgTestsPerDay: 0, mostPopularTest: "" });
+            // console.log("Analytics Status Breakdown:", {
+            //     totalTests: data.stats?.totalTests,
+            //     pending: data.stats?.pendingTests,
+            //     inProgress: data.stats?.inProgressTests,
+            //     completed: data.stats?.completedTests,
+            //     cancelled: data.stats?.cancelledTests
+            // });
+
+            setStats(data.stats || {
+                totalTests: 0,
+                totalRevenue: 0,
+                avgTestsPerDay: 0,
+                mostPopularTest: "",
+                pendingTests: 0,
+                inProgressTests: 0,
+                completedTests: 0,
+                cancelledTests: 0
+            });
             setTestsByType(data.testsByType || []);
             setTestDetails(data.testDetails || []);
 
@@ -192,16 +220,54 @@ export default function Analytics() {
 
                 {/* Summary Stats */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Card className="bg-gradient-to-br from-indigo-50 to-indigo-100 border-indigo-200 dark:from-indigo-900/20 dark:to-indigo-800/20 dark:border-indigo-700">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Lab Received Tests</p>
+                                <p className="text-3xl font-bold text-indigo-900 dark:text-indigo-100 mt-2">
+                                    {loading ? "..." : stats.totalTests}
+                                </p>
+                                <p className="text-xs text-indigo-600 mt-1">
+                                    All tests created in period
+                                </p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-indigo-500 flex items-center justify-center">
+                                <FileText className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Performed Tests Card */}
                     <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 dark:from-blue-900/20 dark:to-blue-800/20 dark:border-blue-700">
                         <CardContent className="p-6 flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Total Tests</p>
+                                <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Performed Tests</p>
                                 <p className="text-3xl font-bold text-blue-900 dark:text-blue-100 mt-2">
-                                    {loading ? "..." : stats.totalTests}
+                                    {loading ? "..." : (stats.completedTests + stats.inProgressTests)}
                                 </p>
+
                             </div>
                             <div className="h-12 w-12 rounded-full bg-blue-500 flex items-center justify-center">
                                 <TestTube className="h-6 w-6 text-white" />
+                            </div>
+                        </CardContent>
+                    </Card>
+
+
+                    {/* ✅ NEW: Pending Tests Card */}
+                    <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 dark:from-orange-900/20 dark:to-orange-800/20 dark:border-orange-700">
+                        <CardContent className="p-6 flex items-center justify-between">
+                            <div>
+                                <p className="text-sm font-medium text-orange-700 dark:text-orange-300">Pending Tests</p>
+                                <p className="text-3xl font-bold text-orange-900 dark:text-orange-100 mt-2">
+                                    {loading ? "..." : stats.pendingTests}
+                                </p>
+                                <p className="text-xs text-orange-600 mt-1">
+                                    Awaiting processing
+                                </p>
+                            </div>
+                            <div className="h-12 w-12 rounded-full bg-orange-500 flex items-center justify-center">
+                                <Clock className="h-6 w-6 text-white" /> {/* ✅ Clock icon add karen */}
                             </div>
                         </CardContent>
                     </Card>
@@ -211,7 +277,7 @@ export default function Analytics() {
                             <div>
                                 <p className="text-sm font-medium text-green-700 dark:text-green-300">Total Revenue</p>
                                 <p className="text-2xl font-bold text-green-900 dark:text-green-100 mt-2">
-                                    {loading ? "..." : `Rs. ${stats.totalRevenue.toLocaleString()}`}
+                                    {loading ? "..." : `Rs. ${(stats?.totalRevenue || 0).toLocaleString()}`}
                                 </p>
                             </div>
                             <div className="h-12 w-12 rounded-full bg-green-500 flex items-center justify-center">
@@ -293,7 +359,7 @@ export default function Analytics() {
                             ) : (
                                 <div className="space-y-3">
                                     {testDetails
-                                        .sort((a, b) => b.revenue - a.revenue)
+                                        .sort((a, b) => (b.revenue || 0) - (a.revenue || 0))
                                         .slice(0, 4)
                                         .map((test, index) => (
                                             <div
@@ -316,10 +382,10 @@ export default function Analytics() {
                                                 </div>
                                                 <div className="text-right flex-shrink-0">
                                                     <p className="font-bold text-green-600 dark:text-green-400">
-                                                        Rs. {test.revenue.toLocaleString()}
+                                                        Rs. {(test.revenue || 0).toLocaleString()}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        {test.count} tests × Rs. {test.avgPrice.toLocaleString()}
+                                                        {test.count} tests × Rs. {(test.avgPrice || 0).toLocaleString()}
                                                     </p>
                                                 </div>
                                             </div>
@@ -371,7 +437,7 @@ export default function Analytics() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell className="text-right font-semibold">
-                                                    Rs. {test.revenue.toLocaleString()}
+                                                    Rs. {(test.revenue || 0).toLocaleString()}
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -435,6 +501,6 @@ export default function Analytics() {
                     dataCount={testDetails.length}
                 />
             </div>
-        </IfHasPermission>
+        </IfHasPermission >
     );
 }

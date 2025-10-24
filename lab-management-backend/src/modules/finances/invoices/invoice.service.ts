@@ -49,11 +49,12 @@ export class InvoiceService {
           filter.paymentStatus = { $in: ["Unpaid", "Partially Paid"] };
           break;
         case "paid":
-          filter.paymentStatus = "Paid";
+          filter.paymentStatus = { $in: ["Paid", "Adjusted", "Cancelled"] };
           break;
         case "partially paid":
           filter.paymentStatus = "Partially Paid";
           break;
+        
         default:
           filter.paymentStatus = {
             $regex: new RegExp(`^${statusFilter}$`, "i")

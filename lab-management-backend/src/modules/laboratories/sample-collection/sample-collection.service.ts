@@ -169,7 +169,10 @@ export class SampleCollectionService {
   ) {
     const baseMatch: any = {
       lab: new Types.ObjectId(labId),
-      status: { $ne: "sample_collected" },
+      status: {
+        $ne: "sample_collected",
+        $nin: ["cancelled"] // ✅ Sample collection ke liye relevant statuses only
+      },
       deleted: { $ne: true }
     };
 
@@ -308,7 +311,7 @@ export class SampleCollectionService {
 
         }
       },
-      { $unwind: { path: "$patient", preserveNullAndEmptyArrays: false } },     
+      { $unwind: { path: "$patient", preserveNullAndEmptyArrays: false } },
     ];
   }
 
@@ -384,7 +387,7 @@ export class SampleCollectionService {
           collectionDate: { $first: "$visitDate" },
           tubeRequirements: { $first: "$tubeRequirements" },
           tubeInfo: { $first: "$tubeInfo" },
-          
+
           orders: {
             $push: {
               id: "$_id",              //patienttestID
@@ -652,7 +655,7 @@ export class SampleCollectionService {
         ...patient,
         referenceId: invoiceMap.get(patient.patientMongoId.toString()) || null
       }));
-      
+
       // STAGE 7: Get collected SAMPLES count
       const collectedPipeline = [
         ...basePipeline,
@@ -663,7 +666,7 @@ export class SampleCollectionService {
       const totalCollected = collectedResult[0]?.collected || 0;
 
       return {
-         data: finalData,
+        data: finalData,
         totalPages: Math.ceil(totalPatients / validatedLimit), // ✅ 3/10 = 1 page
         totalSamples, // (for metrics card)
         totalPatients, // patients 

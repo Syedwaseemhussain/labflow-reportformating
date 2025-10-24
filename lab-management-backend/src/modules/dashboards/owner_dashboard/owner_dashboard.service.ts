@@ -50,6 +50,11 @@ export class OwnerDashboardService {
     const utcEnd = new Date(endDate);
     const { prevStart, prevEnd } = this.makePreviousRange(utcStart, utcEnd);
 
+    const activeTestsMatch = {
+      lab: labObjectId,
+      status: { $ne: "cancelled" }  // ✅ YAHAN ADD KAREN
+    };
+
     const [
       // 1) Tests (current / previous)
       testResults,
@@ -69,11 +74,21 @@ export class OwnerDashboardService {
         {
           $facet: {
             current: [
-              { $match: { lab: labObjectId, visitDate: { $gte: utcStart, $lte: utcEnd } } },
+              {
+                $match: {
+                  ...activeTestsMatch,
+                  visitDate: { $gte: utcStart, $lte: utcEnd }
+                }
+              },
               { $count: "count" },
             ],
             previous: [
-              { $match: { lab: labObjectId, visitDate: { $gte: prevStart, $lte: prevEnd } } },
+              {
+                $match: {
+                  ...activeTestsMatch,
+                  visitDate: { $gte: prevStart, $lte: prevEnd }
+                }
+              },
               { $count: "count" },
             ],
           },
@@ -82,7 +97,12 @@ export class OwnerDashboardService {
 
       // 2. Unique patients (single pass over union window)
       this.patientTestModel.aggregate([
-        { $match: { lab: labObjectId, visitDate: { $gte: prevStart, $lte: utcEnd } } },
+        {
+          $match: {
+            ...activeTestsMatch,
+            visitDate: { $gte: prevStart, $lte: utcEnd }
+          }
+        },
         {
           $project: {
             patient: 1,
@@ -192,7 +212,12 @@ export class OwnerDashboardService {
 
       // 6. AvgTestCost + DepartmentStats (current only)
       this.patientTestModel.aggregate([
-        { $match: { lab: labObjectId, visitDate: { $gte: utcStart, $lte: utcEnd } } },
+        {
+          $match: {
+            ...activeTestsMatch,
+            visitDate: { $gte: utcStart, $lte: utcEnd }
+          }
+        },
         {
           $facet: {
             avgTestCost: [{ $group: { _id: null, avg: { $avg: "$price" } } }],
@@ -327,7 +352,8 @@ export class OwnerDashboardService {
       {
         $match: {
           labId: new Types.ObjectId(labId),
-          createdAt: { $gte: utcStart, $lte: utcEnd }
+          createdAt: { $gte: utcStart, $lte: utcEnd },
+          paymentStatus: { $ne: "Cancelled" }  // ✅ CANCELLED INVOICES EXCLUDE
         }
       },
       {

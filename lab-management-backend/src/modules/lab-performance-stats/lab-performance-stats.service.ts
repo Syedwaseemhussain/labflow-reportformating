@@ -21,15 +21,45 @@ export class LabPerformanceStatsService {
     async getTestsAnalytics(startDate: string, endDate: string, labId: string, page = 1, pageSize = 10) {
         const start = dayjs.utc(startDate).toDate();
         const end = dayjs.utc(endDate).toDate();
-
         const skip = (page - 1) * pageSize;
 
-        const aggregation = await this.patientTestModel.aggregate([
+        // ✅ 1. INVOICES SE REVENUE CALCULATE KARO
+        const invoiceAggregation = await this.invoiceModel.aggregate([
+            {
+                $match: {
+                    createdAt: { $gte: start, $lte: end },
+                    labId: new Types.ObjectId(labId),
+                    paymentStatus: { $ne: "Cancelled" } // Only active invoices
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    totalRevenue: { $sum: "$totalAmount" },
+                    totalCollected: { $sum: "$paidAmount" },
+                    totalPending: {
+                        $sum: { $subtract: ["$totalAmount", "$paidAmount"] }
+                    },
+                    totalInvoices: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const invoiceStats = invoiceAggregation[0] || {
+            totalRevenue: 0,
+            totalCollected: 0,
+            totalPending: 0,
+            totalInvoices: 0
+        };
+
+        // ✅ 2. PATIENT TESTS SE TEST COUNTS & ANALYTICS
+        const testAggregation = await this.patientTestModel.aggregate([
             {
                 $match: {
                     createdAt: { $gte: start, $lte: end },
                     lab: new Types.ObjectId(labId),
-                },
+                    status: { $ne: "cancelled" } // Only active tests
+                }
             },
             {
                 $lookup: {
@@ -37,41 +67,36 @@ export class LabPerformanceStatsService {
                     localField: "test",
                     foreignField: "_id",
                     as: "testInfo",
-                },
+                }
             },
             {
                 $unwind: {
                     path: "$testInfo",
                     preserveNullAndEmptyArrays: true,
-                },
+                }
             },
             {
                 $facet: {
-                    // 1️⃣ Overall stats
+                    // Overall test stats
                     stats: [
                         {
                             $group: {
                                 _id: null,
                                 totalTests: { $sum: 1 },
-                                totalRevenue: { $sum: { $ifNull: ["$price", 0] } },
-                            },
-                        },
-                        {
-                            $project: {
-                                _id: 0,
-                                totalTests: 1,
-                                totalRevenue: 1,
-                                avgTestsPerDay: {
-                                    $divide: [
-                                        "$totalTests",
-                                        dayjs(endDate).diff(dayjs(startDate), "day") + 1,
-                                    ],
+                                pendingTests: {
+                                    $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] }
                                 },
-                            },
-                        },
+                                inProgressTests: {
+                                    $sum: { $cond: [{ $eq: ["$status", "in-progress"] }, 1, 0] }
+                                },
+                                completedTests: {
+                                    $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] }
+                                },
+                            }
+                        }
                     ],
 
-                    // 2️⃣ Top categories
+                    // Top categories
                     testsByType: [
                         {
                             $group: {
@@ -80,23 +105,21 @@ export class LabPerformanceStatsService {
                                         $ifNull: ["$testInfo.testCategory", "Uncategorized"],
                                     },
                                 },
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$price", 0] } },
-                            },
+                                count: { $sum: 1 }
+                            }
                         },
-                        { $sort: { revenue: -1 } },
+                        { $sort: { count: -1 } },
                         { $limit: 5 },
                         {
                             $project: {
                                 _id: 0,
                                 name: "$_id.category",
-                                count: 1,
-                                revenue: 1,
-                            },
-                        },
+                                count: 1
+                            }
+                        }
                     ],
 
-                    // 3️⃣ Total count for pagination
+                    // Test details for pagination
                     testDetailsCount: [
                         {
                             $group: {
@@ -107,12 +130,11 @@ export class LabPerformanceStatsService {
                                     },
                                 },
                                 count: { $sum: 1 },
-                            },
+                            }
                         },
-                        { $count: "total" },
+                        { $count: "total" }
                     ],
 
-                    // 4️⃣ Paginated details
                     testDetailsPaged: [
                         {
                             $group: {
@@ -122,52 +144,57 @@ export class LabPerformanceStatsService {
                                         $ifNull: ["$testInfo.testCategory", "Uncategorized"],
                                     },
                                 },
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$price", 0] } },
-                                avgPrice: { $avg: { $ifNull: ["$price", 0] } },
-                            },
+                                count: { $sum: 1 }
+                            }
                         },
                         {
                             $project: {
                                 _id: 0,
                                 testName: "$_id.testName",
                                 type: "$_id.type",
-                                count: 1,
-                                revenue: 1,
-                                avgPrice: { $round: ["$avgPrice", 2] },
-                            },
+                                count: 1
+                            }
                         },
-                        { $sort: { revenue: -1 } },
+                        { $sort: { count: -1 } },
                         { $skip: skip },
-                        { $limit: pageSize },
+                        { $limit: pageSize }
                     ],
 
-                    // 5️⃣ Most popular test
+                    // Most popular test
                     mostPopularTest: [
                         { $group: { _id: "$testName", count: { $sum: 1 } } },
                         { $sort: { count: -1 } },
                         { $limit: 1 },
-                        { $project: { _id: 0, testName: "$_id" } },
-                    ],
-                },
-            },
+                        { $project: { _id: 0, testName: "$_id" } }
+                    ]
+                }
+            }
         ]);
 
-        const result = aggregation[0] || {};
-        const totalCount = result.testDetailsCount?.[0]?.total || 0;
+        const testResult = testAggregation[0] || {};
+        const totalCount = testResult.testDetailsCount?.[0]?.total || 0;
         const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+        const testStats = testResult.stats?.[0] || {
+            totalTests: 0, pendingTests: 0, inProgressTests: 0, completedTests: 0
+        };
 
+        // ✅ 3. COMBINE BOTH RESULTS
         return {
             stats: {
-                ...(result.stats?.[0] || {
-                    totalTests: 0,
-                    totalRevenue: 0,
-                    avgTestsPerDay: 0,
-                }),
-                mostPopularTest: result.mostPopularTest?.[0]?.testName || "",
+                totalTests: testStats.totalTests,
+                totalRevenue: invoiceStats.totalRevenue, // ✅ ACTUAL REVENUE FROM INVOICES
+                totalCollected: invoiceStats.totalCollected,
+                totalPending: invoiceStats.totalPending,
+                pendingTests: testStats.pendingTests,
+                inProgressTests: testStats.inProgressTests,
+                completedTests: testStats.completedTests,
+                avgTestsPerDay: testStats.totalTests / (dayjs(endDate).diff(dayjs(startDate), "day") + 1),
+                completionRate: testStats.totalTests > 0 ?
+                    (testStats.completedTests / testStats.totalTests) * 100 : 0,
+                mostPopularTest: testResult.mostPopularTest?.[0]?.testName || ""
             },
-            testsByType: result.testsByType || [],
-            testDetails: result.testDetailsPaged || [],
+            testsByType: testResult.testsByType || [],
+            testDetails: testResult.testDetailsPaged || [],
             pagination: {
                 total: totalCount,
                 page: Number(page),
@@ -178,8 +205,7 @@ export class LabPerformanceStatsService {
     }
 
     //Get ReferenceID stats
-    async getReferenceStats(
-        labId: string, startDate: string, endDate: string, page = 1, limit = 20) {
+    async getReferenceStats(labId: string, startDate: string, endDate: string, page = 1, limit = 20) {
 
         const matchStage: any = {
             labId: new Types.ObjectId(labId),
@@ -187,23 +213,84 @@ export class LabPerformanceStatsService {
         };
 
         if (startDate && endDate) {
-            const start = dayjs.utc(startDate);
-            const end = dayjs.utc(endDate);
+            const start = dayjs(startDate);
+            const end = dayjs(endDate);
 
             if (start.isValid() && end.isValid()) {
                 matchStage.createdAt = {
-                    $gte: start.toDate(),
-                    $lte: end.toDate(),
+                    $gte: start.startOf("day").toDate(),
+                    $lte: end.endOf("day").toDate(),
                 };
-                // console.log('✅ Date filter applied with dayjs.utc()');
             }
         }
 
-        // ✅ USE AGGREGATION FOR BOTH DATA AND COUNT
-        const pipeline: PipelineStage[] = [
-            { $match: matchStage },
 
-            // Lookup patient
+        // ✅ 1. FIRST: Get OVERALL STATS (all data, no pagination)
+        const statsPipeline: PipelineStage[] = [
+            { $match: matchStage },
+            {
+                $lookup: {
+                    from: "patienttests",
+                    localField: "testIds",
+                    foreignField: "_id",
+                    as: "patientTests",
+                },
+            },
+            {
+                $project: {
+                    patientId: 1,
+                    activeTestsCount: {
+                        $size: {
+                            $filter: {
+                                input: "$patientTests",
+                                as: "pt",
+                                cond: { $ne: ["$$pt.status", "cancelled"] }
+                            }
+                        }
+                    },
+                    cancelledTestsCount: {
+                        $size: {
+                            $filter: {
+                                input: "$patientTests",
+                                as: "pt",
+                                cond: { $eq: ["$$pt.status", "cancelled"] }
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    totalActiveTests: { $sum: "$activeTestsCount" },
+                    totalCancelledTests: { $sum: "$cancelledTestsCount" },
+                    uniquePatients: { $addToSet: "$patientId" }
+                }
+            },
+            {
+                $project: {
+                    _id: 0,
+                    totalActiveTests: 1,
+                    totalCancelledTests: 1,
+                    uniquePatients: { $size: "$uniquePatients" }
+                }
+            }
+        ];
+
+        const statsResult = await this.invoiceModel.aggregate(statsPipeline);
+        const overallStats = statsResult[0] || {
+            totalActiveTests: 0,
+            totalCancelledTests: 0,
+            uniquePatients: 0
+        };
+
+        const actualTotalTests = overallStats.totalActiveTests + overallStats.totalCancelledTests;
+        const activePercentage = actualTotalTests > 0 ? Math.round((overallStats.totalActiveTests / actualTotalTests) * 100) : 0;
+        const cancelledPercentage = actualTotalTests > 0 ? Math.round((overallStats.totalCancelledTests / actualTotalTests) * 100) : 0;
+
+        // ✅ 2. SECOND: Get PAGINATED DATA for table
+        const dataPipeline: PipelineStage[] = [
+            { $match: matchStage },
             {
                 $lookup: {
                     from: "patients",
@@ -213,17 +300,62 @@ export class LabPerformanceStatsService {
                 },
             },
             { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
-
-            // Lookup tests to get test names
             {
                 $lookup: {
-                    from: "labtests",
+                    from: "patienttests",
                     localField: "testIds",
                     foreignField: "_id",
-                    as: "tests",
+                    as: "patientTests",
                 },
             },
-
+            {
+                $addFields: {
+                    cancelledTestsCount: {
+                        $size: {
+                            $filter: {
+                                input: "$patientTests",
+                                as: "pt",
+                                cond: { $eq: ["$$pt.status", "cancelled"] }
+                            }
+                        }
+                    },
+                    activeTestsCount: {
+                        $size: {
+                            $filter: {
+                                input: "$patientTests",
+                                as: "pt",
+                                cond: { $ne: ["$$pt.status", "cancelled"] }
+                            }
+                        }
+                    },
+                    testNames: {
+                        $map: {
+                            input: {
+                                $filter: {
+                                    input: "$patientTests",
+                                    as: "pt",
+                                    cond: { $ne: ["$$pt.status", "cancelled"] }
+                                }
+                            },
+                            as: "pt",
+                            in: "$$pt.testName"
+                        }
+                    },
+                    cancelledTestNames: {
+                        $map: {
+                            input: {
+                                $filter: {
+                                    input: "$patientTests",
+                                    as: "pt",
+                                    cond: { $eq: ["$$pt.status", "cancelled"] }
+                                }
+                            },
+                            as: "pt",
+                            in: "$$pt.testName"
+                        }
+                    }
+                }
+            },
             {
                 $project: {
                     _id: 0,
@@ -231,14 +363,13 @@ export class LabPerformanceStatsService {
                     patientName: "$patient.fullName",
                     patientId: "$patient.patientId",
                     totalTests: { $size: { $ifNull: ["$testIds", []] } },
-                    testNames: {
-                        $map: {
-                            input: "$tests",
-                            as: "test",
-                            in: "$$test.testName"
-                        }
-                    },
+                    activeTests: "$activeTestsCount",
+                    cancelledTests: "$cancelledTestsCount",
+                    testNames: 1,
+                    cancelledTestNames: 1,
                     totalAmount: 1,
+                    paymentStatus: 1,
+                    status: 1,
                     date: "$createdAt",
                 },
             },
@@ -247,9 +378,9 @@ export class LabPerformanceStatsService {
             { $limit: limit },
         ];
 
-        const data = await this.invoiceModel.aggregate(pipeline);
+        const data = await this.invoiceModel.aggregate(dataPipeline);
 
-        // ✅ GET TOTAL COUNT USING AGGREGATION (more reliable)
+        // ✅ 3. GET TOTAL COUNT for pagination
         const countPipeline: PipelineStage[] = [
             { $match: matchStage },
             { $count: "total" }
@@ -258,13 +389,28 @@ export class LabPerformanceStatsService {
         const countResult = await this.invoiceModel.aggregate(countPipeline);
         const totalCount = countResult[0]?.total || 0;
 
-        // console.log('🔍 Data records:', data.length);
-        // console.log('🔍 Total count from aggregation:', totalCount);
+        // ✅ 4. Progress bars
+        const getSafeProgressBar = (percentage: number) => {
+            const filledBars = Math.max(0, Math.min(10, Math.round(percentage / 10)));
+            return '▰'.repeat(filledBars) + '▱'.repeat(10 - filledBars);
+        };
 
         return {
             data,
             totalPages: Math.ceil(totalCount / limit),
             totalRecords: totalCount,
+            progressStats: {
+                totalTests: actualTotalTests, // ✅ Correct total from ALL data
+                activeTests: overallStats.totalActiveTests,
+                cancelledTests: overallStats.totalCancelledTests,
+                uniquePatients: overallStats.uniquePatients,
+                activePercentage,
+                cancelledPercentage,
+                progressBars: {
+                    active: getSafeProgressBar(activePercentage),
+                    cancelled: getSafeProgressBar(cancelledPercentage)
+                }
+            }
         };
     }
 }

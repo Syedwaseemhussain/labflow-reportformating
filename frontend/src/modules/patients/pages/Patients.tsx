@@ -39,6 +39,8 @@ import LoadingScreen from "@/components/LoadingScreen";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import Pagination from "@/components/Pagination";
 
+import DailyTests from "../components/DailyTests";
+
 // ---------- Utilities ----------
 function normalizeDob(dob: any): Date | undefined {
   if (!dob) return undefined;
@@ -97,6 +99,10 @@ export default function Patients() {
   const [sortBy, setSortBy] = useState<"fullName" | "patientId" | "contactNumber" | "gender" | "createdAt">("fullName");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
+  const [activeView, setActiveView] = useState<'patients' | 'dailyTests'>('patients');
+  const [dailyTests, setDailyTests] = useState<any[]>([]);
+
+
   //Patient View
   // ✅ Initialize from localStorage (default = "card")
   const [viewMode, setViewMode] = useState<"card" | "table">(() => {
@@ -107,6 +113,8 @@ export default function Patients() {
   useEffect(() => {
     localStorage.setItem("patientsViewMode", viewMode);
   }, [viewMode]);
+
+
 
 
   // Debounce search typing
@@ -267,193 +275,238 @@ export default function Patients() {
               <Loader2 className="ml-2 h-4 w-4 animate-spin text-muted-foreground" />
             )}
           </div>
-          <div className="flex gap-2 mt-4 sm:mt-0">
-            <Button variant={viewMode === "card" ? "default" : "outline"} size="sm" onClick={() => setViewMode("card")}>
-              <Grid className="h-4 w-4" />
-            </Button>
-            <Button variant={viewMode === "table" ? "default" : "outline"} size="sm" onClick={() => setViewMode("table")}>
-              <List className="h-4 w-4" />
-            </Button>
+          <div className="flex flex-col gap-2">
+            {/* Top Row: Patients / Daily Tests Buttons */}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant={activeView === "patients" ? "default" : "outline"}
+                onClick={() => setActiveView("patients")}
+              >
+                Patients
+              </Button>
+
+              <Button
+                variant={activeView === "dailyTests" ? "default" : "outline"}
+                onClick={() => setActiveView("dailyTests")}
+              >
+                📅 Daily Tests
+              </Button>
+            </div>
+
+            {/* Second Row: Grid/List Toggle (only in Patients view) */}
+            {activeView === "patients" && (
+              <div className="flex gap-2 justify-start sm:justify-end">
+                <Button
+                  variant={viewMode === "card" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setViewMode("card")}
+                >
+                  <Grid className="h-4 w-4" />
+                </Button>
+
+                <Button
+                  variant={viewMode === "table" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setViewMode("table")}
+                >
+                  <List className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
+
         </div>
 
         {/* Body */}
-        <Tabs defaultValue="view-patients" className="w-full">
-          <TabsContent value="view-patients">
-            <Card>
-              <CardHeader />
-              <CardContent>
-                {viewMode === "card" ? (
-                  <div className="space-y-4">
-                    {patients.length > 0 ? (
-                      patients.map((patient) => (
-                        <PatientCard
-                          key={patient._id}
-                          patient={{
-                            id: patient.patientId,
-                            name: patient.fullName,
-                            gender: patient.gender,
-                            contact: patient.contactNumber,
-                            age: computeAgeForList(patient.dateOfBirth, patient.birthYear),
-                            registrationDate: new Date(patient.createdAt).toLocaleDateString(),
-                          }}
-                          onNewTest={() => {
-                            setRegisteredPatient(patient);
-                            setStep(2);
-                            setIsAddDialogOpen(true);
-                          }}
-                          onEdit={() => {
-                            setSelectedPatient(patient);
-                            setIsEditDialogOpen(true);
-                          }}
-                        />
-                      ))
-                    ) : (
-                      <p className="text-center py-8 text-muted-foreground">No patients found.</p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-md border overflow-hidden">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead
-                            role="button"
-                            onClick={() => handleHeaderSort("patientId")}
-                            className="cursor-pointer select-none"
-                            aria-sort={sortBy === "patientId" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
-                          >
-                            Patient ID {sortBy === "patientId" && (sortOrder === "asc" ? "▲" : "▼")}
-                          </TableHead>
+        {activeView === 'patients' ? (
+          <Tabs defaultValue="view-patients" className="w-full">
+            <TabsContent value="view-patients">
+              <Card>
+                <CardHeader />
+                <CardContent>
+                  {viewMode === "card" ? (
+                    <div className="space-y-4">
+                      {patients.length > 0 ? (
+                        patients.map((patient) => (
+                          <PatientCard
+                            key={patient._id}
+                            patient={{
+                              id: patient.patientId,
+                              name: patient.fullName,
+                              gender: patient.gender,
+                              contact: patient.contactNumber,
+                              age: computeAgeForList(patient.dateOfBirth, patient.birthYear),
+                              registrationDate: new Date(patient.createdAt).toLocaleDateString(),
+                            }}
+                            onNewTest={() => {
+                              setRegisteredPatient(patient);
+                              setStep(2);
+                              setIsAddDialogOpen(true);
+                            }}
+                            onEdit={() => {
+                              setSelectedPatient(patient);
+                              setIsEditDialogOpen(true);
+                            }}
+                          />
+                        ))
+                      ) : (
+                        <p className="text-center py-8 text-muted-foreground">No patients found.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-md border overflow-hidden">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead
+                              role="button"
+                              onClick={() => handleHeaderSort("patientId")}
+                              className="cursor-pointer select-none"
+                              aria-sort={sortBy === "patientId" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              Patient ID {sortBy === "patientId" && (sortOrder === "asc" ? "▲" : "▼")}
+                            </TableHead>
 
-                          <TableHead
-                            role="button"
-                            onClick={() => handleHeaderSort("fullName")}
-                            className="cursor-pointer select-none"
-                            aria-sort={sortBy === "fullName" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
-                          >
-                            Name {sortBy === "fullName" && (sortOrder === "asc" ? "▲" : "▼")}
-                          </TableHead>
+                            <TableHead
+                              role="button"
+                              onClick={() => handleHeaderSort("fullName")}
+                              className="cursor-pointer select-none"
+                              aria-sort={sortBy === "fullName" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              Name {sortBy === "fullName" && (sortOrder === "asc" ? "▲" : "▼")}
+                            </TableHead>
 
-                          <TableHead>Age</TableHead>
+                            <TableHead>Age</TableHead>
 
-                          <TableHead
-                            role="button"
-                            onClick={() => handleHeaderSort("gender")}
-                            className="cursor-pointer select-none"
-                            aria-sort={sortBy === "gender" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
-                          >
-                            Gender {sortBy === "gender" && (sortOrder === "asc" ? "▲" : "▼")}
-                          </TableHead>
+                            <TableHead
+                              role="button"
+                              onClick={() => handleHeaderSort("gender")}
+                              className="cursor-pointer select-none"
+                              aria-sort={sortBy === "gender" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              Gender {sortBy === "gender" && (sortOrder === "asc" ? "▲" : "▼")}
+                            </TableHead>
 
-                          <TableHead
-                            role="button"
-                            onClick={() => handleHeaderSort("contactNumber")}
-                            className="cursor-pointer select-none"
-                            aria-sort={sortBy === "contactNumber" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
-                          >
-                            Contact {sortBy === "contactNumber" && (sortOrder === "asc" ? "▲" : "▼")}
-                          </TableHead>
+                            <TableHead
+                              role="button"
+                              onClick={() => handleHeaderSort("contactNumber")}
+                              className="cursor-pointer select-none"
+                              aria-sort={sortBy === "contactNumber" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              Contact {sortBy === "contactNumber" && (sortOrder === "asc" ? "▲" : "▼")}
+                            </TableHead>
 
-                          <TableHead
-                            role="button"
-                            onClick={() => handleHeaderSort("createdAt")}
-                            className="cursor-pointer select-none"
-                            aria-sort={sortBy === "createdAt" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
-                          >
-                            Registration Date {sortBy === "createdAt" && (sortOrder === "asc" ? "▲" : "▼")}
-                          </TableHead>
+                            <TableHead
+                              role="button"
+                              onClick={() => handleHeaderSort("createdAt")}
+                              className="cursor-pointer select-none"
+                              aria-sort={sortBy === "createdAt" ? (sortOrder === "asc" ? "ascending" : "descending") : "none"}
+                            >
+                              Registration Date {sortBy === "createdAt" && (sortOrder === "asc" ? "▲" : "▼")}
+                            </TableHead>
 
-                          <TableHead>Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
+                            <TableHead>Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
 
-                      <TableBody>
-                        {patients.length > 0 ? (
-                          patients.map((patient) => (
-                            <TableRow key={patient._id}>
-                              <TableCell>{patient.patientId}</TableCell>
-                              <TableCell>{patient.fullName}</TableCell>
-                              <TableCell>{computeAgeForList(patient.dateOfBirth, patient.birthYear)}</TableCell>
-                              <TableCell>
-                                {patient?.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"}
-                              </TableCell>
-                              <TableCell>{patient.contactNumber}</TableCell>
-                              <TableCell>{formatDate(patient.createdAt)}</TableCell>
-                              <TableCell>
-                                <div className="flex gap-2">
-                                  <IfHasPermission permission="profile_patient">
+                        <TableBody>
+                          {patients.length > 0 ? (
+                            patients.map((patient) => (
+                              <TableRow key={patient._id}>
+                                <TableCell>{patient.patientId}</TableCell>
+                                <TableCell>{patient.fullName}</TableCell>
+                                <TableCell>{computeAgeForList(patient.dateOfBirth, patient.birthYear)}</TableCell>
+                                <TableCell>
+                                  {patient?.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"}
+                                </TableCell>
+                                <TableCell>{patient.contactNumber}</TableCell>
+                                <TableCell>{formatDate(patient.createdAt)}</TableCell>
+                                <TableCell>
+                                  <div className="flex gap-2">
+                                    <IfHasPermission permission="profile_patient">
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => navigate(`/patients/${patient.patientId}`)}
+                                      >
+                                        View
+                                      </Button>
+                                    </IfHasPermission>
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      onClick={() => navigate(`/patients/${patient.patientId}`)}
-                                    >
-                                      View
-                                    </Button>
-                                  </IfHasPermission>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setRegisteredPatient(patient);
-                                      setStep(2);
-                                      setIsAddDialogOpen(true);
-                                    }}
-                                  >
-                                    New Test
-                                  </Button>
-                                  <IfHasPermission permission="edit_patient">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
                                       onClick={() => {
-                                        setSelectedPatient(patient);
-                                        setIsEditDialogOpen(true);
+                                        setRegisteredPatient(patient);
+                                        setStep(2);
+                                        setIsAddDialogOpen(true);
                                       }}
                                     >
-                                      <Pencil className="h-4 w-4 mr-1" />
+                                      New Test
                                     </Button>
-                                  </IfHasPermission>
-                                </div>
+                                    <IfHasPermission permission="edit_patient">
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setSelectedPatient(patient);
+                                          setIsEditDialogOpen(true);
+                                        }}
+                                      >
+                                        <Pencil className="h-4 w-4 mr-1" />
+                                      </Button>
+                                    </IfHasPermission>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                              <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                                No patients found.
                               </TableCell>
                             </TableRow>
-                          ))
-                        ) : (
-                          <TableRow>
-                            <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
-                              No patients found.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-
-        {/* Footer: Pagination + range hint */}
-        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-sm text-muted-foreground">
-            Showing <span className="font-medium">{total ? (page - 1) * pageSize + 1 : 0}</span>–
-            <span className="font-medium">{Math.min(page * pageSize, total)}</span> of{" "}
-            <span className="font-medium">{total}</span>
-          </div>
-
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            onPageChange={(newPage) => setPage(newPage)}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setPage(1);
-            }}
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        ) : (
+          // 👇 new component
+          <DailyTests
+            data={dailyTests}
+          // onViewReport={(id) => handleViewReport(id)}
+          // onCancel={(id) => handleCancelTest(id)}
           />
 
-        </div>
+        )}
+
+        {/* Footer: Pagination + range hint */}
+        {activeView === "patients" && (
+          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-sm text-muted-foreground">
+              Showing <span className="font-medium">{total ? (page - 1) * pageSize + 1 : 0}</span>–
+              <span className="font-medium">{Math.min(page * pageSize, total)}</span> of{" "}
+              <span className="font-medium">{total}</span>
+            </div>
+
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={(newPage) => setPage(newPage)}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setPage(1);
+              }}
+            />
+
+          </div>
+        )}
+
       </div>
       <PatientAndTestDialog
         open={isQuickTestDialogOpen}

@@ -7,7 +7,8 @@ import { PatientTestController } from './patient-test.controller';
 import { DoctorsModule } from '@modules/doctors/doctors.module';
 import { TestResult, TestResultSchema } from '@modules/laboratories/test-results/schemas/test-result.schema';
 import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
-
+import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
+import { LabSettings, LabSettingsSchema } from '../lab-settings/schemas/lab-settings.schema';
 
 @Module({
   imports: [
@@ -16,6 +17,8 @@ import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/
       { name: TestResult.name, schema: TestResultSchema },
       { name: Doctor.name, schema: DoctorSchema },
       { name: SampleCollection.name, schema: SampleCollectionSchema },
+      { name: Invoice.name, schema: InvoiceSchema },
+      {name: LabSettings.name, schema: LabSettingsSchema},
     ]),
     forwardRef(() => DoctorsModule),
   ],
@@ -23,4 +26,4 @@ import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/
   providers: [PatientTestService],
   exports: [PatientTestService, MongooseModule],
 })
-export class PatientTestModule {}
+export class PatientTestModule { }

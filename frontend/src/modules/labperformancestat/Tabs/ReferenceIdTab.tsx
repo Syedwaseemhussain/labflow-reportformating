@@ -9,29 +9,32 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Download, Hash, FileText, DollarSign, Activity, ChevronRight, Users, ExternalLink } from "lucide-react";
+import { Download, Hash, FileText, DollarSign, Activity, ChevronRight, Users, ExternalLink, XCircle } from "lucide-react";
 import dayjs from "dayjs";
 import { useToast } from "@/components/ui/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/lib/api";
-import { useNavigate } from "react-router-dom"; // ✅ ADD NAVIGATION
+import { useNavigate } from "react-router-dom";
 import { ExportDialog } from "../components/ExportDialog";
 import { exportColumns, exportToExcel, exportToPDF, ReferenceItem } from "../utils/exportUtils";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
-
-
+import { useLabFormat } from '@/hooks/useLabFormat';
 
 
 const ReferenceIdTab: React.FC = () => {
     const { toast } = useToast();
     const { token, user } = useAuth();
-    const navigate = useNavigate(); // ✅ ADD NAVIGATE HOOK
+    const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [referenceList, setReferenceList] = useState<ReferenceItem[]>([]);
-    const [rangeOption, setRangeOption] = useState("thisMonth");
-    const [startDate, setStartDate] = useState(dayjs().startOf("month").format("YYYY-MM-DD"));
-    const [endDate, setEndDate] = useState(dayjs().endOf("month").format("YYYY-MM-DD"));
+    // Date Range State
+    const [rangeOption, setRangeOption] = useState("7days");
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+
+    const { settings } = useLabFormat();
+
     const [page, setPage] = useState(1);
     const [pageSize] = useState(20);
     const [totalPages, setTotalPages] = useState(1);
@@ -41,9 +44,12 @@ const ReferenceIdTab: React.FC = () => {
     const [exportDialogOpen, setExportDialogOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
 
+
     // 🔹 Real API call
     useEffect(() => {
-        fetchReferenceData();
+        if (startDate && endDate) {
+            fetchReferenceData();
+        }
     }, [startDate, endDate, page]);
 
     const fetchReferenceData = async () => {
@@ -61,9 +67,16 @@ const ReferenceIdTab: React.FC = () => {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
+            //console.log("🔍 FULL API RESPONSE:", response.data);
+
             setReferenceList(response.data.data || []);
             setTotalPages(response.data.totalPages || 1);
             setTotalRecords(response.data.totalRecords || 0);
+
+            // ✅ NEW: Set progress stats from backend
+            if (response.data.progressStats) {
+                setProgressStats(response.data.progressStats);
+            }
 
         } catch (err: any) {
             console.error('Error fetching reference data:', err);
@@ -76,16 +89,32 @@ const ReferenceIdTab: React.FC = () => {
             setLoading(false);
         }
     };
+    // ✅ NEW: Fetch summary stats for entire date range
+    const [progressStats, setProgressStats] = useState({
+        totalTests: 0,
+        activeTests: 0,
+        cancelledTests: 0,
+        activePercentage: 0,
+        cancelledPercentage: 0,
+        progressBars: {
+            active: '',
+            cancelled: ''
+        },
+        displayText: ''
+    });
+
 
     const handleExport = (format: "excel" | "pdf", columns: string[]) => {
         setExporting(true);
+        const currencyCode = settings?.currency ;
+        console.log( currencyCode);
         try {
             let filename: string;
 
             if (format === "excel") {
-                filename = exportToExcel(referenceList, columns, startDate, endDate);
+                filename = exportToExcel(referenceList, columns, startDate, endDate, currencyCode);
             } else {
-                filename = exportToPDF(referenceList, columns, startDate, endDate, exportColumns);
+                filename = exportToPDF(referenceList, columns, startDate, endDate, currencyCode, exportColumns, );
             }
 
             toast({
@@ -103,6 +132,7 @@ const ReferenceIdTab: React.FC = () => {
             setExporting(false);
         }
     };
+
     // ✅ Open Export Dialog
     const openExportDialog = () => {
         if (referenceList.length === 0) {
@@ -116,7 +146,6 @@ const ReferenceIdTab: React.FC = () => {
         setExportDialogOpen(true);
     };
 
-    // ReferenceIdTab.tsx mein
     const handlePatientReportsClick = (referenceItem: ReferenceItem, e: React.MouseEvent) => {
         e.stopPropagation();
 
@@ -124,12 +153,11 @@ const ReferenceIdTab: React.FC = () => {
             patientName: referenceItem.patientName,
             patientId: referenceItem.patientId,
             referenceId: referenceItem.referenceId,
-            rangeOption: "custom", // ✅ Custom range set karein
-            startDate: dayjs().startOf("month").format("YYYY-MM-DD"), // ✅ Current month start
-            endDate: dayjs().endOf("month").format("YYYY-MM-DD"), // ✅ Current month end
+            rangeOption: "custom",
+            startDate: dayjs().startOf("month").format("YYYY-MM-DD"),
+            endDate: dayjs().endOf("month").format("YYYY-MM-DD"),
         });
 
-        // ✅ QUERY PARAMETERS KE THROUGH FILTERS PASS KAREIN
         navigate(`/tests?${params.toString()}`);
 
         toast({
@@ -137,29 +165,6 @@ const ReferenceIdTab: React.FC = () => {
             description: `Showing tests for ${referenceItem.patientName}`,
         });
     };
-
-    // ✅ ALTERNATIVE ROUTES TRY KAREIN
-    // const handleAlternativeRoute = (referenceItem: ReferenceItem) => {
-    //     // Option 1: Test Results with filters
-    //     navigate('/tests', {
-    //         state: {
-    //             filters: {
-    //                 patientId: referenceItem.patientId,
-    //                 referenceId: referenceItem.referenceId,
-    //                 patientName: referenceItem.patientName
-    //             }
-    //         }
-    //     });
-
-    //     // Option 2: Query parameters use karein
-    //     navigate(`/tests?patientId=${referenceItem.patientId}&referenceId=${referenceItem.referenceId}`);
-    // };
-
-
-
-    // Calculate summary stats from real data
-    const totalTests = referenceList.reduce((sum, r) => sum + r.totalTests, 0);
-    const uniquePatients = new Set(referenceList.map(r => r.patientId)).size;
 
     return (
         <IfHasPermission permission="view_lab_referenceIds">
@@ -179,7 +184,7 @@ const ReferenceIdTab: React.FC = () => {
                         <Button
                             onClick={openExportDialog}
                             className="gap-2 self-start md:self-auto"
-                            disabled={exporting || loading} // ✅ Loading state bhi disable kare
+                            disabled={exporting || loading}
                         >
                             <Download className="w-4 h-4" />
                             {exporting ? "Exporting..." : "Export Report"}
@@ -199,8 +204,9 @@ const ReferenceIdTab: React.FC = () => {
                 />
 
                 {/* Summary Stats */}
-                {loading ? (
-                    <div className="grid gap-4 md:grid-cols-4">
+                {/* Summary Stats */}
+                {(loading) ? (
+                    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                         {[1, 2, 3, 4].map((i) => (
                             <Card key={i}>
                                 <CardContent className="pt-6">
@@ -210,32 +216,45 @@ const ReferenceIdTab: React.FC = () => {
                         ))}
                     </div>
                 ) : (
-                    <div className="grid gap-4 md:grid-cols-4">
-                        {/* Total References */}
-                        <Card className="border-l-4 border-l-primary hover:shadow-md transition-shadow">
-                            <CardContent className="pt-6">
+                    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+
+                        {/* Total Tests */}
+                        <Card className="border-l-4 border-l-blue-500 hover:shadow-md transition-shadow">
+                            <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-sm font-medium text-muted-foreground">Total References</p>
-                                        <p className="text-3xl font-bold mt-2">{totalRecords}</p>
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium text-muted-foreground">Total Created Tests</p>
+                                        <p className="text-2xl font-bold mt-1">{progressStats.totalTests}</p>
+                                        <div className="mt-1 text-xs text-muted-foreground">
+                                            <div className="flex items-center gap-1 flex-wrap">
+                                                <span className="text-xs">{progressStats.progressBars.active}</span>
+                                                <span className="text-xs">Lab Received: {progressStats.activeTests} ({progressStats.activePercentage}%)</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div className="p-3 rounded-full bg-primary/10">
-                                        <Hash className="w-6 h-6 text-primary" />
+                                    <div className="p-2 rounded-full bg-blue-500/10 ml-2">
+                                        <FileText className="w-5 h-5 text-blue-500" />
                                     </div>
                                 </div>
                             </CardContent>
                         </Card>
 
-                        {/* Total Tests */}
-                        <Card className="border-l-4 border-l-blue-500 hover:shadow-md transition-shadow">
-                            <CardContent className="pt-6">
+                        {/* Cancelled Tests */}
+                        <Card className="border-l-4 border-l-red-500 hover:shadow-md transition-shadow">
+                            <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-sm font-medium text-muted-foreground">Total Tests</p>
-                                        <p className="text-3xl font-bold mt-2">{totalTests}</p>
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium text-muted-foreground">Cancelled Tests</p>
+                                        <p className="text-2xl font-bold mt-1">{progressStats.cancelledTests}</p>
+                                        <div className="mt-1 text-xs text-muted-foreground">
+                                            <div className="flex items-center gap-1 flex-wrap">
+                                                <span className="text-xs">{progressStats.progressBars.cancelled}</span>
+                                                <span className="text-xs">{progressStats.cancelledPercentage}% of total</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div className="p-3 rounded-full bg-blue-500/10">
-                                        <FileText className="w-6 h-6 text-blue-500" />
+                                    <div className="p-2 rounded-full bg-red-500/10 ml-2">
+                                        <XCircle className="w-5 h-5 text-red-500" />
                                     </div>
                                 </div>
                             </CardContent>
@@ -243,21 +262,36 @@ const ReferenceIdTab: React.FC = () => {
 
                         {/* Unique Patients */}
                         <Card className="border-l-4 border-l-green-500 hover:shadow-md transition-shadow">
-                            <CardContent className="pt-6">
+                            <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
-                                        <p className="text-sm font-medium text-muted-foreground">Unique Patients</p>
-                                        <p className="text-3xl font-bold mt-2">{uniquePatients}</p>
+                                        <p className="text-sm font-medium text-muted-foreground">Total Patients</p>
+                                        <p className="text-2xl font-bold mt-1">{progressStats.uniquePatients}</p>
                                     </div>
-                                    <div className="p-3 rounded-full bg-green-500/10">
-                                        <Users className="w-6 h-6 text-green-500" />
+                                    <div className="p-2 rounded-full bg-green-500/10">
+                                        <Users className="w-5 h-5 text-green-500" />
                                     </div>
                                 </div>
                             </CardContent>
                         </Card>
+                        {/* Total References */}
+                        <Card className="border-l-4 border-l-primary hover:shadow-md transition-shadow">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-sm font-medium text-muted-foreground">Total References</p>
+                                        <p className="text-2xl font-bold mt-1">{totalRecords}</p>
+                                    </div>
+                                    <div className="p-2 rounded-full bg-primary/10">
+                                        <Hash className="w-5 h-5 text-primary" />
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+
                     </div>
                 )}
-
                 {/* Table */}
                 <Card>
                     <CardHeader>
@@ -330,31 +364,112 @@ const ReferenceIdTab: React.FC = () => {
                                                         {r.patientId}
                                                     </TableCell>
                                                     <TableCell>
-                                                        <div className="flex flex-col gap-1">
-                                                            <Badge variant="secondary" className="font-medium w-fit">
-                                                                {r.totalTests} {r.totalTests === 1 ? 'test' : 'tests'}
-                                                            </Badge>
-                                                            {r.testNames && r.testNames.length > 0 && (
-                                                                <div className="text-xs text-muted-foreground max-w-[200px] truncate">
-                                                                    {r.testNames.slice(0, 2).join(', ')}
-                                                                    {r.testNames.length > 2 && ` +${r.testNames.length - 2} more`}
-                                                                </div>
-                                                            )}
+                                                        <div className="flex flex-col gap-2">
+                                                            {/* Main Test Count */}
+                                                            <div className="flex items-center gap-2">
+                                                                <Badge variant={r.cancelledTests > 0 ? "destructive" : "secondary"} className="font-medium">
+                                                                    {r.totalTests} {r.totalTests === 1 ? 'test' : 'tests'}
+                                                                </Badge>
+
+                                                                {/* Cancelled Indicator */}
+                                                                {r.cancelledTests > 0 && (
+                                                                    <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-xs">
+                                                                        {r.cancelledTests} cancelled
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Test Names - Compact */}
+                                                            <div className="text-xs text-muted-foreground space-y-1 max-w-[200px]">
+                                                                {/* Active Tests */}
+                                                                {r.testNames && r.testNames.length > 0 && (
+                                                                    <div className="space-y-0.5">
+                                                                        {r.testNames.slice(0, 2).map((testName, index) => (
+                                                                            <div key={index} className="truncate flex items-center gap-1">
+                                                                                <div className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0"></div>
+                                                                                {testName}
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Cancelled Tests */}
+                                                                {r.cancelledTestNames && r.cancelledTestNames.length > 0 && (
+                                                                    <div className="space-y-0.5">
+                                                                        {r.cancelledTestNames.slice(0, 2).map((testName, index) => (
+                                                                            <div key={`cancelled-${index}`} className="truncate flex items-center gap-1 text-red-600">
+                                                                                <div className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0"></div>
+                                                                                <span className="line-through">{testName}</span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+
+                                                                {/* More Indicator */}
+                                                               {(r.testNames?.length > 2 || r.cancelledTestNames?.length > 2) && (
+    <div 
+        className="text-blue-500 text-xs pt-1 cursor-help relative group"
+        title={`Active: ${r.testNames?.join(', ') || 'None'}\nCancelled: ${r.cancelledTestNames?.join(', ') || 'None'}`}
+    >
+        View all {r.totalTests} tests →
+        
+        {/* Tooltip */}
+        <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-50">
+            <div className="bg-gray-900 text-white text-xs rounded p-2 w-64 shadow-lg">
+                {/* Active Tests */}
+                {r.testNames && r.testNames.length > 0 && (
+                    <div className="mb-2">
+                        <div className="font-semibold text-green-300 mb-1">Active Tests:</div>
+                        {r.testNames.map((testName, index) => (
+                            <div key={index} className="flex items-center gap-1 mb-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0"></div>
+                                <span>{testName}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+                
+                {/* Cancelled Tests */}
+                {r.cancelledTestNames && r.cancelledTestNames.length > 0 && (
+                    <div>
+                        <div className="font-semibold text-red-300 mb-1">Cancelled Tests:</div>
+                        {r.cancelledTestNames.map((testName, index) => (
+                            <div key={`cancelled-${index}`} className="flex items-center gap-1 mb-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0"></div>
+                                <span className="line-through">{testName}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    </div>
+)}
+                                                            </div>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="text-muted-foreground">
                                                         {dayjs(r.date).format("DD MMM YYYY")}
                                                     </TableCell>
                                                     <TableCell>
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={(e) => handlePatientReportsClick(r, e)}
-                                                            className="gap-1 text-xs"
-                                                        >
-                                                            <ExternalLink className="w-3 h-3" />
-                                                            View Reports
-                                                        </Button>
+                                                        {r.activeTests > 0 ? (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={(e) => handlePatientReportsClick(r, e)}
+                                                                className="gap-1 text-xs"
+                                                            >
+                                                                <ExternalLink className="w-3 h-3" />
+                                                                View Reports
+                                                            </Button>
+                                                        ) : (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="bg-gray-100 text-gray-500 border-gray-300 text-xs px-2 py-1"
+                                                            >
+                                                                No Active Tests
+                                                            </Badge>
+                                                        )}
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
@@ -395,6 +510,7 @@ const ReferenceIdTab: React.FC = () => {
                         )}
                     </CardContent>
                 </Card>
+
                 {/* ✅ ADD ExportDialog Component */}
                 <ExportDialog
                     open={exportDialogOpen}

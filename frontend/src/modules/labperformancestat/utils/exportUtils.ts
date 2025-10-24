@@ -18,6 +18,9 @@ export interface ReferenceItem {
     testNames: string[];
     totalAmount: number;
     date: string;
+    activeTests?: number;
+    cancelledTests?: number;
+    cancelledTestNames?: string[];
 }
 
 export const exportColumns: ExportColumn[] = [
@@ -34,7 +37,8 @@ export const exportToExcel = (
     referenceList: ReferenceItem[],
     selectedColumns: string[],
     startDate: string,
-    endDate: string
+    endDate: string,
+    currencyCode: string 
 ) => {
     const worksheetData = referenceList.map(item => {
         const row: any = {};
@@ -56,7 +60,7 @@ export const exportToExcel = (
                     row["Test Names"] = item.testNames?.join(", ") || "";
                     break;
                 case "totalAmount":
-                    row["Total Amount"] = `$${item.totalAmount?.toFixed(2) || "0.00"}`;
+                    row["Total Amount"] = `${currencyCode}${item.totalAmount?.toFixed(2) || "0.00"}`;
                     break;
                 case "date":
                     row["Date"] = dayjs(item.date).format("DD MMM YYYY");
@@ -83,6 +87,7 @@ export const exportToPDF = (
     selectedColumns: string[],
     startDate: string,
     endDate: string,
+    currencyCode: string,
     exportColumns: ExportColumn[]
 ) => {
     const doc = new jsPDF();
@@ -115,7 +120,7 @@ export const exportToPDF = (
                 case "testNames":
                     return item.testNames?.slice(0, 3).join(", ") || "";
                 case "totalAmount":
-                    return `$${item.totalAmount?.toFixed(2) || "0.00"}`;
+                    return `${currencyCode}${item.totalAmount?.toFixed(2) || "0.00"}`;
                 case "date":
                     return dayjs(item.date).format("DD MMM YYYY");
                 default:

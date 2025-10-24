@@ -52,7 +52,7 @@ export const TransactionTable = ({
   const { formatCurrency } = useLabFormat();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
-   
+
   return (
     <Card>
       <CardHeader>
@@ -137,6 +137,24 @@ export const TransactionTable = ({
                               </Badge>
                             </div>
                           )}
+
+                          {/* ✅ SHOW CANCELLATION INFO - MOVED INSIDE PATIENT/TESTS SECTION */}
+                          {statusLc === 'cancelled' && (
+                            <div className="mt-1">
+                              <Badge variant="outline" className="bg-gray-100 text-gray-600 text-xs">
+                                All Tests Cancelled
+                              </Badge>
+                            </div>
+                          )}
+
+                          {/* ✅ SHOW ADJUSTMENT INFO - MOVED INSIDE PATIENT/TESTS SECTION */}
+                          {statusLc === 'adjusted' && (
+                            <div className="mt-1">
+                              <Badge variant="outline" className="bg-blue-100 text-blue-700 text-xs">
+                                Tests Adjusted
+                              </Badge>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         inv.patientId?.fullName || inv.description || "—"
@@ -146,56 +164,78 @@ export const TransactionTable = ({
                     <TableCell className="whitespace-nowrap">{inv.paymentMethod || "N/A"}</TableCell>
                     <TableCell className="whitespace-nowrap">{inv.bankName || "—"}</TableCell>
 
+                    {/* ✅ STATUS BADGE - FIXED INDENTATION */}
                     <TableCell className="whitespace-nowrap">
                       <Badge
                         variant="outline"
                         className={`${isPaid
                             ? "bg-green-100 text-green-800 border-green-200"
                             : isPartial
-                              ? "bg-orange-100 text-orange-800 border-orange-200" // ✅ Orange for partial
-                              : "bg-red-100 text-red-800 border-red-200"
+                              ? "bg-orange-100 text-orange-800 border-orange-200"
+                              : statusLc === 'cancelled'
+                                ? "bg-gray-100 text-gray-600 border-gray-300"
+                                : statusLc === 'adjusted'
+                                  ? "bg-blue-100 text-blue-800 border-blue-200"
+                                  : "bg-red-100 text-red-800 border-red-200"
                           }`}
                       >
                         {status}
-                        {/* {isPartial && ` (${formatCurrency(paidAmount)}/${formatCurrency(inv.totalAmount || 0)})`} */}
+                        {statusLc === 'cancelled' && ' ❌'}
                       </Badge>
                     </TableCell>
 
+                    {/* ✅ AMOUNT DISPLAY - FIXED LOGIC */}
                     <TableCell className="text-right font-medium whitespace-nowrap">
                       <span className={
                         isExpense
                           ? "text-red-600"
-                          : isPaid
-                            ? "text-green-600"
-                            : isPartial
-                              ? "text-orange-600" // ✅ Orange for partial payments
-                              : "text-red-600"
+                          : statusLc === 'cancelled'
+                            ? "text-gray-500 line-through"
+                            : isPaid
+                              ? "text-green-600"
+                              : isPartial
+                                ? "text-orange-600"
+                                : statusLc === 'adjusted'
+                                  ? "text-blue-600"
+                                  : "text-red-600"
                       }>
                         {isExpense
                           ? `- ${formatCurrency(inv.totalAmount)}`
-                          : isPaid
-                            ? `+ ${formatCurrency(inv.totalAmount)}`
-                            : isPartial
-                              ? `- ${formatCurrency(remainingAmount)}` // ✅ Show remaining amount for partial
-                              : `- ${formatCurrency(inv.totalAmount)}`
+                          : statusLc === 'cancelled'
+                            ? `Cancelled (${formatCurrency(inv.totalAmount)})`
+                            : isPaid
+                              ? `+ ${formatCurrency(inv.totalAmount)}`
+                              : isPartial
+                                ? `- ${formatCurrency(remainingAmount)}`
+                                : statusLc === 'adjusted'
+                                  ? `Adjusted (${formatCurrency(inv.totalAmount)})`
+                                  : `- ${formatCurrency(inv.totalAmount)}`
                         }
                       </span>
                     </TableCell>
 
                     {tab === "unpaid-income" && (
                       <TableCell>
-                        <MarkAsPaidDialog
-                          invoiceId={inv._id}
-                          open={selectedInvoiceId === inv._id}
-                          onClose={() => setSelectedInvoiceId(null)}
-                          onSuccess={() => {
-                            onSuccess?.();
-                            setSelectedInvoiceId(null);
-                          }}
-                        />
-                        <Button variant="outline" size="sm" onClick={() => setSelectedInvoiceId(inv._id)}>
-                          Mark as Paid
-                        </Button>
+                        {statusLc !== 'cancelled' ? (
+                          <>
+                            <MarkAsPaidDialog
+                              invoiceId={inv._id}
+                              open={selectedInvoiceId === inv._id}
+                              onClose={() => setSelectedInvoiceId(null)}
+                              onSuccess={() => {
+                                onSuccess?.();
+                                setSelectedInvoiceId(null);
+                              }}
+                            />
+                            <Button variant="outline" size="sm" onClick={() => setSelectedInvoiceId(inv._id)}>
+                              Mark as Paid
+                            </Button>
+                          </>
+                        ) : (
+                          <Badge variant="outline" className="bg-gray-100 text-gray-500 text-xs">
+                            Cancelled
+                          </Badge>
+                        )}
                       </TableCell>
                     )}
                   </TableRow>

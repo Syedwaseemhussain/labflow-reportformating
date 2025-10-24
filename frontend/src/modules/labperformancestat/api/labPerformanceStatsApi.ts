@@ -12,6 +12,11 @@ export interface Stats {
   totalRevenue: number;
   avgTestsPerDay: number;
   mostPopularTest: string;
+  pendingTests?: number;
+  inProgressTests?: number;
+  completedTests?: number;
+  cancelledTests?: number;
+  completionRate?: number;
 }
 
 export interface TestByType {

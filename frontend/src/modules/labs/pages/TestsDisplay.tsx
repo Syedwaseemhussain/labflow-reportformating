@@ -33,6 +33,7 @@ import {
   Users,
   TestTube2,
   MapPin,
+  XCircle,
 } from "lucide-react";
 import dayjs from "dayjs";
 import { DateRangeFilterBar } from "@/components/shared/DateRangeFilterBar";
@@ -43,7 +44,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "
 import { useLocation } from "react-router-dom";
 
 // ---- Types ----
-type TestStatus = "pending" | "in-progress" | "completed" | "approved";
+type TestStatus = "pending" | "in-progress" | "completed" | "approved" | "cancelled";
 interface TestRecord {
   _id: string;
   testId: string;
@@ -90,6 +91,11 @@ const STATUS_CONFIG: Record<
     color:
       "bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full",
     label: "Pending",
+  },
+  cancelled: {
+    icon: XCircle, // Ya phir XCircle icon use kar sakte hain
+    color: "bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full",
+    label: "Cancelled",
   },
 };
 
@@ -160,10 +166,6 @@ export default function TestsDisplay() {
       setSampleSearch(patientName); // ✅ Auto-fill search box
     }
 
-    // ✅ Agar specific filters chahiye to yahan apply kar sakte hain
-    if (patientId || referenceId) {
-      console.log('🔍 Additional filters:', { patientId, referenceId });
-    }
   }, [location.search]);
 
 
@@ -221,43 +223,45 @@ export default function TestsDisplay() {
   }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, token, location.search]);
 
   // Map API → TestRecord
+  // Map API → TestRecord - UPDATED FOR INDIVIDUAL TESTS
   const mappedTests = useMemo<TestRecord[]>(() => {
-    return Array.isArray(tests)
-      ? tests
-        .map(
-          (t: any): TestRecord => ({
-            _id: t._id,
-            testId: t.test?._id,
-            testType: t.test?.testType || "pathology",
-            name: t.test?.testName || "-",
-            patientName: t.patient?.fullName || "-",
-            patient: t.patient?._id || "",
-            patientId: t.patient?.patientId || "",
-            visitDate: t.visitDate,
-            status: t.status as TestStatus,
-            gender: t.patient?.gender || "male",
-            sampleNumber: t.sampleNumber,
-            collectionSpot: t.collectionSpot ?? "-",
-            collectionDate: t.collectionDate ?? null,
-            collectionTime: t.collectionTime ?? "",
-            referenceId: t.referenceId || null,
-          })
-        )
-        .filter((t) => t._id)
-        .sort((a, b) => {
-          const ta =
-            new Date(parseInt(a._id.substring(0, 8), 16) * 1000).getTime();
-          const tb =
-            new Date(parseInt(b._id.substring(0, 8), 16) * 1000).getTime();
-          return tb - ta;
-        })
-      : [];
-  }, [tests]);
+    if (!Array.isArray(tests)) return [];
 
-  // Grouping
+  //  console.log("🔍 Backend tests data:", tests);
+
+    return tests
+      .map((test: any): TestRecord => {
+        //console.log("🔍 Individual test:", test);
+        return {
+          _id: test._id,
+          testId: test.test?._id,
+          testType: test.test?.testType || "pathology",
+          name: test.test?.testName || "-",
+          patientName: test.patient?.fullName || "-",
+          patient: test.patient?._id || "",
+          patientId: test.patient?.patientId || "",
+          visitDate: test.visitDate,
+          status: test.status as TestStatus,
+          gender: test.patient?.gender || "male",
+          sampleNumber: test.sampleNumber,
+          collectionSpot: test.collectionSpot ?? "-",
+          collectionDate: test.collectionDate ?? null,
+          collectionTime: test.collectionTime ?? "",
+          referenceId: test.referenceId || null,
+          
+        };
+      })
+      .filter((t) => t._id)
+      .sort((a, b) => {
+        const ta = new Date(a.visitDate || a._id).getTime();
+        const tb = new Date(b.visitDate || b._id).getTime();
+        return tb - ta;
+      });
+  }, [tests]);
+  // Grouping - UPDATE FOR INDIVIDUAL TESTS
   const groupedTests = useMemo(() => {
     if (groupBy === "patient") {
-      // only patient grouping
+      // Patient grouping based on individual tests
       const groups: Record<string, TestRecord[]> = {};
       mappedTests.forEach((test) => {
         const key = test.patientId || test.patient;
@@ -266,9 +270,10 @@ export default function TestsDisplay() {
       });
       return groups;
     }
-    // ✅ no grouping for sample mode → har ek row as single group
+
+    // Sample mode - individual tests
     return mappedTests.reduce((acc, test) => {
-      acc[test._id] = [test]; // ek test = ek row
+      acc[test._id] = [test];
       return acc;
     }, {} as Record<string, TestRecord[]>);
   }, [mappedTests, groupBy]);
