@@ -42,13 +42,21 @@ const formSchema = z.object({
   gender: z.string({
     required_error: "Please select a gender",
   }),
-  contactNumber: z.string().regex(/^\+?[0-9]{10,15}$/, {
-    message: "Please enter a valid phone number",
-  }),
+  contactNumber: z.string().optional(),
+  noMobile: z.boolean().optional().default(false),
   email: z.string().email({ message: "Invalid email address" }).optional().or(z.literal("")),
   address: z.string().optional(),
   emergencyContact: z.string().optional(),
-});
+})
+  .refine(
+    (data) =>
+      data.noMobile ||
+      (data.contactNumber && /^\+?[0-9]{10,15}$/.test(data.contactNumber)),
+    {
+      message: "Please enter a valid contact number or check 'No Mobile Number'",
+      path: ["contactNumber"],
+    }
+  );
 
 type PatientFormValues = z.infer<typeof formSchema>;
 
@@ -57,6 +65,8 @@ export default function PatientRegistration() {
   const [patientId, setPatientId] = useState("");
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [noMobile, setNoMobile] = useState(false);
+
 
   const form = useForm<PatientFormValues>({
     resolver: zodResolver(formSchema),

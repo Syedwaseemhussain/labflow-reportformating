@@ -61,8 +61,14 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
       isGlobal: true,
       envFilePath: '.env.production', // ✅ Change to .env.dev for local
     }),
-    MongooseModule.forRoot(process.env.MONGODB_URI || 'mongodb://localhost:27017/labflow'),
-
+    MongooseModule.forRootAsync({
+      useFactory: async () => {
+        // const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/labflow'
+        const uri = process.env.MONGODB_URI || process.env.Test_MONGODB_URI || 'mongodb://localhost:27017/labflow'
+        console.log('🔗 Connecting to:', uri);
+        return { uri };
+      },
+    }),
     // Feature Modules
     UsersModule,
     RolesModule,
@@ -107,4 +113,4 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
     OwnerDashboardService,
   ],
 })
-export class AppModule {}
+export class AppModule { }

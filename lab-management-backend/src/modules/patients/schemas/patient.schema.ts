@@ -1,4 +1,5 @@
 // src/modules/patient/patient.schema.ts
+import { Optional } from '@nestjs/common';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 
@@ -39,7 +40,7 @@ export class Patient {
   @Prop({ required: true, set: trimU })
   gender: string;
 
-  @Prop({ required: true, set: trimU })
+  @Prop({ required: false, set: trimU })
   contactNumber: string;
 
   @Prop({ set: trimU })

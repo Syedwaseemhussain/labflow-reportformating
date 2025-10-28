@@ -26,8 +26,6 @@ export class LabPerformanceStatsService {
         const labSettings = await this.labsettingsModel.findOne({ labId: new Types.ObjectId(labId) });
         const labTimezone = labSettings?.timezone || "Asia/Karachi";
 
-
-
         const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
         const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
         const skip = (page - 1) * pageSize;

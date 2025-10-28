@@ -26,6 +26,9 @@ export class Lab {
   @Prop({ type: Boolean, default: false })
   showLegalDisclaimer?: boolean;
 
+  @Prop({ type: Boolean, default: true })
+  showUnverifiedWatermark: boolean;
+
   @Prop()
   logoUrl?: string;
 
@@ -50,6 +53,29 @@ export class Lab {
   @Prop({ type: [String], enum: ['Pathology', 'Radiology'] })
   departments: string[];
 
+  // ✅ Urdu Support Fields Add Karen
+  @Prop({ type: String, default: "" })
+  nameUrdu?: string;
+
+  @Prop({ type: String, default: "" })
+  addressUrdu?: string;
+
+  @Prop({ type: Boolean, default: false })
+  enableUrduSupport?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  showUrduName?: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  showUrduAddress?: boolean;
+
+  @Prop({ type: Boolean, default: true })
+  showEnglishName?: boolean;
+
+  @Prop({ type: Boolean, default: true })
+  showEnglishAddress?: boolean;
+
+  
   // --- SaaS/Management fields ---
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   owner: Types.ObjectId;
@@ -66,7 +92,7 @@ export class Lab {
   @Prop({ default: 0 })
   patientsCount: number;
 
-  @Prop({ default: 0 }) 
+  @Prop({ default: 0 })
   testsThisMonth: number;
 
   @Prop({ default: 0 })
@@ -75,7 +101,7 @@ export class Lab {
   @Prop({ default: Date.now })
   joinDate: Date;
 
-  @Prop({ default: () => new Date(Date.now() + 365*24*60*60*1000) })
+  @Prop({ default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) })
   expiryDate: Date;
 }
 

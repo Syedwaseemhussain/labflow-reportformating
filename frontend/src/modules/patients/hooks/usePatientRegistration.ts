@@ -12,7 +12,7 @@ export const PatientRegistrationSchema = z.object({
   dobMode: z.enum(["dob", "age"]).default("dob"),
   dateOfBirth: z.date().optional(),
   ageYears: z.coerce.number().int().min(1).max(120).optional(),
-  contactNumber: z.string().regex(/^03\d{9}$/, "Invalid mobile number"),
+  contactNumber: z.string().optional(), noMobile: z.boolean().default(false),
   email: z.string().email().optional().or(z.literal("")),
   idType: z.enum(["none", "cnic", "bform", "passport", "nicop"]).default("none"),
   idNumber: z.string().optional(),
@@ -21,6 +21,24 @@ export const PatientRegistrationSchema = z.object({
   //   address: z.string().optional(),
   //   referredBy: z.string().optional(),
 }).superRefine((data, ctx) => {
+  // ✅ MOBILE VALIDATION LOGIC
+  if (!data.noMobile) {
+    // If noMobile NOT checked, contactNumber is required
+    if (!data.contactNumber?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["contactNumber"],
+        message: "Contact number is required when 'No Mobile' is not checked"
+      });
+    } else if (!/^03\d{9}$/.test(data.contactNumber)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["contactNumber"],
+        message: "Invalid mobile number format (03XXXXXXXXX)"
+      });
+    }
+  }
+  // ✅ EXISTING DOB VALIDATION
   if (data.dobMode === "dob") {
     if (!data.dateOfBirth) {
       ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth is required" });
@@ -89,7 +107,8 @@ export function usePatientRegistration() {
     const payload = cleanPayload({
       fullName: data.fullName,
       gender: data.gender,
-      contactNumber: data.contactNumber,
+      contactNumber: data.noMobile ? "" : data.contactNumber, // ✅ Send empty if no mobile
+      //noMobile: data.noMobile, // ✅ Send the flag to backend
       email: data.email || undefined,
       dobPrecision: usingDob ? "date" : "year",
       dateOfBirth: usingDob && data.dateOfBirth ? data.dateOfBirth.toISOString() : undefined,
@@ -101,7 +120,7 @@ export function usePatientRegistration() {
         : data.idNumber,
       parentCnic: data.parentCnic ? formatCnic(data.parentCnic) : undefined,
       guardianName: data.guardianName,
-    });console.log("🚀 Final payload to backend:", payload);
+    }); console.log("🚀 Final payload to backend:", payload);
 
 
     try {

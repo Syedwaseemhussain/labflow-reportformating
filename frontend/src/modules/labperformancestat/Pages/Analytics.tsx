@@ -77,16 +77,16 @@ export default function Analytics() {
         if (startDate && endDate) {
             fetchAnalytics(); // Only fetches data once dates are ready
         }
-    }, [startDate, endDate, page, pageSize, rangeOption]);
+    }, [startDate, endDate, page, pageSize]);
 
     const fetchAnalytics = async () => {
-        // console.log("🔄 fetchAnalytics CALLED");
-        // console.log("📅 Date Check:", {
-        //     startDate,
-        //     endDate,
-        //     actualStart: dayjs(startDate).format(),
-        //     actualEnd: dayjs(endDate).format()
-        // });
+        console.log("🔄 fetchAnalytics CALLED");
+        console.log("📅 Date Check:", {
+            startDate,
+            endDate,
+            actualStart: dayjs(startDate).format(),
+            actualEnd: dayjs(endDate).format()
+        });
         try {
             setLoading(true);
             const data = await fetchTestAnalytics({ startDate, endDate, page, pageSize });

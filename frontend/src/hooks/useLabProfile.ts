@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 
 export interface LabProfile {
+  clinicRegNumber: string;
   name: string;
   tagline?: string;
   logoUrl?: string;
@@ -17,6 +18,17 @@ export interface LabProfile {
   email?: string;
   phone?: string;
   departments?: string[];
+  showClinicRegOnReport?: boolean;
+  legalDisclaimer?: string;
+  showLegalDisclaimer?: boolean;
+  showUnverifiedWatermark?: boolean;
+  nameUrdu?: string;
+  addressUrdu?: string;
+  enableUrduSupport?: boolean;
+  showUrduName?: boolean;
+  showUrduAddress?: boolean;
+  showEnglishName?: boolean;
+  showEnglishAddress?: boolean;
 }
 
 export function useLabProfile() {
@@ -27,8 +39,8 @@ export function useLabProfile() {
 
   const fetchLab = useCallback(async () => {
     if (!user?.labId || !token) {
-        setLoading(false);
-    return;
+      setLoading(false);
+      return;
     }
     setLoading(true);
 
@@ -36,7 +48,10 @@ export function useLabProfile() {
       const res = await apiClient.get("/lab/profile", {
         headers: { Authorization: `Bearer ${token}` },
       });
+
+
       setLab(res.data);
+
     } catch {
       toast({ title: "Failed to load lab profile", variant: "destructive" });
     } finally {

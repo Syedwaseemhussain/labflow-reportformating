@@ -516,7 +516,7 @@ export class PatientTestService {
     if (!Types.ObjectId.isValid(testId) || !Types.ObjectId.isValid(labId)) {
       throw new BadRequestException('Invalid IDs');
     }
-
+    // Step 1: Find the test
     const test = await this.testModel.findOne({
       _id: new Types.ObjectId(testId),
       lab: new Types.ObjectId(labId),
@@ -524,6 +524,8 @@ export class PatientTestService {
 
     if (!test) throw new NotFoundException('Test not found');
 
+
+    // Step 2: Validate status
     if (["completed", "approved"].includes(test.status)) {
       throw new BadRequestException('Cannot cancel a completed or approved test.');
     }
@@ -532,14 +534,18 @@ export class PatientTestService {
       throw new BadRequestException('This test is already cancelled.');
     }
 
-    // ✅ Find invoice
+    // Step 3: Find related invoice
     const invoice = await this.invoiceModel.findOne({
       testIds: new Types.ObjectId(testId),
       labId: new Types.ObjectId(labId),
       deleted: { $ne: true }
     });
 
-    // ✅ Update test status
+    // Keep old state for rollback
+    const oldStatus = test.status;
+
+
+    // Step 4: Update test status to "cancelled"
     test.status = "cancelled";
     test.cancelledBy = new Types.ObjectId(userId);
     test.cancelledAt = new Date();
@@ -547,18 +553,30 @@ export class PatientTestService {
 
     await test.save();
 
-    // ✅ Update invoice using private method
-    const invoiceUpdateResult = invoice ? await this.updateInvoiceAfterTestCancellation(invoice, test, userId, reason) : null;
+    try {
+      // Step 5: Update invoice if exists
+      const invoiceUpdateResult = invoice
+        ? await this.updateInvoiceAfterTestCancellation(invoice, test, userId, reason) : null;
 
-    return {
-      message: "Test cancelled successfully.",
-      testId,
-      status: test.status,
-      reason,
-      invoiceUpdated: !!invoiceUpdateResult,
-      newInvoiceAmount: invoiceUpdateResult?.totalAmount,
-      previousAmount: invoice?.totalAmount
-    };
+      // Step 6: Return success response
+      return {
+        message: "Test cancelled successfully.",
+        testId,
+        status: test.status,
+        reason,
+        invoiceUpdated: !!invoiceUpdateResult,
+        newInvoiceAmount: invoiceUpdateResult?.totalAmount,
+        previousAmount: invoice?.totalAmount
+      };
+    } catch (err) {
+      // Step 7: Rollback test if invoice fails
+      console.error("Invoice update failed:", err);
+      await this.testModel.findByIdAndUpdate(test._id, {
+        status: oldStatus,
+        $unset: { cancelledBy: "", cancelledAt: "", cancelReason: "" }
+      });
+      throw new BadRequestException("Test cancellation failed. Rolled back safely.");
+    }
   }
 
   /**
@@ -582,45 +600,54 @@ export class PatientTestService {
       const discountAmount = (newSubtotal * invoice.discount) / 100;
       const newTotalAmount = newSubtotal - discountAmount;
 
-      // ✅ CALCULATE REFUND AMOUNT
-      const refundAmount = Math.max(0, invoice.paidAmount - newTotalAmount);
+      // ✅ CHECK IF CANCELLED TEST WAS FROM DUE AMOUNT
+      const wasDueAmount = cancelledTest.price <= (invoice.totalAmount - invoice.paidAmount);
+
+      let newPaidAmount = invoice.paidAmount;
+      let actualRefund = 0;
+
+      if (wasDueAmount) {
+        // ✅ Cancelled test was from due amount - NO REFUND
+        newPaidAmount = invoice.paidAmount; // No change
+        actualRefund = 0;
+      } else {
+        // ✅ Cancelled test was from paid amount - REFUND NEEDED
+        actualRefund = Math.max(0, invoice.paidAmount - newTotalAmount);
+        newPaidAmount = Math.min(invoice.paidAmount, newTotalAmount);
+      }
+
+      const pendingAmount = Math.max(0, newTotalAmount - newPaidAmount);
 
       // ✅ DETERMINE PAYMENT STATUS
       let newPaymentStatus = invoice.paymentStatus;
       if (newTotalAmount === 0) {
         newPaymentStatus = 'Cancelled';
-      } else if (newTotalAmount < invoice.totalAmount) {
+      } else if (actualRefund > 0) {
         newPaymentStatus = 'Adjusted';
+      } else if (pendingAmount > 0) {
+        newPaymentStatus = 'Partially Paid';
+      } else {
+        newPaymentStatus = 'Paid'; // ✅ Yahan jayega - due 0 hai
       }
-
-      // ✅ If refund needed, adjust paid amount
-      let newPaidAmount = invoice.paidAmount;
-      if (refundAmount > 0) {
-        newPaidAmount = newTotalAmount;
-      }
-
-      // ✅ GET LAB CURRENCY FROM DATABASE
-      const labSettings = await this.labSettingsModel.findOne({
-        labId: invoice.labId
-      });
-      const labCurrency = labSettings?.currency;
 
       const updateData: any = {
         subtotal: newSubtotal,
         totalAmount: newTotalAmount,
         paidAmount: newPaidAmount,
-        paymentStatus: newPaymentStatus
+        paymentStatus: newPaymentStatus,
+        pendingAmount: pendingAmount
       };
 
-      // ✅ Store info in HUMAN READABLE format
-      if (newPaymentStatus === 'Cancelled') {
-        const readableInfo = `Refund: ${formatCurrency(refundAmount, labCurrency)} | Reason: ${reason}`;
-        updateData.bankName = readableInfo;
-      } else if (newPaymentStatus === 'Adjusted') {
-        // ✅ Adjusted case - show NEW TOTAL, not refund
-        const amountReduced = invoice.totalAmount - newTotalAmount;
-        const readableInfo = `Adjusted: Refunded: ${formatCurrency(amountReduced, labCurrency)} | Reason: ${reason}`;
-        updateData.bankName = readableInfo;
+      // ✅ ONLY SHOW REFUND IF ACTUALLY REFUNDED
+      if (actualRefund > 0) {
+        const labSettings = await this.labSettingsModel.findOne({
+          labId: invoice.labId
+        });
+        const labCurrency = labSettings?.currency;
+
+        if (newPaymentStatus === 'Adjusted') {
+          updateData.bankName = `Adjusted: Refunded: ${formatCurrency(actualRefund, labCurrency)} | Reason: ${reason}`;
+        }
       }
 
       return await this.invoiceModel.findByIdAndUpdate(
@@ -637,52 +664,75 @@ export class PatientTestService {
 
   // Cancel all patient tests
   async cancelAllPatientTests(patientId: string, labId: string, userId: string, reason: string) {
-    try {
-      // ✅ Direct ObjectId query - no extra lookup needed
-      const tests = await this.testModel.find({
-        patient: new Types.ObjectId(patientId), // ✅ "68ce9b30eead9a92c4e62d11"
-        lab: new Types.ObjectId(labId),
-        status: { $in: ['pending', 'in-progress'] }
-      });
 
-      if (tests.length === 0) {
-        throw new BadRequestException('No active tests found for this patient');
+    // Step 1: Fetch active tests for the patient
+    const tests = await this.testModel.find({
+      patient: new Types.ObjectId(patientId), // ✅ "68ce9b30eead9a92c4e62d11"
+      lab: new Types.ObjectId(labId),
+      status: { $in: ['pending', 'in-progress'] }
+    });
+
+    if (tests.length === 0) {
+      throw new BadRequestException('No active tests found for this patient');
+    }
+
+    // Step 2: Fetch related invoices
+    const testIds = tests.map(test => test._id);
+    const invoices = await this.invoiceModel.find({
+      testIds: { $in: testIds },
+      labId: new Types.ObjectId(labId),
+      deleted: { $ne: true }
+    });
+
+    // Step 3: Save previous state for rollback
+    const previousStates = tests.map(test => ({
+      id: test._id,
+      status: test.status
+    }));
+
+    // Step 4: Cancel all tests in bulk
+    const bulkTestUpdates = tests.map(test => ({
+      updateOne: {
+        filter: { _id: test._id },
+        update: {
+          $set: {
+            status: "cancelled",
+            cancelledBy: new Types.ObjectId(userId),
+            cancelledAt: new Date(),
+            cancelReason: reason
+          }
+        }
       }
+    }));
 
-      // ✅ Find related invoices BEFORE cancelling tests
-      const testIds = tests.map(test => test._id);
-      const invoices = await this.invoiceModel.find({
-        testIds: { $in: testIds },
-        labId: new Types.ObjectId(labId),
-        deleted: { $ne: true }
-      });
+    await this.testModel.bulkWrite(bulkTestUpdates)
 
-      // ✅ Cancel all tests FIRST
-      const updatePromises = tests.map(test =>
-        this.testModel.findByIdAndUpdate(test._id, {
-          status: "cancelled",
-          cancelledBy: new Types.ObjectId(userId),
-          cancelledAt: new Date(),
-          cancelReason: reason
-        })
-      );
-      await Promise.all(updatePromises);
-
-      // ✅ THEN update all invoices ONCE
+    // ✅ THEN update all invoices ONCE
+    try {
       const invoiceUpdatePromises = invoices.map(invoice =>
         this.updateInvoiceAfterMultipleCancellations(invoice, tests, userId, reason)
       );
-      const invoiceResults = await Promise.all(invoiceUpdatePromises);
-
-
-      return {
-        message: `Successfully cancelled ${tests.length} tests for patient`,
-        cancelledTests: tests.length
-      };
-    } catch (error) {
-      console.error('Error in cancelAllPatientTests:', error);
-      throw new BadRequestException('Failed to cancel patient tests');
+      await Promise.all(invoiceUpdatePromises);
+    } catch (err) {
+      console.error('Invoice update failed:', err);
+      // Rollback tests to previous state if invoice update fails
+      const rollbackBulk = previousStates.map(prev => ({
+        updateOne: {
+          filter: { _id: prev.id },
+          update: {
+            $set: { status: prev.status },
+            $unset: { cancelledBy: "", cancelledAt: "", cancelReason: "" }
+          }
+        }
+      }));
+      await this.testModel.bulkWrite(rollbackBulk);
+      throw new BadRequestException('Failed to update invoices. Tests rollback completed.');
     }
+
+    return {
+      message: `Successfully cancelled ${tests.length} tests for patient`,
+      cancelledTests: tests.length
+    };
   }
 
   private async updateInvoiceAfterMultipleCancellations(

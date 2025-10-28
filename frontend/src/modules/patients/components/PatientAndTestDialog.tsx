@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Search, ShoppingCart, TestTube, UserPlus, X } from "lucide-react";
+import { Plus, Trash2, Search, ShoppingCart, TestTube, UserPlus, X, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,7 @@ export default function PatientAndTestDialog({
     const inputRef = useRef<HTMLInputElement>(null);
     const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
     const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
+    const [isDropdownVisible, setIsDropdownVisible] = useState(false);
 
     /** ---------------------- Billing State ---------------------- */
     const [billing, setBilling] = useState({
@@ -71,6 +72,7 @@ export default function PatientAndTestDialog({
 
     // Mobile state for tabs
     const [activeTab, setActiveTab] = useState<"patient" | "tests">("patient");
+    const [isLoading, setIsLoading] = useState(false);
 
     /** ---------------------- Derived Data ---------------------- */
     const allTests = useMemo(
@@ -111,6 +113,7 @@ export default function PatientAndTestDialog({
         setSearch("");
         setTestError(null);
         setHighlightedIndex(-1);
+        setIsDropdownVisible(false);
         setTimeout(() => inputRef.current?.focus(), 100);
     };
 
@@ -128,13 +131,50 @@ export default function PatientAndTestDialog({
             setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
         } else if (e.key === "Enter") {
             e.preventDefault();
-            if (highlightedIndex >= 0 && highlightedIndex < filteredTests.length) {
-                addTest(filteredTests[highlightedIndex]);
-            } else if (filteredTests[0]) {
-                addTest(filteredTests[0]);
+            // FIX: Only add test if dropdown is visible and there are filtered tests
+            if (isDropdownVisible && filteredTests.length > 0) {
+                if (highlightedIndex >= 0 && highlightedIndex < filteredTests.length) {
+                    addTest(filteredTests[highlightedIndex]);
+                } else if (filteredTests[0]) {
+                    addTest(filteredTests[0]);
+                }
             }
+            // If dropdown is not visible, do nothing on Enter press
+        } else if (e.key === "Escape") {
+            // NEW: Close dropdown on Escape
+            setIsDropdownVisible(false);
+            setHighlightedIndex(-1);
         }
     };
+
+    // NEW: Handle input focus to show dropdown
+    const handleInputFocus = () => {
+        if (search && filteredTests.length > 0) {
+            setIsDropdownVisible(true);
+        }
+    };
+
+    // NEW: Handle input blur with delay to allow click events
+    const handleInputBlur = () => {
+        setTimeout(() => {
+            setIsDropdownVisible(false);
+            setHighlightedIndex(-1);
+        }, 200);
+    };
+
+    // Update search handler to manage dropdown visibility
+    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearch(e.target.value);
+        setHighlightedIndex(0);
+
+        // Show dropdown only when there's search text and filtered results
+        if (e.target.value.trim() && filteredTests.length > 0) {
+            setIsDropdownVisible(true);
+        } else {
+            setIsDropdownVisible(false);
+        }
+    };
+
 
     useEffect(() => {
         if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
@@ -155,11 +195,26 @@ export default function PatientAndTestDialog({
     /** ---------------------- Validation ---------------------- */
     function validatePatient(form: any) {
         const err: any = {};
+
+        // Required fields
         if (!form?.fullName?.trim()) err.fullName = "Full Name required";
         if (!form?.gender) err.gender = "Gender required";
         if (!form?.dateOfBirth && !form?.ageYears) err.dateOfBirth = "DOB or Age required";
-        if (!/^03\d{9}$/.test(form?.contactNumber || ""))
-            err.contactNumber = "03XXXXXXXXX required";
+
+        // Contact number validation
+        const hasNoMobile = form?.noMobile === true;
+        const contactNumber = form?.contactNumber?.trim();
+
+        if (!hasNoMobile) {
+            // Patient SHOULD have mobile number
+            if (!contactNumber) {
+                err.contactNumber = "Contact number required";
+            } else if (!/^03\d{9}$/.test(contactNumber)) {
+                err.contactNumber = "Must be 03XXXXXXXXX format";
+            }
+        }
+        // If hasNoMobile is true, skip contact number validation
+
         return err;
     }
 
@@ -215,12 +270,16 @@ export default function PatientAndTestDialog({
             toast({ title: "Please fill required fields!", variant: "destructive" });
             return;
         }
+        // Set loading to true
+        setIsLoading(true);
 
         const cleanedPatientData = cleanPatientData(patientForm);
+        // REMOVE noMobile from the data sent to backend
+        const { noMobile, ...patientDataForBackend } = cleanedPatientData;
 
         try {
             const res = await apiClient.post("/patients/quick-test", {
-                patient: cleanedPatientData,
+                patient: patientDataForBackend,
                 tests: selectedTests.map((t) => ({
                     test: t._id,
                     testName: t.testName,
@@ -256,7 +315,46 @@ export default function PatientAndTestDialog({
                 description: err?.response?.data?.message || err.message || "Unknown error",
                 variant: "destructive",
             });
+        } finally {
+            // Always set loading to false
+            setIsLoading(false);
         }
+    };
+
+    /**---------------------------Accedental Dialog CLose Prevention--------------------------------------- */
+    const hasUnsavedData = useMemo(() => {
+        return patientForm?.fullName || selectedTests.length > 0 || billing.status;
+    }, [patientForm, selectedTests, billing.status]);
+
+    const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+
+    // Dialog close handler
+    const handleDialogClose = (val: boolean) => {
+        if (!val && hasUnsavedData) {
+            setShowCloseConfirm(true);
+        } else {
+            safeSetOpen(val);
+        }
+    };
+
+    // Button close handler
+    const handleCloseButton = () => {
+        if (hasUnsavedData) {
+            setShowCloseConfirm(true);
+        } else {
+            safeSetOpen(false);
+        }
+    };
+
+    // Confirm close
+    const confirmClose = () => {
+        safeSetOpen(false);
+        setShowCloseConfirm(false);
+    };
+
+    // Cancel close
+    const cancelClose = () => {
+        setShowCloseConfirm(false);
     };
 
     /** ---------------------- Normalized Patient ---------------------- */
@@ -294,8 +392,26 @@ export default function PatientAndTestDialog({
     /** ---------------------- UI ---------------------- */
     return (
         <>
-            <Dialog open={open} onOpenChange={safeSetOpen}>
+            <Dialog open={open} onOpenChange={handleDialogClose}>
                 <DialogContent className="animate-fade-in p-0 max-w-[95vw] w-[95vw] lg:w-[78vw] h-[90dvh] lg:max-h-[90vh] overflow-hidden flex flex-col">
+
+                    {/* Loading Overlay */}
+                    {isLoading && (
+                        <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center animate-fade-in">
+                            <div className="bg-white dark:bg-gray-900 rounded-lg p-8 flex flex-col items-center gap-4 shadow-2xl border">
+                                <Loader2 className="h-12 w-12 animate-spin text-blue-500" />
+                                <div className="text-center">
+                                    <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
+                                        Creating Invoice...
+                                    </h3>
+                                    <p className="text-gray-600 dark:text-gray-400 mt-2">
+                                        Please wait while we register the patient and generate invoice
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Mobile Header */}
                     <div className="flex items-center justify-between p-4 border-b lg:hidden flex-shrink-0">
                         <DialogTitle className="text-lg font-semibold">
@@ -304,7 +420,7 @@ export default function PatientAndTestDialog({
                         <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => safeSetOpen(false)}
+                            onClick={handleCloseButton}
                             className="h-8 w-8 p-0"
                         >
                             <X className="h-4 w-4" />
@@ -397,17 +513,17 @@ export default function PatientAndTestDialog({
                                                 ref={inputRef}
                                                 placeholder="Search tests..."
                                                 value={search}
-                                                onChange={(e) => {
-                                                    setSearch(e.target.value);
-                                                    setHighlightedIndex(0);
-                                                }}
+                                                onChange={handleSearchChange} // UPDATED
                                                 onKeyDown={handleKeyDown}
+                                                onFocus={handleInputFocus} // NEW
+                                                onBlur={handleInputBlur} // NEW
                                                 autoFocus
+
                                                 className="h-12 pl-10 text-base dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                                             />
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground dark:text-gray-400" />
 
-                                            {search && filteredTests.length > 0 && (
+                                            {isDropdownVisible && filteredTests.length > 0 && (
                                                 <div className="absolute w-full z-20 bg-white dark:bg-gray-800 border dark:border-gray-600 rounded shadow-lg mt-1 max-h-52 overflow-y-auto">
                                                     {filteredTests.slice(0, 8).map((test, idx) => (
                                                         <div
@@ -583,14 +699,42 @@ export default function PatientAndTestDialog({
 
                                         <Button
                                             size="lg"
-                                            className="w-full lg:w-auto order-1 lg:order-2"
+                                            className="w-full lg:w-auto order-1 lg:order-2 relative"
                                             onClick={handleRegisterAndCreateTests}
+                                            disabled={isLoading} // Disable when loading
                                         >
-                                            Register & Create Invoice
+                                            {isLoading ? (
+                                                <>
+                                                    <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                                                    Processing...
+                                                </>
+                                            ) : (
+                                                "Register & Create Invoice"
+                                            )}
                                         </Button>
                                     </div>
                                 </CardContent>
                             </Card>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* --------------- Close Confirmation Dialog-------------- **/}
+            <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogTitle>Unsaved Changes</DialogTitle>
+                    <div className="space-y-4">
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                            You have unsaved changes. Are you sure you want to close? All data will be lost.
+                        </p>
+                        <div className="flex gap-3 justify-end">
+                            <Button variant="outline" onClick={cancelClose}>
+                                Cancel
+                            </Button>
+                            <Button variant="destructive" onClick={confirmClose}>
+                                Yes, Close
+                            </Button>
                         </div>
                     </div>
                 </DialogContent>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { BlobOptions } from "buffer";
 
 export interface LabBranding {
   name: string;
@@ -12,9 +13,17 @@ export interface LabBranding {
   showClinicRegOnReport?: boolean;
   legalDisclaimer?: string;
   showLegalDisclaimer?: boolean;
+  showUnverifiedWatermark?: boolean;
   contact?: string;
   footerNote: string;
   poweredBy: string;
+  nameUrdu?: string;
+  addressUrdu?: string;
+  enableUrduSupport?: boolean;
+  showUrduName?: boolean;
+  showUrduAddress?: boolean;
+  showEnglishName?: boolean;
+  showEnglishAddress?: boolean;
 }
 
 const BRANDING_CACHE_KEY = "labflow_branding_cache";
@@ -49,9 +58,19 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           showClinicRegOnReport: !!lab.showClinicRegOnReport,   // <-- CHANGE HERE
           legalDisclaimer: lab.legalDisclaimer || "",
           showLegalDisclaimer: !!lab.showLegalDisclaimer,
+          showUnverifiedWatermark: lab.showUnverifiedWatermark,
           contact: lab.contact || "",
           footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",
+          poweredBy: lab.poweredBy || "LabFlow",
+
+          nameUrdu: lab.nameUrdu || "",
+          addressUrdu: lab.addressUrdu || "",
+          enableUrduSupport: lab.enableUrduSupport || false,
+          showUrduName: lab.showUrduName || false,
+          showUrduAddress: lab.showUrduAddress || false,
+          showEnglishName: lab.showEnglishName !== false, // default true
+          showEnglishAddress: lab.showEnglishAddress !== false, // default true
 
         };//console.log('branding:', branding)
 

@@ -42,7 +42,13 @@ export default function BillingPaymentSection({
                                 value={status}
                                 onValueChange={val => {
                                     setStatus(val);
-                                    setShowPaymentMethod(val === "Paid" || val === "Partially Paid");
+                                    const showPayment = val === "Paid" || val === "Partially Paid";
+                                    setShowPaymentMethod(showPayment);
+                                    
+                                    // Set default payment method to "Cash" when Paid or Partially Paid
+                                    if (showPayment && !paymentMethod) {
+                                        setPaymentMethod("Cash");
+                                    }
                                 }}
                                 className="flex flex-wrap gap-6"
                             >

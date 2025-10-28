@@ -33,6 +33,8 @@ import { Label } from "@/components/ui/label";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
+import { registerPDFFonts, PDF_FONTS } from '@/lib/pdfFonts';
+
 
 // WhatsApp Icon Component
 function WhatsAppIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -190,6 +192,13 @@ const InvoicePDF = ({
   const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
   const qrImageBase64 = generateQRCodeBase64(qrString);
 
+  const getUrduFontFamily = () => {
+    console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
+    return PDF_FONTS.urdu;
+
+  };
+
+
   const getPageSize = () => {
     switch (layout) {
       case "receipt": return { width: 226.77, height: 600 };
@@ -218,13 +227,34 @@ const InvoicePDF = ({
             ]}
           />
         )}
+        {/* ✅ Lab Name Display - English & Urdu */}
         {branding?.name && (
-          <Text style={[
-            styles.header,
-            layout === "A4Half" && { fontSize: 12 }
-          ]}>
-            {branding.name}
-          </Text>
+          <>
+            {/* English Name */}
+            {branding.showEnglishName !== false && (
+              <Text style={[
+                styles.header,
+                layout === "A4Half" && { fontSize: 12 }
+              ]}>
+                {branding.name}
+              </Text>
+            )}
+
+            {/* Urdu Name */}
+            {branding.enableUrduSupport && branding.showUrduName && branding.nameUrdu && (
+              <Text style={[
+                styles.header,
+                layout === "A4Half" && { fontSize: 12 },
+                {
+                  fontFamily: getUrduFontFamily(),
+                  direction: 'rtl',
+                  textAlign: 'center'
+                }
+              ]}>
+                {branding.nameUrdu}
+              </Text>
+            )}
+          </>
         )}
         {branding?.tagline && (
           <Text style={{
@@ -236,10 +266,30 @@ const InvoicePDF = ({
             {branding.tagline}
           </Text>
         )}
+        {/* ✅ Address Display - English & Urdu */}
         {branding?.address && (
-          <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
-            {branding.address}
-          </Text>
+          <>
+            {/* English Address */}
+            {branding.showEnglishAddress !== false && (
+              <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
+                {branding.address}
+              </Text>
+            )}
+
+            {/* Urdu Address */}
+            {/* {branding.enableUrduSupport && branding.showUrduAddress && branding.addressUrdu && (
+              <Text style={{
+                fontSize: layout === "A4Half" ? 8 : 9,
+                fontFamily: getUrduFontFamily(),
+                direction: 'rtl', // ✅ Yeh zaroori hai
+                textAlign: 'center',
+                marginBottom: 2, // ✅ Spacing ke liye
+                lineHeight: 1.4 // ✅ Better readability
+              }}>
+                {branding.addressUrdu}
+              </Text>
+            )} */}
+          </>
         )}
         {branding?.contact && (
           <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
@@ -473,10 +523,17 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const [accessPin, setAccessPin] = useState("");
   const [printed, setPrinted] = useState(false);
   const [showCloseConfirmDialog, setShowCloseConfirmDialog] = useState(false);
-
   const API_BASE_URL = "http://localhost:8080";
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
+  const [fontsRegistered, setFontsRegistered] = useState(false);
+
+  useEffect(() => {
+    // ✅ Fonts register karen component mount par
+    registerPDFFonts();
+    setFontsRegistered(true);
+  }, []);
+
 
   useEffect(() => {
     const fetchAccessPin = async () => {

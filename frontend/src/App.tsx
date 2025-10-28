@@ -2,7 +2,8 @@
  * 🔐 Permission-based routing (ProtectedRoute)
  * Single Router pattern: Router only in index.tsx
  */
-
+import './styles/urdu-fonts.css';
+import { Buffer } from "buffer";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

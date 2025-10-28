@@ -69,11 +69,12 @@ export default function PatientRegistrationForm({
     resolver,
     defaultValues: {
       fullName: "",
-      dobMode: "dob",
+      dobMode: "age",
       dateOfBirth: undefined,
       ageYears: undefined, // ✅ number, not string
       gender: "" as any,
       contactNumber: "",
+      noMobile: false,
       email: "",
       idType: "none",
       idNumber: "",
@@ -181,7 +182,19 @@ export default function PatientRegistrationForm({
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter patient's full name" {...field} />
+                    <Input placeholder="Enter patient's full name"
+                      {...field}
+                      onChange={(e) => {
+                        // Auto-capitalize first letter of each word
+                        const capitalized = e.target.value
+                          .toLowerCase()
+                          .split(' ')
+                          .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                          .join(' ');
+
+                        field.onChange(capitalized);
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -328,20 +341,54 @@ export default function PatientRegistrationForm({
               />
             )}
 
-            {/* Contact */}
-            <FormField
-              control={form.control}
-              name="contactNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Contact Number</FormLabel>
-                  <FormControl>
-                    <Input placeholder="03XXXXXXXXX" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Contact Number + No Mobile Checkbox */}
+            <div className="flex flex-col gap-2">
+              <FormField
+                control={form.control}
+                name="contactNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Contact Number{" "}
+                      {!form.watch("noMobile") && <span className="text-red-500">*</span>}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="03XXXXXXXXX"
+                        {...field}
+                        disabled={form.watch("noMobile")}
+                        {...form.register("contactNumber", {
+                          required: !form.watch("noMobile") ? "03XXXXXXXXX required" : false,
+                          pattern: {
+                            value: /^03\d{9}$/,
+                            message: "Invalid format. Must be 03XXXXXXXXX",
+                          },
+                        })}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* ✅ Checkbox */}
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="noMobile"
+                  checked={form.watch("noMobile")}
+                  onChange={(e) => {
+                    form.setValue("noMobile", e.target.checked);
+                    if (e.target.checked) form.setValue("contactNumber", "");
+                  }}
+                  className="h-4 w-4"
+                />
+                <label htmlFor="noMobile" className="text-sm text-muted-foreground">
+                  Patient has no mobile number
+                </label>
+              </div>
+            </div>
+
 
             {/* Email */}
             <FormField
@@ -400,8 +447,8 @@ export default function PatientRegistrationForm({
                       {idType === "bform"
                         ? "B-Form Number"
                         : idType === "cnic"
-                        ? "CNIC Number"
-                        : "ID Number"}
+                          ? "CNIC Number"
+                          : "ID Number"}
                     </FormLabel>
                     <FormControl>
                       <Input

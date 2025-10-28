@@ -67,6 +67,8 @@ export class UpdateSettingsDto {
   @IsBoolean()
   sampleCollectionEnabled?: boolean;
 
+  
+
 
 
 

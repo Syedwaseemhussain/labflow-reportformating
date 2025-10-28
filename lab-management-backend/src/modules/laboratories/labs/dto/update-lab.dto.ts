@@ -26,6 +26,10 @@ export class UpdateLabDto {
   showLegalDisclaimer?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  showUnverifiedWatermark?: boolean;
+
+  @IsOptional()
   @IsString()
   @IsMobilePhone('en-PK', {}, { message: 'Invalid Pakistani mobile number' })
   phone?: string;
@@ -63,6 +67,36 @@ export class UpdateLabDto {
   @IsArray()
   @IsIn(['Pathology', 'Radiology'], { each: true })
   departments?: string[];
+
+  // ✅ Urdu Support Fields Add Karen
+  @IsOptional()
+  @IsString()
+  nameUrdu?: string;
+
+  @IsOptional()
+  @IsString()
+  addressUrdu?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  enableUrduSupport?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showUrduName?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showUrduAddress?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showEnglishName?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showEnglishAddress?: boolean;
+
 
   //------------------ Admin Display-------------------
 

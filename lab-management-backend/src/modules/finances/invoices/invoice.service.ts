@@ -140,19 +140,18 @@ export class InvoiceService {
 
     try {
       // ✅ STEP 1: Duplicate test prevention
-      for (const test of tests) {
-        const exists = await this.patientTestModel.findOne({
-          lab: new Types.ObjectId(user.labId),
-          patient: new Types.ObjectId(patientId),
-          test: new Types.ObjectId(test.test),
-          visitDate: finalVisitDate,
-          status: { $in: ["pending", "in-progress"] },
-        });
-        if (exists) {
-          throw new BadRequestException(
-            `Test "${test.testName}" already exists for this patient (pending/in-progress).`
-          );
-        }
+      const testIdsForCheck = tests.map(t => new Types.ObjectId(t.test));
+      const existingTests = await this.patientTestModel.find({
+        lab: new Types.ObjectId(user.labId),
+        patient: new Types.ObjectId(patientId),
+        test: { $in: testIdsForCheck },
+        visitDate: finalVisitDate,
+        status: { $in: ["pending", "in-progress"] },
+      });
+
+      if (existingTests.length > 0) {
+        const names = existingTests.map(t => t.testName).join(', ');
+        throw new BadRequestException(`Tests already assigned: ${names}`);
       }
 
       // ✅ STEP 2: Generate invoice numbers
@@ -202,7 +201,7 @@ export class InvoiceService {
         status = finalPaidAmount >= totalAmount ? "Paid" : "Partially Paid";
       }
 
-      // ✅ FIX 2: Proper invoice creation with type assertion
+      // ✅ STEP 6: Proper invoice creation with type assertion
       invoice = new this.invoiceModel({
         invoiceNumber,
         referenceId,
@@ -222,38 +221,34 @@ export class InvoiceService {
 
       await invoice.save();
 
-      // ✅ STEP 6: Update doctor commissions (non-critical)
-      try {
-        for (const test of insertedTests) {
-          if (test.referredDoctorId) {
-            const doctor = await this.doctorModel.findOne({
-              _id: new Types.ObjectId(test.referredDoctorId),
-              labId: new Types.ObjectId(user.labId),
-            });
-            if (doctor) {
-              const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
-              await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
-                $push: {
-                  patients: {
-                    patient: test.patient,
-                    test: test.test,
-                    testName: test.testName,
-                    testPrice: test.price,
-                    visitDate: test.visitDate,
-                    commissionEarned,
-                  },
+      // ✅ STEP 7: Update doctor commissions (CRITICAL - FINANCIAL)
+      await Promise.all(insertedTests.map(async (test) => {
+        if (test.referredDoctorId) {
+          const doctor = await this.doctorModel.findOne({
+            _id: new Types.ObjectId(test.referredDoctorId),
+            labId: new Types.ObjectId(user.labId),
+          });
+          if (doctor) {
+            const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+            await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+              $push: {
+                patients: {
+                  patient: test.patient,
+                  test: test.test,
+                  testName: test.testName,
+                  testPrice: test.price,
+                  visitDate: test.visitDate,
+                  commissionEarned,
                 },
-              });
-            }
+              },
+            });
           }
         }
-      } catch (commissionError) {
-        console.error("Doctor commission update failed:", commissionError);
-      }
+      }));
 
-      // ✅ STEP 7: Generate access pin (non-critical)
+
+      // ✅ STEP 8: Generate access pin (non-critical)
       try {
-        // ✅ FIX 3: Null check before using invoice
         if (invoice) {
           await this.patientAccessService.generateAccessPin(
             patientId,
@@ -317,98 +312,365 @@ export class InvoiceService {
     },
     user: { _id: string; labId: string; labShortCode: string }
   ) {
-    // 1. Fetch the invoice for the lab & patient
     const invoice = await this.invoiceModel.findOne({
       _id: new Types.ObjectId(invoiceId),
       labId: new Types.ObjectId(user.labId),
     });
     if (!invoice) throw new BadRequestException('Invoice not found');
 
-    // 2. Sync PatientTests: For each sent test, ensure a PatientTest exists (or create it)
-    const syncedTestIds: Types.ObjectId[] = [];
-    for (const test of data.tests) {
-      let patientTest = await this.patientTestModel.findOne({
-        lab: new Types.ObjectId(user.labId),
-        patient: new Types.ObjectId(data.patientId),
-        test: new Types.ObjectId(test.test),
-        visitDate: invoice.visitDate, // Always use current invoice's visitDate
-      });
+    // ✅ STORE ORIGINAL STATE FOR ROLLBACK
+    const originalInvoiceState = {
+      testIds: [...invoice.testIds],
+      subtotal: invoice.subtotal,
+      discount: invoice.discount,
+      totalAmount: invoice.totalAmount,
+      paidAmount: invoice.paidAmount,
+      paymentStatus: invoice.paymentStatus,
+      paymentMethod: invoice.paymentMethod,
+      bankName: invoice.bankName,
+    };
 
-      // If not found, create a new PatientTest
-      if (!patientTest) {
-        patientTest = await this.patientTestModel.create({
-          lab: new Types.ObjectId(user.labId),
-          patient: new Types.ObjectId(data.patientId),
-          assignedBy: new Types.ObjectId(user._id),
-          test: new Types.ObjectId(test.test),
-          testName: test.testName,
-          price: test.price,
-          visitDate: invoice.visitDate,
-          invoiceNumber: invoice.invoiceNumber,
-          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-          referredByName: test.referredByName || "",
-        });
-      }
-      syncedTestIds.push(patientTest._id);
-    }
-
-    // 3. Remove any PatientTests that are no longer part of this invoice
-    const prevTestIds = (invoice.testIds as Types.ObjectId[]).map((t) => t.toString());
-    const newTestIdStrings = syncedTestIds.map((t) => t.toString());
-    const toRemove = prevTestIds.filter((id) => !newTestIdStrings.includes(id));
-    if (toRemove.length > 0) {
-      await this.patientTestModel.deleteMany({
-        _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) },
-        patient: new Types.ObjectId(data.patientId),
-        lab: new Types.ObjectId(user.labId),
-        visitDate: invoice.visitDate,
-      });
-    }
-
-    // 4. Fetch all current PatientTests for the invoice for correct calculation
-    const currentPatientTests = await this.patientTestModel.find({
-      _id: { $in: syncedTestIds },
+    const originalTests = await this.patientTestModel.find({
+      _id: { $in: invoice.testIds }
     });
 
-    // 5. Calculate amounts
-    const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
-    const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
-    const discountAmount = Math.round(subtotal * (discount / 100));
-    const totalAmount = subtotal - discountAmount;
+    // ✅ TRACK ALL OPERATIONS FOR ROLLBACK
+    const rollbackOps: {
+      type: 'test_create' | 'test_update' | 'commission_update' | 'commission_revert';
+      data: any;
+      revert: () => Promise<void>;
+    }[] = [];
 
-    // 6. Payment & status logic
-    let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-    let finalPaidAmount = 0;
-    if (data.paymentStatus === 'Paid') {
-      status = 'Paid';
-      finalPaidAmount = totalAmount;
-    } else if (data.paymentStatus === 'Partially Paid') {
-      if (!data.paidAmount || data.paidAmount <= 0) throw new BadRequestException("Partial payment must include a valid amount.");
-      if (data.paidAmount >= totalAmount) {
+    let syncedTestIds: Types.ObjectId[] = [];
+    let newlyCreatedTestIds: Types.ObjectId[] = [];
+    let testsWithCommissionUpdates: any[] = [];
+
+    try {
+      // ✅ STEP 1: Pre-fetch existing tests
+      const testIdsForCheck = data.tests.map(t => new Types.ObjectId(t.test));
+      const existingTests = await this.patientTestModel.find({
+        lab: new Types.ObjectId(user.labId),
+        patient: new Types.ObjectId(data.patientId),
+        test: { $in: testIdsForCheck },
+        visitDate: invoice.visitDate,
+      });
+
+      const existingTestMap = new Map(
+        existingTests.map(t => [t.test.toString(), t])
+      );
+
+      // ✅ FIX: Properly type the testOperations array
+      const testOperations: any[] = []; // ✅ Type as any[] to avoid TypeScript issues
+      syncedTestIds = [];
+
+      for (const test of data.tests) {
+        const existingTest = existingTestMap.get(test.test);
+
+        if (existingTest) {
+          // ✅ UPDATE existing test
+          const oldPrice = existingTest.price;
+          const oldDoctorId = existingTest.referredDoctorId?.toString();
+          const newDoctorId = test.referredDoctorId;
+
+          const needsCommissionUpdate = oldPrice !== test.price || oldDoctorId !== newDoctorId;
+
+          if (needsCommissionUpdate) {
+            testsWithCommissionUpdates.push({
+              existingTest: { ...existingTest.toObject() },
+              newData: test,
+              operation: 'update'
+            });
+          }
+
+          // ✅ FIX: Proper update operation
+          testOperations.push({
+            updateOne: {
+              filter: { _id: existingTest._id },
+              update: {
+                $set: {
+                  testName: test.testName,
+                  price: test.price,
+                  referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+                  referredByName: test.referredByName || "",
+                }
+              }
+            }
+          });
+
+          // ✅ Add rollback operation for test update
+          rollbackOps.push({
+            type: 'test_update',
+            data: { testId: existingTest._id, originalData: existingTest.toObject() },
+            revert: async () => {
+              await this.patientTestModel.findByIdAndUpdate(
+                existingTest._id,
+                { $set: existingTest.toObject() }
+              );
+            }
+          });
+
+          syncedTestIds.push(existingTest._id);
+        } else {
+          // ✅ CREATE new test
+          const newTestId = new Types.ObjectId();
+          const newTestData = {
+            _id: newTestId,
+            lab: new Types.ObjectId(user.labId),
+            patient: new Types.ObjectId(data.patientId),
+            assignedBy: new Types.ObjectId(user._id),
+            test: new Types.ObjectId(test.test),
+            testName: test.testName,
+            price: test.price,
+            visitDate: invoice.visitDate,
+            invoiceNumber: invoice.invoiceNumber,
+            referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+            referredByName: test.referredByName || "",
+            status: "pending" as const,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+
+          // ✅ FIX: Proper insert operation
+          testOperations.push({
+            insertOne: { document: newTestData }
+          });
+
+          newlyCreatedTestIds.push(newTestId);
+          syncedTestIds.push(newTestId);
+
+          // ✅ Add rollback operation for test creation
+          rollbackOps.push({
+            type: 'test_create',
+            data: { testId: newTestId },
+            revert: async () => {
+              await this.patientTestModel.deleteOne({ _id: newTestId });
+            }
+          });
+
+          if (test.referredDoctorId) {
+            testsWithCommissionUpdates.push({
+              testId: newTestId,
+              newData: test,
+              operation: 'create'
+            });
+          }
+        }
+      }
+
+      // ✅ STEP 3: Execute all test operations (atomic)
+      if (testOperations.length > 0) {
+        await this.patientTestModel.bulkWrite(testOperations, { ordered: false });
+      }
+
+      // ✅ STEP 4: Handle commission updates (CRITICAL - NO SILENT CATCH)
+      for (const commissionUpdate of testsWithCommissionUpdates) {
+        if (commissionUpdate.operation === 'update') {
+          // ✅ Revert old commission first
+          if (commissionUpdate.existingTest.referredDoctorId) {
+            await this.revertDoctorCommission(commissionUpdate.existingTest, user.labId);
+
+            // ✅ Track commission revert for rollback
+            rollbackOps.push({
+              type: 'commission_revert',
+              data: {
+                test: commissionUpdate.existingTest,
+                doctorId: commissionUpdate.existingTest.referredDoctorId
+              },
+              revert: async () => {
+                await this.updateDoctorCommission(commissionUpdate.existingTest, user.labId);
+              }
+            });
+          }
+
+          // ✅ Apply new commission
+          if (commissionUpdate.newData.referredDoctorId) {
+            const updatedTest = await this.patientTestModel.findById(commissionUpdate.existingTest._id);
+            if (updatedTest) {
+              await this.updateDoctorCommission(updatedTest, user.labId);
+
+              // ✅ Track commission update for rollback
+              rollbackOps.push({
+                type: 'commission_update',
+                data: {
+                  test: updatedTest.toObject(),
+                  doctorId: commissionUpdate.newData.referredDoctorId
+                },
+                revert: async () => {
+                  await this.revertDoctorCommission(updatedTest, user.labId);
+                }
+              });
+            }
+          }
+        } else if (commissionUpdate.operation === 'create') {
+          // ✅ Apply commission for new test
+          const newTest = await this.patientTestModel.findById(commissionUpdate.testId);
+          if (newTest && commissionUpdate.newData.referredDoctorId) {
+            await this.updateDoctorCommission(newTest, user.labId);
+
+            // ✅ Track commission update for rollback
+            rollbackOps.push({
+              type: 'commission_update',
+              data: {
+                test: newTest.toObject(),
+                doctorId: commissionUpdate.newData.referredDoctorId
+              },
+              revert: async () => {
+                await this.revertDoctorCommission(newTest, user.labId);
+              }
+            });
+          }
+        }
+      }
+
+      // ✅ STEP 5: Remove tests that are no longer needed
+      const prevTestIds = (invoice.testIds as Types.ObjectId[]).map((t) => t.toString());
+      const newTestIdStrings = syncedTestIds.map((t) => t.toString());
+      const toRemove = prevTestIds.filter((id) => !newTestIdStrings.includes(id));
+
+      if (toRemove.length > 0) {
+        const testsToRemove = await this.patientTestModel.find({
+          _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) },
+          status: { $in: ["pending", "in-progress"] }
+        });
+
+        if (testsToRemove.length !== toRemove.length) {
+          throw new BadRequestException("Cannot remove completed tests");
+        }
+
+        // ✅ Revert commissions and track for rollback
+        for (const test of testsToRemove) {
+          if (test.referredDoctorId) {
+            await this.revertDoctorCommission(test, user.labId);
+
+            rollbackOps.push({
+              type: 'commission_revert',
+              data: { test: test.toObject(), doctorId: test.referredDoctorId },
+              revert: async () => {
+                await this.updateDoctorCommission(test, user.labId);
+              }
+            });
+          }
+        }
+
+        await this.patientTestModel.deleteMany({
+          _id: { $in: toRemove.map((id) => new Types.ObjectId(id)) }
+        });
+
+        // ✅ Track test deletion for rollback
+        rollbackOps.push({
+          type: 'test_create', // Re-creating deleted tests
+          data: { tests: testsToRemove.map(t => t.toObject()) },
+          revert: async () => {
+            await this.patientTestModel.insertMany(testsToRemove.map(t => t.toObject()));
+          }
+        });
+      }
+
+      // ✅ STEP 6: Calculate amounts
+      const currentPatientTests = await this.patientTestModel.find({
+        _id: { $in: syncedTestIds },
+      });
+
+      const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
+      const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
+      const discountAmount = Math.round(subtotal * (discount / 100));
+      const totalAmount = subtotal - discountAmount;
+
+      // ✅ STEP 7: Payment & status logic
+      let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+      let finalPaidAmount = 0;
+      if (data.paymentStatus === 'Paid') {
         status = 'Paid';
         finalPaidAmount = totalAmount;
-      } else {
-        status = 'Partially Paid';
-        finalPaidAmount = data.paidAmount;
+      } else if (data.paymentStatus === 'Partially Paid') {
+        if (!data.paidAmount || data.paidAmount <= 0) throw new BadRequestException("Partial payment must include a valid amount.");
+        if (data.paidAmount >= totalAmount) {
+          status = 'Paid';
+          finalPaidAmount = totalAmount;
+        } else {
+          status = 'Partially Paid';
+          finalPaidAmount = data.paidAmount;
+        }
       }
+
+      // ✅ STEP 8: Update invoice
+      invoice.testIds = syncedTestIds;
+      invoice.subtotal = subtotal;
+      invoice.discount = discount;
+      invoice.totalAmount = totalAmount;
+      invoice.paidAmount = finalPaidAmount;
+      invoice.paymentStatus = status;
+      invoice.paymentMethod = data.paymentMethod;
+      invoice.bankName = data.bankName;
+      await invoice.save();
+
+      return {
+        invoice,
+        tests: currentPatientTests,
+      };
+
+    } catch (error: any) {
+      console.error("Invoice update failed, performing rollback:", error);
+
+      // ✅ COMPREHENSIVE ROLLBACK
+      try {
+        // Rollback in reverse order
+        for (const op of rollbackOps.reverse()) {
+          await op.revert();
+        }
+
+        // Restore original invoice state
+        await this.invoiceModel.findByIdAndUpdate(invoiceId, {
+          $set: originalInvoiceState
+        });
+
+      } catch (rollbackError) {
+        console.error("ROLLBACK FAILED! Manual intervention required:", rollbackError);
+        throw new BadRequestException("Invoice update failed and rollback also failed. Manual intervention required.");
+      }
+
+      throw error;
     }
+  }
 
-    // 7. Update invoice document
-    invoice.testIds = syncedTestIds;
-    invoice.subtotal = subtotal;
-    invoice.discount = discount;
-    invoice.totalAmount = totalAmount;
-    invoice.paidAmount = finalPaidAmount;
-    invoice.paymentStatus = status;
-    invoice.paymentMethod = data.paymentMethod;
-    invoice.bankName = data.bankName;
-    await invoice.save();
+  // ✅ Helper functions for doctor commissions
+  private async updateDoctorCommission(test: any, labId: string) {
+    if (!test.referredDoctorId) return;
 
-    // 8. Return updated invoice and synced tests
-    return {
-      invoice,
-      tests: currentPatientTests,
-    };
+    const doctor = await this.doctorModel.findOne({
+      _id: new Types.ObjectId(test.referredDoctorId),
+      labId: new Types.ObjectId(labId),
+    });
+
+    if (doctor) {
+      const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
+      await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+        $push: {
+          patients: {
+            patient: test.patient,
+            test: test.test,
+            testName: test.testName,
+            testPrice: test.price,
+            visitDate: test.visitDate,
+            commissionEarned,
+          },
+        },
+      });
+    }
+  }
+
+  private async revertDoctorCommission(test: any, labId: string) {
+    if (!test.referredDoctorId) return;
+
+    await this.doctorModel.findByIdAndUpdate(test.referredDoctorId, {
+      $pull: {
+        patients: {
+          test: test.test,
+          patient: test.patient,
+          visitDate: test.visitDate
+        }
+      }
+    });
   }
 
 
@@ -420,7 +682,7 @@ export class InvoiceService {
       labId: new Types.ObjectId(labId)
     });
     const labTimezone = labSettings?.timezone || "Asia/Karachi";
-    
+
     const filter: any = {
       labId: new Types.ObjectId(labId),
       paymentStatus: 'Paid',

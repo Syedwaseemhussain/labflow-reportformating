@@ -270,6 +270,8 @@ function cleanRangeString(range: string): string {
     .replace(/≤/g, "<=")
     .replace(/[–—]/g, "-")
     .replace(/\s*(U\/mL|mg\/dL|g\/dL|ng\/mL|pg\/mL|IU\/mL|mIU\/mL|μIU\/mL|AU\/mL|S\/CO|ratio|%|mEq\/L|mg\/L|pg\/dL|μg\/dL|ng\/dL|U\/L|mm\/hr|cells\/µL|\/hpf|×10\^9\/L|×10\^12\/L|fL|pg|sec|min|mmHg|mg\/24h|mEq\/24h|µg\/24h)\s*/gi, " ")
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s*to\s*/gi, ' - ')
     .replace(/\s+/g, " ")
     .trim();
 }

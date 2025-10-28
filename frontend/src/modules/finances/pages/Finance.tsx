@@ -20,7 +20,10 @@ import {
   CreditCard,
   PieChart,
   Download,
-  RefreshCw
+  RefreshCw,
+  Currency,
+  AlertCircleIcon,
+  AlertCircle
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { TransactionTable } from "@finances/components/TransactionTable";
@@ -128,14 +131,14 @@ export default function Finance() {
     {
       title: "Actual Cash",
       value: totalIncome,
-      icon: DollarSign,
+      icon: Currency,
       color: "green",
       description: `${paidInvoices.length} collected invoices`,
     },
     {
       title: "Outstanding",
       value: totalUnpaid,
-      icon: CreditCard,
+      icon: AlertCircle,
       color: "amber",
       description: `${unpaidInvoices.length + partiallyPaidInvoices.length} pending invoices`,
     },
@@ -194,19 +197,19 @@ export default function Finance() {
         </div>
 
         {/* KPI Cards - Dark Theme Fixed */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 p-4">
           {kpiCards.map((card, index) => (
             <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200 dark:bg-gray-800 dark:border-gray-700">
-              <CardContent className="p-5">
+              <CardContent className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="space-y-2 flex-1">
                     <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{card.title}</p>
-                    <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                       {card.isPercentage ? `${card.value.toFixed(1)}%` : formatCurrency(card.value)}
                     </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{card.description}</p>
+                    <p className="text-xs text-gray-500 mt-1">{card.description}</p>
                   </div>
-                  <div className={`p-3 rounded-full ${card.color === "green" ? "bg-green-100 dark:bg-green-900/30" :
+                  <div className={`p-1 rounded-full ${card.color === "green" ? "bg-green-100 dark:bg-green-900/30" :
                     card.color === "amber" ? "bg-amber-100 dark:bg-amber-900/30" :
                       card.color === "red" ? "bg-red-100 dark:bg-red-900/30" :
                         card.color === "purple" ? "bg-purple-100 dark:bg-purple-900/30" :
