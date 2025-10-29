@@ -13,47 +13,47 @@ export class PatientAccessService {
     @InjectModel(Patient.name) private patientModel: Model<PatientDocument>,
     @InjectModel(PatientAccess.name) private accessModel: Model<PatientAccessDocument>,
     private readonly jwtService: JwtService,
-  ) {}
+  ) { }
 
- // 🔐 Generate and store a new PIN for a patient
-   async generateAccessPin(patientId: string, labId: string, invoiceId?: string) {
+  // 🔐 Generate and store a new PIN for a patient
+  async generateAccessPin(patientId: string, labId: string, invoiceId?: string) {
 
-     //console.log("🔍 Trying to find patient with ID:", patientId);
+    //console.log("🔍 Trying to find patient with ID:", patientId);
 
-       let patient = await this.patientModel.findOne({ patientId });
+    let patient = await this.patientModel.findOne({ patientId });
 
-       if (!patient && Types.ObjectId.isValid(patientId)) {
-         patient = await this.patientModel.findById(patientId);
-       }
+    if (!patient && Types.ObjectId.isValid(patientId)) {
+      patient = await this.patientModel.findById(patientId);
+    }
 
-       if (!patient) {
-         throw new NotFoundException("Patient not found");
-       }
-     const plainPin = this.createRandomPin();
-     //const hashed = await bcrypt.hash(plainPin, 10);
+    if (!patient) {
+      throw new NotFoundException("Patient not found");
+    }
+    const plainPin = this.createRandomPin();
+    //const hashed = await bcrypt.hash(plainPin, 10);
 
     const expiryDays = parseInt(process.env.PATIENT_PIN_EXPIRY_DAYS || "30", 10);
-     const expiresAt = new Date();
-     expiresAt.setDate(expiresAt.getDate() + expiryDays); // Valid for 7 days
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + expiryDays); // Valid for 7 days
 
-     await this.accessModel.create({
-       patientId: patient._id,
-       labId: new Types.ObjectId(labId),
-       accessPin: plainPin,
-       createdByInvoiceId: invoiceId || null,
-       expiresAt,
-     });
+    await this.accessModel.create({
+      patientId: patient._id,
+      labId: new Types.ObjectId(labId),
+      accessPin: plainPin,
+      createdByInvoiceId: invoiceId || null,
+      expiresAt,
+    });
 
-     return {
-       accessPin: plainPin,
-       expiresAt,
-     };
-   }
+    return {
+      accessPin: plainPin,
+      expiresAt,
+    };
+  }
 
-   private createRandomPin(length = 6): string {
-     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-     return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-   }
+  private createRandomPin(length = 6): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  }
 
   async loginViaSlip(patientId: string, pin: string) {
     // ✅ Step 1: Find patient record first
@@ -101,6 +101,30 @@ export class PatientAccessService {
       token,
       patientId: patient.patientId,
       name: patient.fullName,
+    };
+  }
+
+  // Access Patient on Report
+  async getAccessPinByPatientId(patientId: string) {
+    // ✅ Step 1: Find patient record first
+    const patient = await this.patientModel.findOne({ patientId });
+    if (!patient) {
+      throw new NotFoundException("Patient not found");
+    }
+
+    // ✅ Step 2: Use patientId to lookup latest PIN (loginViaSlip ki tarah)
+    const access = await this.accessModel
+      .findOne({ patientId: patient._id })
+      .sort({ createdAt: -1 });
+
+    if (!access || new Date() > access.expiresAt) {
+      throw new NotFoundException("Access PIN expired or not found");
+    }
+
+    // ✅ Step 3: Return only access pin (NO token generation)
+    return {
+      patientId: patient.patientId,
+      accessPin: access.accessPin
     };
   }
 

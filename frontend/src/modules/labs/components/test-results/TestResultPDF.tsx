@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Document,
   Page,
@@ -17,7 +18,8 @@ import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
 import LiberationSansItalic from "@/fonts/LiberationSans-Italic.ttf";
 import JameelNooriNastaleeq from "@/fonts/Jameel Noori Nastaleeq Regular.ttf";
-
+import { apiClient } from "@/lib/api";
+import QRCode from "qrcode";
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
 Font.register({
@@ -59,8 +61,8 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   logo: {
-    width: 65,
-    height: 65,
+    width: 70,
+    height: 70,
     marginRight: 15,
     alignSelf: "flex-start",
   },
@@ -79,7 +81,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   labNameEnglish: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: "bold",
     color: "#1e295b",
     flex: 1,
@@ -87,7 +89,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   labNameUrdu: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: "bold",
     color: "#1e295b",
     fontFamily: "JameelNoori",
@@ -97,45 +99,42 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
   },
   tagline: {
-    fontSize: 14,
+    fontSize: 12,
     fontStyle: "italic",
     color: "#497ca9",
     marginBottom: 3,
+    marginTop: 2,
     width: "100%",
   },
   address: {
-    fontSize: 10,
+    fontSize: 9,
     color: "#000000ff",
     marginBottom: 1,
     width: "100%",
   },
   contact: {
-    fontSize: 10,
-    color: "#777",
+    fontSize: 9,
+    color: "#000000ff",
     marginBottom: 1,
     width: "100%",
   },
   clinicReg: {
-    fontSize: 10,
-    color: "#0f766e",
-    fontWeight: "bold",
-    textDecoration: "underline",
-    textAlign: "right",
-    marginBottom: 8,
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: "#0f766e",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 4,
+    border: "1pt solid #0d6c65",
+    boxShadow: "0 1px 3px rgba(0,0,0,0.2)", // ✅ Subtle shadow for depth
   },
-  legalDisclaimerBar: {
-    backgroundColor: "#010101ff",
-    borderRadius: 2,
-    paddingVertical: 1,
-    paddingHorizontal: 4,
-    maxWidth: 120,
-  },
-  legalDisclaimerText: {
-    fontSize: 6,
-    color: "#fcfcfcff",
+  clinicRegText: {
+    fontSize: 8,
+    color: "#ffffff",
     fontWeight: "bold",
-    textTransform: "uppercase",
     textAlign: "center",
+    // textDecoration: "none", // ✅ Underline remove
   },
   section: {
     marginBottom: 6,
@@ -153,38 +152,71 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
   },
   patientGrid: {
+    flex: 1,
     flexDirection: "column",
-    gap: 0,
+    gap: 2,
+
+  },
+  patientHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 4,
   },
   patientRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 2,
     alignItems: "center",
   },
+  patientDetails: {
+    flex: 1,
+  },
   patientColumn: {
     flex: 1,
-    paddingRight: 15,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   patientItem: {
-    marginBottom: 1,
+    flex: 1,
     flexDirection: "row",
     alignItems: "baseline",
   },
   label: {
     fontWeight: "bold",
-    color: "#374151",
+    color: "#000000ff",
     fontSize: 9,
     marginRight: 2,
   },
   value: {
     fontSize: 9,
-    color: "#1a222e",
+    color: "#000000ff",
     marginLeft: 2,
+  },
+
+  qrCodeWrapper: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+    border: "1 solid #e2e8f0",
+    borderRadius: 6,
+    backgroundColor: "#ffffff",
+  },
+  qrCode: {
+    width: 60,
+    height: 60,
+  },
+  qrCodeLabel: {
+    fontSize: 6,
+    color: '#000000ff',
+    textAlign: 'center',
+    marginTop: 2,
+    fontWeight: 'bold',
   },
   testInfoRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
     marginBottom: 2,
     marginTop: 2,
   },
@@ -229,7 +261,7 @@ const styles = StyleSheet.create({
     width: "26%", // ✅ Good width for parameter names
     fontSize: 9,
     fontWeight: "600",
-    color: "#374151",
+    color: "#000000ff",
     paddingLeft: 6,
     paddingRight: 2,
     paddingVertical: 4,
@@ -363,6 +395,26 @@ const styles = StyleSheet.create({
     borderTop: "1 solid #eee",
     paddingTop: 6,
     backgroundColor: "#fff",
+  },
+
+  legalDisclaimerBar: {
+    position: "absolute",
+    top: -20, // ✅ Footer line ke upar
+    left: "50%",
+    transform: "translateX(-50%)",
+    backgroundColor: "#010101ff",
+    borderRadius: 2,
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    zIndex: 10,
+  },
+
+  legalDisclaimerText: {
+    fontSize: 6,
+    color: "#fcfcfcff",
+    fontWeight: "bold",
+    textTransform: "uppercase",
+    textAlign: "center",
   },
 
   pageNumber: {
@@ -572,9 +624,14 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
 
             {/* Normal Range */}
             <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
-              <Text style={styles.normalRangeText}>
-                {hasGenderRanges ? formatGenderRanges(param.normalRange) : formatNormalRange(param.normalRange)}
-              </Text>
+              {(hasGenderRanges ? formatGenderRanges(param.normalRange) : formatNormalRange(param.normalRange))
+                .split(/[,;]/)
+                .map((line, index) => (
+                  <Text key={index} style={styles.normalRangeText}>
+                    {line}
+                  </Text>
+                ))
+              }
             </View>
           </View>
         );
@@ -584,71 +641,97 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
 };
 
 // Rest of the components (Header, Footer, etc.) remain EXACTLY THE SAME as your original code...
-const Header = ({ branding }: { branding: any }) => (
-  <View style={styles.header} fixed>
-    {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
+const Header = ({ branding }: { branding: any }) => {
+  // ✅ Yeh sab component ke START mein hona chahiye
+  const showBoth = branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
+  const showUrduOnly = !branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
+  // ✅ DYNAMIC FONT SIZE FUNCTION ADD KARENGE
+  const getDynamicFontSize = (text: string, isUrdu: boolean = false): number => {
+    const length = text?.length || 0;
+    const baseSize = isUrdu ? 20 : 20;
 
-    <View style={styles.headerTextCol}>
-      {/* --------------English + Urdu Name----------- */}
-      {branding.name && (
-        <View style={styles.labNameContainer}>
-          {(() => {
-            const showBoth = branding.showEnglishName && branding.enableUrduSupport && branding.showUrduName && branding.nameUrdu;
-            const showUrduOnly = !branding.showEnglishName && branding.enableUrduSupport && branding.showUrduName && branding.nameUrdu;
-            const showEnglishOnly = branding.showEnglishName && (!branding.enableUrduSupport || !branding.showUrduName || !branding.nameUrdu);
+    if (length > 25) return baseSize - 4;
+    if (length > 20) return baseSize - 2;
+    if (length < 10) return baseSize + 4;
+    return baseSize;
+  };
+  const englishFontSize = getDynamicFontSize(branding?.name, false);
+  const urduFontSize = getDynamicFontSize(branding?.nameUrdu, true);
 
-            if (showBoth) {
-              return (
-                <>
-                  <Text style={styles.labNameEnglish}>{branding.name}</Text>
-                  <Text style={styles.labNameUrdu}>{branding.nameUrdu}</Text>
-                </>
-              );
-            }
+  return (
+    <View style={styles.header} fixed>
+      {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
 
-            if (showUrduOnly) {
-              return (
-                <Text style={[styles.labNameUrdu, { flex: 1, textAlign: 'center' }]}>
+      <View style={styles.headerTextCol}>
+        {/* --------------English + Urdu Name----------- */}
+        {branding.name && (
+          <View style={styles.labNameContainer}>
+            {showBoth ? (
+              // ✅ DONO NAMES KE LIYE IMPROVED LAYOUT
+              <>
+                <Text style={[
+                  styles.labNameEnglish,
+                  { fontSize: englishFontSize, flex: branding?.name?.length > 25 ? 2 : 1 }
+                ]}>
+                  {branding.name}
+                </Text>
+                <Text style={[
+                  styles.labNameUrdu,
+                  { fontSize: urduFontSize, flex: branding?.nameUrdu?.length > 15 ? 2 : 1 }
+                ]}>
                   {branding.nameUrdu}
                 </Text>
-              );
-            }
-
-            // Default: English Only
-            return (
-              <Text style={[styles.labNameEnglish, { flex: 1, textAlign: 'center' }]}>
+                <View style={{
+                  position: 'absolute',
+                  bottom: 1,
+                  left: 0,
+                  right: 0,
+                  height: 2,
+                  backgroundColor: '#1e295b',
+                  borderRadius: 1,
+                }} />
+              </>
+            ) : showUrduOnly ? (
+              // ✅ SIRF URDU KE LIYE
+              <Text style={[styles.labNameUrdu, {
+                fontSize: urduFontSize,
+                textAlign: 'left',
+                flex: 1
+              }]}>
+                {branding.nameUrdu}
+              </Text>
+            ) : (
+              // ✅ SIRF ENGLISH KE LIYE
+              <Text style={[styles.labNameEnglish, {
+                fontSize: englishFontSize,
+                textAlign: 'left',
+                flex: 1
+              }]}>
                 {branding.name}
               </Text>
-            );
-          })()}
-        </View>
-      )}
+            )}
+          </View>
+        )}
 
+        {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
+        {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
+        {branding.contact && (
+          <Text style={styles.contact}>Contact: {branding.contact}</Text>
+        )}
+      </View>
 
-      {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
-      {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
-      {branding.contact && (
-        <Text style={styles.contact}>Contact: {branding.contact}</Text>
-      )}
-    </View>
-
-    <View style={{ flex: 2, flexDirection: 'column', alignItems: 'flex-end' }}>
-      {branding.showClinicRegOnReport && branding.clinicRegNumber && (
-        <Text style={styles.clinicReg} wrap={false}>
-          Registration #: {branding.clinicRegNumber}
-        </Text>
-      )}
-
-      {branding.showLegalDisclaimer && branding.legalDisclaimer && (
-        <View style={styles.legalDisclaimerBar}>
-          <Text style={styles.legalDisclaimerText}>
-            {branding.legalDisclaimer}
-          </Text>
-        </View>
-      )}
-    </View>
-  </View>
-);
+      <View style={{ flex: 2, flexDirection: 'column', alignItems: 'flex-end' }}>
+        {branding.showClinicRegOnReport && branding.clinicRegNumber && (
+          <View style={styles.clinicReg}>
+            <Text style={styles.clinicRegText} wrap={false}>
+              Registration #: {branding.clinicRegNumber}
+            </Text>
+          </View>
+        )}
+      </View>
+    </View >
+  );
+};
 
 const Footer = ({ branding }: { branding: any }) => (
   <View style={styles.footer} fixed>
@@ -657,6 +740,14 @@ const Footer = ({ branding }: { branding: any }) => (
       <Text style={{ fontSize: 9, marginTop: 4 }}>
         Powered by: {branding.poweredBy}
       </Text>
+    )}
+
+    {branding.showLegalDisclaimer && branding.legalDisclaimer && (
+      <View style={styles.legalDisclaimerBar}>
+        <Text style={styles.legalDisclaimerText}>
+          {branding.legalDisclaimer}
+        </Text>
+      </View>
     )}
   </View>
 );
@@ -694,7 +785,7 @@ const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?
           </Text>
         )}
         {doc.pmdcNumber && (
-          <Text style={{ fontSize: 10, textAlign: "center", color: "#204080", marginTop: 1 }}>
+          <Text style={{ fontSize: 10, textAlign: "center", color: "#000000ff", marginTop: 1 }}>
             PMDC: {doc.pmdcNumber}
           </Text>
         )}
@@ -725,6 +816,7 @@ interface TestResultPDFProps {
     showUrduName?: boolean,
     showEnglishName?: boolean,
   } | null;
+  qrImage?: string;
   plainMode?: boolean;
   doctors?: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }>;
   showComparison?: boolean;
@@ -736,19 +828,14 @@ export const TestResultPDF = ({
   branding,
   plainMode = false,
   doctors = [],
+  qrImage,
   showComparison = true,
 }: TestResultPDFProps) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
   const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
   const { doctors: signatoryDoctors } = useSignatoryDoctors();
-  console.log("🔍 FULL BRANDING DATA:", branding);
-  console.log("🕌 URDU SPECIFIC FIELDS:", {
-    enableUrduSupport: branding?.enableUrduSupport,
-    showUrduName: branding?.showUrduName,
-    nameUrdu: branding?.nameUrdu,
 
-  });
   const finalDoctors = (doctors && doctors.length > 0
     ? doctors
     : (signatoryDoctors || [])
@@ -771,6 +858,7 @@ export const TestResultPDF = ({
     nameUrdu: branding?.nameUrdu || "",
     showUrduName: branding?.showUrduName ?? false,
     showEnglishName: branding?.showEnglishName ?? true,
+
 
   };
 
@@ -801,78 +889,51 @@ export const TestResultPDF = ({
       {/* Patient Info - COMPLETE AND RESTORED */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
-        <View style={styles.patientGrid}>
-          <View style={styles.patientRow}>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+
+        <View style={styles.patientHeaderRow}>
+          {/* -------- Left: Patient Info Grid (2 columns) -------- */}
+          <View style={styles.patientGrid}>
+
+            {/* ✅ Row 1: Patient ID + Name */}
+            <View style={styles.patientRow}>
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Patient ID:</Text>
                 <Text style={styles.value}>{patient?.patientId || "-"}</Text>
-              </Text>
-            </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+              </View>
+
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Name:</Text>
                 <Text style={styles.value}>{patient?.fullName || "-"}</Text>
-              </Text>
+              </View>
             </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
-                {sampleCollectionEnabled && (
-                  <>
-                    <Text style={styles.label}>Sample Time: </Text>
-                    <Text style={styles.value}>
-                      {result?.sampleCollection?.collectionDate ||
-                        result?.sampleCollection?.collectionTime ||
-                        result?.sampleCollection?.createdAt
-                        ? formatDateTime(
-                          result.sampleCollection.collectionDate ||
-                          result.sampleCollection.collectionTime ||
-                          result.sampleCollection.createdAt
-                        )
-                        : "-"}
-                    </Text>
-                  </>
-                )}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.patientRow}>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+
+            {/* ✅ Row 2: Age + Gender */}
+            <View style={styles.patientRow}>
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Age:</Text>
                 <Text style={styles.value}>{calculateAge(dob) || "-"}</Text>
-              </Text>
-            </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+              </View>
+
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Gender:</Text>
                 <Text style={styles.value}>
                   {patient?.gender
                     ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)
                     : "-"}
                 </Text>
-              </Text>
+              </View>
             </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
-                <Text style={styles.label}>Collected At:</Text>
-                <Text style={styles.value}>
-                  {result?.collectionSpot || result?.sampleCollectionLocation || "Lab"}
-                </Text>
-              </Text>
-            </View>
-          </View>
-          <View style={styles.patientRow}>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+
+            {/* ✅ Row 3: Referred By + Visit Date */}
+            <View style={styles.patientRow}>
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Referred By:</Text>
                 <Text style={styles.value}>
                   {result?.patientTest?.referredByName || "-"}
                 </Text>
-              </Text>
-            </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+              </View>
+
+              <View style={styles.patientItem}>
                 <Text style={styles.label}>Visit Date:</Text>
                 <Text style={styles.value}>
                   {result?.patientTest?.visitDate
@@ -881,12 +942,44 @@ export const TestResultPDF = ({
                       ? formatDate(result.createdAt)
                       : "-"}
                 </Text>
-              </Text>
+              </View>
             </View>
-            <View style={styles.patientColumn}>
-              <Text style={styles.patientItem}>
+
+            {/* ✅ Row 4: Collected At + Sample Time */}
+            <View style={styles.patientRow}>
+              <View style={styles.patientItem}>
+                <Text style={styles.label}>Collected At:</Text>
+                <Text style={styles.value}>
+                  {result?.collectionSpot || result?.sampleCollectionLocation || "Lab"}
+                </Text>
+              </View>
+
+              <View style={styles.patientItem}>
+                {sampleCollectionEnabled && (
+                  <>
+                    <Text style={styles.label}>Sample Time:</Text>
+                    <Text style={styles.value}>
+                      {result?.sampleCollection?.collectionDate
+                        || result?.sampleCollection?.collectionTime
+                        || result?.sampleCollection?.createdAt
+                        ? [
+
+                          formatDateTime(result?.sampleCollection?.createdAt || ""),
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                        : "-"}
+                    </Text>
+                  </>
+                )}
+              </View>
+            </View>
+
+            {/* ✅ Row 5: Reporting Time (Full width) */}
+            <View style={styles.patientRow}>
+              <View style={[styles.patientItem, { flex: 2 }]}>
                 <Text style={styles.label}>Reporting Time:</Text>
-                <Text style={[styles.value, { fontSize: 8 }]}>
+                <Text style={styles.value}>
                   {result?.reportedAt
                     ? formatDateTime(result.reportedAt)
                     : result?.updatedAt
@@ -895,14 +988,29 @@ export const TestResultPDF = ({
                         ? formatDateTime(result.createdAt)
                         : "-"}
                 </Text>
-              </Text>
+              </View>
             </View>
+
+          </View>
+
+          {/* -------- Right: QR Code -------- */}
+          <View style={styles.qrCodeWrapper}>
+            {qrImage ? (
+              <>
+                <Image src={qrImage} style={styles.qrCode} />
+                <Text style={styles.qrCodeLabel}>Scan to Verify</Text>
+              </>
+            ) : (
+              <Text style={styles.qrCodeLabel}>QR Code</Text>
+            )}
           </View>
         </View>
       </View>
 
+
+
       {/* Test Info */}
-      <View style={styles.section}>
+      < View style={styles.section} >
         <Text style={styles.sectionTitle}>Test Information</Text>
         <View style={styles.testInfoRow}>
           <View style={styles.patientItem}>
@@ -928,33 +1036,39 @@ export const TestResultPDF = ({
             </Text>
           </View>
         </View>
-      </View>
+      </View >
 
       {/* ✅ ENHANCED PARAMETER TABLE WITH ALL FEATURES */}
-      {Array.isArray(result?.parameters) && result.parameters.length > 0 && (
-        <EnhancedParameterTable
-          result={result}
-          previousResults={previousResults}
-        />
-      )}
+      {
+        Array.isArray(result?.parameters) && result.parameters.length > 0 && (
+          <EnhancedParameterTable
+            result={result}
+            previousResults={previousResults}
+          />
+        )
+      }
 
       {/* Doctor Remarks / Findings / Remarks */}
-      {mainRemark && (
-        <View style={styles.remarksBlock}>
-          <Text style={styles.remarksTitle}>{remarksLabel}</Text>
-          {htmlToPdfElements(mainRemark)}
-        </View>
-      )}
+      {
+        mainRemark && (
+          <View style={styles.remarksBlock}>
+            <Text style={styles.remarksTitle}>{remarksLabel}</Text>
+            {htmlToPdfElements(mainRemark)}
+          </View>
+        )
+      }
 
       {/* Watermark if unverified */}
-      {status === "completed" &&
+      {
+        status === "completed" &&
         showWatermark &&
         ![result?.doctorRemarks, result?.findings, result?.remarks]
           .some(x => typeof x === "string" && x.trim().length > 0) && (
           <Text style={styles.watermark} fixed>
             UNVERIFIED
           </Text>
-        )}
+        )
+      }
 
       {/* Reported By */}
       <View style={{ marginTop: 12 }}>

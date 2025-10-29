@@ -6,6 +6,7 @@ import {
   Body,
   BadRequestException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -22,7 +23,7 @@ export class PatientAccessController {
 
     @InjectModel(PatientAccess.name)
     private readonly patientAccessModel: Model<PatientAccess>,
-  ) {}
+  ) { }
 
   // 🟢 For patient slip login
   @Post('login-slip')
@@ -53,5 +54,13 @@ export class PatientAccessController {
     const record = await this.patientAccessModel.findOne({ createdByInvoiceId: invoiceId });
     if (!record) throw new NotFoundException('Access Pin not found');
     return { accessPin: record.accessPin };
+  }
+
+  // ---- Login via Patient report
+
+  @Get('by-patient/:patientId')
+  async getAccessPinByPatient(@Param('patientId') patientId: string) {
+    console.log('🔍 Backend - Patient ID received:', patientId);
+    return this.patientAccessService.getAccessPinByPatientId(patientId);
   }
 }
