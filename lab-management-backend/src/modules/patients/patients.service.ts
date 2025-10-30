@@ -720,6 +720,7 @@ export class PatientService {
   // }
 
   async quickTest(body: QuickTestBody, labId: string, labShortCode: string) {
+
     if (!body?.tests?.length) throw new BadRequestException("No tests provided!");
 
     if (body.isUpdate && body.existingInvoiceId) {
@@ -788,14 +789,18 @@ export class PatientService {
 
   //-------------- Find & Create Patient--------------
   private async findOrCreatePatient(patientData, labObjectId, rollbackOps) {
-    const normName = (patientData.fullName || '').trim().toLowerCase();
+    //const normName = (patientData.fullName || '').trim().toLowerCase();
 
+    const allWithSameMobile = await this.patientModel.find({
+      labId: labObjectId,
+      contactNumber: patientData.contactNumber
+    });
+
+    // Search directly with case-insensitive regex
     let patient = await this.patientModel.findOne({
       labId: labObjectId,
-      normalizedFullName: normName,
       contactNumber: patientData.contactNumber,
-      //...(patientData.dateOfBirth ? { dateOfBirth: patientData.dateOfBirth } : {}),
-      //...(patientData.birthYear ? { birthYear: patientData.birthYear } : {}),
+      fullName: { $regex: `^${patientData.fullName.trim()}$`, $options: "i" }, // ✅ Case-insensitive exact match
     });
 
     if (!patient && patientData.idType && patientData.idNumber) {
@@ -813,7 +818,7 @@ export class PatientService {
         ...rest,
         labId: labObjectId,
         patientId,
-        normalizedFullName: normName,
+        //normalizedFullName: normName,
       }]);
       rollbackOps.push({ model: this.patientModel, id: newPatient[0]._id });
       return newPatient[0];
@@ -1036,6 +1041,7 @@ export class PatientService {
 
     const labObjectId = new Types.ObjectId(labId);
     const rollbackOps: RollbackOp[] = []; // ✅ ADD ROLLBACK TRACKING
+    let originalPatientData: any = null; // ✅ Backup for rollback
 
     try {
       // ✅ Safe ObjectId helper
@@ -1046,12 +1052,16 @@ export class PatientService {
       // 1. Find existing invoice
       const existingInvoice = await this.invoiceModel.findById(existingInvoiceId)
         .populate("patientId")
-        .populate("testIds");
+        .populate("testIds")
+        .lean();
 
 
       if (!existingInvoice) {
         throw new NotFoundException("Invoice not found");
       }
+
+      // ✅ Backup patient for rollback
+      originalPatientData = { ...existingInvoice.patientId };
 
       const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
 
@@ -1113,36 +1123,43 @@ export class PatientService {
       }
 
       // 4. Remove tests not in new list
-      const prevTestIds = (existingInvoice.testIds as Types.ObjectId[]).map((t) =>
-        t.toString()
-      );
+      const prevTestIds = (existingInvoice.testIds as Types.ObjectId[]).map((t) => t.toString());
       const newTestIds = syncedTestIds.map((t) => t.toString());
       const toRemove = prevTestIds.filter((id) => !newTestIds.includes(id));
 
       if (toRemove.length > 0) {
+        const objectIdsToRemove = toRemove
+          .filter((id) => isValidObjectId(id))
+          .map((id) => new Types.ObjectId(id));
+
         await this.patientTestModel.deleteMany({
-          _id: {
-            $in: toRemove
-              .filter((id) => isValidObjectId(id))
-              .map((id) => new Types.ObjectId(id)),
-          },
+          _id: { $in: objectIdsToRemove },
           patient: existingInvoice.patientId._id,
           lab: safeObjectId(labId),
           visitDate: existingInvoice.visitDate,
         });
+
+        // ✅ Fix: Pass ObjectIds to removeDoctorCommissions
+        await this.removeDoctorCommissions(objectIdsToRemove);
       }
 
-      // 5. Fetch updated tests
+      // 5 Handle doctor commissions
+      if (newlyCreatedTests.length > 0) {
+        await this.updateDoctorCommissions(newlyCreatedTests, labObjectId, rollbackOps);
+      }
+
+      // 6. Fetch updated tests
       const currentTests = await this.patientTestModel.find({
         _id: { $in: syncedTestIds },
       });
 
-      // 6. Update invoice amounts
+      // 6. recalculate invoice amounts
       const subtotal = currentTests.reduce((sum, t) => sum + (t.price || 0), 0);
       const discount = Number(body.invoice?.discount || 0);
       const discountAmount = Math.round(subtotal * (discount / 100));
       const totalAmount = subtotal - discountAmount;
 
+      // 7. Determine payment status
       let status: "Unpaid" | "Partially Paid" | "Paid" = "Unpaid";
       let paidAmount = 0;
 
@@ -1161,6 +1178,7 @@ export class PatientService {
         }
       }
 
+      // 8️. Update invoice
       const updatedInvoice = await this.invoiceModel
         .findByIdAndUpdate(
           existingInvoiceId,

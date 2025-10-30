@@ -52,6 +52,7 @@ export class PatientController {
     @Body() body: { patient: any; tests: any[]; invoice: any },
     @CurrentUser() user: any,
   ) {
+
     const { labId, labShortCode } = user;
     return this.patientService.quickTest(body, labId, labShortCode);
   }

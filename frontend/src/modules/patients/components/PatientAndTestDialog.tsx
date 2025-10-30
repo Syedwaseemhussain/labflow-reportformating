@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import BillingPaymentSection from "./BillingPaymentSection";
 import PatientRegistrationForm from "@patients/pages/PatientRegistrationForm";
 import InvoiceDialog from "@finances/components/InvoiceDialog";
-
 import { useAuth } from "@/contexts/AuthContext";
 import { useTestOptions } from "@labs/hooks/useTestOptions";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
@@ -270,14 +269,20 @@ export default function PatientAndTestDialog({
             toast({ title: "Please fill required fields!", variant: "destructive" });
             return;
         }
-        // Set loading to true
+
         setIsLoading(true);
 
         const cleanedPatientData = cleanPatientData(patientForm);
-        // REMOVE noMobile from the data sent to backend
         const { noMobile, ...patientDataForBackend } = cleanedPatientData;
 
         try {
+            // ✅ PRODUCTION FIX: Check if same patient (mobile + name)
+            const isSamePatient = generatedInvoice?.patient &&
+                generatedInvoice.patient.contactNumber === patientForm?.contactNumber &&
+                generatedInvoice.patient.fullName === patientForm?.fullName;
+
+            const shouldUpdate = !!generatedInvoice?._id && isSamePatient;
+
             const res = await apiClient.post("/patients/quick-test", {
                 patient: patientDataForBackend,
                 tests: selectedTests.map((t) => ({
@@ -294,21 +299,39 @@ export default function PatientAndTestDialog({
                     createdBy: user?._id || user?.id,
                     visitDate: new Date(),
                 },
-                isUpdate: !!generatedInvoice?._id,
-                existingInvoiceId: generatedInvoice?._id,
+                isUpdate: shouldUpdate,
+                existingInvoiceId: shouldUpdate ? generatedInvoice?._id : undefined,
             });
 
             toast({
-                title: "Patient & Tests Registered!",
+                title: shouldUpdate ? "Invoice Updated!" : "Patient & Tests Registered!",
                 description: `Invoice #${res.data?.invoice?.invoiceNumber || ""}`,
             });
 
             onSuccess?.(res.data);
-            setGeneratedInvoice({
-                ...res.data.invoice,
-                patient: res.data.patient,
-            });
+
+            // ✅ SMART INVOICE MANAGEMENT
+            if (shouldUpdate) {
+                // Same patient - update existing invoice
+                setGeneratedInvoice({
+                    ...res.data.invoice,
+                    patient: res.data.patient,
+                });
+            } else {
+                // Different patient - create new invoice
+                setGeneratedInvoice({
+                    ...res.data.invoice,
+                    patient: res.data.patient,
+                });
+            }
+
+            // Update patient form with latest data
+            if (res.data.patient) {
+                setPatientForm(res.data.patient);
+            }
+
             setShowInvoice(true);
+
         } catch (err: any) {
             toast({
                 title: "Registration Failed",
@@ -316,7 +339,6 @@ export default function PatientAndTestDialog({
                 variant: "destructive",
             });
         } finally {
-            // Always set loading to false
             setIsLoading(false);
         }
     };
