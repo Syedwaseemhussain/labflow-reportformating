@@ -13,7 +13,7 @@ import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 
 @Controller('invoices')
 export class InvoiceController {
-  constructor(private readonly invoiceService: InvoiceService) {}
+  constructor(private readonly invoiceService: InvoiceService) { }
 
   @Post('create')
   @UseGuards(JwtAuthGuard)
@@ -83,6 +83,21 @@ export class InvoiceController {
     return this.invoiceService.getInvoiceById(id, user.labId);
   }
 
+  @Get('by-lab/date-range')
+  @UseGuards(JwtAuthGuard)
+  async getInvoicesByDateRange(
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @Req() req
+  ) {
+    const user = req.user;
+    return this.invoiceService.getInvoicesByDateRange(
+      user.labId,
+      new Date(startDate),
+      new Date(endDate)
+    );
+  }
+
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   async updateInvoice(
@@ -91,12 +106,12 @@ export class InvoiceController {
     @Req() req
   ) {
     // Only allow user/lab to update their own invoice
-     //console.log('PATCH INVOICE CONTROLLER:', { id, user: req.user });
+    //console.log('PATCH INVOICE CONTROLLER:', { id, user: req.user });
     return this.invoiceService.updateInvoice(id, body, req.user);
   }
 
 
- }
+}
 
 
 

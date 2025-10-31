@@ -9,6 +9,7 @@ export interface TestItem {
     category: string;
     price: number;
     createdAt: string;
+    paymentStatus?: string;
 }
 
 export interface DailyTest {
@@ -20,14 +21,8 @@ export interface DailyTest {
     paymentStatus: "paid" | "unpaid" | "partial";
     overallStatus: "pending" | "in-progress" | "completed" | "cancelled";
     totalAmount: number;
-    tests: {
-        id: string; // test entry ID
-        name: string;
-        status: "pending" | "in-progress" | "completed" | "cancelled";
-        category: string;
-        price: number;
-        createdAt: string;
-    }[];
+    tests: TestItem[];
+    patientInfo?: any;
 }
 
 export interface DailyTestsResponse {

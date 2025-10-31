@@ -193,33 +193,32 @@ const DailyTests: React.FC = () => {
             setLoading(true);
             setError(null);
 
-            // Create proper date range for today
             const today = new Date();
             const startDate = new Date(today);
             startDate.setHours(0, 0, 0, 0);
             const endDate = new Date(today);
             endDate.setHours(23, 59, 59, 999);
 
-            console.log("🕐 Fetching tests for date range:", {
-                start: startDate.toISOString(),
-                end: endDate.toISOString()
-            });
+            // ✅ STEP 1: BOTH APIs call karo - Invoices aur Tests
+            const [invoicesRes, testsRes] = await Promise.all([
+                apiClient.get("/invoices/by-lab/date-range", {
+                    params: {
+                        startDate: startDate.toISOString(),
+                        endDate: endDate.toISOString(),
+                    },
+                }),
+                apiClient.get("/patient-test/by-lab", {
+                    params: {
+                        startDate: startDate.toISOString(),
+                        endDate: endDate.toISOString(),
+                        page: pagination.page,
+                        limit: pagination.pageSize,
+                    },
+                })
+            ]);
 
-            const res = await apiClient.get("/patient-test/by-lab", {
-                params: {
-                    startDate: startDate.toISOString(),
-                    endDate: endDate.toISOString(),
-                    page: pagination.page,
-                    limit: pagination.pageSize,
-                },
-            });
-
-            console.log("📦 Full API Response:", res.data);
-            console.log("📊 Tests data array:", res.data.data);
-
-            // Check if we have data
-            if (!res.data.data || res.data.data.length === 0) {
-                console.log("❌ No tests found for today");
+            // Check if we have tests data
+            if (!testsRes.data.data || testsRes.data.data.length === 0) {
                 setTests([]);
                 setPagination(prev => ({
                     ...prev,
@@ -229,44 +228,99 @@ const DailyTests: React.FC = () => {
                 return;
             }
 
-            // ✅ NEW: Group individual tests by patient
+            // ✅ STEP 2: Invoice data ko patientId ke through map karo
+            const invoiceMap: Record<string, any> = {};
+            const patientMap: Record<string, any> = {};
+
+            if (invoicesRes.data && invoicesRes.data.length > 0) {
+                invoicesRes.data.forEach((invoice: any) => {
+                    const patientId = invoice.patientId?._id || invoice.patientId;
+                    if (patientId) {
+                        // Payment data store karo
+                        invoiceMap[patientId] = {
+                            status: (invoice.paymentStatus?.toLowerCase() || 'unpaid') as "paid" | "unpaid" | "partial",
+                            paidAmount: invoice.paidAmount || 0,
+                            totalAmount: invoice.totalAmount || 0,
+                            invoiceNumber: invoice.invoiceNumber
+                        };
+
+                        // Patient data store karo (agar available hai)
+                        if (invoice.patientId && typeof invoice.patientId === 'object') {
+                            patientMap[patientId] = {
+                                fullName: invoice.patientId.fullName,
+                                patientId: invoice.patientId.patientId,
+                                ...invoice.patientId
+                            };
+                        }
+                    }
+                });
+            }
+
+            // ✅ STEP 3: Group individual tests by patient WITH PAYMENT STATUS
             const patientGroups: Record<string, DailyTest> = {};
 
-            res.data.data.forEach((test: any) => {
-                console.log("🔍 Processing individual test:", test);
-
+            testsRes.data.data.forEach((test: any) => {
                 const patientId = test.patient?._id || test.patient;
-                const patientName = test.patient?.fullName || "Unknown Patient";
-                const patientRefId = test.patient?.patientId || "No ID";
+
+                // ✅ PATIENT DATA - Multiple sources try karo
+                let patientName = "Unknown Patient";
+                let patientRefId = "No ID";
+
+                // Source 1: Invoices se patient data
+                const invoicePatientData = patientMap[patientId];
+                if (invoicePatientData) {
+                    patientName = invoicePatientData.fullName || patientName;
+                    patientRefId = invoicePatientData.patientId || patientRefId;
+                }
+
+                // Source 2: Test data se patient data
+                else if (test.patient && typeof test.patient === 'object') {
+                    patientName = test.patient.fullName || test.patient.name || patientName;
+                    patientRefId = test.patient.patientId || test.patient.id || patientRefId;
+                }
+
+                // Source 3: ReferenceId use karo as fallback
+                else if (test.referenceId) {
+                    patientName = `Patient ${test.referenceId}`;
+                }
 
                 if (!patientGroups[patientId]) {
+                    // ✅ REAL PAYMENT STATUS FROM INVOICES
+                    const invoiceData = invoiceMap[patientId];
+                    let paymentStatus: "paid" | "unpaid" | "partial" = "unpaid";
+
+                    if (invoiceData) {
+                        paymentStatus = invoiceData.status;
+                    }
+
                     patientGroups[patientId] = {
                         _id: patientId,
                         referenceId: test.referenceId || "N/A",
                         patientName: patientName,
                         patientId: patientRefId,
                         testCount: 0,
-                        paymentStatus: test.paymentStatus || "unpaid",
+                        paymentStatus: paymentStatus,
                         overallStatus: "pending",
                         totalAmount: 0,
                         tests: [],
-                        patientInfo: test.patient || {}
+                        patientInfo: invoicePatientData || test.patient || {}
                     };
                 }
 
                 // Add test to patient group
                 patientGroups[patientId].tests.push({
                     id: test._id,
-                    name: test.test?.testName || test.name || "Unknown Test",
+                    name: test.testName || test.test?.testName || "Unknown Test",
                     status: test.status || "pending",
                     category: test.test?.testCategory || test.testType || "General",
-                    price: test.test?.price || test.price || 0,
+                    price: test.price || test.test?.price || 0,
+                    paymentStatus: patientGroups[patientId].paymentStatus,
                     createdAt: test.createdAt
                 });
 
                 // Update counts
                 patientGroups[patientId].testCount += 1;
-                patientGroups[patientId].totalAmount += test.test?.price || test.price || 0;
+                patientGroups[patientId].totalAmount += test.price || test.test?.price || 0;
             });
 
             // Calculate overall status for each patient group
@@ -276,12 +330,10 @@ const DailyTests: React.FC = () => {
 
             const groupedTests = Object.values(patientGroups);
 
-            console.log("👥 Final grouped tests:", groupedTests);
-
             setPagination(prev => ({
                 ...prev,
-                total: res.data.total,
-                totalPages: Math.ceil(res.data.total / pagination.pageSize)
+                total: testsRes.data.total,
+                totalPages: Math.ceil(testsRes.data.total / pagination.pageSize)
             }));
 
             setTests(groupedTests);
@@ -307,7 +359,8 @@ const DailyTests: React.FC = () => {
             cancelled: 0,
             completed: 0,
             "in-progress": 0,
-            pending: 0
+            pending: 0,
+            approved: 0,
         };
 
         tests.forEach(test => {
@@ -325,6 +378,9 @@ const DailyTests: React.FC = () => {
 
         // Some in-progress
         if (statusCount["in-progress"] > 0) return "in-progress";
+
+        // Some approved
+        if (statusCount["approved"] > 0) return "approved";
 
         // All pending
         return "pending";
@@ -498,8 +554,16 @@ const DailyTests: React.FC = () => {
                                         </div>
                                     </td>
                                     <td className="px-4 py-2 dark:text-white">{test.testCount || 0}</td>
-                                    <td className="px-4 py-2 capitalize dark:text-white ">{test.paymentStatus || "unpaid"}</td>
-                                    <td className="px-4 py-2 capitalize dark:text-white">{test.overallStatus || "pending"}</td>
+                                    <td className="px-4 py-2">
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${test.paymentStatus === 'paid'
+                                            ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                                            : test.paymentStatus === 'partial'
+                                                ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300'
+                                                : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
+                                            }`}>
+                                            {test.paymentStatus?.replace('_', ' ') || "unpaid"}
+                                        </span>
+                                    </td>                                    <td className="px-4 py-2 capitalize dark:text-white">{test.overallStatus || "pending"}</td>
                                     <td className="px-4 py-2 text-right flex justify-end gap-2">
                                         <Button
                                             variant="ghost"
@@ -543,6 +607,17 @@ const DailyTests: React.FC = () => {
                                                             </span>
                                                         </div>
                                                         <div className="flex items-center gap-3">
+                                                            {/* paid statues */}
+                                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${t.paymentStatus === 'paid'
+                                                                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                                                                : t.paymentStatus === 'partial'
+                                                                    ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300'
+                                                                    : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
+                                                                }`}>
+                                                                {t.paymentStatus?.replace('_', ' ') || "unpaid"}
+                                                            </span>
+
+
                                                             <span
                                                                 className={`px-2 py-1 text-xs rounded-full capitalize ${t.status === "pending"
                                                                     ? "bg-gray-100 text-gray-700"
@@ -550,7 +625,9 @@ const DailyTests: React.FC = () => {
                                                                         ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
                                                                         : t.status === "completed"
                                                                             ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
-                                                                            : "bg-red-100 text-red-700"
+                                                                            : t.status === "approved"
+                                                                                ? "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300"
+                                                                                : "bg-red-100 text-red-700"
                                                                     }`}
                                                             >
                                                                 {t.status}

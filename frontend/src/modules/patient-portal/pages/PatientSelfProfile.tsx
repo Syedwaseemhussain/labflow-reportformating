@@ -116,7 +116,7 @@ export default function PatientSelfProfile() {
         const res = await patientApiClient.get(`/test-results/by-patient-self`, {
           headers: { Authorization: `Bearer ${patient.token}` },
         });
-        console.log("📊 Reports fetched:", res.data); // ✅ Debug log
+      //  console.log("📊 Reports fetched:", res.data); // ✅ Debug log
         setReports(res.data);
       } catch (error) {
         console.error("Error fetching reports", error);
@@ -251,7 +251,7 @@ export default function PatientSelfProfile() {
                   <Badge variant="outline" className="bg-slate-100">
                     {profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : "-"}
                   </Badge>
-                  <Badge variant="outline" className="bg-slate-100">{calculateAge(profile.dateOfBirth)} yrs</Badge>
+                  <Badge variant="outline" className="bg-slate-100">{calculateAge(profile.dateOfBirth)} </Badge>
                   <Badge variant="secondary">{profile.bloodGroup || "N/A"}</Badge>
                 </div>
               </div>

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { DynamicParameterInput } from "./DynamicParameterInput";
 
 interface TestResult {
   id: string;
@@ -31,6 +32,10 @@ interface ParameterEntry {
   normalRange: string;
   remarks?: string;
   valueType?: "number" | "text" | string;
+  classification?: {
+    inputType: "text" | "number" | "dropdown";
+    options?: string[];
+  };
 }
 
 interface AddResultDialogProps {
@@ -41,38 +46,6 @@ interface AddResultDialogProps {
   updateStatus?: (testId: string, newStatus: string) => void;
 }
 
-
-// ✅ Temporary debug function
-function getDefaultValueType(paramName: string, unit: string): "number" | "text" {
-  //console.log("🔍 getDefaultValueType called with:", { paramName, unit });
-
-  const numericParams = [
-    "Specific Gravity", "pH", "RBCs", "WBCs", "Urobilinogen"
-  ];
-
-  const textParams = [
-    "Color", "Appearance", "Protein", "Glucose", "Ketones",
-    "Bilirubin", "Blood", "Nitrite", "Leukocyte Esterase",
-    "Epithelial Cells", "Casts", "Crystals"
-  ];
-
-  if (numericParams.includes(paramName)) {
-    //console.log("✅ Returning NUMBER for:", paramName);
-    return "number";
-  }
-  if (textParams.includes(paramName)) {
-    //console.log("✅ Returning TEXT for:", paramName);
-    return "text";
-  }
-
-  const numericUnits = ["%", "g/dL", "mg/dL", "mm/hr", "×10^9/L", "×10^12/L", "fL", "pg", "U/L", "ratio", "10³/µL", "10⁶/µL", "/hpf", "EU/dL"];
-  const result = numericUnits.includes(unit) ? "number" : "text";
-  //console.log("✅ Unit-based result:", { unit, result });
-
-  return result;
-}
-
-
 export function AddResultDialog({
   test,
   open,
@@ -82,33 +55,7 @@ export function AddResultDialog({
   const [parameters, setParameters] = useState<ParameterEntry[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [testResultId, setTestResultId] = useState<string | null>(null);
-  const { user } = useAuth();
   const { toast } = useToast();
-  const numericUnits = [
-    "%", "g/dL", "mg/dL", "mm/hr", "×10^9/L", "×10^12/L",
-    "fL", "pg", "U/L", "ratio", "10³/µL", "10⁶/µL", "EU/dL", "/hpf"
-  ];
-
-  const numericParameterNames = [
-    "Specific Gravity", "pH", "RBCs", "WBCs"
-  ];
-
-
-  // 🟢 Normalize function for pathology parameters
-  function sanitizeParameters(params: ParameterEntry[]): ParameterEntry[] {
-    return params.map(({ ...rest }) => {
-      let vt: "text" | "number" = "text"; // default fallback
-      if (rest.valueType === "number") {
-        vt = "number";
-      } else {
-        vt = "text"; // qualitative/boolean/grading etc → force text
-      }
-      return {
-        ...rest,
-        valueType: vt,
-      };
-    });
-  }
 
   useEffect(() => {
     const fetchTestDetails = async () => {
@@ -132,17 +79,10 @@ export function AddResultDialog({
                 (p: any) => p.name === param.name
               ) || {};
 
-              // ✅ HARDCODED correct valueTypes for Urine Test
-              const getCorrectValueType = (name: string, unit: string) => {
-                const numericParams = ["Specific Gravity", "pH", "RBCs", "WBCs", "Urobilinogen"];
-                const textParams = ["Color", "Appearance", "Protein", "Glucose", "Ketones", "Bilirubin", "Blood", "Nitrite", "Leukocyte Esterase", "Epithelial Cells", "Casts", "Crystals"];
-
-                if (numericParams.includes(name)) return "number";
-                if (textParams.includes(name)) return "text";
-                return unit === "EU/dL" || unit === "/hpf" ? "number" : "text";
-              };
-
-              const valueType = getCorrectValueType(param.name, param.unit);
+              let valueType = "text";
+              if (param.classification?.inputType === "number") {
+                valueType = "number";
+              }
 
               return {
                 name: param.name || `Param ${i + 1}`,
@@ -150,12 +90,11 @@ export function AddResultDialog({
                 unit: saved?.unit || param.unit || "",
                 normalRange: saved?.normalRange || param.normalRange || "",
                 valueType: valueType,
+                classification: param.classification,
                 remarks: saved?.remarks || "",
               };
             }
           );
-
-          //console.log("🟢 Corrected Parameters:", filledParams);
           setParameters(filledParams);
         }
       } catch (error) {
@@ -204,17 +143,51 @@ export function AddResultDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (
-      test?.testType?.toLowerCase() !== "radiology" &&
-      parameters.length > 0
-    ) {
-      const hasInvalid = parameters.some(
-        (p) => p.value === "" || (p.valueType === "number" && isNaN(Number(p.value)))
-      );
-      if (hasInvalid) {
+    if (test?.testType?.toLowerCase() !== "radiology") {
+      // ✅ FIND EMPTY PARAMETERS
+      const emptyParams = parameters.filter(p => p.value.trim() === "");
+
+      // ✅ CHECK IF ANY EMPTY PARAMS EXIST
+      if (emptyParams.length > 0) {
         toast({
-          title: "Invalid",
-          description: "Please fill all parameter values correctly.",
+          title: "Missing Values",
+          description: `Please fill all parameters: ${emptyParams.map(p => p.name).join(', ')}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // ✅ NUMERIC VALIDATION
+      const invalidNumericParams = parameters.filter(p =>
+        p.valueType === "number" && isNaN(Number(p.value))
+      );
+
+      if (invalidNumericParams.length > 0) {
+        toast({
+          title: "Invalid Numeric Values",
+          description: `Please enter valid numbers for: ${invalidNumericParams.map(p => p.name).join(', ')}`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // ✅ FLEXIBLE DROPDOWN VALIDATION - Allow custom values
+      const invalidDropdownParams = parameters.filter(p => {
+        if (p.classification?.inputType === "dropdown" && p.classification.options) {
+          // Allow custom values, only validate if value is obviously wrong
+          const isObviouslyInvalid = p.value.trim() !== "" &&
+            !p.classification.options.includes(p.value) &&
+            p.value.length > 50; // Too long might be invalid
+
+          return isObviouslyInvalid;
+        }
+        return false;
+      });
+
+      if (invalidDropdownParams.length > 0) {
+        toast({
+          title: "Check Values",
+          description: `Please verify values for: ${invalidDropdownParams.map(p => p.name).join(', ')}`,
           variant: "destructive",
         });
         return;
@@ -223,12 +196,7 @@ export function AddResultDialog({
 
     setIsSaving(true);
 
-    // 🟢 Sanitize for pathology
-    const cleanParameters =
-      test?.testType?.toLowerCase() === "pathology"
-        ? sanitizeParameters(parameters)
-        : parameters;
-
+    const cleanParameters = parameters.map(({ classification, ...param }) => param);
     try {
       const payload = {
         test: test?.labTestId,
@@ -250,9 +218,11 @@ export function AddResultDialog({
       });
 
       updateStatus?.(test?.id, "completed");
-       toast({ title: "Result saved successfully" });
+      toast({ title: "Result saved successfully" });
       onOpenChange(false);
     } catch (error: any) {
+      console.error("❌ Save error:", error);
+      console.error("❌ Save error response:", error.response?.data);
       toast({
         title: "Save Failed",
         description: error.response?.data?.message || "Failed to save result",
@@ -260,6 +230,20 @@ export function AddResultDialog({
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+
+      const nextIndex = index + 1;
+      if (nextIndex < parameters.length) {
+        const nextInput = document.querySelector(
+          `[data-parameter-index="${nextIndex}"] input`
+        ) as HTMLInputElement;
+        nextInput?.focus();
+      }
     }
   };
 
@@ -284,17 +268,15 @@ export function AddResultDialog({
             )}
 
             {parameters.map((param, index) => (
-              <div key={index} className="border p-4 rounded-md space-y-2">
+              <div key={index} className="border p-4 rounded-md space-y-2" data-parameter-index={index}>
                 <p className="text-sm font-semibold">{param.name}</p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <Label>Value*</Label>
-                    <Input
-                      type="text"
-                      inputMode={param.valueType === "number" ? "decimal" : "text"}
-                      value={param.value}
-                      onChange={(e) => handleChange(index, "value", e.target.value)}
-                      required
+                    <DynamicParameterInput
+                      param={param}
+                      onChange={(val) => handleChange(index, "value", val)}
+                      onKeyDown={(e) => handleKeyDown(index, e)}
                     />
                   </div>
                   <div>

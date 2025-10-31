@@ -33,6 +33,7 @@ import { Label } from "@/components/ui/label";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
+import { calculateAge } from "@/lib/utils";
 import { registerPDFFonts, PDF_FONTS } from '@/lib/pdfFonts';
 
 
@@ -193,7 +194,7 @@ const InvoicePDF = ({
   const qrImageBase64 = generateQRCodeBase64(qrString);
 
   const getUrduFontFamily = () => {
-    console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
+   // console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
     return PDF_FONTS.urdu;
 
   };
@@ -315,7 +316,7 @@ const InvoicePDF = ({
           {[
             ["Patient ID", patient.patientId],
             ["Name", patient.fullName],
-            ["Age/Gender", `${patient.age}/${patient.gender}`],
+            ["Age/Gender", `${calculateAge(patient.dateOfBirth)}/${patient.gender}`],
             ["Contact", patient.contactNumber],
             ["Date", formatDate(invoice?.createdAt || new Date())],
             ["Invoice #", invoice?.invoiceNumber || "N/A"],
@@ -527,6 +528,16 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
   const [fontsRegistered, setFontsRegistered] = useState(false);
+
+  const isValidContactNumber = (contact: string): boolean => {
+    if (!contact || contact.trim() === '') return false;
+    const trimmed = contact.trim().toUpperCase();
+    const invalidValues = ['N/A', 'NULL', 'NOT AVAILABLE', 'NA', '-', '--'];
+    return !invalidValues.includes(trimmed);
+  };
+
+  // ✅ USE IN COMPONENT
+  const shouldShowWhatsApp = isValidContactNumber(patient.contactNumber);
 
   useEffect(() => {
     // ✅ Fonts register karen component mount par
@@ -866,15 +877,16 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               <Download className="w-4 h-4" />
               Download
             </Button>
-
-            <Button
-              size="sm"
-              className="bg-[#25D366] hover:bg-[#20b954] text-white gap-2 flex-1 min-w-[120px]"
-              onClick={handleWhatsAppShare}
-            >
-              <WhatsAppIcon />
-              WhatsApp
-            </Button>
+            {shouldShowWhatsApp && (
+              <Button
+                size="sm"
+                className="bg-[#25D366] hover:bg-[#20b954] text-white gap-2 flex-1 min-w-[120px]"
+                onClick={handleWhatsAppShare}
+              >
+                <WhatsAppIcon />
+                WhatsApp
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

@@ -251,7 +251,7 @@ export default function WriteReportPage() {
               </div>
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">Age</p>
-                <p className="font-medium">{calculateAge(patientInfo?.dob)} </p>
+                <p className="font-medium">{calculateAge(patientInfo?.dateOfBirth)} </p>
               </div>
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">Visit Date</p>
@@ -284,6 +284,7 @@ export default function WriteReportPage() {
                   <tr className="bg-muted/50 border-b">
                     <th className="text-left font-medium text-muted-foreground p-4">Parameter</th>
                     <th className="text-left font-medium text-muted-foreground p-4">Result</th>
+                    <th className="text-left font-medium text-muted-foreground p-4">Unit</th>
                     <th className="text-left font-medium text-muted-foreground p-4">Normal Range</th>
                     <th className="text-left font-medium text-muted-foreground p-4">Remarks</th>
                   </tr>
@@ -295,7 +296,10 @@ export default function WriteReportPage() {
                       <tr key={i} className={`border-b ${i % 2 === 0 ? 'bg-card' : 'bg-muted'} hover:bg-muted/50 transition-colors`}>
                         <td className="p-4 font-medium">{p.name}</td>
                         <td className={`p-4 ${isAbnormal ? 'text-destructive font-medium' : ''}`}>
-                          {p.value} {p.unit}
+                          {p.value}
+                        </td>
+                        <td className="p-4 text-muted-foreground">
+                          {p.unit || "-"}
                         </td>
                         <td className="p-4 text-muted-foreground">
                           {p.normalRange || "Not specified"}

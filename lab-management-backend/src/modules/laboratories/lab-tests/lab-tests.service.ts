@@ -200,15 +200,100 @@ export class LabTestService {
 
   //------------------Lab Departments--------------
 
+  //  -------------Ranges check----------------
+  private classifyParameter(param: any) {
+    const name = param.name.toLowerCase();
+    const range = (param.normalRange || "").toLowerCase().trim();
 
+    // 🔹 1. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
+    if (/^\d+(\.\d+)?\s*-\s*\d+(\.\d+)?$/.test(range)) {
+      return { inputType: "number" };
+    }
+
+    // 🔹 2. Positive/Negative
+    if (/\b(positive|negative|equivocal|borderline)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Positive", "Negative", "Equivocal", "Borderline"] };
+    }
+
+    // 🔹 3. Reactive / Non-reactive
+    if (/\b(reactive|non[-\s]?reactive)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Reactive", "Non-Reactive"] };
+    }
+
+    // 🔹 4. Nil / Trace / Plus grading
+    if (/\b(nil|trace|1\+|2\+|3\+|4\+)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Nil", "Trace", "1+", "2+", "3+", "4+"] };
+    }
+
+    // 🔹 5. Urine appearance / clarity
+    if (/\b(clear|turbid|hazy|cloudy)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Clear", "Hazy", "Turbid", "Cloudy"] };
+    }
+
+    // 🔹 6. Absent / Present / None seen
+    if (/\b(absent|present|none seen|not seen)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Absent", "Present"] };
+    }
+
+    // 🔹 7. No growth / Sterile / Pathogen check
+    if (/\b(no growth|sterile|no pathogenic)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["No Growth", "Growth Present"] };
+    }
+
+    // 🔹 8. Blood groups
+    if (/\b(a\+|a-|b\+|b-|ab\+|ab-|o\+|o-)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] };
+    }
+
+    // 🔹 9. Gender-based (optional future)
+    if (range.includes("male") || range.includes("female")) {
+      return { inputType: "dropdown", options: ["Male", "Female"] };
+    }
+
+    // 🔹 10.  Color dropdown
+    if (name.includes('color')) {
+      return {
+        inputType: "dropdown",
+        options: [, "Yellow", "Pale Yellow", "Light Yellow", "Deep Yellow", "Dark Yellow", "Red", "Black", "Amber", "Brown", "Green"]
+      };
+    }
+
+    // 🔹11.  Grading parameters (Few, Moderate, Many, None)
+    if (range.includes('few') || range.includes('none') || name.includes('cells') ||
+      name.includes('casts') || name.includes('crystals')) {
+      return {
+        inputType: "dropdown",
+        options: ["None", "Few", "Moderate", "Many"]
+      };
+    }
+
+    // 🔹 12.  Blood Group dropdown
+    if (name.includes('blood group')) {
+      return {
+        inputType: "dropdown",
+        options: ["A", "B", "AB", "O"]
+      };
+    }
+
+    // 🔹 Default fallback
+    return { inputType: "text" };
+  }
 
 
   async getLabTestById(id: string, labId: string) {
-    return this.labTestModel.findOne({
+    const test = await this.labTestModel.findOne({
       _id: new Types.ObjectId(id),
       labId: new Types.ObjectId(labId),
     }).lean();
 
+    if (!test) throw new NotFoundException("Test not found");
+
+    // 🧠 Classify each parameter intelligently
+    test.parameters = (test.parameters || []).map((param: any) => ({
+      ...param,
+      classification: this.classifyParameter(param),
+    }));
+    return test; // ✅ Final return
   }
 
 
@@ -453,15 +538,11 @@ export class LabTestService {
     }
 
     const labObjectId = new Types.ObjectId(labId);
-    console.log("🔍 Checking labId:", labObjectId);
-
     // ✅ Single query - get all tests with only needed fields
     const tests = await this.labTestModel.find(
       { labId: labObjectId },
       { testCategory: 1, isActive: 1 } // Only fetch required fields
     ).lean();
-
-    console.log('tests', tests)
 
     // ✅ Manual aggregation
     const statsMap = new Map();
@@ -478,9 +559,6 @@ export class LabTestService {
           inactive: 0
         });
       }
-       console.log("🔍 Checking category:", category);
-
-
       const categoryStats = statsMap.get(category);
       categoryStats.total++;
       totalAll++;

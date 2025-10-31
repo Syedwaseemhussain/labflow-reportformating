@@ -130,9 +130,9 @@ export class TestResultsService {
 
 
 
-  /**
-   * Get by patient test (single)
-   */
+  /**   * Get by patient test (single)   */
+
+ 
   async getByPatientTest(patientTestId: string, labId: string) {
     // Result fetch with all population
     const result = await this.resultModel

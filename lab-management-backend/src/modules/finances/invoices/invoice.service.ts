@@ -751,15 +751,10 @@ export class InvoiceService {
       invoice.paymentMethod = paymentMethod;
       invoice.bankName = bankName || undefined;
       await invoice.save();
-      /*console.log("✅ Invoice Updated:", {
-        id,
-        newStatus: invoice.paymentStatus,
-        paidAmount: invoice.paidAmount,
-      });*/
-
+      
       return invoice;
     } catch (err) {
-      //console.error("❌ Failed to update invoice:", err);
+      console.error("❌ Failed to update invoice:", err);
       throw new BadRequestException("Payment failed, please try again.");
     }
   }
@@ -774,6 +769,22 @@ export class InvoiceService {
       throw new BadRequestException("Invoice not found");
     }
 
+    return invoice;
+  }
+
+  //-------------------Get Invoice Status for Dily tests
+  async getInvoicesByDateRange(labId: string, startDate: Date, endDate: Date) {
+    const invoice = await this.invoiceModel.find({  // ✅ await add karo
+      labId: new Types.ObjectId(labId),
+      createdAt: {
+        $gte: startDate,
+        $lte: endDate
+      }
+    }).populate('testIds').populate('patientId');
+
+    if (!invoice || invoice.length === 0) {
+      return []; // ✅ Empty array return karo, error nahi
+    }
     return invoice;
   }
 
