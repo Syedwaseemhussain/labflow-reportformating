@@ -19,7 +19,7 @@ import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
 import { useLocation } from "react-router-dom";
 import { UrduText } from "@/components/UrduText";
-import { Upload } from "lucide-react";
+import { Loader2, Upload, X, CheckCircle  } from "lucide-react";
 
 
 
@@ -37,6 +37,18 @@ export default function Settings({ isOnboarding = false }) {
   const [unlockedTabIndex, setUnlockedTabIndex] = useState(0);
   const [showBanner, setShowBanner] = useState(true);
   const location = useLocation();
+
+  const [logoUploadState, setLogoUploadState] = useState<{
+    isUploading: boolean;
+    progress: number;
+    status: 'idle' | 'uploading' | 'success' | 'error';
+    message: string;
+  }>({
+    isUploading: false,
+    progress: 0,
+    status: 'idle',
+    message: ''
+  });
 
   useEffect(() => {
     const hash = location.hash.replace('#', '');
@@ -94,58 +106,157 @@ export default function Settings({ isOnboarding = false }) {
     const file = e.target.files?.[0];
     if (!file || !lab) return;
 
-    // ✅ File type validation
+    // ✅ فائل والیڈیشن
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
-      toast({
-        title: "Invalid File Type",
-        description: "Please upload only JPG, JPEG, PNG, or WEBP files.",
-        variant: "destructive"
-      });
-      e.target.value = ''; // Reset input
-      return;
-    }
-
-    const maxSize = 2 * 1024 * 1024; // 2MB
-    if (file.size > maxSize) {
-      toast({
-        title: "File Too Large",
-        description: "Please upload an image smaller than 2MB.",
-        variant: "destructive"
+      setLogoUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Invalid file type. Please upload JPG, JPEG, PNG, or WEBP files.'
       });
       e.target.value = '';
       return;
     }
 
-
-
-    if (!file.type.startsWith("image/")) {
-      toast({ title: "Please upload a valid image", variant: "destructive" });
+    const maxSize = 2 * 1024 * 1024; // 2MB
+    if (file.size > maxSize) {
+      setLogoUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'File too large. Please upload an image smaller than 2MB.'
+      });
+      e.target.value = '';
       return;
     }
+
+    // اپلوڈ شروع کریں
+    setLogoUploadState({
+      isUploading: true,
+      progress: 0,
+      status: 'uploading',
+      message: 'Uploading logo...'
+    });
 
     const formData = new FormData();
     formData.append("file", file);
 
     try {
+      // Simulate progress (optional - if your API supports progress events)
+      const progressInterval = setInterval(() => {
+        setLogoUploadState(prev => ({
+          ...prev,
+          progress: Math.min(prev.progress + 10, 90)
+        }));
+      }, 200);
+
       const res = await apiClient.post("/upload/logo", formData, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "multipart/form-data",
         },
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            setLogoUploadState(prev => ({ ...prev, progress }));
+          }
+        },
       });
+
+      clearInterval(progressInterval);
 
       const { url } = res.data;
       setLab((prev) => ({ ...prev!, logoUrl: url }));
 
+      // پروفائل اپڈیٹ کریں
       await apiClient.patch("/lab/profile", { logoUrl: url }, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      setLogoUploadState({
+        isUploading: false,
+        progress: 100,
+        status: 'success',
+        message: 'Logo uploaded successfully!'
+      });
+
       toast({ title: "Logo uploaded successfully" });
+
+      // 3 سیکنڈ بعد status reset کریں
+      setTimeout(() => {
+        setLogoUploadState({
+          isUploading: false,
+          progress: 0,
+          status: 'idle',
+          message: ''
+        });
+      }, 3000);
+
     } catch (err) {
       console.error("Upload failed:", err);
-      toast({ title: "Failed to upload logo", variant: "destructive" });
+      setLogoUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Failed to upload logo. Please try again.'
+      });
+
+      toast({
+        title: "Failed to upload logo",
+        variant: "destructive",
+        description: "Please check your connection and try again."
+      });
+    } finally {
+      e.target.value = ''; // ان پٹ ری سیٹ کریں
+    }
+  };
+
+  const removeLogo = async () => {
+    if (!lab?.logoUrl) return;
+
+    try {
+      setLogoUploadState({
+        isUploading: true,
+        progress: 0,
+        status: 'uploading',
+        message: 'Removing logo...'
+      });
+
+      // لوگو URL ختم کریں
+      setLab((prev) => ({ ...prev!, logoUrl: '' }));
+
+      // ڈیٹا بیس اپڈیٹ کریں
+      await apiClient.patch("/lab/profile", { logoUrl: '' }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      setLogoUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'success',
+        message: 'Logo removed successfully!'
+      });
+
+      toast({ title: "Logo removed successfully" });
+
+      setTimeout(() => {
+        setLogoUploadState({
+          isUploading: false,
+          progress: 0,
+          status: 'idle',
+          message: ''
+        });
+      }, 3000);
+
+    } catch (err) {
+      console.error("Remove logo failed:", err);
+      setLogoUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Failed to remove logo'
+      });
     }
   };
 
@@ -620,25 +731,89 @@ export default function Settings({ isOnboarding = false }) {
                   <Label htmlFor="logo" className="text-sm font-medium">Lab Logo</Label>
 
                   {/* Custom File Upload Area */}
-                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors">
+                  {/* Upload Status Display */}
+                  {logoUploadState.status !== 'idle' && (
+                    <div className={`p-4 rounded-lg border ${logoUploadState.status === 'success'
+                      ? 'bg-green-50 border-green-200'
+                      : logoUploadState.status === 'error'
+                        ? 'bg-red-50 border-red-200'
+                        : 'bg-blue-50 border-blue-200'
+                      }`}>
+                      <div className="flex items-center gap-3">
+                        {logoUploadState.status === 'uploading' && (
+                          <Loader2 className="h-5 w-5 text-blue-600 animate-spin" />
+                        )}
+                        {logoUploadState.status === 'success' && (
+                          <CheckCircle className="h-5 w-5 text-green-600" />
+                        )}
+                        {logoUploadState.status === 'error' && (
+                          <AlertCircle className="h-5 w-5 text-red-600" />
+                        )}
+                        <div className="flex-1">
+                          <p className={`text-sm font-medium ${logoUploadState.status === 'success'
+                            ? 'text-green-800'
+                            : logoUploadState.status === 'error'
+                              ? 'text-red-800'
+                              : 'text-blue-800'
+                            }`}>
+                            {logoUploadState.message}
+                          </p>
+
+                          {/* Progress Bar */}
+                          {logoUploadState.status === 'uploading' && (
+                            <div className="mt-2 w-full bg-gray-200 rounded-full h-2">
+                              <div
+                                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                                style={{ width: `${logoUploadState.progress}%` }}
+                              ></div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Close Button */}
+                        <button
+                          onClick={() => setLogoUploadState({
+                            isUploading: false,
+                            progress: 0,
+                            status: 'idle',
+                            message: ''
+                          })}
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Upload Area */}
+                  <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${logoUploadState.isUploading
+                    ? 'border-blue-300 bg-blue-25'
+                    : 'border-gray-300 hover:border-gray-400'
+                    }`}>
                     <input
                       type="file"
                       id="logo"
                       onChange={handleLogoUpload}
                       accept=".jpg,.jpeg,.png,.webp"
+                      disabled={logoUploadState.isUploading}
                       className="hidden"
                     />
                     <label
                       htmlFor="logo"
-                      className="cursor-pointer block"
+                      className={`cursor-pointer block ${logoUploadState.isUploading ? 'pointer-events-none opacity-60' : ''}`}
                     >
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <Upload className="h-8 w-8 text-gray-400" />
+                      <div className="flex flex-col items-center justify-center gap-3">
+                        {logoUploadState.isUploading ? (
+                          <Loader2 className="h-10 w-10 text-blue-600 animate-spin" />
+                        ) : (
+                          <Upload className="h-10 w-10 text-gray-400" />
+                        )}
                         <div>
                           <p className="text-sm font-medium text-gray-900">
-                            Click to upload logo
+                            {logoUploadState.isUploading ? 'Uploading...' : 'Click to upload logo'}
                           </p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-gray-500 mt-1">
                             JPG, JPEG, PNG, WEBP files only • Max 2MB
                           </p>
                           <p className="text-xs text-blue-600 font-medium mt-1">
@@ -649,37 +824,55 @@ export default function Settings({ isOnboarding = false }) {
                     </label>
                   </div>
 
-
-
                   {/* Current Logo Preview */}
                   {lab.logoUrl && (
-                    <div className="mt-4">
-                      <p className="text-sm font-medium text-gray-700 mb-2">Current Logo:</p>
-                      <div className="flex items-center gap-4">
-                        <img
-                          src={lab.logoUrl}
-                          alt="Lab Logo"
-                          className="h-20 w-20 rounded-lg border shadow-sm object-cover"
-                        />
+                    <div className="mt-6 p-4 border rounded-lg bg-gray-50">
+                      <p className="text-sm font-medium text-gray-700 mb-3">Current Logo:</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <img
+                            src={lab.logoUrl}
+                            alt="Lab Logo"
+                            className="h-20 w-20 rounded-lg border shadow-sm object-cover"
+                          />
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">Logo Active</p>
+                            <p className="text-xs text-gray-500">This logo will appear on your reports</p>
+                          </div>
+                        </div>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => {
-                            setLab((prev) => ({ ...prev!, logoUrl: '' }));
-                          }}
+                          onClick={removeLogo}
+                          disabled={logoUploadState.isUploading}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
                         >
-                          Remove Logo
+                          {logoUploadState.isUploading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            'Remove Logo'
+                          )}
                         </Button>
                       </div>
                     </div>
                   )}
+
+                  {/* No Logo State */}
+                  {!lab.logoUrl && logoUploadState.status === 'idle' && (
+                    <div className="text-center py-8 text-gray-500">
+                      <Upload className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                      <p className="text-sm">No logo uploaded yet</p>
+                      <p className="text-xs mt-1">Upload a logo to brand your laboratory reports</p>
+                    </div>
+                  )}
                 </div>
               </div>
+
               {/* 🔹 SAVE BUTTON */}
               <div className="pt-6 border-t">
                 <Button
                   onClick={handleSave}
-                  disabled={isSaving}
+                  disabled={isSaving || logoUploadState.isUploading}
                   className="w-full sm:w-auto"
                   size="lg"
                 >

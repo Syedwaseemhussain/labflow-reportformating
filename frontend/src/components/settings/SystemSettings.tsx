@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,8 @@ import {
   Form, FormItem, FormLabel, FormControl, FormMessage, FormField,
 } from "@/components/ui/form";
 import { useToast } from "@/components/ui/use-toast";
-//import { useTheme } from "@/contexts/ThemeContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
-import { Package, TestTube } from "lucide-react";
+import { Package, TestTube, Loader2 } from "lucide-react";
 
 // ✅ Inline Zod schema + type
 const schema = z.object({
@@ -31,8 +30,6 @@ const schema = z.object({
   timezone: z.string(),
   inventoryEnabled: z.boolean().default(false),
   sampleCollectionEnabled: z.boolean().default(false),
-
-  // themePreference: z.enum(['light', 'dark', 'system']),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,11 +41,10 @@ type Props = {
   onContinue?: () => void;
 };
 
-
 export default function SystemSettings({ isOnboarding = false, isSaving = false, activeTab, onContinue }: Props) {
   const { toast } = useToast();
-  //const { setTheme } = useTheme();
   const { refresh } = useLabFormat();
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -63,11 +59,8 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       timezone: "Asia/Karachi",
       inventoryEnabled: false,
       sampleCollectionEnabled: false,
-      //themePreference: 'system',
     },
   });
-
-  //const selectedTheme = form.watch("themePreference");
 
   useEffect(() => {
     apiClient.get("/settings").then((res) => {
@@ -82,11 +75,9 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
         timezone: "Asia/Karachi",
         inventoryEnabled: false,
         sampleCollectionEnabled: false,
-        // themePreference: "system",
         ...res.data,
       };
       form.reset(safeDefaults);
-      // setTheme(safeDefaults.themePreference);
     })
       .catch((err) => {
         console.error("❌ Failed to fetch settings:", err);
@@ -96,24 +87,51 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
           variant: "destructive",
         });
       });
-  }, [form]);
+  }, [form, toast]);
 
+  // Real-time switch change handler
+  const handleSwitchChange = async (fieldName: keyof FormValues, value: boolean) => {
+    setIsAutoSaving(true);
 
+    try {
+      // Update form state immediately for better UX
+      form.setValue(fieldName, value, { shouldDirty: true });
 
+      // Save to backend
+      await apiClient.patch("/settings", { [fieldName]: value });
+      await refresh(); // settings refresh kar dega
+
+      toast({
+        title: "Updated",
+        description: `${fieldName === 'inventoryEnabled' ? 'Inventory' : 'Sample Collection'} ${value ? 'enabled' : 'disabled'}`,
+      });
+
+    } catch (err) {
+      console.error("❌ Switch update failed:", err);
+      // Revert on error
+      form.setValue(fieldName, !value);
+      toast({
+        title: "Error",
+        description: `Failed to update ${fieldName === 'inventoryEnabled' ? 'inventory' : 'sample collection'} setting`,
+        variant: "destructive"
+      });
+    } finally {
+      setIsAutoSaving(false);
+    }
+  };
 
   const onSubmit = async (data: FormValues) => {
     try {
       await apiClient.patch("/settings", data);
-      refresh();
+      await refresh();
       toast({ title: "Updated", description: "System settings saved." });
 
-      // ✅ Only during onboarding, move to Payments
       if (isOnboarding && typeof onContinue === "function") {
         onContinue();
       }
 
     } catch (err) {
-      console.error("❌ Save failed:", err.response?.data || err.message);
+      console.error("❌ Save failed:", err);
       toast({ title: "Error", description: "Failed to save", variant: "destructive" });
     }
   };
@@ -188,31 +206,12 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
               )} />
             </div>
 
-            {/* <FormField name="themePreference" control={form.control} render={({ field }) => (
-            <FormItem>
-              <FormLabel>Theme Preference</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="light">Light</SelectItem>
-                  <SelectItem value="dark">Dark</SelectItem>
-                  <SelectItem value="system">System Default</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormItem>
-          )} /> */}
-
             <FormField name="timezone" control={form.control} render={({ field }) => (
               <FormItem>
                 <FormLabel>Timezone</FormLabel>
                 <FormControl><Input {...field} /></FormControl>
               </FormItem>
             )} />
-
-
-            
 
             {/* -----------Inventory Switch------------------- */}
             <FormField name="inventoryEnabled" control={form.control} render={({ field }) => (
@@ -229,11 +228,17 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                       </span>
                     </div>
                   </div>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    className="data-[state=checked]:bg-blue-600 dark:data-[state=checked]:bg-blue-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
-                  />
+                  <div className="flex items-center gap-2">
+                    {isAutoSaving && (
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+                    )}
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => handleSwitchChange('inventoryEnabled', checked)}
+                      disabled={isAutoSaving}
+                      className="data-[state=checked]:bg-blue-600 dark:data-[state=checked]:bg-blue-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
+                    />
+                  </div>
                 </div>
               </FormItem>
             )} />
@@ -253,48 +258,33 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                       </span>
                     </div>
                   </div>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    className="data-[state=checked]:bg-green-600 dark:data-[state=checked]:bg-green-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
-                  />
+                  <div className="flex items-center gap-2">
+                    {isAutoSaving && (
+                      <Loader2 className="h-4 w-4 animate-spin text-green-500" />
+                    )}
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => handleSwitchChange('sampleCollectionEnabled', checked)}
+                      disabled={isAutoSaving}
+                      className="data-[state=checked]:bg-green-600 dark:data-[state=checked]:bg-green-500 data-[state=unchecked]:bg-gray-300 dark:data-[state=unchecked]:bg-gray-600"
+                    />
+                  </div>
                 </div>
               </FormItem>
             )} />
-
-
-            {/* <div className="grid grid-cols-2 gap-4">
-              <FormField name="roundingPrecision" control={form.control} render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Rounding Precision</FormLabel>
-                  <FormControl><Input type="number" {...field} /></FormControl>
-                </FormItem>
-              )} />
-
-              <FormField name="reportDecimalPlaces" control={form.control} render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Decimal Places</FormLabel>
-                  <FormControl><Input type="number" {...field} /></FormControl>
-                </FormItem>
-              )} />
-            </div> */}
 
             <FormField name="invoiceFooter" control={form.control} render={({ field }) => (
               <FormItem>
                 <FormLabel>Invoice Footer</FormLabel>
                 <FormControl><Textarea rows={3} {...field} /></FormControl>
               </FormItem>
-            )}
-            />
+            )} />
 
             <div className="pt-4 flex">
-              <Button type="submit" disabled={isSaving}>
+              <Button type="submit" disabled={isSaving || isAutoSaving}>
                 {isSaving ? "Saving..." : isOnboarding ? "Save & Continue" : "Save Changes"}
               </Button>
             </div>
-
-
-
           </form>
         </Form>
       </div>

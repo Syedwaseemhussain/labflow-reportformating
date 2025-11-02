@@ -194,6 +194,29 @@ export function AddResultDialog({
       }
     }
 
+    // ✅ CBC Total 100% Validation (Basophil optional)
+    if (test?.testName?.toLowerCase().includes("complete blood count") || test?.testName?.toLowerCase().includes("cbc")) {
+      const neutrophils = Number(parameters.find(p => p.name.toLowerCase().includes("neutrophil"))?.value || 0);
+      const lymphocytes = Number(parameters.find(p => p.name.toLowerCase().includes("lymphocyte"))?.value || 0);
+      const monocytes = Number(parameters.find(p => p.name.toLowerCase().includes("monocyte"))?.value || 0);
+      const eosinophils = Number(parameters.find(p => p.name.toLowerCase().includes("eosinophil"))?.value || 0);
+
+      // ✅ Optional Basophils
+      const basophilsParam = parameters.find(p => p.name.toLowerCase().includes("basophil"));
+      const basophils = basophilsParam ? Number(basophilsParam.value || 0) : 0;
+
+      const total = neutrophils + lymphocytes + monocytes + eosinophils + basophils;
+
+      if (total !== 100) {
+        toast({
+          title: "CBC Validation Failed",
+          description: `Neutrophils + Lymphocytes + Monocytes + Eosinophils${basophilsParam ? " + Basophils" : ""} must equal 100%. Current total: ${total}%`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     setIsSaving(true);
 
     const cleanParameters = parameters.map(({ classification, ...param }) => param);

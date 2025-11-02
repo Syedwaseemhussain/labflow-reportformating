@@ -245,12 +245,7 @@ export class LabTestService {
       return { inputType: "dropdown", options: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] };
     }
 
-    // 🔹 9. Gender-based (optional future)
-    if (range.includes("male") || range.includes("female")) {
-      return { inputType: "dropdown", options: ["Male", "Female"] };
-    }
-
-    // 🔹 10.  Color dropdown
+       // 🔹 9.  Color dropdown
     if (name.includes('color')) {
       return {
         inputType: "dropdown",
@@ -258,7 +253,7 @@ export class LabTestService {
       };
     }
 
-    // 🔹11.  Grading parameters (Few, Moderate, Many, None)
+    // 🔹10.  Grading parameters (Few, Moderate, Many, None)
     if (range.includes('few') || range.includes('none') || name.includes('cells') ||
       name.includes('casts') || name.includes('crystals')) {
       return {
@@ -267,7 +262,7 @@ export class LabTestService {
       };
     }
 
-    // 🔹 12.  Blood Group dropdown
+    // 🔹 11.  Blood Group dropdown
     if (name.includes('blood group')) {
       return {
         inputType: "dropdown",
