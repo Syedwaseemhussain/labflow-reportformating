@@ -4,8 +4,10 @@ import { Document, Types } from 'mongoose';
 // Correction subdocument
 @Schema({ _id: false })
 export class CorrectionEntry {
-  @Prop({ type: String,
-  enum: ['correction', 'adjustment', 'rejection', 'damage', 'missing', 'partial_rejection'], default: 'correction' })
+  @Prop({
+    type: String,
+    enum: ['correction', 'adjustment', 'rejection', 'damage', 'missing', 'partial_rejection'], default: 'correction'
+  })
   type: string;
 
   @Prop()
@@ -42,29 +44,29 @@ export class StockIssue {
   itemId: Types.ObjectId;
 
   // containers/units issued (boxes, bottles, kits, or total units)
-  @Prop({ required: true , min: 1})
+  @Prop({ required: true, min: 1 })
   quantity: number;
 
- // unit from InventoryItem (e.g. ml, pcs, tests, etc.)
+  // unit from InventoryItem (e.g. ml, pcs, tests, etc.)
   @Prop({ required: true })
   unit: string;
 
   @Prop({ type: String, enum: ['total', 'boxes', 'bottles', 'kits'] })
   entryMode?: 'total' | 'boxes' | 'bottles' | 'kits';
 
- // ml per bottle / tests per kit / units per box
-   @Prop({
-     type: Number,
-     required: function (this: StockIssue) { return this.entryMode !== 'total'; }
-   })
-   sizePerUnit?: number;
+  // ml per bottle / tests per kit / units per box
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode !== 'total'; }
+  })
+  sizePerUnit?: number;
 
-   // normalized total = quantity * sizePerUnit (or = quantity when 'total')
-   @Prop()
-   totalBaseUnitsIssued?: number;
+  // normalized total = quantity * sizePerUnit (or = quantity when 'total')
+  @Prop()
+  totalBaseUnitsIssued?: number;
 
-  @Prop({ required: true })
-  issuedTo: string;
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  issuedTo: Types.ObjectId;
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   issuedBy: Types.ObjectId;
@@ -74,61 +76,61 @@ export class StockIssue {
   issueDate: Date;
 
   // batch snapshots (never from client)
-    @Prop() batchNumber?: string;
-    @Prop() batchExpiry?: Date;
+  @Prop() batchNumber?: string;
+  @Prop() batchExpiry?: Date;
 
-   @Prop()
-   remarks?: string;
+  @Prop()
+  remarks?: string;
 
-   @Prop()
-   approvalLog?: string;
+  @Prop()
+  approvalLog?: string;
 
 
 
   @Prop({
-        type: Number,
-        // only required when entryMode is 'bottles'
-        required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
-        min: 0,
-      })
-      volumePerBottle?: number;
+    type: Number,
+    // only required when entryMode is 'bottles'
+    required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
+    min: 0,
+  })
+  volumePerBottle?: number;
 
-      @Prop({
-        type: Number,
-        required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
-        min: 0,
-      })
-      numberOfBottles?: number;
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode === 'bottles'; },
+    min: 0,
+  })
+  numberOfBottles?: number;
 
-      /** Fields for entryMode='kits' */
-      @Prop({
-        type: Number,
-        required: function (this: StockIssue) { return this.entryMode === 'kits'; },
-        min: 0,
-      })
-      numberOfKits?: number;
+  /** Fields for entryMode='kits' */
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode === 'kits'; },
+    min: 0,
+  })
+  numberOfKits?: number;
 
-      @Prop({
-        type: Number,
-        required: function (this: StockIssue) { return this.entryMode === 'kits'; },
-        min: 0,
-      })
-      testsPerKit?: number;
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode === 'kits'; },
+    min: 0,
+  })
+  testsPerKit?: number;
 
-      /** Fields for entryMode='boxes' */
-      @Prop({
-        type: Number,
-        required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
-        min: 0,
-      })
-      numberOfBoxes?: number;
+  /** Fields for entryMode='boxes' */
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
+    min: 0,
+  })
+  numberOfBoxes?: number;
 
-      @Prop({
-        type: Number,
-        required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
-        min: 0,
-      })
-      unitsPerBox?: number;
+  @Prop({
+    type: Number,
+    required: function (this: StockIssue) { return this.entryMode === 'boxes'; },
+    min: 0,
+  })
+  unitsPerBox?: number;
 
   @Prop({ type: [CorrectionEntrySchema], default: [] })
   corrections: CorrectionEntry[];
@@ -141,20 +143,24 @@ export class StockIssue {
   @Prop({ type: String, enum: ['correction', 'adjustment', 'rejection', 'damage', 'missing', 'partial_rejection'], default: 'correction' })
   type: string;
 
-  @Prop({ type: [{ 
-    quantity: Number, 
-    date: Date, 
-    status: String, 
-    remarks: String 
-  }], default: [] })
+  @Prop({
+    type: [{
+      quantity: Number,
+      date: Date,
+      status: String,
+      remarks: String
+    }], default: []
+  })
   received: Array<{ quantity: number; date: Date; status: string; remarks: string }>;
 
-  @Prop({ type: [{ 
-    quantity: Number, 
-    date: Date, 
-    status: String, 
-    remarks: String 
-  }], default: [] })
+  @Prop({
+    type: [{
+      quantity: Number,
+      date: Date,
+      status: String,
+      remarks: String
+    }], default: []
+  })
   rejected: Array<{ quantity: number; date: Date; status: string; remarks: string }>;
 
   @Prop({ type: Number, default: 0 })

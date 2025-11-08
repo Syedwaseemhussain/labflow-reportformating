@@ -34,18 +34,8 @@ export class InventoryController {
     if (!user.labId) throw new BadRequestException('Missing labId in user token');
     if (!user.labShortCode) throw new BadRequestException('Missing labShortCode in user token');
 
-    // Always ObjectId for labId
-    const labId = toObjectId(user.labId, 'labId');
-    const itemId = `${user.labShortCode}-ITM-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Inject itemId and labId into payload
-    const payload = {
-      ...dto,
-      itemId,
-      labId,    // this is saved as ObjectId in schema
-    };
-
-    return this.inventoryService.create(payload, labId);
+    return this.inventoryService.create(dto, user.labId, user.labShortCode);
   }
   //-----Import from Labflow Inventory Items---------
   @Post('import')
@@ -78,27 +68,22 @@ export class InventoryController {
   @Get('items')
   async getDropdownItems(
     @Req() req,
-    @Query('page') page = 1,
-    @Query('pageSize') pageSize = 25,
     @Query('search') search = '',
     @Query('category') category = ''
   ) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');
 
+    // ✅ items.items use karo kyunki object return ho raha hai
     const result = await this.inventoryService.findPaginatedDropdownItems(
       labId,
-      Math.max(1, Number(page) || 1),
-      Math.max(1, Math.min(Number(pageSize) || 25, 200)),
       search,
       category
     );
 
     return {
-      items: result.items,
-      total: result.total,
-      page: Number(page),
-      pageSize: Number(pageSize)
+      items: result.items,  // ✅ result.items
+      total: result.items.length  // ✅ result.items.length
     };
   }
 

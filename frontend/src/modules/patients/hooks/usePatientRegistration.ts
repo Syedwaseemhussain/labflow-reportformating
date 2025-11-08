@@ -7,6 +7,10 @@ import { formatCnic } from "@/lib/validators";
 
 // Schema
 export const PatientRegistrationSchema = z.object({
+  patientId: z.string().optional(),
+  isManualPatientId: z.boolean().default(false),
+  patientType: z.enum(["normal", "subsidized", "charity"]).default("normal"),
+  defaultDiscount: z.number().min(0).max(100).default(0),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
   gender: z.enum(["male", "female", "other"]),
   dobMode: z.enum(["dob", "age"]).default("dob"),
@@ -69,6 +73,17 @@ export const PatientRegistrationSchema = z.object({
       ctx.addIssue({ code: "custom", path: ["parentCnic"], message: "Provide Parent CNIC or Guardian Name for B-Form" });
     }
   }
+  if (data.isManualPatientId) {
+    if (!data.patientId?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["patientId"],
+        message: "Patient ID / MR No is required if Manual ID is enabled",
+      });
+    }
+  }
+
+
 });
 
 export type PatientFormValues = z.infer<typeof PatientRegistrationSchema>;
@@ -105,6 +120,9 @@ export function usePatientRegistration() {
     // Payload formatting
     const usingDob = data.dobMode === "dob";
     const payload = cleanPayload({
+      patientId: data.isManualPatientId ? data.patientId : undefined,
+      patientType: data.patientType,
+      defaultDiscount: data.patientType !== "normal" ? data.defaultDiscount ?? 0 : 0,
       fullName: data.fullName,
       gender: data.gender,
       contactNumber: data.noMobile ? "" : data.contactNumber, // ✅ Send empty if no mobile
@@ -120,7 +138,8 @@ export function usePatientRegistration() {
         : data.idNumber,
       parentCnic: data.parentCnic ? formatCnic(data.parentCnic) : undefined,
       guardianName: data.guardianName,
-    }); console.log("🚀 Final payload to backend:", payload);
+    });
+    //console.log("🚀 Final payload to backend:", payload);
 
 
     try {

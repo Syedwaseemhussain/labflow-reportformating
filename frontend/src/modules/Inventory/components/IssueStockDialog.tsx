@@ -12,6 +12,8 @@ import {
   Form, FormField, FormItem, FormLabel, FormControl, FormMessage,
 } from "@/components/ui/form";
 import { useAuth } from "@/contexts/AuthContext";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fetchLabUsers } from "../api/stockIssue";
 
 type EntryMode = "total" | "boxes" | "bottles" | "kits";
 
@@ -94,6 +96,9 @@ export interface IssueStockDialogProps {
 export function IssueStockDialog({ open, onClose, onSubmit, batch }: IssueStockDialogProps) {
   const { user: currentUser } = useAuth();
   const [entryMode, setEntryMode] = useState<EntryMode>(batch?.entryMode || "total");
+  const [labUsers, setLabUsers] = useState<Array<{ _id: string, name: string, role: string }>>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+
 
   const form = useForm<IssueFormValues>({
     resolver: zodResolver(issueSchema),
@@ -135,33 +140,44 @@ export function IssueStockDialog({ open, onClose, onSubmit, batch }: IssueStockD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, batch]);
 
+  // Fetch lab users
+  useEffect(() => {
+    if (open) {
+      setLoadingUsers(true);
+      // Ye API call aapko banani hogi
+      fetchLabUsers()
+        .then(users => setLabUsers(users))
+        .finally(() => setLoadingUsers(false));
+    }
+  }, [open]);
+
   const maxContainers = useMemo(() => {
     if (!batch) return 0;
     switch (entryMode) {
-      case "boxes":   return batch.numberOfBoxes ?? 0;
+      case "boxes": return batch.numberOfBoxes ?? 0;
       case "bottles": return batch.numberOfBottles ?? 0;
-      case "kits":    return batch.numberOfKits ?? 0;
-      default:        return batch.quantity ?? 0; // total mode uses batch.quantity directly
+      case "kits": return batch.numberOfKits ?? 0;
+      default: return batch.quantity ?? 0; // total mode uses batch.quantity directly
     }
   }, [batch, entryMode]);
 
   const getContainerQty = (): number => {
     const v = form.getValues();
     switch (entryMode) {
-      case "boxes":   return Math.min(v.numberOfBoxes || 0, maxContainers);
+      case "boxes": return Math.min(v.numberOfBoxes || 0, maxContainers);
       case "bottles": return Math.min(v.numberOfBottles || 0, maxContainers);
-      case "kits":    return Math.min(v.numberOfKits || 0, maxContainers);
-      default:        return Math.min(v.quantity || 0, maxContainers);
+      case "kits": return Math.min(v.numberOfKits || 0, maxContainers);
+      default: return Math.min(v.quantity || 0, maxContainers);
     }
   };
 
   const getSizePerUnit = (): number => {
     const v = form.getValues();
     switch (entryMode) {
-      case "boxes":   return v.unitsPerBox || 0;
+      case "boxes": return v.unitsPerBox || 0;
       case "bottles": return v.volumePerBottle || 0;
-      case "kits":    return v.testsPerKit || 0;
-      default:        return 1;
+      case "kits": return v.testsPerKit || 0;
+      default: return 1;
     }
   };
 
@@ -219,9 +235,9 @@ export function IssueStockDialog({ open, onClose, onSubmit, batch }: IssueStockD
                 issuedBy: currentUser?._id,
                 issueDate: data.issueDate?.toISOString?.() ?? data.issueDate,
                 remarks: data.remarks,
-                ...(entryMode === "boxes"   && { numberOfBoxes: data.numberOfBoxes, unitsPerBox: data.unitsPerBox }),
+                ...(entryMode === "boxes" && { numberOfBoxes: data.numberOfBoxes, unitsPerBox: data.unitsPerBox }),
                 ...(entryMode === "bottles" && { numberOfBottles: data.numberOfBottles, volumePerBottle: data.volumePerBottle }),
-                ...(entryMode === "kits"    && { numberOfKits: data.numberOfKits, testsPerKit: data.testsPerKit }),
+                ...(entryMode === "kits" && { numberOfKits: data.numberOfKits, testsPerKit: data.testsPerKit }),
               };
 
               onSubmit(payload);
@@ -430,17 +446,38 @@ export function IssueStockDialog({ open, onClose, onSubmit, batch }: IssueStockD
             <FormField
               control={form.control}
               name="issuedTo"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Issued To *</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Lab/Department/Person" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                // ✅ ADD DEBUGGING
+                console.log("issuedTo field value:", field.value);
+                console.log("Type of field value:", typeof field.value);
+
+                return (
+                  <FormItem>
+                    <FormLabel>Issued To *</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={String(field.value)} // ✅ Force string conversion
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder={loadingUsers ? "Loading users..." : "Select user"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {labUsers.map(user => (
+                          <SelectItem key={user._id} value={String(user._id)}> {/* ✅ String conversion */}
+                            👤 {user.name} 
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
             />
 
+            {/* Issued By */}
             <FormField
               control={form.control}
               name="issuedBy"

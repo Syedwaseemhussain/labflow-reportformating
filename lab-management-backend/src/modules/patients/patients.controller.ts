@@ -32,14 +32,14 @@ export class PatientController {
       throw new Error('Missing labId from JWT!');
     }
 
-    const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
-    const { patientId: _patientId, ...safeBody } = body;
+    // const patientId = `${labShortCode}-PAT-${Math.floor(1000 + Math.random() * 9000)}`;
+    // const { patientId: _patientId, ...safeBody } = body;
 
     // LabFlow SaaS convention: field name should be labId
     const finalPayload = {
-      ...safeBody,
+      ...body,
       labId: user.labId, // ✅ (not "lab")
-      patientId,         // ✅ generated
+      //patientId,         // ✅ generated
     };
 
     // Service me sari duplicate checking ho rahi hai

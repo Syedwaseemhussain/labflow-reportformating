@@ -332,13 +332,15 @@ export function InventoryBatchTable({
                                 <div className="hidden min-[480px]:flex gap-1 justify-center">
                                   <IfHasPermission permission="edit_stock">
                                     <Button size="sm" variant="ghost" aria-label="Edit Batch"
-                                      onClick={e => { e.stopPropagation(); onEditBatch?.(batch); }} className="p-0 h-7 w-7">
+                                      onClick={e => { e.stopPropagation(); onEditBatch?.(batch); }} disabled={isOutOfStock}
+                                      className="p-0 h-7 w-7">
                                       <Edit className="h-4 w-4" />
                                     </Button>
                                   </IfHasPermission>
                                   <IfHasPermission permission="delete_stock">
                                     <Button size="sm" variant="ghost" aria-label="Delete Batch"
-                                      onClick={e => { e.stopPropagation(); onDeleteBatch?.(batch); }} className="p-0 h-7 w-7">
+                                      onClick={e => { e.stopPropagation(); onDeleteBatch?.(batch); }} disabled={isOutOfStock}
+                                      className="p-0 h-7 w-7">
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
                                   </IfHasPermission>

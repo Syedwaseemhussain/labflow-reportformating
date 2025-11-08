@@ -34,6 +34,7 @@ export class StockIssueService {
     const batchId = new Types.ObjectId(dto.batchId);
     const itemId = new Types.ObjectId(dto.itemId);
     const issuedBy = new Types.ObjectId(dto.issuedBy);
+    const issuedTo = new Types.ObjectId(dto.issuedTo);
 
     // Load batch + item, ensure not deleted/expired
     const [batch, item] = await Promise.all([
@@ -107,7 +108,7 @@ export class StockIssueService {
       entryMode,
       sizePerUnit,
       totalBaseUnitsIssued,
-      issuedTo: dto.issuedTo,
+      issuedTo,
       issuedBy,
       issueDate: dto.issueDate ? new Date(dto.issueDate) : new Date(),
       batchNumber: batch.batchNumber,
@@ -169,6 +170,7 @@ export class StockIssueService {
       batchId: Types.ObjectId;
       itemId: Types.ObjectId;
       issuedBy: Types.ObjectId;
+      
       labId: Types.ObjectId;
     },
     batch: any
@@ -401,6 +403,7 @@ export class StockIssueService {
             { path: 'itemId' },
             { path: 'batchId' },
             { path: 'issuedBy', select: 'name fullName email' },
+            { path: 'issuedTo', select: 'name fullName email' },
             { path: 'corrections.correctedBy', select: 'name' }
           ])
           .lean(),

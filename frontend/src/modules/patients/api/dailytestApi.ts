@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api";
 export interface TestItem {
     id: string;
     name: string;
-    status: "pending" | "in-progress" | "completed" | "cancelled";
+    status: "pending" | "in-progress" | "completed" | "cancelled" | "partially-cancelled" | "approved";
     category: string;
     price: number;
     createdAt: string;

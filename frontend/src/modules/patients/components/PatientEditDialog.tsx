@@ -43,6 +43,11 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
         idNumber: "",
         parentCnic: "",
         guardianName: "",
+        patientId: "",
+        isManualPatientId: false,
+        patientType: "normal",
+        defaultDiscount: 0,
+
       };
     }
 
@@ -87,6 +92,10 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
       idNumber,
       parentCnic: patient.parentCnic || "",
       guardianName: patient.guardianName || "",
+      patientId: patient.patientId || "",
+      isManualPatientId: !!patient.patientId,
+      patientType: patient.patientType || "normal",
+      defaultDiscount: patient.defaultDiscount || 0,
     };
   }, [patient]);
 

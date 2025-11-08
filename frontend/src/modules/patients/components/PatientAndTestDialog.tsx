@@ -184,6 +184,8 @@ export default function PatientAndTestDialog({
         }
     }, [highlightedIndex]);
 
+    
+
     const handleBillingFieldChange = (field: string, value: any) => {
         setBilling((prev) => ({
             ...prev,
@@ -199,6 +201,12 @@ export default function PatientAndTestDialog({
         if (!form?.fullName?.trim()) err.fullName = "Full Name required";
         if (!form?.gender) err.gender = "Gender required";
         if (!form?.dateOfBirth && !form?.ageYears) err.dateOfBirth = "DOB or Age required";
+
+        // Manual MR No validation
+        if (form?.isManualPatientId && !form?.patientId?.trim()) {
+            err.patientId = "Patient ID / MR No required if manual entry is enabled";
+        }
+
 
         // Contact number validation
         const hasNoMobile = form?.noMobile === true;
@@ -275,6 +283,10 @@ export default function PatientAndTestDialog({
         const cleanedPatientData = cleanPatientData(patientForm);
         const { noMobile, ...patientDataForBackend } = cleanedPatientData;
 
+        if (patientForm?.isManualPatientId) {
+            patientDataForBackend.patientId = patientForm.patientId;
+        }
+
         try {
             // ✅ PRODUCTION FIX: Check if same patient (mobile + name)
             const isSamePatient = generatedInvoice?.patient &&
@@ -284,7 +296,11 @@ export default function PatientAndTestDialog({
             const shouldUpdate = !!generatedInvoice?._id && isSamePatient;
 
             const res = await apiClient.post("/patients/quick-test", {
-                patient: patientDataForBackend,
+                patient: {
+                    ...patientDataForBackend,
+                    patientType: patientForm?.patientType || "normal",
+                    defaultDiscount: patientForm?.defaultDiscount || 0,
+                },
                 tests: selectedTests.map((t) => ({
                     test: t._id,
                     testName: t.testName,
@@ -803,7 +819,10 @@ export default function PatientAndTestDialog({
                         });
                         onSuccess?.();
                     }}
-                    patient={normalizedPatient}
+                    patient={{
+                        ...normalizedPatient,
+                        patientType: normalizedPatient?.patientType
+                    }}
                     tests={selectedTests.map((t) => ({
                         name: t.testName || t.name,
                         price: t.price,

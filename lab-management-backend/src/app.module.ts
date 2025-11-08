@@ -102,6 +102,7 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
     //LabflowInventoryModule
     LabflowInventoryItemsModule,
     LabPerformanceStatsModule,
+    
 
   ],
   controllers: [UploadController, OwnerDashboardController, AccessController],

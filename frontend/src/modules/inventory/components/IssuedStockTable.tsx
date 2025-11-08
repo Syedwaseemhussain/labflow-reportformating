@@ -162,7 +162,7 @@ export default function IssuedStockTable({
     [issuedStocks]
   );
 
-    
+
 
   // Search filter
   const filtered = useMemo(() => {
@@ -289,6 +289,7 @@ export default function IssuedStockTable({
                     <TableHead className="font-semibold text-foreground">Qty</TableHead>
                     <TableHead className="font-semibold text-foreground">Total Issued</TableHead>
                     <TableHead className="font-semibold text-foreground">Issued To</TableHead>
+                    <TableHead className="font-semibold text-foreground">Issued By</TableHead>
                     <TableHead className="font-semibold text-foreground">Issue Date</TableHead>
                     <TableHead className="font-semibold text-foreground">Expiry</TableHead>
                     <TableHead className="font-semibold text-foreground">Remarks</TableHead>
@@ -350,8 +351,13 @@ export default function IssuedStockTable({
                             </div>
                           </TableCell>
 
-                          <TableCell className="font-medium">
-                            {iss.issuedTo}
+                          <TableCell>
+                            {/* ✅ User name access properly */}
+                            {iss.issuedTo?.name || iss.issuedTo?.fullName || 'Unknown User'}
+                          </TableCell>
+                          <TableCell>
+                            {/* ✅ Issuer name access properly */}
+                            {iss.issuedBy?.name || iss.issuedBy?.fullName || 'Unknown User'}
                           </TableCell>
 
                           <TableCell className="text-sm whitespace-nowrap">

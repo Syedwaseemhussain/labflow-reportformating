@@ -28,8 +28,9 @@ import { calculateAge } from "@/lib/utils";
 import {
   usePatientRegistration,
   PatientFormValues,
-} from "@patients/hooks/usePatientRegistration";
+} from "../hooks/usePatientRegistration";
 import { useToast } from "@/components/ui/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Constants
 const ID_OPTIONS = [
@@ -68,6 +69,10 @@ export default function PatientRegistrationForm({
   const form = useForm<PatientFormValues>({
     resolver,
     defaultValues: {
+      patientId: "",
+      isManualPatientId: false,
+      patientType: "normal",
+      defaultDiscount: 0,
       fullName: "",
       dobMode: "age",
       dateOfBirth: undefined,
@@ -404,6 +409,101 @@ export default function PatientRegistrationForm({
                 </FormItem>
               )}
             />
+
+            {/* ✅ Patient ID / MR Number */}
+            <FormField
+              control={form.control}
+              name="patientId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    Patient ID / MR No.
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Auto-generated or Enter manually"
+                      {...field}
+                      disabled={!form.watch("isManualPatientId")} // disable if not manual
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* ✅ Checkbox to enable manual ID */}
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="isManualPatientId"
+                checked={form.watch("isManualPatientId")}
+                onChange={(e) => {
+                  form.setValue("isManualPatientId", e.target.checked);
+                  if (!e.target.checked) form.setValue("patientId", ""); // clear field if unchecked
+                }}
+                className="h-4 w-4"
+              />
+              <label htmlFor="isManualPatientId" className="text-sm text-muted-foreground">
+                Enter MR No manually
+              </label>
+            </div>
+
+            {/* Patient Type */}
+            <FormField
+              control={form.control}
+              name="patientType"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Patient Type</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select type" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="normal">Normal</SelectItem>
+                      <SelectItem value="subsidized">Subsidized</SelectItem>
+                      <SelectItem value="charity">Charity</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+
+            {/* Discount Field (conditional) */}
+            {form.watch("patientType") !== "normal" && (
+              <FormField
+                control={form.control}
+                name="defaultDiscount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {form.watch("patientType") === "charity"
+                        ? "Charity Discount (%)"
+                        : "Subsidized Discount (%)"}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        placeholder="Enter %"
+                        min={0}
+                        max={100}
+                        value={field.value ?? ""}
+                        onChange={(e) =>
+                          field.onChange(e.target.value ? Number(e.target.value) : undefined)
+                        }
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+
 
             {/* ID Type */}
             <FormField

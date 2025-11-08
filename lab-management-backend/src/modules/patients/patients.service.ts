@@ -80,7 +80,10 @@ export class PatientService {
     return new Types.ObjectId(id);
   }
   // Simple sequential - most professional
-  private async generatePatientId(labId: Types.ObjectId): Promise<string> {
+  private async generatePatientId(
+    labId: Types.ObjectId,
+    patientType?: string
+  ): Promise<string> {
     const lab = await this.labModel.findByIdAndUpdate(
       labId,
       { $inc: { patientsCount: 1 } },
@@ -91,13 +94,24 @@ export class PatientService {
       throw new BadRequestException('Lab not found');
     }
 
-    return `${lab.shortCode}-PAT-${lab.patientsCount}`;
+    // ✅ Add C or S based on patient type
+    let typePrefix = '';
+    if (patientType === 'charity') typePrefix = 'C';
+    if (patientType === 'subsidized') typePrefix = 'S';
+
+    // ✅ Example: LAB-C-PAT-0001 / LAB-S-PAT-0001 / LAB-PAT-0001
+    return typePrefix
+      ? `${lab.shortCode}-${typePrefix}-PAT-${lab.patientsCount}`
+      : `${lab.shortCode}-PAT-${lab.patientsCount}`;
   }
   // Output: SDC-PAT-1, SDC-PAT-2, SDC-PAT-3...
   // If your controller calls create(payload) (recommended):
   async create(payload: CreatePatientDto & { labId: string }) {
     const labId = new Types.ObjectId(payload.labId);
     const data = { ...payload } as any;
+
+
+    delete data.isManualPatientId;
 
     // ---- Normalize ----
     const now = new Date();
@@ -209,15 +223,31 @@ export class PatientService {
     }
 
     // ---- Create ----
+    // ✅ Handle manual MR No (Patient ID) before creating
+    if (data.patientId?.trim()) {
+      const exists = await this.patientModel.findOne({
+        labId,
+        patientId: data.patientId.trim(),
+      });
+      if (exists) {
+        throw new ConflictException(`Patient ID / MR No "${data.patientId}" already exists in this lab`);
+      }
+    }
+
+    // ✅ Use manual ID if given else auto-generate
+    const patientId = data.patientId?.trim()
+      ? data.patientId.trim()
+      : await this.generatePatientId(labId, data.patientType);
+
     try {
-      const patientId = await this.generatePatientId(labId);
       const doc = await this.patientModel.create({
         ...data,
         labId,
         patientId,
       });
       return doc;
-    } catch (e: any) {
+    }
+    catch (e: any) {
       if (e?.code === 11000) {
         if (e.keyPattern?.patientId) throw new ConflictException('Generated patientId already exists, retry');
         if (e.keyPattern?.idNumber) throw new ConflictException('ID already exists for this lab');
@@ -812,8 +842,23 @@ export class PatientService {
     }
 
     if (!patient) {
-      const { dobMode, referredBy, ageYears, ...rest } = patientData;
-      const patientId = await this.generatePatientId(labObjectId);
+      const { dobMode, referredBy, ageYears, isManualPatientId, ...rest } = patientData;
+      if (patientData.patientId?.trim()) {
+        const existingWithSameId = await this.patientModel.findOne({
+          labId: labObjectId,
+          patientId: patientData.patientId.trim(),
+        });
+
+        if (existingWithSameId) {
+          throw new BadRequestException(
+            `Patient ID / MR No "${patientData.patientId}" is already in use!`
+          );
+        }
+      }
+
+      const patientId = patientData.patientId?.trim()
+        ? patientData.patientId.trim()
+        : await this.generatePatientId(labObjectId, patientData.patientType );
       const newPatient = await this.patientModel.create([{
         ...rest,
         labId: labObjectId,

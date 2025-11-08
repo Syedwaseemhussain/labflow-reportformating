@@ -159,7 +159,8 @@ export const AddBatchDialog = ({
   }, [availableItems]);
 
   const allItems = availableItems?.length ? availableItems : items;
-
+console.log("🔍 AvailableItems prop:", availableItems);
+console.log ("AllItems", allItems);
   const form = useForm<BatchFormData>({
     resolver: zodResolver(batchSchema),
     defaultValues: {

@@ -13,6 +13,7 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
+import { WelfarePDF } from "../report-format/WelfareFormat";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
@@ -136,6 +137,18 @@ const styles = StyleSheet.create({
     textAlign: "center",
     // textDecoration: "none", // ✅ Underline remove
   },
+
+  watermarkCenterLogo: {
+    position: "absolute",
+    top: "38%",       // vertically center-ish
+    left: "50%",
+    width: 300,
+    opacity: 0.08,
+    marginLeft: -150, // (300 / 2) → exact horizontal center
+  },
+
+
+
   section: {
     marginBottom: 6,
     padding: 8,
@@ -494,6 +507,11 @@ const calculateColumnWidths = (previousResultsCount: number) => {
   };
 };
 
+const CenterWatermarkLogo = ({ logo }: { logo: string }) => (
+  <Image src={logo} style={styles.watermarkCenterLogo} fixed />
+);
+
+
 // ✅ ENHANCED PARAMETER TABLE WITH ALL FEATURES
 const EnhancedParameterTable = ({ result, previousResults = [] }) => {
   const MAX_PREVIOUS_RESULTS = 3; // ✅ Restored to 3
@@ -640,6 +658,8 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
   );
 };
 
+
+
 // Rest of the components (Header, Footer, etc.) remain EXACTLY THE SAME as your original code...
 const Header = ({ branding }: { branding: any }) => {
   // ✅ Yeh sab component ke START mein hona chahiye
@@ -702,13 +722,20 @@ const Header = ({ branding }: { branding: any }) => {
               </Text>
             ) : (
               // ✅ SIRF ENGLISH KE LIYE
-              <Text style={[styles.labNameEnglish, {
-                fontSize: englishFontSize,
-                textAlign: 'left',
-                flex: 1
-              }]}>
+              <Text
+                style={[
+                  styles.labNameEnglish,
+                  {
+                    fontSize: englishFontSize,
+                    textAlign: 'left',
+                    flex: 1,
+                  },
+                ]}
+                wrap={false}   // ✅ This must be a separate prop, NOT inside style
+              >
                 {branding.name}
               </Text>
+
             )}
           </View>
         )}
@@ -733,6 +760,7 @@ const Header = ({ branding }: { branding: any }) => {
   );
 };
 
+
 const Footer = ({ branding }: { branding: any }) => (
   <View style={styles.footer} fixed>
     <Text>{branding.footerNote}</Text>
@@ -749,7 +777,8 @@ const Footer = ({ branding }: { branding: any }) => (
         </Text>
       </View>
     )}
-  </View>
+
+  </View >
 );
 
 const PageNumber = () => (
@@ -815,6 +844,7 @@ interface TestResultPDFProps {
     nameUrdu?: boolean,
     showUrduName?: boolean,
     showEnglishName?: boolean,
+    lablogoWatermark?: boolean,
   } | null;
   qrImage?: string;
   plainMode?: boolean;
@@ -836,10 +866,13 @@ export const TestResultPDF = ({
   const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
   const { doctors: signatoryDoctors } = useSignatoryDoctors();
 
+
+
   const finalDoctors = (doctors && doctors.length > 0
     ? doctors
     : (signatoryDoctors || [])
   ).filter(doc => !!doc.showOnReport);
+
 
   const safeBranding = {
     name: branding?.name || "-",
@@ -858,8 +891,7 @@ export const TestResultPDF = ({
     nameUrdu: branding?.nameUrdu || "",
     showUrduName: branding?.showUrduName ?? false,
     showEnglishName: branding?.showEnglishName ?? true,
-
-
+    lablogoWatermark: branding?.lablogoWatermark ?? true,
   };
 
   const dob = patient?.dateOfBirth
@@ -1097,7 +1129,14 @@ export const TestResultPDF = ({
             <DoctorsRow doctors={finalDoctors} />
           </View>
         )}
+
+        {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
+          <Image src={safeBranding.logoUrl} style={styles.watermarkCenterLogo} fixed />
+        )}
+
+
         <WatermarkLogo />
+
         <PageNumber />
       </Page>
     </Document>

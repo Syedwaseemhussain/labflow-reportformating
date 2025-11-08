@@ -94,7 +94,7 @@ function groupLabActiveStock(data) {
 
 export default function Inventory() {
   const location = useLocation(); // ✅ Get current location
-  const [activeTab, setActiveTab] = useState<"items" | "stock" | "issued" | "active">("items");
+  const [activeTab, setActiveTab] = useState(null);
 
   const [editItem, setEditItem] = useState(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -136,10 +136,21 @@ export default function Inventory() {
 
   useEffect(() => {
     const hash = location.hash.replace('#', '');
-    if (['items', 'stock', 'issued', 'active'].includes(hash)) {
-      setActiveTab(hash);
+
+    // All possible tabs user might have access to based on permission
+    const availableTabs = [];
+    if (currentUser?.role?.permissions?.includes("check_lab_items")) availableTabs.push("items");
+    if (currentUser?.role?.permissions?.includes("check_stock")) availableTabs.push("stock");
+    if (currentUser?.role?.permissions?.includes("check_log")) availableTabs.push("issued");
+    if (currentUser?.role?.permissions?.includes("check_active_stock")) availableTabs.push("active");
+
+    if (hash && availableTabs.includes(hash)) {
+      setActiveTab(hash); // If URL has #stock/#issued etc.
+    } else if (!activeTab) {
+      setActiveTab(availableTabs[0] || null); // First available tab
     }
-  }, [location.hash]);
+  }, [location.hash, currentUser]);
+
 
 
   // --- Pagination & filter hook for items ---
@@ -465,7 +476,7 @@ export default function Inventory() {
       setImportedItemIds(ids => [...ids, item._id]);
       toast({ title: "Imported!", description: `${item.name} added to your inventory.` });
       reloadItems(); // optionally reload after import
-      setShowLabflowInventoryDialog(false); // Optionally close dialog after import
+      //setShowLabflowInventoryDialog(false); // Optionally close dialog after import
     } catch (err) {
       toast({
         title: "Import failed",
@@ -571,7 +582,7 @@ export default function Inventory() {
                   setItemPage(1);
                   setFilters({ ...filters, search: e.target.value });
                 }}
-                 className="text-sm sm:text-base"
+                className="text-sm sm:text-base"
               />
               <Select
                 value={filters.category || "all"}

@@ -88,6 +88,18 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   // refs store karne ke liye
   const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  // ✅ Auto apply default discount based on patient type
+  useEffect(() => {
+    if (patient) {
+      if (patient.patientType === "subsidized" || patient.patientType === "charity") {
+        setDiscount(patient.defaultDiscount || 0);
+      } else {
+        setDiscount(0); // Normal patients → No discount by default
+      }
+    }
+  }, [patient]);
+
+
   useEffect(() => {
     if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
       optionRefs.current[highlightedIndex]?.scrollIntoView({
@@ -260,13 +272,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                   setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
                 } else if (e.key === "Enter") {
                   e.preventDefault();
-                  if (
-                    highlightedIndex >= 0 &&
-                    highlightedIndex < filteredTestOptions.length
-                  ) {
+                  if (highlightedIndex >= 0) {
                     handleQuickAddTest(filteredTestOptions[highlightedIndex]);
-                  } else if (filteredTestOptions[0]) {
-                    handleQuickAddTest(filteredTestOptions[0]);
                   }
                 }
               }}
@@ -280,8 +287,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                     key={testItem._id}
                     ref={(el) => (optionRefs.current[idx] = el)}
                     className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
-                        ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
-                        : "hover:bg-gray-100 dark:hover:bg-gray-600"
+                      ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
+                      : "hover:bg-gray-100 dark:hover:bg-gray-600"
                       }`}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleQuickAddTest(testItem)}

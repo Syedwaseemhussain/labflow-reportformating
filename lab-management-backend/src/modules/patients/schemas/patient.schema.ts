@@ -29,6 +29,12 @@ export class Patient {
   @Prop({ required: true, unique: true, trim: true })
   patientId: string;
 
+  @Prop({ type: String, enum: ['normal', 'subsidized', 'charity'], default: 'normal' })
+  patientType: string;
+
+  @Prop({ type: Number, default: 0, min: 0, max: 100 })
+  defaultDiscount: number;
+
   // ------------ Name & Demographics ------------
   @Prop({ required: true, set: trimU })
   fullName: string;

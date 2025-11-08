@@ -75,7 +75,22 @@ export class Lab {
   @Prop({ type: Boolean, default: true })
   showEnglishAddress?: boolean;
 
-  
+  @Prop({ type: String, default: "#1e295b" })
+  themeColor?: string;
+
+  @Prop({ type: String, default: "#0f766e" })
+  accentColor?: string;
+
+  @Prop({ type: String, default: "labflow" })
+  letterheadFormat?: string;
+
+  @Prop({ type: Boolean, default: false })
+  lablogoWatermark?: boolean;
+
+  @Prop({ type: String, default: "" })
+  watermarkUrl?: string;
+
+
   // --- SaaS/Management fields ---
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   owner: Types.ObjectId;

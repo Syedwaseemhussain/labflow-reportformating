@@ -17,6 +17,12 @@ export enum IdType {
   NICOP = 'nicop',
 }
 
+export enum PatientType {
+  NORMAL = 'normal',
+  SUBSIDIZED = 'subsidized',
+  CHARITY = 'charity',
+}
+
 // ---- helpers ----
 const CNIC_REGEX = /^\d{5}-\d{7}-\d{1}$/;
 
@@ -41,6 +47,16 @@ export class CreatePatientDto {
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   patientId?: string;
+
+  @IsOptional()
+  @IsEnum(PatientType, { message: 'patientType must be normal, subsidized, or charity' })
+  patientType?: PatientType = PatientType.NORMAL;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  defaultDiscount?: number = 0;
 
   @IsString()
   @IsNotEmpty()
@@ -99,7 +115,7 @@ export class CreatePatientDto {
   @Transform(({ value }) => value?.trim())
   idNumber?: string;
 
- 
+
   // ---- Child / B-Form Info ----
   @ValidateIf(o => o.idType === IdType.BFORM)
   @IsOptional()
@@ -129,4 +145,6 @@ export class CreatePatientDto {
   @IsString()
   @Transform(({ value }) => value?.trim())
   cnic?: string; // Prefer using idType/idNumber instead
+
+
 }

@@ -179,7 +179,7 @@ export function useReportActions() {
       document.body.appendChild(iframe);
 
       iframe.onload = () => {
-        console.log("✅ PDF loaded in iframe, triggering print...");
+      //  console.log("✅ PDF loaded in iframe, triggering print...");
 
         // Multiple attempts for reliability
         setTimeout(() => {

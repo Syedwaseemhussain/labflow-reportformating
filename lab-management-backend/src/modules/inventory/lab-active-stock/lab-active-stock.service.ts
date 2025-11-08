@@ -374,11 +374,18 @@ export class LabActiveStockService {
           }
         })
         .populate({ path: 'issuedBy', select: 'name' })
+        .populate({ path: 'issuedTo', select: 'name' })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean()
     ]);
+
+     console.log('DEBUG issuedTo data:', issuedList.map(item => ({
+      id: item._id,
+      issuedTo: item.issuedTo,
+      issuedBy: item.issuedBy
+    })));
 
     const data = await StockTransformer.transformStockList(
       issuedList,
@@ -439,6 +446,7 @@ export class LabActiveStockService {
             select: 'name type color itemId'
           }
         })
+        .populate({ path: 'issuedTo', select: 'name' })
         .populate({ path: 'issuedBy', select: 'name' })
         .sort({ createdAt: -1, _id: -1 })
         .limit(actualLimit)

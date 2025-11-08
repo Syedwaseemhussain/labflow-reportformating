@@ -19,7 +19,9 @@ import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
 import { useLocation } from "react-router-dom";
 import { UrduText } from "@/components/UrduText";
-import { Loader2, Upload, X, CheckCircle  } from "lucide-react";
+import { Loader2, Upload, X, CheckCircle, AlertCircle } from "lucide-react";
+import LetterHeadSettings from "@/modules/labbranding/components/LetterHeadSettings/LetterHeadSettings";
+
 
 
 
@@ -52,7 +54,7 @@ export default function Settings({ isOnboarding = false }) {
 
   useEffect(() => {
     const hash = location.hash.replace('#', '');
-    if (hash && ['profile', 'doctors', 'system', 'payments'].includes(hash)) {
+    if (hash && ['profile', 'doctors', 'system', 'payments', 'letterhead'].includes(hash)) {
       setActiveTab(hash);
     }
   }, [location.hash]);
@@ -301,6 +303,8 @@ export default function Settings({ isOnboarding = false }) {
       setIsSaving(false);
     }
   };
+  //console.log("🔍 Full Lab Data From API:", lab);
+
 
   const onboardingTabProps = isOnboarding
     ? {
@@ -331,7 +335,7 @@ export default function Settings({ isOnboarding = false }) {
               Lab Profile
             </TabsTrigger>
           </IfHasPermission>
-          <TabsTrigger value="doctors">Doctors</TabsTrigger>
+
           <IfHasPermission permission="manage_system_preferences">
             <TabsTrigger value="system" disabled={isOnboarding && unlockedTabIndex < 1}>
               System
@@ -341,6 +345,17 @@ export default function Settings({ isOnboarding = false }) {
             <TabsTrigger value="payments" disabled={isOnboarding && unlockedTabIndex < 2}>
               Payments & Cards
             </TabsTrigger>
+          </IfHasPermission>
+
+          <IfHasPermission permission="view_letter_head">
+            <TabsTrigger value="letterhead" disabled={isOnboarding && unlockedTabIndex < 3}>
+              Letterhead Settings
+            </TabsTrigger>
+          </IfHasPermission>
+
+
+          <IfHasPermission permission="view_lab_staff_doctors">
+            <TabsTrigger value="doctors">Lab Staff Doctors</TabsTrigger>
           </IfHasPermission>
         </TabsList>
 
@@ -483,7 +498,118 @@ export default function Settings({ isOnboarding = false }) {
                 </div>
               </div>
 
-              {/* 🔹 SECTION 3: URDU LANGUAGE SUPPORT */}
+
+
+              {/* 🔹 SECTION 3 : REPORT SETTINGS */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-900 border-b pb-2">Report Settings</h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Legal Settings */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3 p-3 border rounded-lg bg-white">
+                      <Checkbox
+                        id="showUnverifiedWatermark"
+                        checked={lab.showUnverifiedWatermark !== false}
+                        onCheckedChange={(checked) => handleChange("showUnverifiedWatermark", checked)}
+                      />
+                      <div className="flex-1">
+                        <Label htmlFor="showUnverifiedWatermark" className="text-sm font-medium block mb-1">
+                          Unverified Watermark
+                        </Label>
+                        <p className="text-xs text-gray-500">
+                          Show "UNVERIFIED" on reports without doctor remarks
+                        </p>
+                      </div>
+                    </div>
+                    {/* Lab Logo as WaterMark */}
+                    <div className="flex items-center gap-3 p-3 border rounded-lg bg-white">
+                      <Checkbox
+                        id="lablogoWatermark"
+                        checked={lab.lablogoWatermark !== false}
+                        onCheckedChange={(checked) => handleChange("lablogoWatermark", checked)}
+                      />
+                      <div className="flex-1">
+                        <Label htmlFor="showUnverifiedWatermark" className="text-sm font-medium block mb-1">
+                          Lab Logo as Watermark
+                        </Label>
+                        <p className="text-xs text-gray-500">
+                          Show "Lab Logo as Watermark" on reports.
+                        </p>
+                      </div>
+                    </div>
+
+
+
+                    {/* <div className="flex items-center justify-between">
+                      <Label htmlFor="showWatermark">Show Watermark</Label>
+                      <Switch
+                        id="showWatermark"
+                        checked={customization.showWatermark}
+                        onCheckedChange={(checked) => handleCustomizationChange("showWatermark", checked)}
+                      />
+                    </div> */}
+
+                    <div className="space-y-2">
+                      <Label htmlFor="footerNote" className="text-sm font-medium">Footer Note</Label>
+                      <Input
+                        id="footerNote"
+                        value={lab.footerNote}
+                        placeholder="e.g. This is a system-generated report and does not require a signature."
+                        onChange={(e) => handleChange("footerNote", e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Registration & Legal */}
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="clinicRegNumber" className="text-sm font-medium">Clinic Registration</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="clinicRegNumber"
+                          value={lab.clinicRegNumber || ""}
+                          placeholder="e.g. REG-987654"
+                          onChange={e => handleChange("clinicRegNumber", e.target.value)}
+                          className="flex-1"
+                        />
+                        <Checkbox
+                          id="showClinicRegOnReport"
+                          checked={!!lab.showClinicRegOnReport}
+                          onCheckedChange={checked => handleChange("showClinicRegOnReport", checked)}
+                        />
+                        <Label htmlFor="showClinicRegOnReport" className="text-xs whitespace-nowrap">
+                          Show on Report
+                        </Label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="legalDisclaimer" className="text-sm font-medium">Legal Disclaimer</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="legalDisclaimer"
+                          value={lab.legalDisclaimer || ""}
+                          placeholder="Cannot be challenged in court"
+                          onChange={e => handleChange("legalDisclaimer", e.target.value)}
+                          disabled={!lab.showLegalDisclaimer}
+                          className="flex-1"
+                        />
+                        <Checkbox
+                          id="showLegalDisclaimer"
+                          checked={!!lab.showLegalDisclaimer}
+                          onCheckedChange={checked => handleChange("showLegalDisclaimer", checked as boolean)}
+                        />
+                        <Label htmlFor="showLegalDisclaimer" className="text-xs whitespace-nowrap">
+                          Show on Report
+                        </Label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 🔹 SECTION 4: URDU LANGUAGE SUPPORT */}
               <div className="space-y-4 border rounded-lg p-4 bg-blue-50/50">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-gray-900">Urdu Language Support</h3>
@@ -639,88 +765,6 @@ export default function Settings({ isOnboarding = false }) {
                     </div>
                   </div>
                 )}
-              </div>
-
-              {/* 🔹 SECTION 4: REPORT SETTINGS */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-gray-900 border-b pb-2">Report Settings</h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Legal Settings */}
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3 p-3 border rounded-lg bg-white">
-                      <Checkbox
-                        id="showUnverifiedWatermark"
-                        checked={lab.showUnverifiedWatermark !== false}
-                        onCheckedChange={(checked) => handleChange("showUnverifiedWatermark", checked)}
-                      />
-                      <div className="flex-1">
-                        <Label htmlFor="showUnverifiedWatermark" className="text-sm font-medium block mb-1">
-                          Unverified Watermark
-                        </Label>
-                        <p className="text-xs text-gray-500">
-                          Show "UNVERIFIED" on reports without doctor remarks
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="footerNote" className="text-sm font-medium">Footer Note</Label>
-                      <Input
-                        id="footerNote"
-                        value={lab.footerNote}
-                        placeholder="e.g. This is a system-generated report and does not require a signature."
-                        onChange={(e) => handleChange("footerNote", e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Registration & Legal */}
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="clinicRegNumber" className="text-sm font-medium">Clinic Registration</Label>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id="clinicRegNumber"
-                          value={lab.clinicRegNumber || ""}
-                          placeholder="e.g. REG-987654"
-                          onChange={e => handleChange("clinicRegNumber", e.target.value)}
-                          className="flex-1"
-                        />
-                        <Checkbox
-                          id="showClinicRegOnReport"
-                          checked={!!lab.showClinicRegOnReport}
-                          onCheckedChange={checked => handleChange("showClinicRegOnReport", checked)}
-                        />
-                        <Label htmlFor="showClinicRegOnReport" className="text-xs whitespace-nowrap">
-                          Show on Report
-                        </Label>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="legalDisclaimer" className="text-sm font-medium">Legal Disclaimer</Label>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id="legalDisclaimer"
-                          value={lab.legalDisclaimer || ""}
-                          placeholder="Cannot be challenged in court"
-                          onChange={e => handleChange("legalDisclaimer", e.target.value)}
-                          disabled={!lab.showLegalDisclaimer}
-                          className="flex-1"
-                        />
-                        <Checkbox
-                          id="showLegalDisclaimer"
-                          checked={!!lab.showLegalDisclaimer}
-                          onCheckedChange={checked => handleChange("showLegalDisclaimer", checked as boolean)}
-                        />
-                        <Label htmlFor="showLegalDisclaimer" className="text-xs whitespace-nowrap">
-                          Show on Report
-                        </Label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
 
               {/* 🔹 SECTION 5: BRANDING */}
@@ -885,6 +929,7 @@ export default function Settings({ isOnboarding = false }) {
 
         {/* Rest of your tabs remain same... */}
         <TabsContent value="doctors"><DoctorsTab /></TabsContent>
+        <TabsContent value="letterhead">  <LetterHeadSettings />        </TabsContent>
         <TabsContent value="system">
           <SystemSettings
             isOnboarding={isOnboarding}

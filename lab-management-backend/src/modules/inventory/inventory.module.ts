@@ -12,7 +12,7 @@ import { LabActiveStockService } from './lab-active-stock/lab-active-stock.servi
 import { LabActiveStock, LabActiveStockSchema } from './lab-active-stock/schemas/lab-active-stock.schema';
 import { StockIssue, StockIssueSchema } from './stock-issue/schemas/stock-issue.schema';
 import { labflow_InventoryItems, LabflowInventoryItemsSchema } from '@labflow-admin/labflow-inventoryitems/schemas/labflow-inventoryitems.schema';
-
+import { Counter, CounterSchema } from '@/shared/common/schema/counter.schema';
 
 @Module({
   imports: [
@@ -21,6 +21,7 @@ import { labflow_InventoryItems, LabflowInventoryItemsSchema } from '@labflow-ad
       { name: LabActiveStock.name, schema: LabActiveStockSchema },
       { name: StockIssue.name, schema: StockIssueSchema },
       { name: labflow_InventoryItems.name, schema: LabflowInventoryItemsSchema },
+      { name: Counter.name, schema: CounterSchema }
     ]),
     StockModule,
     StockIssueModule,
@@ -37,5 +38,5 @@ import { labflow_InventoryItems, LabflowInventoryItemsSchema } from '@labflow-ad
   ],
   exports: [InventoryService, LabActiveStockService],
 })
-export class InventoryModule {}
+export class InventoryModule { }
 

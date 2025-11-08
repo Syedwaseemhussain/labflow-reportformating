@@ -381,7 +381,7 @@ export function PatientSampleList() {
                           )}
                         </div>
                       ) : (
-                        <IfHasPermission permission="process_test">
+                        <IfHasPermission permission="collect_samples">
                           <Button
                             variant="primary"
                             className="flex items-center gap-2 mt-3 sm:mt-0 shadow bg-accent hover:bg-accent/90 text-accent-foreground"

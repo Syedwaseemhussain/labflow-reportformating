@@ -29,6 +29,10 @@ export interface LabProfile {
   showUrduAddress?: boolean;
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
+  letterheadFormat?: "labflow" | "welfare";
+  themeColor?: string;
+  accentColor?: string;
+  lablogoWatermark?: boolean;
 }
 
 export function useLabProfile() {
@@ -48,8 +52,6 @@ export function useLabProfile() {
       const res = await apiClient.get("/lab/profile", {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-
       setLab(res.data);
 
     } catch {

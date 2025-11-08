@@ -24,6 +24,7 @@ export interface LabBranding {
   showUrduAddress?: boolean;
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
+  lablogoWatermark?: boolean;
 }
 
 const BRANDING_CACHE_KEY = "labflow_branding_cache";
@@ -59,6 +60,7 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           legalDisclaimer: lab.legalDisclaimer || "",
           showLegalDisclaimer: !!lab.showLegalDisclaimer,
           showUnverifiedWatermark: lab.showUnverifiedWatermark,
+          lablogoWatermark: lab.lablogoWatermark,
           contact: lab.contact || "",
           footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",
@@ -71,7 +73,7 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           showUrduAddress: lab.showUrduAddress || false,
           showEnglishName: lab.showEnglishName !== false, // default true
           showEnglishAddress: lab.showEnglishAddress !== false, // default true
-
+          
         };//console.log('branding:', branding)
 
 

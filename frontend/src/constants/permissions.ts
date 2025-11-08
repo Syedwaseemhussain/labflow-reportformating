@@ -9,10 +9,11 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "view_reports",
     "view_finance",
     "view_doctor_referrals",
-    "view_users_management",
     "view_settings",
+    "view_users_management",
     "view_roles",
     "view_lab_analytics",
+    
 
     // Action-level (children)
     "add_patient",
@@ -39,6 +40,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "edit_lab_details",
     "manage_system_preferences",
     "payments_methods",
+    "view_lab_staff_doctors",
 
     "view_users", 
     "create_user",

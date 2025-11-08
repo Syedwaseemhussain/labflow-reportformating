@@ -60,8 +60,6 @@ interface InvoiceDialogProps {
   onSuccess?: () => void;
   patient: any;
   tests: any[];
-  discount: number;
-  totalAmount: number;
   invoice?: any;
   showCloseConfirm?: boolean;
   closeConfirmMessage?: string;
@@ -194,7 +192,7 @@ const InvoicePDF = ({
   const qrImageBase64 = generateQRCodeBase64(qrString);
 
   const getUrduFontFamily = () => {
-   // console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
+    // console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
     return PDF_FONTS.urdu;
 
   };
@@ -367,7 +365,7 @@ const InvoicePDF = ({
           </View>
           <View style={styles.row}>
             <Text style={{ fontWeight: 700 }}>Discount:</Text>
-            <Text>{discount}% ({formatCurrency(total * discount / 100)})</Text>
+            <Text>{invoice?.discount ?? 0}% ({formatCurrency(total * (invoice?.discount ?? 0) / 100)})</Text>
           </View>
 
           <View style={styles.amountBox}>
@@ -376,7 +374,7 @@ const InvoicePDF = ({
                 Total Amount:
               </Text>
               <Text style={[styles.bold, { fontSize: layout === "A4Half" ? 9 : 10 }]}>
-                {formatCurrency(totalAmount)}
+                {formatCurrency(invoice?.totalAmount || total)}
               </Text>
             </View>
 
@@ -510,8 +508,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   onBackToEdit,
   patient,
   tests,
-  discount,
-  totalAmount,
   invoice = null,
   showCloseConfirm = true,
   closeConfirmMessage = "Invoice hasn't been printed yet."
@@ -548,16 +544,26 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
   useEffect(() => {
     const fetchAccessPin = async () => {
-      if (!invoice?._id) return;
       try {
-        const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
-        setAccessPin(res.data.accessPin);
-      } catch (err) {
-        console.error("Error fetching access pin", err);
+        // 1️⃣ If invoice._id exists → fetch by invoice
+        if (invoice?._id) {
+          const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
+          setAccessPin(res.data.accessPin);
+          return;
+        }
+
+        // 2️⃣ Else → fallback to fetch by patientId
+        if (patient?.patientId) {
+          const res = await apiClient.get(`/patient-access/by-patient/${patient.patientId}`);
+          setAccessPin(res.data.accessPin);
+        }
+      } catch (error) {
+        console.error("Error fetching access pin:", error);
       }
     };
+
     fetchAccessPin();
-  }, [invoice?._id]);
+  }, [invoice?._id, patient?.patientId]);
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -603,8 +609,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           patient={patient}
           accessPin={accessPin || ""}
           tests={tests}
-          discount={discount}
-          totalAmount={totalAmount}
           invoice={invoice}
           formatCurrency={formatCurrency}
           formatDate={formatDate}
@@ -794,11 +798,14 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </div>
             <div className="flex justify-between dark:text-white">
               <span>Discount:</span>
-              <span>{discount}%</span>
+              <span>{invoice?.discount ?? 0}%</span>
             </div>
             <div className="flex justify-between font-semibold text-base border-t pt-2 dark:border-gray-600">
               <span className="dark:text-white">Total Amount:</span>
-              <span className="text-blue-600 dark:text-blue-400">{formatCurrency(totalAmount)}</span>
+              <span className="text-blue-600 dark:text-blue-400">
+                {formatCurrency(invoice?.totalAmount ?? tests.reduce((sum, t) => sum + (t.price || 0), 0))}
+              </span>
+
             </div>
 
             {invoice?.paymentStatus === "Partially Paid" && (
@@ -809,7 +816,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 </div>
                 <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold">
                   <span>Due:</span>
-                  <span>{formatCurrency(Math.max(totalAmount - (invoice?.paidAmount || 0), 0))}</span>
+                  <span>{formatCurrency(Math.max((invoice?.totalAmount || 0) - (invoice?.paidAmount || 0), 0))}</span>
                 </div>
               </>
             )}
@@ -857,8 +864,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                     patient={patient}
                     accessPin={accessPin || ""}
                     tests={tests}
-                    discount={discount}
-                    totalAmount={totalAmount}
+
                     invoice={invoice}
                     formatCurrency={formatCurrency}
                     formatDate={formatDate}

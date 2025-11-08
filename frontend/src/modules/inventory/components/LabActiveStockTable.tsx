@@ -110,7 +110,7 @@ interface Batch {
   entryMode?: "boxes" | "kits" | "bottles" | "direct" | string;
   status: IssueStatus;
   type?: string;
-  issuedTo?: string;
+  issuedTo?: { _id: string; name: string };
   issuedBy?: string;
   receivedDate?: string;
   expiryDate?: string;
@@ -149,10 +149,14 @@ export function LabActiveStockTable() {
   const [showConsumeDialog, setShowConsumeDialog] = useState(false);
   const [batches, setBatches] = useState([]);
 
-
   const [batchPages, setBatchPages] = useState<
     Record<string, { batches: Batch[]; cursor?: string; hasMore?: boolean; loading?: boolean }>
   >({});
+
+  const canUserApproveBatch = (batch: Batch, user: any): boolean => {
+    return batch.issuedTo?._id === user?._id;
+  };
+
   // Sample batches: approved aur available > 0 (is logic se nikalo)
   const openDialog = async () => {
     setLoading(true);
@@ -365,7 +369,7 @@ export function LabActiveStockTable() {
           (b) =>
             (group.itemName || "").toLowerCase().includes(searchTerm) ||
             (b.batchNumber || "").toLowerCase().includes(searchTerm) ||
-            (b.issuedTo || "").toLowerCase().includes(searchTerm)
+            (b.issuedTo.name || '').toLowerCase().includes(searchTerm)
         );
       }
       return { ...group, batches };
@@ -522,7 +526,7 @@ export function LabActiveStockTable() {
                   className="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-muted/30 transition-colors border-b border-border/50"
                   onClick={() => handleExpandGroup(group.itemId)}
                 >
-                  
+
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="text-muted-foreground">{isOpen ? "▼" : "▶"}</span>
                     {group.color && (
@@ -644,7 +648,9 @@ export function LabActiveStockTable() {
                                     <Badge variant="outline" className="text-xs">{batch.sizePerUnit}{batch.displayUnit}</Badge>
                                   </td>
                                   <td className="px-4 py-3">
-                                    <span className="text-foreground">{batch.issuedTo || "—"}</span>
+                                    <span className="text-foreground">
+                                      {batch.issuedTo?.name  || 'Unknown User'}
+                                    </span>
                                   </td>
                                   <td className="px-4 py-3">
                                     <span className="text-muted-foreground">{batch.issuedBy || "—"}</span>
@@ -659,14 +665,22 @@ export function LabActiveStockTable() {
                                       </span>
                                       {batch.status === "pending" ? (
                                         <>
-                                          <IfHasPermission permission="approve_stock_issue">
-                                            <Button size="sm" onClick={() => handleApprove(batch.id)}>Approve</Button>
-                                          </IfHasPermission>
-                                          <IfHasPermission permission="reject_stock_issue">
-                                            <Button size="sm" variant="outline" onClick={() => handleMarkIssue(batch)}>
-                                              Mark Issue
-                                            </Button>
-                                          </IfHasPermission>
+                                          {canUserApproveBatch(batch, user) ? (
+                                            <>
+                                              <IfHasPermission permission="approve_stock_issue">
+                                                <Button size="sm" onClick={() => handleApprove(batch.id)}>Approve</Button>
+                                              </IfHasPermission>
+                                              <IfHasPermission permission="reject_stock_issue">
+                                                <Button size="sm" variant="outline" onClick={() => handleMarkIssue(batch)}>
+                                                  Mark Issue
+                                                </Button>
+                                              </IfHasPermission>
+                                            </>
+                                          ) : (
+                                            <span className="text-xs text-muted-foreground">
+                                                Waiting for {batch.issuedTo?.name} to verify
+                                            </span>
+                                          )}
                                         </>
                                       ) : (
                                         <span className="text-xs text-muted-foreground">
@@ -713,7 +727,8 @@ export function LabActiveStockTable() {
                       </div>
                     )}
                   </>
-                )}
+                )
+                }
 
                 {isOpen && (
                   <div className="block md:hidden space-y-2 px-1 py-2">
@@ -738,17 +753,33 @@ export function LabActiveStockTable() {
                         <div className="flex flex-wrap gap-2 text-xs">
                           <span>
                             <b>Qty:</b>{" "}
-                            {batch.status === "pending"
-                              ? `${batch.quantity} ${containerLabel(batch.quantity, batch.unit, batch.entryMode)} (New Issued)`
-                              : `${batch.available ?? 0} ${batch.unit}`}
+                            {batch.status === "pending" && (
+                              <>
+                                {canUserApproveBatch(batch, user) ? (
+                                  <div className="flex gap-2">
+                                    <Button size="sm" onClick={() => handleApprove(batch.id)}>Approve</Button>
+                                    <Button size="sm" variant="outline" onClick={() => handleMarkIssue(batch)}>Mark Issue</Button>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    Waiting for {batch.issuedTo?.name} to verify
+                                  </span>
+                                )}
+                              </>
+                            )}
                           </span>
                           <span><b>Size:</b> {batch.sizePerUnit}</span>
-                          <span><b>Issued To:</b> {batch.issuedTo || "—"}</span>
+                          <span><b>Issued To:</b>
+
+                            {batch.issuedTo?.name || 'Unknown User'}
+
+                          </span>
                           <span><b>By:</b> {batch.issuedBy || "—"}</span>
                           <span><b>Expiry:</b> {getExpiryStatus(batch.expiryDate || "")}</span>
                         </div>
                         {batch.status === "pending" && (
                           <div className="flex gap-2">
+
                             <Button size="sm" onClick={() => handleApprove(batch.id)}>Approve</Button>
                             <Button size="sm" variant="outline" onClick={() => handleMarkIssue(batch)}>Mark Issue</Button>
                           </div>
@@ -799,6 +830,6 @@ export function LabActiveStockTable() {
           </div>
         )}
       </div>
-    </IfHasPermission>
+    </IfHasPermission >
   );
 }

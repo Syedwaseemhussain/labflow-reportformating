@@ -7,6 +7,7 @@ import AddDoctorDialog from "./AddDoctorDialog";
 import { useToast } from "@/components/ui/use-toast";
 // 🟢 Use new API
 import { fetchLabStaffDoctors, addLabStaffDoctor, updateLabStaffDoctor, deleteLabStaffDoctor } from "../api/labstaffdoctors";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 
 export default function DoctorsTab() {
@@ -98,70 +99,72 @@ export default function DoctorsTab() {
     };
 
     return (
-        <div>
-            <div className="flex justify-between items-center mb-2">
-                <h2 className="font-bold text-xl">Doctors List</h2>
-                <Button
-                    size="sm"
-                    className="gap-1"
-                    onClick={() => { setEditDoctor(null); setShowDialog(true); }}
-                >
-                    <Plus className="h-4 w-4" /> Add Doctor
-                </Button>
-            </div>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableCell>Name</TableCell>
-                        <TableCell>Qualification</TableCell>
-                        <TableCell>PMDC #</TableCell>
-                        <TableCell>Phone</TableCell>
-                        <TableCell>Show on Report</TableCell>
-                        <TableCell>Actions</TableCell>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {doctors.map((doc) => (
-                        <TableRow key={doc._id}>
-                            <TableCell>{doc.name}</TableCell>
-                            <TableCell>{Array.isArray(doc.qualification) ? doc.qualification.join(", ") : doc.qualification}</TableCell>
-                            <TableCell>{doc.pmdcNumber}</TableCell>
-                            <TableCell>{doc.phone}</TableCell>
-                            <TableCell>
-                                <Checkbox
-                                    checked={!!doc.showOnReport}
-                                    onCheckedChange={async (checked) => {
-                                        await updateLabStaffDoctor(doc._id, {
-                                            name: doc.name,
-                                            qualification: doc.qualification,
-                                            pmdcNumber: doc.pmdcNumber,
-                                            phone: doc.phone,
-                                            email: doc.email,
-                                            showOnReport: checked,
-                                        });
-                                        fetchDoctors();
-                                    }}
-                                />
-
-                            </TableCell>
-                            <TableCell>
-                                <Button size="icon" variant="ghost" onClick={() => { setEditDoctor(doc); setShowDialog(true); }}>
-                                    <Pencil />
-                                </Button>
-                                <Button size="icon" variant="ghost" onClick={() => handleDelete(doc._id)}>
-                                    <Trash />
-                                </Button>
-                            </TableCell>
+        <IfHasPermission permission="view_lab_staff_doctors">
+            <div>
+                <div className="flex justify-between items-center mb-2">
+                    <h2 className="font-bold text-xl">Doctors List</h2>
+                    <Button
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => { setEditDoctor(null); setShowDialog(true); }}
+                    >
+                        <Plus className="h-4 w-4" /> Add Doctor
+                    </Button>
+                </div>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableCell>Name</TableCell>
+                            <TableCell>Qualification</TableCell>
+                            <TableCell>PMDC #</TableCell>
+                            <TableCell>Phone</TableCell>
+                            <TableCell>Show on Report</TableCell>
+                            <TableCell>Actions</TableCell>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            <AddDoctorDialog
-                open={showDialog}
-                onClose={() => { setShowDialog(false); setEditDoctor(null); }}
-                onSubmit={handleDoctorSubmit}
-                initialDoctor={editDoctor}
-            />
-        </div>
+                    </TableHeader>
+                    <TableBody>
+                        {doctors.map((doc) => (
+                            <TableRow key={doc._id}>
+                                <TableCell>{doc.name}</TableCell>
+                                <TableCell>{Array.isArray(doc.qualification) ? doc.qualification.join(", ") : doc.qualification}</TableCell>
+                                <TableCell>{doc.pmdcNumber}</TableCell>
+                                <TableCell>{doc.phone}</TableCell>
+                                <TableCell>
+                                    <Checkbox
+                                        checked={!!doc.showOnReport}
+                                        onCheckedChange={async (checked) => {
+                                            await updateLabStaffDoctor(doc._id, {
+                                                name: doc.name,
+                                                qualification: doc.qualification,
+                                                pmdcNumber: doc.pmdcNumber,
+                                                phone: doc.phone,
+                                                email: doc.email,
+                                                showOnReport: checked,
+                                            });
+                                            fetchDoctors();
+                                        }}
+                                    />
+
+                                </TableCell>
+                                <TableCell>
+                                    <Button size="icon" variant="ghost" onClick={() => { setEditDoctor(doc); setShowDialog(true); }}>
+                                        <Pencil />
+                                    </Button>
+                                    <Button size="icon" variant="ghost" onClick={() => handleDelete(doc._id)}>
+                                        <Trash />
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+                <AddDoctorDialog
+                    open={showDialog}
+                    onClose={() => { setShowDialog(false); setEditDoctor(null); }}
+                    onSubmit={handleDoctorSubmit}
+                    initialDoctor={editDoctor}
+                />
+            </div>
+        </IfHasPermission>
     );
 }

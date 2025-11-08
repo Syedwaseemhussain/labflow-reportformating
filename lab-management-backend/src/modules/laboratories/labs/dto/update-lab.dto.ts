@@ -97,6 +97,25 @@ export class UpdateLabDto {
   @IsBoolean()
   showEnglishAddress?: boolean;
 
+  @IsOptional()
+  @IsString()
+  themeColor?: string;
+
+  @IsOptional()
+  @IsString()
+  accentColor?: string;
+
+  @IsOptional()
+  @IsString()
+  letterheadFormat?: string;
+
+  @IsOptional() @IsBoolean()
+  lablogoWatermark?: boolean;
+
+  @IsOptional() @IsString()
+  lablogoWatermarkUrl?: string;
+
+
 
   //------------------ Admin Display-------------------
 

@@ -4,22 +4,64 @@ import { Model, Types } from 'mongoose';
 import { InventoryItem, InventoryItemDocument } from './schemas/inventory-item.schema';
 import { labflow_InventoryItems } from '@labflow-admin/labflow-inventoryitems/schemas/labflow-inventoryitems.schema';
 import { CreateInventoryItemDto } from './dto/create-inventory-item.dto';
+import { Counter } from '@/shared/common/schema/counter.schema';
+
+
 
 @Injectable()
 export class InventoryService {
   constructor(
     @InjectModel(InventoryItem.name) private itemModel: Model<InventoryItemDocument>,
     @InjectModel(labflow_InventoryItems.name) private builtinItemModel: Model<labflow_InventoryItems>,
-
+    @InjectModel(Counter.name) private counterModel: Model<typeof Counter>,
 
   ) { }
 
   // CREATE
-  async create(dto: CreateInventoryItemDto, labId: Types.ObjectId): Promise<InventoryItem> {
-    // Always store labId as ObjectId
-    const item = new this.itemModel({ ...dto, labId });
-    return item.save();
+  async create(dto: CreateInventoryItemDto, labId: Types.ObjectId, labShortCode: string): Promise<InventoryItem> {
+    // 1. Duplicate check
+    const exists = await this.itemModel.findOne({
+      labId,
+      name: dto.name,
+      type: dto.type,
+      category: dto.category,
+      deleted: { $ne: true }
+    });
+
+    if (exists) {
+      throw new BadRequestException('Item with same name, type and category already exists');
+    }
+
+    // 2. ✅ Generate itemId (dto.itemId check hata den)
+    const sequence = await this.getNextInventorySequence(labShortCode);
+    const itemId = `${labShortCode}-ITM-${sequence.toString().padStart(4, '0')}`;
+
+    // 3. Create and save item
+    const item = new this.itemModel({
+      ...dto,
+      labId: new Types.ObjectId(labId),
+      itemId // ✅ Always generate new itemId
+    });
+
+    try {
+      return await item.save();
+    } catch (error) {
+      if (error.code === 11000 && error.keyPattern?.itemId) {
+        // Duplicate itemId - retry with new sequence
+        const sequence = await this.getNextInventorySequence(labShortCode);
+        const newItemId = `${labShortCode}-ITM-${sequence.toString().padStart(4, '0')}`;
+
+        return this.itemModel.create({
+          ...dto,
+          labId: new Types.ObjectId(labId),
+          itemId: newItemId
+        });
+      }
+      throw error;
+    }
   }
+
+
 
   // GET ALL (with filtering, deleted:false by default)
   async findAll({ labId }: { labId: Types.ObjectId }): Promise<InventoryItem[]> {
@@ -78,25 +120,32 @@ export class InventoryService {
   // inventory.service.ts
   async findPaginatedDropdownItems(
     labId: Types.ObjectId,
-    page = 1,
-    pageSize = 25,
     search = '',
     category = ''
   ) {
     const filter: any = { labId, deleted: { $ne: true } };
+
     if (search) filter.name = { $regex: search, $options: "i" };
     if (category && category !== "all") filter.category = category;
 
-    const [items, total] = await Promise.all([
-      this.itemModel
-        .find(filter)
-        .sort({ name: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean(),
-      this.itemModel.countDocuments(filter)
-    ]);
-    return { items, total };
+    // ✅ Skip, limit remove kar do
+    const items = await this.itemModel
+      .find(filter, {
+        _id: 1,
+        itemId: 1,
+        name: 1,
+        type: 1,
+        category: 1,
+        unit: 1,
+        color: 1,
+      })
+      .sort({ name: 1 })
+      .lean();
+
+    return {
+      items,
+      total: items.length
+    };
   }
 
   //--------Import from Lab Flow Inventory-----------
@@ -121,7 +170,9 @@ export class InventoryService {
     if (exists) throw new BadRequestException('Item already imported');
 
     // 3. Generate itemId
-    const itemId = `${labShortCode}-ITM-${Math.floor(1000 + Math.random() * 9000)}`;
+    const sequence = await this.getNextInventorySequence(labShortCode);
+    const itemId = `${labShortCode}-ITM-${sequence.toString().padStart(4, '0')}`;
+
 
     // 4. Prepare new item
     try {
@@ -146,6 +197,28 @@ export class InventoryService {
       if (e?.code === 11000) throw new BadRequestException('Item already exists for this lab');
       throw e;
     }
+  }
+
+  private async getNextInventorySequence(labShortCode: string): Promise<number> {
+    const counterName = `inventory_${labShortCode}`;
+
+    const counter = await this.counterModel.findOneAndUpdate(
+      { _id: counterName },
+      {
+        $inc: { seq: 1 },
+        $setOnInsert: {
+          description: `Inventory items counter for lab ${labShortCode}`,
+          createdAt: new Date()
+        }
+      },
+      {
+        new: true,
+        upsert: true,
+        //returnOriginal: false
+      }
+    ) as any;
+
+    return counter.seq;
   }
 
 

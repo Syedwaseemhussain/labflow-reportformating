@@ -8,6 +8,17 @@ export interface StockCorrectionData {
   unit?: string;
 }
 
+export interface LabUser {
+  _id: string;
+  name: string;
+  email?: string;
+  role: {
+    _id: string;
+    name: string;
+  };
+  department?: string;
+}
+
 export interface CorrectedStockIssue {
   _id: string;
   quantity: number;
@@ -88,6 +99,17 @@ export async function fetchAvailableForBatch({ issuanceId }) {
   return res.data;
 }
 
-
-
+/*--------------- fetch Lab Users-----------*/
+export const fetchLabUsers = async (token?: string): Promise<LabUser[]> => {
+  try {
+    const res = await apiClient.get<{ users: LabUser[] }>( // ✅ Response format update
+      "/users/current-lab-users",  // ✅ Correct endpoint
+      token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    );
+    return res.data.users; // ✅ res.data.users access karein
+  } catch (err) {
+    console.error("Error fetching lab users:", err);
+    return [];
+  }
+};
 
