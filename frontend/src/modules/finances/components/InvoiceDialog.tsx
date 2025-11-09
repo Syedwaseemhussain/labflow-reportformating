@@ -35,6 +35,8 @@ import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
 import { calculateAge } from "@/lib/utils";
 import { registerPDFFonts, PDF_FONTS } from '@/lib/pdfFonts';
+import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
+import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 
 
 // WhatsApp Icon Component
@@ -68,13 +70,13 @@ interface InvoiceDialogProps {
 // PDF Styles (unchanged - PDF print layout remains same)
 const styles = StyleSheet.create({
   page: {
-    padding: 15,
+    padding: 10,
     fontSize: 10,
     fontFamily: "Helvetica",
     position: "relative",
   },
   a4HalfPage: {
-    padding: 10,
+    padding: 5,
     fontSize: 9,
     fontFamily: "Helvetica",
     position: "relative",
@@ -194,19 +196,32 @@ const InvoicePDF = ({
   const getUrduFontFamily = () => {
     // console.log("🔤 Using Urdu font:", PDF_FONTS.urdu);
     return PDF_FONTS.urdu;
-
   };
 
+  // ✅ Format Registry (InvoicePDF ke andar add karein)
+  const formatRegistry = {
+    labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
+    welfare: { Header: WelfareHeader, Footer: WelfareFooter },
+  };
+
+  // ✅ Get Format Components Function
+  const getFormatComponents = (format: string) => {
+    return formatRegistry[format as keyof typeof formatRegistry] || formatRegistry.labflow;
+  };
+  const FOOTER_HEIGHT = 60; // ✅ Increase for proper spacing
 
   const getPageSize = () => {
     switch (layout) {
-      case "receipt": return { width: 226.77, height: 600 };
+      case "receipt": return { width: 226.77, height: "auto" };
       case "A5": return "A5";
       case "A4Half": return { width: 595.28, height: 841.89 };
       case "A4":
       default: return "A4";
     }
   };
+
+  const Reportformat = branding?.letterheadFormat || 'labflow';
+  const { Header, Footer } = getFormatComponents(Reportformat);
 
   const renderInvoiceContent = (copyType?: "patient" | "lab") => (
     <View style={layout === "A4Half" ? { padding: 6 } : {}}>
@@ -216,86 +231,21 @@ const InvoicePDF = ({
         </Text>
       )}
 
-      <View style={[styles.section, { alignItems: "center" }]}>
-        {logoBase64 && (
-          <Image
-            src={logoBase64}
-            style={[
-              styles.logo,
-              layout === "A4Half" && { height: 35, marginBottom: 4 }
-            ]}
-          />
-        )}
-        {/* ✅ Lab Name Display - English & Urdu */}
-        {branding?.name && (
-          <>
-            {/* English Name */}
-            {branding.showEnglishName !== false && (
-              <Text style={[
-                styles.header,
-                layout === "A4Half" && { fontSize: 12 }
-              ]}>
-                {branding.name}
-              </Text>
-            )}
+      <Header
+        data={{
+          ...branding,
+          labName: branding?.name,
+          name: branding?.name,
+          logoUrl: logoBase64 || branding?.logoUrl,
+          isInvoice: true,
+        }}
+        theme={{
+          themeColor: branding?.themeColor,
+          accentColor: branding?.accentColor
+        }}
+      />
 
-            {/* Urdu Name */}
-            {branding.enableUrduSupport && branding.showUrduName && branding.nameUrdu && (
-              <Text style={[
-                styles.header,
-                layout === "A4Half" && { fontSize: 12 },
-                {
-                  fontFamily: getUrduFontFamily(),
-                  direction: 'rtl',
-                  textAlign: 'center'
-                }
-              ]}>
-                {branding.nameUrdu}
-              </Text>
-            )}
-          </>
-        )}
-        {branding?.tagline && (
-          <Text style={{
-            fontStyle: "italic",
-            color: "#555",
-            fontSize: layout === "A4Half" ? 8 : 9,
-            marginBottom: 2
-          }}>
-            {branding.tagline}
-          </Text>
-        )}
-        {/* ✅ Address Display - English & Urdu */}
-        {branding?.address && (
-          <>
-            {/* English Address */}
-            {branding.showEnglishAddress !== false && (
-              <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
-                {branding.address}
-              </Text>
-            )}
 
-            {/* Urdu Address */}
-            {/* {branding.enableUrduSupport && branding.showUrduAddress && branding.addressUrdu && (
-              <Text style={{
-                fontSize: layout === "A4Half" ? 8 : 9,
-                fontFamily: getUrduFontFamily(),
-                direction: 'rtl', // ✅ Yeh zaroori hai
-                textAlign: 'center',
-                marginBottom: 2, // ✅ Spacing ke liye
-                lineHeight: 1.4 // ✅ Better readability
-              }}>
-                {branding.addressUrdu}
-              </Text>
-            )} */}
-          </>
-        )}
-        {branding?.contact && (
-          <Text style={{ fontSize: layout === "A4Half" ? 8 : 9 }}>
-            Contact: {branding.contact}
-          </Text>
-        )}
-      </View>
 
       {invoice?.paymentStatus !== "Paid" && (
         <Text style={styles.watermark}>
@@ -468,14 +418,18 @@ const InvoicePDF = ({
             layout === "A4Half" ? { width: 35, height: 35 } : { width: 40, height: 40 }
           ]}
         />
-        <Text style={{
-          fontSize: layout === "A4Half" ? 7 : 8,
-          color: "#666",
-          marginTop: 2
-        }}>
-          Labflow by Nurrix
-        </Text>
+        
       </View>
+      <Footer
+        data={{
+          ...branding,
+          isInvoice: true, // ✅ Invoice par disclaimer & footer note hide honge
+        }}
+        theme={{
+          themeColor: branding?.themeColor,
+          accentColor: branding?.accentColor
+        }}
+      />
     </View>
   );
 

@@ -13,7 +13,6 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
-import { WelfarePDF } from "../report-format/WelfareFormat";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
@@ -21,6 +20,10 @@ import LiberationSansItalic from "@/fonts/LiberationSans-Italic.ttf";
 import JameelNooriNastaleeq from "@/fonts/Jameel Noori Nastaleeq Regular.ttf";
 import { apiClient } from "@/lib/api";
 import QRCode from "qrcode";
+import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
+import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
+
+
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
 Font.register({
@@ -44,7 +47,7 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 10,
     paddingTop: 4,
-    paddingBottom: FOOTER_HEIGHT,
+    paddingBottom: FOOTER_HEIGHT + 30, 
     paddingLeft: PAGE_MARGIN_HORIZONTAL,
     paddingRight: PAGE_MARGIN_HORIZONTAL,
     fontFamily: "LiberationSans",
@@ -140,14 +143,12 @@ const styles = StyleSheet.create({
 
   watermarkCenterLogo: {
     position: "absolute",
-    top: "38%",       // vertically center-ish
-    left: "50%",
-    width: 300,
+    top: "45%",
+    left: "40%",
+    width: 200,
     opacity: 0.08,
-    marginLeft: -150, // (300 / 2) → exact horizontal center
+    transform: "translate(-50%, -50%)", // centers based on itself
   },
-
-
 
   section: {
     marginBottom: 6,
@@ -371,6 +372,7 @@ const styles = StyleSheet.create({
 
   remarksBlock: {
     marginTop: 6,
+    marginBottom:9,
     fontSize: 9,
     lineHeight: 1.5,
     backgroundColor: "#f5f7fb",
@@ -386,14 +388,17 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
 
-  doctorsRow: {
+   doctorsRow: {
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: FOOTER_HEIGHT + 0,
+    bottom: FOOTER_HEIGHT + 35, // ✅ CHANGE: 0 se 35 kar dein
     flexDirection: "row",
     justifyContent: "flex-start",
     gap: 30,
+    backgroundColor: '#fff', // ✅ ADD: White background
+    paddingVertical: 8, // ✅ ADD: Padding
+    borderTop: "1 solid #eee", // ✅ ADD: Border for separation
   },
 
   footer: {
@@ -457,6 +462,12 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
 });
+
+// ✅ Format Registry (Component ke bahar define karo)
+const formatRegistry = {
+  labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
+  welfare: { Header: WelfareHeader, Footer: WelfareFooter },
+};
 
 // ------------- Normal Ranges Formatting --------------
 const formatNormalRange = (range: string): string => {
@@ -661,125 +672,125 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
 
 
 // Rest of the components (Header, Footer, etc.) remain EXACTLY THE SAME as your original code...
-const Header = ({ branding }: { branding: any }) => {
-  // ✅ Yeh sab component ke START mein hona chahiye
-  const showBoth = branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
-  const showUrduOnly = !branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
-  // ✅ DYNAMIC FONT SIZE FUNCTION ADD KARENGE
-  const getDynamicFontSize = (text: string, isUrdu: boolean = false): number => {
-    const length = text?.length || 0;
-    const baseSize = isUrdu ? 20 : 20;
+// const Header = ({ branding }: { branding: any }) => {
+//   // ✅ Yeh sab component ke START mein hona chahiye
+//   const showBoth = branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
+//   const showUrduOnly = !branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
+//   // ✅ DYNAMIC FONT SIZE FUNCTION ADD KARENGE
+//   const getDynamicFontSize = (text: string, isUrdu: boolean = false): number => {
+//     const length = text?.length || 0;
+//     const baseSize = isUrdu ? 20 : 20;
 
-    if (length > 25) return baseSize - 4;
-    if (length > 20) return baseSize - 2;
-    if (length < 10) return baseSize + 4;
-    return baseSize;
-  };
-  const englishFontSize = getDynamicFontSize(branding?.name, false);
-  const urduFontSize = getDynamicFontSize(branding?.nameUrdu, true);
+//     if (length > 25) return baseSize - 4;
+//     if (length > 20) return baseSize - 2;
+//     if (length < 10) return baseSize + 4;
+//     return baseSize;
+//   };
+//   const englishFontSize = getDynamicFontSize(branding?.name, false);
+//   const urduFontSize = getDynamicFontSize(branding?.nameUrdu, true);
 
-  return (
-    <View style={styles.header} fixed>
-      {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
+//   return (
+//     <View style={styles.header} fixed>
+//       {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
 
-      <View style={styles.headerTextCol}>
-        {/* --------------English + Urdu Name----------- */}
-        {branding.name && (
-          <View style={styles.labNameContainer}>
-            {showBoth ? (
-              // ✅ DONO NAMES KE LIYE IMPROVED LAYOUT
-              <>
-                <Text style={[
-                  styles.labNameEnglish,
-                  { fontSize: englishFontSize, flex: branding?.name?.length > 25 ? 2 : 1 }
-                ]}>
-                  {branding.name}
-                </Text>
-                <Text style={[
-                  styles.labNameUrdu,
-                  { fontSize: urduFontSize, flex: branding?.nameUrdu?.length > 15 ? 2 : 1 }
-                ]}>
-                  {branding.nameUrdu}
-                </Text>
-                <View style={{
-                  position: 'absolute',
-                  bottom: 1,
-                  left: 0,
-                  right: 0,
-                  height: 2,
-                  backgroundColor: '#1e295b',
-                  borderRadius: 1,
-                }} />
-              </>
-            ) : showUrduOnly ? (
-              // ✅ SIRF URDU KE LIYE
-              <Text style={[styles.labNameUrdu, {
-                fontSize: urduFontSize,
-                textAlign: 'left',
-                flex: 1
-              }]}>
-                {branding.nameUrdu}
-              </Text>
-            ) : (
-              // ✅ SIRF ENGLISH KE LIYE
-              <Text
-                style={[
-                  styles.labNameEnglish,
-                  {
-                    fontSize: englishFontSize,
-                    textAlign: 'left',
-                    flex: 1,
-                  },
-                ]}
-                wrap={false}   // ✅ This must be a separate prop, NOT inside style
-              >
-                {branding.name}
-              </Text>
+//       <View style={styles.headerTextCol}>
+//         {/* --------------English + Urdu Name----------- */}
+//         {branding.name && (
+//           <View style={styles.labNameContainer}>
+//             {showBoth ? (
+//               // ✅ DONO NAMES KE LIYE IMPROVED LAYOUT
+//               <>
+//                 <Text style={[
+//                   styles.labNameEnglish,
+//                   { fontSize: englishFontSize, flex: branding?.name?.length > 25 ? 2 : 1 }
+//                 ]}>
+//                   {branding.name}
+//                 </Text>
+//                 <Text style={[
+//                   styles.labNameUrdu,
+//                   { fontSize: urduFontSize, flex: branding?.nameUrdu?.length > 15 ? 2 : 1 }
+//                 ]}>
+//                   {branding.nameUrdu}
+//                 </Text>
+//                 <View style={{
+//                   position: 'absolute',
+//                   bottom: 1,
+//                   left: 0,
+//                   right: 0,
+//                   height: 2,
+//                   backgroundColor: '#1e295b',
+//                   borderRadius: 1,
+//                 }} />
+//               </>
+//             ) : showUrduOnly ? (
+//               // ✅ SIRF URDU KE LIYE
+//               <Text style={[styles.labNameUrdu, {
+//                 fontSize: urduFontSize,
+//                 textAlign: 'left',
+//                 flex: 1
+//               }]}>
+//                 {branding.nameUrdu}
+//               </Text>
+//             ) : (
+//               // ✅ SIRF ENGLISH KE LIYE
+//               <Text
+//                 style={[
+//                   styles.labNameEnglish,
+//                   {
+//                     fontSize: englishFontSize,
+//                     textAlign: 'left',
+//                     flex: 1,
+//                   },
+//                 ]}
+//                 wrap={false}   // ✅ This must be a separate prop, NOT inside style
+//               >
+//                 {branding.name}
+//               </Text>
 
-            )}
-          </View>
-        )}
+//             )}
+//           </View>
+//         )}
 
-        {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
-        {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
-        {branding.contact && (
-          <Text style={styles.contact}>Contact: {branding.contact}</Text>
-        )}
-      </View>
+//         {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
+//         {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
+//         {branding.contact && (
+//           <Text style={styles.contact}>Contact: {branding.contact}</Text>
+//         )}
+//       </View>
 
-      <View style={{ flex: 2, flexDirection: 'column', alignItems: 'flex-end' }}>
-        {branding.showClinicRegOnReport && branding.clinicRegNumber && (
-          <View style={styles.clinicReg}>
-            <Text style={styles.clinicRegText} wrap={false}>
-              Registration #: {branding.clinicRegNumber}
-            </Text>
-          </View>
-        )}
-      </View>
-    </View >
-  );
-};
+//       <View style={{ flex: 2, flexDirection: 'column', alignItems: 'flex-end' }}>
+//         {branding.showClinicRegOnReport && branding.clinicRegNumber && (
+//           <View style={styles.clinicReg}>
+//             <Text style={styles.clinicRegText} wrap={false}>
+//               Registration #: {branding.clinicRegNumber}
+//             </Text>
+//           </View>
+//         )}
+//       </View>
+//     </View >
+//   );
+// };
 
 
-const Footer = ({ branding }: { branding: any }) => (
-  <View style={styles.footer} fixed>
-    <Text>{branding.footerNote}</Text>
-    {!!branding.poweredBy && (
-      <Text style={{ fontSize: 9, marginTop: 4 }}>
-        Powered by: {branding.poweredBy}
-      </Text>
-    )}
+// const Footer = ({ branding }: { branding: any }) => (
+//   <View style={styles.footer} fixed>
+//     <Text>{branding.footerNote}</Text>
+//     {!!branding.poweredBy && (
+//       <Text style={{ fontSize: 9, marginTop: 4 }}>
+//         Powered by: {branding.poweredBy}
+//       </Text>
+//     )}
 
-    {branding.showLegalDisclaimer && branding.legalDisclaimer && (
-      <View style={styles.legalDisclaimerBar}>
-        <Text style={styles.legalDisclaimerText}>
-          {branding.legalDisclaimer}
-        </Text>
-      </View>
-    )}
+//     {branding.showLegalDisclaimer && branding.legalDisclaimer && (
+//       <View style={styles.legalDisclaimerBar}>
+//         <Text style={styles.legalDisclaimerText}>
+//           {branding.legalDisclaimer}
+//         </Text>
+//       </View>
+//     )}
 
-  </View >
-);
+//   </View >
+// );
 
 const PageNumber = () => (
   <Text
@@ -830,6 +841,7 @@ interface TestResultPDFProps {
     name?: string;
     tagline?: string;
     logoUrl?: string;
+    email?: string;
     address?: string;
     city?: string;
     contact?: string;
@@ -845,6 +857,12 @@ interface TestResultPDFProps {
     showUrduName?: boolean,
     showEnglishName?: boolean,
     lablogoWatermark?: boolean,
+    letterheadFormat?: string,
+    themeColor?: string;
+    accentColor?: string;
+    useWelfareFormat ? : boolean;
+    projectText? : string;
+    ngoName ? : string;
   } | null;
   qrImage?: string;
   plainMode?: boolean;
@@ -866,8 +884,6 @@ export const TestResultPDF = ({
   const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
   const { doctors: signatoryDoctors } = useSignatoryDoctors();
 
-
-
   const finalDoctors = (doctors && doctors.length > 0
     ? doctors
     : (signatoryDoctors || [])
@@ -875,23 +891,43 @@ export const TestResultPDF = ({
 
 
   const safeBranding = {
+    // ✅ COMMON FIELDS (Both formats)
     name: branding?.name || "-",
+    labName: branding?.name || "-",
     tagline: branding?.tagline || "",
     logoUrl: branding?.logoUrl || "",
     address: branding?.address || "",
     city: branding?.city || "",
     contact: branding?.contact || "",
+    email: branding?.email || "",
     footerNote: branding?.footerNote || "",
     clinicRegNumber: branding?.clinicRegNumber || "",
+
+    // ✅ LABFLOW SPECIFIC
     showClinicRegOnReport: branding?.showClinicRegOnReport ?? false,
-    legalDisclaimer: branding?.legalDisclaimer || "",
-    showLegalDisclaimer: branding?.showLegalDisclaimer ?? false,
-    showUnverifiedWatermark: branding?.showUnverifiedWatermark ?? false,
-    enableUrduSupport: branding?.enableUrduSupport ?? false,
     nameUrdu: branding?.nameUrdu || "",
     showUrduName: branding?.showUrduName ?? false,
     showEnglishName: branding?.showEnglishName ?? true,
+    enableUrduSupport: branding?.enableUrduSupport ?? false,
+
+    // ✅ WELFARE SPECIFIC  
+    showClinicReg: branding?.showClinicRegOnReport ?? false,
+    watermarkUrl: branding?.logoUrl || "",
+    lablogoWatermarkUrl: branding?.logoUrl || "",
+
+    // ✅ WELFARE PROJECT FIELDS
+    useWelfareFormat: branding?.useWelfareFormat ?? false,
+    projectText: branding?.projectText || "a project of",
+    ngoName: branding?.ngoName || "",
+
+    // ✅ COMMON BRANDING
+    legalDisclaimer: branding?.legalDisclaimer || "",
+    showLegalDisclaimer: branding?.showLegalDisclaimer ?? false,
+    showUnverifiedWatermark: branding?.showUnverifiedWatermark ?? false,
     lablogoWatermark: branding?.lablogoWatermark ?? true,
+    letterheadFormat: branding?.letterheadFormat || 'labflow',
+    themeColor: branding?.themeColor || "#1e295b",
+    accentColor: branding?.accentColor || "#0f766e",
   };
 
   const dob = patient?.dateOfBirth
@@ -1117,13 +1153,20 @@ export const TestResultPDF = ({
     paddingTop: plainMode ? 80 : 10,
   });
 
+  // ✅ Get current format components
+  const getFormatComponents = (format: string) => {
+    return formatRegistry[format as keyof typeof formatRegistry] || formatRegistry.labflow;
+  };
+
+  const Reportformat = safeBranding.letterheadFormat || 'labflow';
+  const { Header, Footer } = getFormatComponents(Reportformat);
+
   return (
     <Document>
       <Page style={getPageStyle(plainMode)} wrap>
-        {!plainMode && <Header branding={safeBranding} />}
+        {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
         {renderContent()}
-        {!plainMode && <Footer branding={safeBranding} />}
-        {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
+
         {finalDoctors.length > 0 && (
           <View style={styles.doctorsRow}>
             <DoctorsRow doctors={finalDoctors} />
@@ -1136,8 +1179,10 @@ export const TestResultPDF = ({
 
 
         <WatermarkLogo />
+        {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
+        {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
 
-        <PageNumber />
+        {/* <PageNumber /> */}
       </Page>
     </Document>
   );

@@ -159,8 +159,7 @@ export const AddBatchDialog = ({
   }, [availableItems]);
 
   const allItems = availableItems?.length ? availableItems : items;
-console.log("🔍 AvailableItems prop:", availableItems);
-console.log ("AllItems", allItems);
+
   const form = useForm<BatchFormData>({
     resolver: zodResolver(batchSchema),
     defaultValues: {
@@ -234,8 +233,8 @@ console.log ("AllItems", allItems);
     }
     const item = allItems.find(
       i => String(i._id) === String(watchedItemId) ||
-           String(i.itemId) === String(watchedItemId) ||
-           String(i.id) === String(watchedItemId)
+        String(i.itemId) === String(watchedItemId) ||
+        String(i.id) === String(watchedItemId)
     );
     setSelectedItem(item || null);
 
@@ -335,13 +334,13 @@ console.log ("AllItems", allItems);
 
               if (data.entryMode === "boxes") {
                 payload.numberOfBoxes = Number(data.numberOfBoxes);
-                payload.unitsPerBox   = Number(data.unitsPerBox);
+                payload.unitsPerBox = Number(data.unitsPerBox);
               } else if (data.entryMode === "bottles") {
                 payload.numberOfBottles = Number(data.numberOfBottles);
                 payload.volumePerBottle = Number(data.volumePerBottle);
               } else if (data.entryMode === "kits") {
                 payload.numberOfKits = Number(data.numberOfKits);
-                payload.testsPerKit  = Number(data.testsPerKit);
+                payload.testsPerKit = Number(data.testsPerKit);
               }
 
               // strip undefined/null/NaN
@@ -620,7 +619,7 @@ console.log ("AllItems", allItems);
                         </FormControl>
                         <FormMessage />
                       </FormItem>
-                    )}/>
+                    )} />
                     <FormField control={form.control} name="volumePerBottle" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Volume per Bottle {selectedItem?.unit ? `(${selectedItem.unit})` : ""} *</FormLabel>
@@ -635,7 +634,7 @@ console.log ("AllItems", allItems);
                         </FormControl>
                         <FormMessage />
                       </FormItem>
-                    )}/>
+                    )} />
                   </div>
 
                   {showBottlePreview && (
@@ -666,7 +665,7 @@ console.log ("AllItems", allItems);
                         </FormControl>
                         <FormMessage />
                       </FormItem>
-                    )}/>
+                    )} />
                     <FormField control={form.control} name="testsPerKit" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Tests per Kit *</FormLabel>
@@ -681,7 +680,7 @@ console.log ("AllItems", allItems);
                         </FormControl>
                         <FormMessage />
                       </FormItem>
-                    )}/>
+                    )} />
                   </div>
 
                   {calculatedTotalKits > 0 && (
@@ -726,16 +725,16 @@ console.log ("AllItems", allItems);
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
                           <Calendar
-                             mode="single"
-                             selected={field.value}
-                             onSelect={field.onChange}
-                             fromYear={new Date().getFullYear()}
-                             toYear={2050}
-                             captionLayout="dropdown"
-                             classNames={{
-                                caption_label: "hidden", // ✅ hides the default month/year title
-                             }}
-                             initialFocus
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            fromYear={new Date().getFullYear()}
+                            toYear={2050}
+                            captionLayout="dropdown"
+                            classNames={{
+                              caption_label: "hidden", // ✅ hides the default month/year title
+                            }}
+                            initialFocus
                           />
                         </PopoverContent>
                       </Popover>

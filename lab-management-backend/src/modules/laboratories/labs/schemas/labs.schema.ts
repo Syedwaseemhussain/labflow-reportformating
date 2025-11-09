@@ -81,6 +81,7 @@ export class Lab {
   @Prop({ type: String, default: "#0f766e" })
   accentColor?: string;
 
+
   @Prop({ type: String, default: "labflow" })
   letterheadFormat?: string;
 
@@ -89,6 +90,15 @@ export class Lab {
 
   @Prop({ type: String, default: "" })
   watermarkUrl?: string;
+
+  @Prop({ type: Boolean, default: false })
+  useWelfareFormat: boolean;
+
+  @Prop({ type: String, default: 'a project of' })
+  projectText: string;
+
+  @Prop({ type: String, nullable: true })
+  ngoName: string;
 
 
   // --- SaaS/Management fields ---

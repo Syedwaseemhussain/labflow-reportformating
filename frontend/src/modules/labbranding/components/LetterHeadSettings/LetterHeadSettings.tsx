@@ -13,6 +13,7 @@ import LabFlowSignatureFormat from "./LabFlowSignatureFormat";
 import WelfareReportFormat from "./WelfareReportFormat";
 import { useLabProfile } from "@/hooks/useLabProfile";
 import LabFlowLegacyFormat from "./LabFlowSignatureFormat";
+import { Save, Palette, Eye, Settings } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -21,30 +22,36 @@ type LetterheadFormat = "labflow" | "welfare";
 export default function LetterheadSettings() {
     const { token, user } = useAuth();
     const { lab, loading } = useLabProfile();
-    const [letterheadFile, setLetterheadFile] = useState<File | null>(null);
     const [themeColor, setThemeColor] = useState(DEFAULT_BRANDING.themeColor);
     const [accentColor, setAccentColor] = useState(DEFAULT_BRANDING.accentColor);
     const [selectedFormat, setSelectedFormat] = useState<LetterheadFormat>(
         (lab?.letterheadFormat as LetterheadFormat) || "labflow"
     );
 
-    const [preview, setPreview] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
-
     const [customization, setCustomization] = useState(DEFAULT_BRANDING);
+
+    useEffect(() => {
+        if (selectedFormat === "welfare") {
+            // Welfare me Urdu automatically disable
+            setCustomization(prev => ({
+                ...prev,
+                showUrduName: false
+            }));
+        }
+    }, [selectedFormat]);
 
     // Load existing branding
     useEffect(() => {
         async function fetchBranding() {
             try {
-                const res = await apiClient.get(`${API_URL}/lab-branding/${user.labId}`, {
+                const res = await apiClient.get("/lab/profile", {
                     headers: { Authorization: `Bearer ${token}` },
                 });
                 if (res.data) {
                     setThemeColor(res.data.themeColor || DEFAULT_BRANDING.themeColor);
                     setAccentColor(res.data.accentColor || DEFAULT_BRANDING.accentColor);
                     setSelectedFormat(res.data.letterheadFormat || "labflow");
-                    setPreview(res.data);
                     setCustomization(prev => ({
                         ...prev,
                         ...res.data
@@ -70,6 +77,9 @@ export default function LetterheadSettings() {
                 lablogoWatermark: lab.lablogoWatermark,
                 showEnglishName: lab.showEnglishName,
                 showUrduName: lab.showUrduName,
+                useWelfareFormat: lab.useWelfareFormat,
+                projectText: lab.projectText,
+                ngoName: lab.ngoName,
             }));
         }
     }, [lab]);
@@ -79,21 +89,20 @@ export default function LetterheadSettings() {
         try {
             setIsSaving(true);
 
-            // Ye fields Lab document me directly save honi chahiye
             const brandingData = {
                 themeColor,
                 accentColor,
-                letterheadFormat: selectedFormat,          // "labflow" or "welfare"
+                letterheadFormat: selectedFormat,
                 showClinicRegOnReport: customization.showClinicRegOnReport,
                 showLegalDisclaimer: customization.showLegalDisclaimer,
                 lablogoWatermark: customization.lablogoWatermark,
-
-                // Future-safe: agar Urdu/English name toggle bhi yahin sync karna ho
                 showEnglishName: customization.showEnglishName,
                 showUrduName: customization.showUrduName,
+                useWelfareFormat: customization.useWelfareFormat,
+                projectText: customization.projectText,
+                ngoName: customization.ngoName,
             };
 
-            // ✅ Same API as Lab Settings
             await apiClient.patch("/lab/profile", brandingData, {
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -109,7 +118,6 @@ export default function LetterheadSettings() {
         }
     };
 
-
     const handleCustomizationChange = (field: string, value: any) => {
         setCustomization(prev => ({
             ...prev,
@@ -123,305 +131,359 @@ export default function LetterheadSettings() {
 
     return (
         <div className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Letterhead Customization</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    {/* Letterhead Format Selection */}
-                    <div>
-                        <Label className="text-base font-semibold">Select Letterhead Format</Label>
-                        <p className="text-sm text-gray-500 mb-4">
-                            Choose from professional report formats
-                        </p>
+            {/* Header Section */}
+            <div className="text-center">
+                <h1 className="text-3xl font-bold text-gray-900">Letterhead Design</h1>
+                <p className="text-gray-600 mt-2 max-w-2xl mx-auto">
+                    Customize your lab report appearance and branding. Changes update in real-time.
+                </p>
+            </div>
 
-                        <RadioGroup
-                            value={selectedFormat}
-                            onValueChange={(value: LetterheadFormat) => setSelectedFormat(value)}
-                            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-                        >
-                            {/* LabFlow Signature Format */}
-                            <div className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${selectedFormat === "labflow"
-                                ? "border-blue-500 bg-blue-50"
-                                : "border-gray-200 hover:border-gray-300"
-                                }`}>
-                                <div className="flex items-start space-x-3">
-                                    <RadioGroupItem value="labflow" id="labflow" />
-                                    <div className="flex-1">
-                                        <Label htmlFor="labflow" className="text-lg font-semibold flex items-center">
-                                            LabFlow Signature Format
-                                        </Label>
-                                        <p className="text-sm text-gray-600 mt-1">
-                                            Professional medical lab design with Urdu/English support
-                                        </p>
-                                        <div className="flex space-x-2 mt-2">
-                                            <div
-                                                className="w-6 h-6 rounded border"
-                                                style={{ backgroundColor: themeColor }}
-                                                title="Primary Color"
-                                            ></div>
-                                            <div
-                                                className="w-6 h-6 rounded border"
-                                                style={{ backgroundColor: accentColor }}
-                                                title="Accent Color"
-                                            ></div>
+            <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                {/* Center Column - Page Design & Preview */}
+                <div className="xl:col-span-3 space-y-6">
+                    {/* Format Selection */}
+                    <Card>
+                        <CardHeader className="pb-4">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                                <Settings className="h-5 w-5" />
+                                Report Format Design
+                            </CardTitle>
+                            <p className="text-sm text-gray-500 text-center">
+                                Choose the layout style for your medical reports
+                            </p>
+                        </CardHeader>
+                        <CardContent>
+                            <RadioGroup
+                                value={selectedFormat}
+                                onValueChange={(value: LetterheadFormat) => setSelectedFormat(value)}
+                                className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto"
+                            >
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "labflow"
+                                    ? "border-blue-500 bg-blue-50 shadow-sm"
+                                    : "border-gray-200 hover:border-gray-300"
+                                    }`}>
+                                    <div className="flex items-start space-x-3">
+                                        <RadioGroupItem value="labflow" id="labflow" />
+                                        <div className="flex-1">
+                                            <Label htmlFor="labflow" className="text-lg font-semibold flex items-center">
+                                                Professional Format
+                                            </Label>
+                                            <p className="text-sm text-gray-600 mt-1">
+                                                Modern medical lab design with bilingual support
+                                            </p>
+                                            <span className="text-xs text-green-600 font-medium">✓ Urdu Supported</span>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* HR Report Format */}
-                            <div className={`border-2 rounded-lg p-4 cursor-pointer transition-all ${selectedFormat === "welfare"
-                                ? "border-green-500 bg-green-50"
-                                : "border-gray-200 hover:border-gray-300"
-                                }`}>
-                                <div className="flex items-start space-x-3">
-                                    <RadioGroupItem value="welfare" id="welfare" />
-                                    <div className="flex-1">
-                                        <Label htmlFor="hr" className="text-lg font-semibold flex items-center">
-                                            Welfare Report Format
-                                        </Label>
-                                        <p className="text-sm text-gray-600 mt-1">
-                                            Simple format for HR and administrative reports
-                                        </p>
-                                        <div className="flex space-x-2 mt-2">
-                                            <div className="w-6 h-6 rounded bg-gray-600 border"></div>
-                                            <div className="w-6 h-6 rounded bg-gray-400 border"></div>
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "welfare"
+                                    ? "border-green-500 bg-green-50 shadow-sm"
+                                    : "border-gray-200 hover:border-gray-300"
+                                    }`}>
+                                    <div className="flex items-start space-x-3">
+                                        <RadioGroupItem value="welfare" id="welfare" />
+                                        <div className="flex-1">
+                                            <Label htmlFor="welfare" className="text-lg font-semibold flex items-center">
+                                                Welfare Format
+                                            </Label>
+                                            <p className="text-sm text-gray-600 mt-1">
+                                                Clean and simple design for administrative use
+                                            </p>
+                                            <span className="text-xs text-gray-500 font-medium">✗ Urdu Not Supported</span>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        </RadioGroup>
-                    </div>
+                            </RadioGroup>
+                        </CardContent>
+                    </Card>
 
                     {/* Color Customization */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-gray-50 rounded-lg">
-                        <div className="space-y-4">
-                            <Label className="text-base font-semibold">Color Scheme</Label>
-
-                            <div className="flex items-center gap-4">
-                                <div>
-                                    <Label>Primary Color</Label>
-                                    <div className="flex items-center gap-2 mt-1">
+                    <Card>
+                        <CardHeader className="pb-4">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                                <Palette className="h-5 w-5" />
+                                Color Scheme Design
+                            </CardTitle>
+                            <p className="text-sm text-gray-500 text-center">
+                                Customize your brand colors for reports
+                            </p>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+                                <div className="space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-base font-semibold">Primary Color</Label>
+                                        <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                            Header, Lines
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
                                         <input
                                             type="color"
                                             value={themeColor}
                                             onChange={(e) => setThemeColor(e.target.value)}
-                                            className="h-10 w-20 rounded border cursor-pointer"
+                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 cursor-pointer shadow-sm"
                                         />
-                                        <span className="text-sm font-mono bg-white px-2 py-1 rounded border">
-                                            {themeColor}
-                                        </span>
+                                        <div className="flex-1">
+                                            <Input
+                                                value={themeColor}
+                                                onChange={(e) => setThemeColor(e.target.value)}
+                                                className="font-mono text-sm"
+                                                placeholder="#3AA1A8"
+                                            />
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                Used for headers and main elements
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="flex items-center gap-4">
-                                <div>
-                                    <Label>Accent Color</Label>
-                                    <div className="flex items-center gap-2 mt-1">
+                                <div className="space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <Label className="text-base font-semibold">Accent Color</Label>
+                                        <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                            Buttons, Highlights
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
                                         <input
                                             type="color"
                                             value={accentColor}
                                             onChange={(e) => setAccentColor(e.target.value)}
-                                            className="h-10 w-20 rounded border cursor-pointer"
+                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 cursor-pointer shadow-sm"
                                         />
-                                        <span className="text-sm font-mono bg-white px-2 py-1 rounded border">
-                                            {accentColor}
-                                        </span>
+                                        <div className="flex-1">
+                                            <Input
+                                                value={accentColor}
+                                                onChange={(e) => setAccentColor(e.target.value)}
+                                                className="font-mono text-sm"
+                                                placeholder="#0f766e"
+                                            />
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                Used for highlights and accents
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        </CardContent>
+                    </Card>
 
-                        {/* Display Options */}
-                        <div className="space-y-4">
-                            <Label className="text-base font-semibold">Display Options</Label>
-
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="showEnglish">Show English Name</Label>
-                                <Switch
-                                    id="showEnglish"
-                                    checked={customization.showEnglishName}
-                                    onCheckedChange={(checked) => handleSwitchChange("showEnglishName", checked)}
-                                />
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="showUrdu">Show Urdu Name</Label>
-                                <Switch
-                                    id="showUrdu"
-                                    checked={customization.showUrduName}
-                                    onCheckedChange={(checked) => handleSwitchChange("showUrduName", checked)}
-                                />
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="showClinicReg">Show Clinic Registration</Label>
-                                <Switch
-                                    id="showClinicReg"
-                                    checked={customization.showClinicRegOnReport}
-                                    onCheckedChange={(checked) => handleSwitchChange("showClinicRegOnReport", checked)}
-                                />
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="showLegalDisclaimer">Show Legal Disclaimer</Label>
-                                <Switch
-                                    id="showLegalDisclaimer"
-                                    checked={customization.showLegalDisclaimer}
-                                    onCheckedChange={(checked) => handleSwitchChange("showLegalDisclaimer", checked)}
-                                />
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="lablogoWatermark">Show Lab Logo as Watermark</Label>
-                                <Switch
-                                    id="lablogoWatermark"
-                                    checked={customization.lablogoWatermark}
-                                    onCheckedChange={(checked) => handleCustomizationChange("lablogoWatermark", checked)}
-                                />
-                            </div>
-
-
-
-                        </div>
-                    </div>
-
-                    {/* Lab Information Customization */}
-                    {/* Lab Information (Read Only from Lab Profile) */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Lab Name */}
-                        <div>
-                            <Label>Lab Name</Label>
-                            <p className="p-2 border rounded bg-gray-100 text-sm text-gray-700">
-                                {lab?.name || "Not Set"}
+                    {/* Live Preview - Centered */}
+                    <Card>
+                        <CardHeader className="pb-4">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                                <Eye className="h-5 w-5" />
+                                Live Design Preview
+                            </CardTitle>
+                            <p className="text-sm text-gray-500 text-center">
+                                Real-time preview of your report design
                             </p>
-                        </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex justify-center">
+                                <div className="max-w-2xl w-full">
+                                    {selectedFormat === "labflow" ? (
+                                        <LabFlowLegacyFormat
+                                            data={{
+                                                labName: lab?.name,
+                                                labNameUrdu: lab?.nameUrdu,
+                                                logoUrl: lab?.logoUrl,
+                                                tagline: lab?.tagline,
+                                                address: lab?.address,
+                                                city: lab?.city,
+                                                contact: lab?.contact,
+                                                email: lab?.email,
+                                                clinicRegNumber: lab?.clinicRegNumber,
+                                                showClinicReg: customization.showClinicRegOnReport,
+                                                showEnglishName: customization.showEnglishName,
+                                                showUrduName: customization.showUrduName,
+                                                enableUrduSupport: true,
+                                                themeColor: themeColor,
+                                                accentColor: accentColor,
+                                                footerNote: lab?.footerNote,
+                                                legalDisclaimer: lab?.legalDisclaimer,
+                                                showLegalDisclaimer: customization.showLegalDisclaimer,
+                                                lablogoWatermark: customization?.lablogoWatermark,
+                                            }}
+                                        />
+                                    ) : (
+                                        lab && (
+                                            <WelfareReportFormat
+                                                data={{
+                                                    labName: lab?.name || "",
+                                                    city: lab?.city || "",
+                                                    address: lab?.address || "",
+                                                    contact: lab?.contact || "",
+                                                    email: lab?.email || "",
+                                                    clinicRegNumber: lab?.clinicRegNumber,
+                                                    showClinicReg: customization?.showClinicRegOnReport,
+                                                    legalDisclaimer: customization?.showLegalDisclaimer ? lab?.legalDisclaimer : "",
+                                                    showLegalDisclaimer: customization?.showLegalDisclaimer,
+                                                    themeColor: themeColor,
+                                                    accentColor: accentColor,
+                                                    logoUrl: lab?.logoUrl,
+                                                    lablogoWatermarkUrl: lab?.logoUrl,
+                                                    lablogoWatermark: customization?.lablogoWatermark,
+                                                    useWelfareFormat: customization.useWelfareFormat,
+                                                    projectText: customization.projectText,
+                                                    ngoName: customization.ngoName,
+                                                }}
+                                            />
+                                        )
+                                    )}
+                                </div>
+                            </div>
 
-                        {/* Lab Name Urdu */}
-                        {lab?.showUrduName && (
-                            <div>
-                                <Label>Lab Name (Urdu)</Label>
-                                <p className="p-2 border rounded bg-gray-100 text-sm text-right urdu-font">
-                                    {lab?.nameUrdu || "نہیں دیا گیا"}
+                            <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200 max-w-2xl mx-auto">
+                                <p className="text-sm text-blue-700 text-center">
+                                    All changes update instantly. Click "Save Settings" to apply to all future reports.
                                 </p>
                             </div>
-                        )}
+                        </CardContent>
+                    </Card>
+                </div>
 
-                        {/* Address */}
-                        <div className="md:col-span-2">
-                            <Label>Address</Label>
-                            <p className="p-2 border rounded bg-gray-100 text-sm text-gray-700">
-                                {lab?.address || "Not Provided"}
+                {/* Right Column - Display Options */}
+                <div className="xl:col-span-1">
+                    <Card className="sticky top-6">
+                        <CardHeader className="pb-4">
+                            <CardTitle className="text-xl">Display Options</CardTitle>
+                            <p className="text-sm text-gray-500">
+                                Configure what appears on your reports
                             </p>
-                        </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div>
+                                        <Label htmlFor="showEnglish" className="font-medium">English Name</Label>
+                                        <p className="text-xs text-gray-500">Show lab name in English</p>
+                                    </div>
+                                    <Switch
+                                        id="showEnglish"
+                                        checked={customization.showEnglishName}
+                                        onCheckedChange={(checked) => handleSwitchChange("showEnglishName", checked)}
+                                    />
+                                </div>
 
-                        {/* Contact */}
-                        <div className="md:col-span-2">
-                            <Label>Contact</Label>
-                            <p className="p-2 border rounded bg-gray-100 text-sm">{lab?.contact}</p>
-                        </div>
+                                <div className={`flex items-center justify-between p-3 rounded-lg transition-colors ${selectedFormat === "welfare"
+                                    ? "bg-gray-100 border border-gray-200"
+                                    : "hover:bg-gray-50"
+                                    }`}>
+                                    <div>
+                                        <Label htmlFor="showUrdu" className="font-medium">Urdu Name</Label>
+                                        <p className="text-xs text-gray-500">
+                                            {selectedFormat === "welfare"
+                                                ? "Not available in Welfare format"
+                                                : "Show lab name in Urdu"
+                                            }
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="showUrdu"
+                                        checked={customization.showUrduName}
+                                        onCheckedChange={(checked) => handleSwitchChange("showUrduName", checked)}
+                                        disabled={selectedFormat === "welfare"}
+                                    />
+                                </div>
 
-                        {/* Clinic Registration Number */}
-                        {lab?.showClinicRegOnReport && (
-                            <div className="md:col-span-2">
-                                <Label>Clinic Registration Number</Label>
-                                <p className="p-2 border rounded bg-gray-100 text-sm text-gray-700">
-                                    {lab?.clinicRegNumber || "Not Provided"}
-                                </p>
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div>
+                                        <Label htmlFor="showClinicReg" className="font-medium">Registration Number</Label>
+                                        <p className="text-xs text-gray-500">Display clinic registration</p>
+                                    </div>
+                                    <Switch
+                                        id="showClinicReg"
+                                        checked={customization.showClinicRegOnReport}
+                                        onCheckedChange={(checked) => handleSwitchChange("showClinicRegOnReport", checked)}
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div>
+                                        <Label htmlFor="showLegalDisclaimer" className="font-medium">Legal Disclaimer</Label>
+                                        <p className="text-xs text-gray-500">Show legal disclaimer text</p>
+                                    </div>
+                                    <Switch
+                                        id="showLegalDisclaimer"
+                                        checked={customization.showLegalDisclaimer}
+                                        onCheckedChange={(checked) => handleSwitchChange("showLegalDisclaimer", checked)}
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div>
+                                        <Label htmlFor="lablogoWatermark" className="font-medium">Logo Watermark</Label>
+                                        <p className="text-xs text-gray-500">Use logo as background watermark</p>
+                                    </div>
+                                    <Switch
+                                        id="lablogoWatermark"
+                                        checked={customization.lablogoWatermark}
+                                        onCheckedChange={(checked) => handleCustomizationChange("lablogoWatermark", checked)}
+                                    />
+                                </div>
+
+                                {/* Welfare Project Settings - Sidebar ke andar */}
+                                {selectedFormat === "welfare" && (
+                                    <div className="space-y-4 border-t pt-4 mt-4">
+                                        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                            <div>
+                                                <Label htmlFor="welfareProject" className="font-medium">Welfare Project</Label>
+                                                <p className="text-xs text-gray-500">Enable welfare project format</p>
+                                            </div>
+                                            <Switch
+                                                id="welfareProject"
+                                                checked={customization.useWelfareFormat || false}
+                                                onCheckedChange={(checked) => handleSwitchChange("useWelfareFormat", checked)}
+                                            />
+                                        </div>
+
+                                        {customization.useWelfareFormat && (
+                                            <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                                                <div>
+                                                    <Label htmlFor="projectText" className="font-medium text-sm">Project Text</Label>
+                                                    <p className="text-xs text-gray-500 mb-2">Display text before organization name</p>
+                                                    <Input
+                                                        id="projectText"
+                                                        value={customization.projectText || "a project of"}
+                                                        onChange={(e) => handleCustomizationChange("projectText", e.target.value)}
+                                                        placeholder="a project of"
+                                                        className="w-full"
+                                                    />
+                                                </div>
+
+                                                <div>
+                                                    <Label htmlFor="ngoName" className="font-medium text-sm">Organization Name</Label>
+                                                    <p className="text-xs text-gray-500 mb-2">Name of the welfare foundation/NGO</p>
+                                                    <Input
+                                                        id="ngoName"
+                                                        value={customization.ngoName || ""}
+                                                        onChange={(e) => handleCustomizationChange("ngoName", e.target.value)}
+                                                        placeholder="S & T Welfare Foundation"
+                                                        className="w-full"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
-                        )}
 
-
-                        {/* Legal Disclaimer */}
-                        {lab?.showLegalDisclaimer && (
-                            <div className="md:col-span-2">
-                                <Label>Legal Disclaimer</Label>
-                                <p className="p-2 border rounded bg-gray-100 text-sm">
-                                    {lab?.legalDisclaimer || "No disclaimer added"}
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Footer Note */}
-                        <div className="md:col-span-2">
-                            <Label>Footer Note</Label>
-                            <p className="p-2 border rounded bg-gray-100 text-sm">
-                                {lab?.footerNote || "No footer note"}
-                            </p>
-                        </div>
-
-                    </div>
-
-
-
-
-
-                    <Button onClick={handleSave} disabled={isSaving} className="w-full md:w-auto">
-                        {isSaving ? "Saving..." : "Save Letterhead Settings"}
-                    </Button>
-                </CardContent>
-            </Card>
-
-            {/* Preview */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>
-                        Live Preview - {selectedFormat === "labflow" ? "LabFlow Signature Format" : "Welfare Report Format"}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {selectedFormat === "labflow" ? (
-                        <LabFlowLegacyFormat
-                            data={{
-                                labName: lab?.name,
-                                labNameUrdu: lab?.nameUrdu,
-                                logoUrl: lab?.logoUrl,
-                                tagline: lab?.tagline,
-                                address: lab?.address,
-                                city: lab?.city,
-                                contact: lab?.contact,
-                                email: lab?.email,
-                                clinicRegNumber: lab?.clinicRegNumber,
-                                showClinicReg: customization.showClinicRegOnReport,
-                                showEnglishName: customization.showEnglishName,
-                                showUrduName: customization.showUrduName,
-                                enableUrduSupport: true,
-                                themeColor: themeColor,
-                                accentColor: accentColor,
-                                footerNote: lab?.footerNote,
-                                legalDisclaimer: lab?.legalDisclaimer,
-                                showLegalDisclaimer: customization.showLegalDisclaimer,
-                                lablogoWatermark: customization?.lablogoWatermark,
-
-                            }}
-                        />
-
-                    ) : (
-                        lab && (
-                            <WelfareReportFormat
-                                data={{
-                                    labName: lab?.name || "",
-                                    city: lab?.city || "",
-                                    address: lab?.address || "",
-                                    contact: lab?.contact || "",
-                                    email: lab?.email || "",
-                                    clinicRegNumber: lab?.clinicRegNumber,
-                                    showClinicReg: customization?.showClinicRegOnReport,
-                                    legalDisclaimer: customization?.showLegalDisclaimer ? lab?.legalDisclaimer : "",
-                                    showLegalDisclaimer: customization?.showLegalDisclaimer,
-                                    themeColor: themeColor,
-                                    logoUrl: lab?.logoUrl,
-                                    lablogoWatermarkUrl: lab?.logoUrl,
-                                    lablogoWatermark: customization?.lablogoWatermark,
-                                }}
-                            />
-
-                        )
-                    )}
-                </CardContent>
-            </Card>
+                            <Button
+                                onClick={handleSave}
+                                disabled={isSaving}
+                                className="w-full mt-4"
+                                size="lg"
+                            >
+                                <Save className="h-4 w-4 mr-2" />
+                                {isSaving ? "Saving Changes..." : "Save Settings"}
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
         </div>
     );
 }

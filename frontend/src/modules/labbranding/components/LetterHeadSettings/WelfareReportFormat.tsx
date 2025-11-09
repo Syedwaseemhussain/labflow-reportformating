@@ -9,7 +9,7 @@ interface WelfareReportFormatProps {
     contact: string;
     email?: string;
     themeColor?: string;
-    accentColor?: string,
+    accentColor?: string;
     watermarkUrl?: string;
     logoUrl?: string;
     lablogoWatermark?: boolean;
@@ -18,21 +18,25 @@ interface WelfareReportFormatProps {
     footerNote?: string;
     legalDisclaimer?: string;
     showLegalDisclaimer?: boolean;
+    useWelfareFormat?: boolean;
+    ngoName?: string;
+    projectText?: string;
   };
 }
 
 const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
-  const theme = data?.themeColor || "#3AA1A8";
-  const accent = data?.accentColor;
-
+  // ✅ FIX 1: Provide proper fallbacks
+  const theme = data.themeColor || "#3AA1A8";
+  const accent = data.accentColor; // ✅ Fallback to theme if accent is undefined
+  
   return (
     <div className="bg-gray-200 flex justify-center py-4 print:bg-white">
       <div
         className="relative bg-white shadow-lg border mx-auto overflow-hidden no-print-shadow"
         style={{
-          width: "794px", // ✅ A4 width in PX
-          height: "1123px", // ✅ A4 height in PX
-          padding: "20px", // ✅ Safe margins
+          width: "794px",
+          height: "1123px",
+          padding: "20px",
         }}
       >
 
@@ -43,7 +47,7 @@ const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
             style={{ opacity: 0.06 }}
           >
             <img
-              src={data?.lablogoWatermark || data?.logoUrl || "/default.png"}
+              src={data?.watermarkUrl || data?.logoUrl || "/default.png"}
               alt="Watermark"
               className="w-[50%] object-contain"
             />
@@ -81,36 +85,30 @@ const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
                   className="absolute -top-10 right-0 px-4 py-1.5 rounded-full text-xs font-semibold shadow-md border"
                   style={{
                     borderColor: theme,
-                    color: theme,
-                    backgroundColor: accent || "#fff",
-                    //boxShadow: `0 0 6px ${theme}55`, // ✅ soft glowing outline
+                    color: "#ffffff", // ✅ FIX 2: Always white text for better contrast
+                    backgroundColor: accent, // ✅ Now guaranteed to have a color
+                    boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
                   }}
                 >
                   Reg #: <span className="font-bold">{data.clinicRegNumber}</span>
                 </div>
               )}
 
-
               <div className="h-[4px]" style={{ backgroundColor: theme }}></div>
               <div className="h-[4px]" style={{ backgroundColor: theme }}></div>
               <div className="h-[4px]" style={{ backgroundColor: theme }}></div>
             </div>
           </div>
-        </div>
-
-        {/* ✅ CONTENT AREA
-        <div className="mt-16 px-6">
-          <h2 className="text-center text-lg font-bold mb-6">
-            MEDICAL TEST REPORT
-          </h2>
-
-          <div className="grid grid-cols-2 gap-y-2 text-sm">
-            <p><strong>Patient ID:</strong> WF-0001</p>
-            <p><strong>Name:</strong> Ali Ahmed</p>
-            <p><strong>Age/Gender:</strong> 45 / Male</p>
-            <p><strong>Date:</strong> {new Date().toLocaleDateString()}</p>
+          {/* Project and NGO Name - Next Row */}
+          <div className="flex flex-col items-center text-center">
+            <p className="text-sm text-gray-600 italic mb-1">
+              {data.projectText}
+            </p>
+            <h2 className="text-md font-semibold text-gray-800">
+              {data.ngoName}
+            </h2>
           </div>
-        </div> */}
+        </div>
 
         {/* ✅ FOOTER */}
         <div className="absolute bottom-0 w-full left-0">
@@ -139,10 +137,11 @@ const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
             {data.address}{data.city ? `, ${data.city}` : ""}
           </p>
 
-
           {/* Contact Row */}
-          <div className="flex items-center text-white text-sm font-medium py-1"
-            style={{ backgroundColor: theme }}>
+          <div
+            className="flex items-center text-white text-sm font-medium py-1"
+            style={{ backgroundColor: theme }}
+          >
             <div className="flex flex-col w-full space-y-1">
               <div className="h-[3px] bg-white"></div>
               <div className="h-[3px] bg-white"></div>

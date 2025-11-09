@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray, IsBoolean, IsDateString } from 'class-validator';
+import { IsOptional, IsString, IsMobilePhone, IsIn, IsArray, IsBoolean, IsDateString, MaxLength } from 'class-validator';
 
 export class UpdateLabDto {
   @IsOptional()
@@ -114,6 +114,20 @@ export class UpdateLabDto {
 
   @IsOptional() @IsString()
   lablogoWatermarkUrl?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  useWelfareFormat?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  projectText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  ngoName?: string;
 
 
 

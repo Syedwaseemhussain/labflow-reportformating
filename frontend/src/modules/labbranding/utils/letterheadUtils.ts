@@ -133,5 +133,9 @@ export const DEFAULT_BRANDING = {
     footerNote: "This report is electronically generated and does not require signature",
     poweredBy: "LabFlow360",
     themeColor: "#1e295b",
-    accentColor: "#0f766e"
+    accentColor: "#0f766e",
+    useWelfareFormat: false,
+    ngoName: "S & T Welfare Trust",
+    projectText: "is a project of", 
+    
 };

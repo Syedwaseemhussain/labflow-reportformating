@@ -44,7 +44,7 @@ export default function BillingPaymentSection({
                                     setStatus(val);
                                     const showPayment = val === "Paid" || val === "Partially Paid";
                                     setShowPaymentMethod(showPayment);
-                                    
+
                                     // Set default payment method to "Cash" when Paid or Partially Paid
                                     if (showPayment && !paymentMethod) {
                                         setPaymentMethod("Cash");
@@ -54,12 +54,12 @@ export default function BillingPaymentSection({
                             >
                                 {["Paid", "Unpaid", "Partially Paid"].map(option => (
                                     <div className="flex items-center space-x-2" key={option}>
-                                        <RadioGroupItem 
-                                            value={option} 
-                                            id={option.toLowerCase()} 
+                                        <RadioGroupItem
+                                            value={option}
+                                            id={option.toLowerCase()}
                                             className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600"
                                         />
-                                        <label 
+                                        <label
                                             htmlFor={option.toLowerCase()}
                                             className="dark:text-white"
                                         >
@@ -113,8 +113,8 @@ export default function BillingPaymentSection({
                                     >
                                         <option value="" className="dark:bg-gray-800">Select method</option>
                                         {methods.filter(m => m.isActive).map(m => (
-                                            <option 
-                                                key={m._id} 
+                                            <option
+                                                key={m._id}
                                                 value={m.name}
                                                 className="dark:bg-gray-800"
                                             >
@@ -147,8 +147,8 @@ export default function BillingPaymentSection({
                                             >
                                                 <option value="" className="dark:bg-gray-800">Select bank</option>
                                                 {cards.filter(c => c.isActive).map(card => (
-                                                    <option 
-                                                        key={card._id} 
+                                                    <option
+                                                        key={card._id}
                                                         value={card.bankName}
                                                         className="dark:bg-gray-800"
                                                     >
@@ -171,9 +171,16 @@ export default function BillingPaymentSection({
                             <Input
                                 type="number"
                                 min="0"
+                                max="100"
                                 placeholder="Discount"
                                 value={discount === 0 ? "" : discount}
-                                onChange={e => setDiscount(e.target.value === "" ? undefined : Number(e.target.value))}
+                                onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    if (val > 100) setDiscount(100);
+                                    else if (val < 0) setDiscount(0);
+                                    else setDiscount(e.target.value === "" ? undefined : val);
+                                }}
+                                onWheel={(e) => e.currentTarget.blur()}
                                 className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                             />
                         </div>

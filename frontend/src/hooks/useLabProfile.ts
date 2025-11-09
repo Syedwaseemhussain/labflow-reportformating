@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from "react";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { BlobOptions } from "buffer";
+
 
 export interface LabProfile {
   clinicRegNumber: string;
@@ -33,6 +35,9 @@ export interface LabProfile {
   themeColor?: string;
   accentColor?: string;
   lablogoWatermark?: boolean;
+  useWelfareFormat?: boolean;
+  ngoName?: string;
+  projectText?: string;
 }
 
 export function useLabProfile() {
@@ -53,7 +58,6 @@ export function useLabProfile() {
         headers: { Authorization: `Bearer ${token}` },
       });
       setLab(res.data);
-
     } catch {
       toast({ title: "Failed to load lab profile", variant: "destructive" });
     } finally {

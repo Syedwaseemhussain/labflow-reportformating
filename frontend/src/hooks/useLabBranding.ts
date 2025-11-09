@@ -7,6 +7,7 @@ export interface LabBranding {
   name: string;
   tagline?: string;
   logoUrl?: string;
+  email?: string;
   address?: string;
   city?: string;
   clinicRegNumber?: string;
@@ -25,6 +26,12 @@ export interface LabBranding {
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
   lablogoWatermark?: boolean;
+  letterheadFormat?: "labflow" | "welfare";
+  themeColor?: string;
+  accentColor?: string;
+  useWelfareFormat?: boolean;
+  ngoName?: string;
+  projectText?: string;
 }
 
 const BRANDING_CACHE_KEY = "labflow_branding_cache";
@@ -53,6 +60,7 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           name: lab.name || "Your Lab Name",
           tagline: lab.tagline || "",
           logoUrl: lab.logoUrl || "",
+          email: lab.email,
           address: lab.address || "",
           city: lab.city || "",
           clinicRegNumber: lab.clinicRegNumber || "",
@@ -65,7 +73,6 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",
           poweredBy: lab.poweredBy || "LabFlow",
-
           nameUrdu: lab.nameUrdu || "",
           addressUrdu: lab.addressUrdu || "",
           enableUrduSupport: lab.enableUrduSupport || false,
@@ -73,7 +80,14 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           showUrduAddress: lab.showUrduAddress || false,
           showEnglishName: lab.showEnglishName !== false, // default true
           showEnglishAddress: lab.showEnglishAddress !== false, // default true
-          
+          letterheadFormat: lab.letterheadFormat || "labflow",
+          themeColor: lab.themeColor,
+          accentColor: lab.accentColor,
+          useWelfareFormat: lab.useWelfareFormat,
+          ngoName: lab.ngoName,
+          projectText: lab.projectText,
+
+
         };//console.log('branding:', branding)
 
 

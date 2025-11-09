@@ -205,6 +205,12 @@ const DailyTests: React.FC = () => {
         totalPages: 0
     });
 
+    const getFormattedStatus = (status: string) => {
+        if (!status) return "Unpaid";
+        if (status.toLowerCase() === "paid") return "Paid";
+        if (status.toLowerCase() === "partial") return "Partially Paid";
+        return "Unpaid";
+    };
 
 
     // -----------Invoice Load Call-----------
@@ -254,7 +260,7 @@ const DailyTests: React.FC = () => {
                 discount: discountPercent || 0,
                 totalAmount: totalAfterDiscount,
                 paidAmount: patient.patientInfo?.paidAmount || 0,
-                paymentStatus: patient.paymentStatus || "Unpaid",
+                paymentStatus: getFormattedStatus(patient.paymentStatus),
                 createdAt: new Date(),
             }
         };
@@ -269,6 +275,8 @@ const DailyTests: React.FC = () => {
         // Optional: Clear data when closing
         setTimeout(() => setInvoiceData(null), 300);
     };
+
+
 
     // ---------------Daily Test----------------
 

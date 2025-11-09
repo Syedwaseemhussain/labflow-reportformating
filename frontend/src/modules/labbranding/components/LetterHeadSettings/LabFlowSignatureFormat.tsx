@@ -126,11 +126,11 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                         {/* ✅ Registration Chip */}
                         {data.showClinicReg && data.clinicRegNumber && (
                             <div
-                                className="absolute right-0 top-0 px-3 py-1.5 rounded-full text-[11px] font-semibold shadow-sm border"
+                                className="absolute right-0 top-20 px-3 py-1.5 rounded-full text-[11px] font-semibold shadow-sm border"
                                 style={{
                                     color: theme,
                                     borderColor: theme,
-                                    backgroundColor: accent + "22",
+                                    backgroundColor: accent,
                                 }}
                             >
                                 Reg #: <span className="font-bold">{data.clinicRegNumber}</span>
@@ -139,23 +139,15 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                     </div>
                 </div>
 
-                {/* --- BODY CONTENT (STATIC PLACEHOLDER FOR NOW) --- */}
-                <div className="px-6 pt-6">
-                    <div className="text-center mb-6">
-                        <h2 className="text-lg font-bold">LABORATORY TEST REPORT</h2>
-                        <div
-                            className="w-28 h-[3px] mx-auto mt-2 rounded-full"
-                            style={{ backgroundColor: theme }}
-                        />
-                    </div>
-                </div>
-                {/* ✅ CENTER WATERMARK (Correct Position & Light) */}
-                {data.lablogoWatermark && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ opacity: 0.06 }}>
+                {data?.lablogoWatermark && (
+                    <div
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                        style={{ opacity: 0.06 }}
+                    >
                         <img
-                            src={data.lablogoWatermark || data.logoUrl || "/default.png"}
+                            src={data?.logoUrl || "/default.png"}
                             alt="Watermark"
-                            className="w-[60%] object-contain"
+                            className="w-[50%] object-contain"
                         />
                     </div>
                 )}
