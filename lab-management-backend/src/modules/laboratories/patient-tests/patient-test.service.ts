@@ -340,7 +340,23 @@ export class PatientTestService {
       },
       { $unwind: "$test" },
 
-      // STAGE 5: Join samples
+      // ✅ STAGE 5: Join assignedBy user (NEW)
+      {
+        $lookup: {
+          from: "users", // Ensure this is your users collection name
+          localField: "assignedBy",
+          foreignField: "_id",
+          as: "assignedBy"
+        }
+      },
+      {
+        $unwind: {
+          path: "$assignedBy",
+          preserveNullAndEmptyArrays: true
+        }
+      },
+
+      // STAGE 6: Join samples
       {
         $lookup: {
           from: "samplecollections",
@@ -373,7 +389,7 @@ export class PatientTestService {
         }
       },
 
-      // STAGE 6: Invoice lookup for referenceId
+      // STAGE 7: Invoice lookup for referenceId
       {
         $lookup: {
           from: "invoices",
@@ -393,7 +409,7 @@ export class PatientTestService {
         }
       },
 
-      // ✅ STAGE 7: COMBINED FILTERS (Better approach)
+      // ✅ STAGE 8: COMBINED FILTERS (Better approach)
       {
         $match: {
           // Patient ID filter
@@ -433,6 +449,7 @@ export class PatientTestService {
               { "test.testName": { $regex: filters.search, $options: "i" } },
               { "samples.sampleNumber": { $regex: filters.search, $options: "i" } },
               { "samples.collectionSpot": { $regex: filters.search, $options: "i" } },
+              ...(filters.search ? [{ "assignedBy.name": { $regex: filters.search, $options: "i" } }] : []),
               {
                 $expr: {
                   $gt: [
@@ -481,6 +498,14 @@ export class PatientTestService {
           collectionTime: { $arrayElemAt: ["$samples.collectionTime", 0] },
           sampleStatus: 1,
           referenceId: { $arrayElemAt: ["$invoiceData.referenceId", 0] },
+          assignedBy: {
+            _id: "$assignedBy._id",
+            name: "$assignedBy.name",
+          },
+          cancelledBy: {
+            _id: "$assignedBy._id",
+            name: "$assignedBy.name",
+          },
           _isSampleValid: {
             $and: [
               { $eq: ["$sampleStatus", "collected"] },

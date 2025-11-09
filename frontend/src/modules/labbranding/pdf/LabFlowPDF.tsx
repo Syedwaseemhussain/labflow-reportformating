@@ -369,7 +369,7 @@ export const LabFlowFooter = ({ data, theme }: { data: any; theme: any }) => {
                 </Text>
             )}
 
-            {data?.shouldShowFooterNote && (
+            {shouldShowFooterNote && (
                 <Text style={styles.footerNote}>
                     {data.footerNote}
                 </Text>

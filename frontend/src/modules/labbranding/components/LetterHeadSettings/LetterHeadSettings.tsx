@@ -84,7 +84,6 @@ export default function LetterheadSettings() {
         }
     }, [lab]);
 
-
     const handleSave = async () => {
         try {
             setIsSaving(true);
@@ -133,8 +132,8 @@ export default function LetterheadSettings() {
         <div className="space-y-6">
             {/* Header Section */}
             <div className="text-center">
-                <h1 className="text-3xl font-bold text-gray-900">Letterhead Design</h1>
-                <p className="text-gray-600 mt-2 max-w-2xl mx-auto">
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Letterhead Design</h1>
+                <p className="text-gray-600 dark:text-gray-400 mt-2 max-w-2xl mx-auto">
                     Customize your lab report appearance and branding. Changes update in real-time.
                 </p>
             </div>
@@ -143,13 +142,13 @@ export default function LetterheadSettings() {
                 {/* Center Column - Page Design & Preview */}
                 <div className="xl:col-span-3 space-y-6">
                     {/* Format Selection */}
-                    <Card>
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
                         <CardHeader className="pb-4">
-                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center dark:text-white">
                                 <Settings className="h-5 w-5" />
                                 Report Format Design
                             </CardTitle>
-                            <p className="text-sm text-gray-500 text-center">
+                            <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
                                 Choose the layout style for your medical reports
                             </p>
                         </CardHeader>
@@ -159,38 +158,58 @@ export default function LetterheadSettings() {
                                 onValueChange={(value: LetterheadFormat) => setSelectedFormat(value)}
                                 className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto"
                             >
-                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "labflow"
-                                    ? "border-blue-500 bg-blue-50 shadow-sm"
-                                    : "border-gray-200 hover:border-gray-300"
-                                    }`}>
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${
+                                    selectedFormat === "labflow"
+                                        ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-400 shadow-sm"
+                                        : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
+                                }`}>
                                     <div className="flex items-start space-x-3">
-                                        <RadioGroupItem value="labflow" id="labflow" />
+                                        <RadioGroupItem 
+                                            value="labflow" 
+                                            id="labflow" 
+                                            className="dark:border-gray-400"
+                                        />
                                         <div className="flex-1">
-                                            <Label htmlFor="labflow" className="text-lg font-semibold flex items-center">
+                                            <Label 
+                                                htmlFor="labflow" 
+                                                className="text-lg font-semibold flex items-center dark:text-white"
+                                            >
                                                 Professional Format
                                             </Label>
-                                            <p className="text-sm text-gray-600 mt-1">
+                                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
                                                 Modern medical lab design with bilingual support
                                             </p>
-                                            <span className="text-xs text-green-600 font-medium">✓ Urdu Supported</span>
+                                            <span className="text-xs text-green-600 dark:text-green-400 font-medium">
+                                                ✓ Urdu Supported
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "welfare"
-                                    ? "border-green-500 bg-green-50 shadow-sm"
-                                    : "border-gray-200 hover:border-gray-300"
-                                    }`}>
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${
+                                    selectedFormat === "welfare"
+                                        ? "border-green-500 bg-green-50 dark:bg-green-900/20 dark:border-green-400 shadow-sm"
+                                        : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
+                                }`}>
                                     <div className="flex items-start space-x-3">
-                                        <RadioGroupItem value="welfare" id="welfare" />
+                                        <RadioGroupItem 
+                                            value="welfare" 
+                                            id="welfare" 
+                                            className="dark:border-gray-400"
+                                        />
                                         <div className="flex-1">
-                                            <Label htmlFor="welfare" className="text-lg font-semibold flex items-center">
+                                            <Label 
+                                                htmlFor="welfare" 
+                                                className="text-lg font-semibold flex items-center dark:text-white"
+                                            >
                                                 Welfare Format
                                             </Label>
-                                            <p className="text-sm text-gray-600 mt-1">
+                                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
                                                 Clean and simple design for administrative use
                                             </p>
-                                            <span className="text-xs text-gray-500 font-medium">✗ Urdu Not Supported</span>
+                                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                                                ✗ Urdu Not Supported
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -199,13 +218,13 @@ export default function LetterheadSettings() {
                     </Card>
 
                     {/* Color Customization */}
-                    <Card>
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
                         <CardHeader className="pb-4">
-                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center dark:text-white">
                                 <Palette className="h-5 w-5" />
                                 Color Scheme Design
                             </CardTitle>
-                            <p className="text-sm text-gray-500 text-center">
+                            <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
                                 Customize your brand colors for reports
                             </p>
                         </CardHeader>
@@ -213,26 +232,26 @@ export default function LetterheadSettings() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
                                 <div className="space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <Label className="text-base font-semibold">Primary Color</Label>
-                                        <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                        <Label className="text-base font-semibold dark:text-white">Primary Color</Label>
+                                        <div className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
                                             Header, Lines
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                                    <div className="flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
                                         <input
                                             type="color"
                                             value={themeColor}
                                             onChange={(e) => setThemeColor(e.target.value)}
-                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 cursor-pointer shadow-sm"
+                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 dark:border-gray-600 cursor-pointer shadow-sm"
                                         />
                                         <div className="flex-1">
                                             <Input
                                                 value={themeColor}
                                                 onChange={(e) => setThemeColor(e.target.value)}
-                                                className="font-mono text-sm"
+                                                className="font-mono text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
                                                 placeholder="#3AA1A8"
                                             />
-                                            <p className="text-xs text-gray-500 mt-1">
+                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                                 Used for headers and main elements
                                             </p>
                                         </div>
@@ -241,26 +260,26 @@ export default function LetterheadSettings() {
 
                                 <div className="space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <Label className="text-base font-semibold">Accent Color</Label>
-                                        <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                        <Label className="text-base font-semibold dark:text-white">Accent Color</Label>
+                                        <div className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
                                             Buttons, Highlights
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                                    <div className="flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
                                         <input
                                             type="color"
                                             value={accentColor}
                                             onChange={(e) => setAccentColor(e.target.value)}
-                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 cursor-pointer shadow-sm"
+                                            className="h-12 w-12 rounded-lg border-2 border-gray-300 dark:border-gray-600 cursor-pointer shadow-sm"
                                         />
                                         <div className="flex-1">
                                             <Input
                                                 value={accentColor}
                                                 onChange={(e) => setAccentColor(e.target.value)}
-                                                className="font-mono text-sm"
+                                                className="font-mono text-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white"
                                                 placeholder="#0f766e"
                                             />
-                                            <p className="text-xs text-gray-500 mt-1">
+                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                                 Used for highlights and accents
                                             </p>
                                         </div>
@@ -271,13 +290,13 @@ export default function LetterheadSettings() {
                     </Card>
 
                     {/* Live Preview - Centered */}
-                    <Card>
+                    <Card className="dark:bg-gray-800 dark:border-gray-700">
                         <CardHeader className="pb-4">
-                            <CardTitle className="flex items-center gap-2 text-xl justify-center">
+                            <CardTitle className="flex items-center gap-2 text-xl justify-center dark:text-white">
                                 <Eye className="h-5 w-5" />
                                 Live Design Preview
                             </CardTitle>
-                            <p className="text-sm text-gray-500 text-center">
+                            <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
                                 Real-time preview of your report design
                             </p>
                         </CardHeader>
@@ -336,8 +355,8 @@ export default function LetterheadSettings() {
                                 </div>
                             </div>
 
-                            <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200 max-w-2xl mx-auto">
-                                <p className="text-sm text-blue-700 text-center">
+                            <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 max-w-2xl mx-auto">
+                                <p className="text-sm text-blue-700 dark:text-blue-300 text-center">
                                     All changes update instantly. Click "Save Settings" to apply to all future reports.
                                 </p>
                             </div>
@@ -347,19 +366,19 @@ export default function LetterheadSettings() {
 
                 {/* Right Column - Display Options */}
                 <div className="xl:col-span-1">
-                    <Card className="sticky top-6">
+                    <Card className="sticky top-6 dark:bg-gray-800 dark:border-gray-700">
                         <CardHeader className="pb-4">
-                            <CardTitle className="text-xl">Display Options</CardTitle>
-                            <p className="text-sm text-gray-500">
+                            <CardTitle className="text-xl dark:text-white">Display Options</CardTitle>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
                                 Configure what appears on your reports
                             </p>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="space-y-4">
-                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                     <div>
-                                        <Label htmlFor="showEnglish" className="font-medium">English Name</Label>
-                                        <p className="text-xs text-gray-500">Show lab name in English</p>
+                                        <Label htmlFor="showEnglish" className="font-medium dark:text-white">English Name</Label>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Show lab name in English</p>
                                     </div>
                                     <Switch
                                         id="showEnglish"
@@ -368,13 +387,14 @@ export default function LetterheadSettings() {
                                     />
                                 </div>
 
-                                <div className={`flex items-center justify-between p-3 rounded-lg transition-colors ${selectedFormat === "welfare"
-                                    ? "bg-gray-100 border border-gray-200"
-                                    : "hover:bg-gray-50"
-                                    }`}>
+                                <div className={`flex items-center justify-between p-3 rounded-lg transition-colors ${
+                                    selectedFormat === "welfare"
+                                        ? "bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600"
+                                        : "hover:bg-gray-50 dark:hover:bg-gray-700"
+                                }`}>
                                     <div>
-                                        <Label htmlFor="showUrdu" className="font-medium">Urdu Name</Label>
-                                        <p className="text-xs text-gray-500">
+                                        <Label htmlFor="showUrdu" className="font-medium dark:text-white">Urdu Name</Label>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">
                                             {selectedFormat === "welfare"
                                                 ? "Not available in Welfare format"
                                                 : "Show lab name in Urdu"
@@ -389,10 +409,10 @@ export default function LetterheadSettings() {
                                     />
                                 </div>
 
-                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                     <div>
-                                        <Label htmlFor="showClinicReg" className="font-medium">Registration Number</Label>
-                                        <p className="text-xs text-gray-500">Display clinic registration</p>
+                                        <Label htmlFor="showClinicReg" className="font-medium dark:text-white">Registration Number</Label>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Display clinic registration</p>
                                     </div>
                                     <Switch
                                         id="showClinicReg"
@@ -401,10 +421,10 @@ export default function LetterheadSettings() {
                                     />
                                 </div>
 
-                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                     <div>
-                                        <Label htmlFor="showLegalDisclaimer" className="font-medium">Legal Disclaimer</Label>
-                                        <p className="text-xs text-gray-500">Show legal disclaimer text</p>
+                                        <Label htmlFor="showLegalDisclaimer" className="font-medium dark:text-white">Legal Disclaimer</Label>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Show legal disclaimer text</p>
                                     </div>
                                     <Switch
                                         id="showLegalDisclaimer"
@@ -413,10 +433,10 @@ export default function LetterheadSettings() {
                                     />
                                 </div>
 
-                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                     <div>
-                                        <Label htmlFor="lablogoWatermark" className="font-medium">Logo Watermark</Label>
-                                        <p className="text-xs text-gray-500">Use logo as background watermark</p>
+                                        <Label htmlFor="lablogoWatermark" className="font-medium dark:text-white">Logo Watermark</Label>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Use logo as background watermark</p>
                                     </div>
                                     <Switch
                                         id="lablogoWatermark"
@@ -427,11 +447,11 @@ export default function LetterheadSettings() {
 
                                 {/* Welfare Project Settings - Sidebar ke andar */}
                                 {selectedFormat === "welfare" && (
-                                    <div className="space-y-4 border-t pt-4 mt-4">
-                                        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div className="space-y-4 border-t dark:border-gray-600 pt-4 mt-4">
+                                        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                             <div>
-                                                <Label htmlFor="welfareProject" className="font-medium">Welfare Project</Label>
-                                                <p className="text-xs text-gray-500">Enable welfare project format</p>
+                                                <Label htmlFor="welfareProject" className="font-medium dark:text-white">Welfare Project</Label>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">Enable welfare project format</p>
                                             </div>
                                             <Switch
                                                 id="welfareProject"
@@ -441,28 +461,28 @@ export default function LetterheadSettings() {
                                         </div>
 
                                         {customization.useWelfareFormat && (
-                                            <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                                            <div className="space-y-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
                                                 <div>
-                                                    <Label htmlFor="projectText" className="font-medium text-sm">Project Text</Label>
-                                                    <p className="text-xs text-gray-500 mb-2">Display text before organization name</p>
+                                                    <Label htmlFor="projectText" className="font-medium text-sm dark:text-white">Project Text</Label>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Display text before organization name</p>
                                                     <Input
                                                         id="projectText"
                                                         value={customization.projectText || "a project of"}
                                                         onChange={(e) => handleCustomizationChange("projectText", e.target.value)}
                                                         placeholder="a project of"
-                                                        className="w-full"
+                                                        className="w-full dark:bg-gray-600 dark:border-gray-500 dark:text-white"
                                                     />
                                                 </div>
 
                                                 <div>
-                                                    <Label htmlFor="ngoName" className="font-medium text-sm">Organization Name</Label>
-                                                    <p className="text-xs text-gray-500 mb-2">Name of the welfare foundation/NGO</p>
+                                                    <Label htmlFor="ngoName" className="font-medium text-sm dark:text-white">Organization Name</Label>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Name of the welfare foundation/NGO</p>
                                                     <Input
                                                         id="ngoName"
                                                         value={customization.ngoName || ""}
                                                         onChange={(e) => handleCustomizationChange("ngoName", e.target.value)}
                                                         placeholder="S & T Welfare Foundation"
-                                                        className="w-full"
+                                                        className="w-full dark:bg-gray-600 dark:border-gray-500 dark:text-white"
                                                     />
                                                 </div>
                                             </div>

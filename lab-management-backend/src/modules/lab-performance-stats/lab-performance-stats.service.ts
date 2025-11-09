@@ -17,7 +17,7 @@ export class LabPerformanceStatsService {
         @InjectModel(PatientTest.name) private patientTestModel: Model<PatientTestDocument>,
         @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
         @InjectModel(LabSettings.name) private readonly labsettingsModel: Model<LabSettingsDocument>,
-        @InjectModel(TestResult.name) private readonly testResultModel : Model<TestResultDocument>
+        @InjectModel(TestResult.name) private readonly testResultModel: Model<TestResultDocument>
 
     ) { }
 
@@ -217,7 +217,7 @@ export class LabPerformanceStatsService {
                                 },
                                 count: { $sum: 1 },
                                 revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } },
-                                avgPrice: { $avg: { $ifNull: ["$testInfo.price", 0] } } 
+                                avgPrice: { $avg: { $ifNull: ["$testInfo.price", 0] } }
                             }
                         },
                         {
@@ -227,7 +227,7 @@ export class LabPerformanceStatsService {
                                 type: "$_id.type",
                                 count: 1,
                                 revenue: 1,
-                                 avgPrice: 1
+                                avgPrice: 1
                             }
                         },
                         { $sort: { count: -1 } },
@@ -309,8 +309,7 @@ export class LabPerformanceStatsService {
             };
         }
 
-
-        // ✅ 1. FIRST: Get OVERALL STATS (all data, no pagination)
+        // ✅ 1. OPTIMIZED: Single pipeline for stats
         const statsPipeline: PipelineStage[] = [
             { $match: matchStage },
             {
@@ -324,6 +323,7 @@ export class LabPerformanceStatsService {
             {
                 $project: {
                     patientId: 1,
+                    totalTestsInInvoice: { $size: "$testIds" }, // ✅ Invoice level total
                     activeTestsCount: {
                         $size: {
                             $filter: {
@@ -347,14 +347,18 @@ export class LabPerformanceStatsService {
             {
                 $group: {
                     _id: null,
+                    totalInvoices: { $sum: 1 },
                     totalActiveTests: { $sum: "$activeTestsCount" },
                     totalCancelledTests: { $sum: "$cancelledTestsCount" },
+                    totalTests: { $sum: "$totalTestsInInvoice" }, // ✅ Correct total
                     uniquePatients: { $addToSet: "$patientId" }
                 }
             },
             {
                 $project: {
                     _id: 0,
+                    totalInvoices: 1,
+                    totalTests: 1,
                     totalActiveTests: 1,
                     totalCancelledTests: 1,
                     uniquePatients: { $size: "$uniquePatients" }
@@ -364,16 +368,19 @@ export class LabPerformanceStatsService {
 
         const statsResult = await this.invoiceModel.aggregate(statsPipeline);
         const overallStats = statsResult[0] || {
+            totalInvoices: 0,
+            totalTests: 0,
             totalActiveTests: 0,
             totalCancelledTests: 0,
             uniquePatients: 0
         };
 
-        const actualTotalTests = overallStats.totalActiveTests + overallStats.totalCancelledTests;
-        const activePercentage = actualTotalTests > 0 ? Math.round((overallStats.totalActiveTests / actualTotalTests) * 100) : 0;
-        const cancelledPercentage = actualTotalTests > 0 ? Math.round((overallStats.totalCancelledTests / actualTotalTests) * 100) : 0;
+        const activePercentage = overallStats.totalTests > 0 ?
+            Math.round((overallStats.totalActiveTests / overallStats.totalTests) * 100) : 0;
+        const cancelledPercentage = overallStats.totalTests > 0 ?
+            Math.round((overallStats.totalCancelledTests / overallStats.totalTests) * 100) : 0;
 
-        // ✅ 2. SECOND: Get PAGINATED DATA for table
+        // ✅ 2. OPTIMIZED DATA PIPELINE with assignedBy and cancelledBy
         const dataPipeline: PipelineStage[] = [
             { $match: matchStage },
             {
@@ -391,6 +398,33 @@ export class LabPerformanceStatsService {
                     localField: "testIds",
                     foreignField: "_id",
                     as: "patientTests",
+                    pipeline: [ // ✅ ADDED: Better control with pipeline
+                        {
+                            $lookup: {
+                                from: "users",
+                                localField: "assignedBy",
+                                foreignField: "_id",
+                                as: "assignedBy"
+                            }
+                        },
+                        {
+                            $lookup: {
+                                from: "users",
+                                localField: "cancelledBy",
+                                foreignField: "_id",
+                                as: "cancelledBy"
+                            }
+                        },
+                        {
+                            $project: {
+                                testName: 1,
+                                status: 1,
+                                assignedBy: { $arrayElemAt: ["$assignedBy", 0] },
+                                cancelledBy: { $arrayElemAt: ["$cancelledBy", 0] },
+                                cancelReason: 1
+                            }
+                        }
+                    ]
                 },
             },
             {
@@ -438,6 +472,44 @@ export class LabPerformanceStatsService {
                             as: "pt",
                             in: "$$pt.testName"
                         }
+                    },
+                    // ✅ ADDED: assignedBy from first active test
+                    assignedBy: {
+                        $arrayElemAt: [
+                            {
+                                $map: {
+                                    input: {
+                                        $filter: {
+                                            input: "$patientTests",
+                                            as: "pt",
+                                            cond: { $ne: ["$$pt.status", "cancelled"] }
+                                        }
+                                    },
+                                    as: "pt",
+                                    in: "$$pt.assignedBy"
+                                }
+                            },
+                            0
+                        ]
+                    },
+                    // ✅ ADDED: cancelledBy from first cancelled test  
+                    cancelledBy: {
+                        $arrayElemAt: [
+                            {
+                                $map: {
+                                    input: {
+                                        $filter: {
+                                            input: "$patientTests",
+                                            as: "pt",
+                                            cond: { $eq: ["$$pt.status", "cancelled"] }
+                                        }
+                                    },
+                                    as: "pt",
+                                    in: "$$pt.cancelledBy"
+                                }
+                            },
+                            0
+                        ]
                     }
                 }
             },
@@ -456,6 +528,10 @@ export class LabPerformanceStatsService {
                     paymentStatus: 1,
                     status: 1,
                     date: "$createdAt",
+                    // ✅ ADDED: assignedBy and cancelledBy
+                    assignedBy: 1,
+                    cancelledBy: 1,
+                    cancelReason: { $ifNull: ["$cancelReason", null] }
                 },
             },
             { $sort: { date: -1 } },
@@ -465,7 +541,7 @@ export class LabPerformanceStatsService {
 
         const data = await this.invoiceModel.aggregate(dataPipeline);
 
-        // ✅ 3. GET TOTAL COUNT for pagination
+        // ✅ 3. COUNT PIPELINE (same as before)
         const countPipeline: PipelineStage[] = [
             { $match: matchStage },
             { $count: "total" }
@@ -485,7 +561,7 @@ export class LabPerformanceStatsService {
             totalPages: Math.ceil(totalCount / limit),
             totalRecords: totalCount,
             progressStats: {
-                totalTests: actualTotalTests, // ✅ Correct total from ALL data
+                totalTests: overallStats.totalTests, // ✅ Correct total
                 activeTests: overallStats.totalActiveTests,
                 cancelledTests: overallStats.totalCancelledTests,
                 uniquePatients: overallStats.uniquePatients,

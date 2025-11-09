@@ -106,15 +106,15 @@ const ReferenceIdTab: React.FC = () => {
 
     const handleExport = (format: "excel" | "pdf", columns: string[]) => {
         setExporting(true);
-        const currencyCode = settings?.currency ;
-        console.log( currencyCode);
+        const currencyCode = settings?.currency;
+        console.log(currencyCode);
         try {
             let filename: string;
 
             if (format === "excel") {
                 filename = exportToExcel(referenceList, columns, startDate, endDate, currencyCode);
             } else {
-                filename = exportToPDF(referenceList, columns, startDate, endDate, currencyCode, exportColumns, );
+                filename = exportToPDF(referenceList, columns, startDate, endDate, currencyCode, exportColumns,);
             }
 
             toast({
@@ -339,6 +339,8 @@ const ReferenceIdTab: React.FC = () => {
                                                 <TableHead className="font-semibold">Patient</TableHead>
                                                 <TableHead className="font-semibold">Patient ID</TableHead>
                                                 <TableHead className="font-semibold">Tests</TableHead>
+                                                <TableHead className="font-semibold">Created By</TableHead>
+                                                <TableHead className="font-semibold">Cancelled By</TableHead>
                                                 <TableHead className="font-semibold">Date</TableHead>
                                                 <TableHead className="font-semibold w-32">Actions</TableHead>
                                             </TableRow>
@@ -406,48 +408,74 @@ const ReferenceIdTab: React.FC = () => {
                                                                 )}
 
                                                                 {/* More Indicator */}
-                                                               {(r.testNames?.length > 2 || r.cancelledTestNames?.length > 2) && (
-    <div 
-        className="text-blue-500 text-xs pt-1 cursor-help relative group"
-        title={`Active: ${r.testNames?.join(', ') || 'None'}\nCancelled: ${r.cancelledTestNames?.join(', ') || 'None'}`}
-    >
-        View all {r.totalTests} tests →
-        
-        {/* Tooltip */}
-        <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-50">
-            <div className="bg-gray-900 text-white text-xs rounded p-2 w-64 shadow-lg">
-                {/* Active Tests */}
-                {r.testNames && r.testNames.length > 0 && (
-                    <div className="mb-2">
-                        <div className="font-semibold text-green-300 mb-1">Active Tests:</div>
-                        {r.testNames.map((testName, index) => (
-                            <div key={index} className="flex items-center gap-1 mb-1">
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0"></div>
-                                <span>{testName}</span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-                
-                {/* Cancelled Tests */}
-                {r.cancelledTestNames && r.cancelledTestNames.length > 0 && (
-                    <div>
-                        <div className="font-semibold text-red-300 mb-1">Cancelled Tests:</div>
-                        {r.cancelledTestNames.map((testName, index) => (
-                            <div key={`cancelled-${index}`} className="flex items-center gap-1 mb-1">
-                                <div className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0"></div>
-                                <span className="line-through">{testName}</span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
-    </div>
-)}
+                                                                {(r.testNames?.length > 2 || r.cancelledTestNames?.length > 2) && (
+                                                                    <div
+                                                                        className="text-blue-500 text-xs pt-1 cursor-help relative group"
+                                                                        title={`Active: ${r.testNames?.join(', ') || 'None'}\nCancelled: ${r.cancelledTestNames?.join(', ') || 'None'}`}
+                                                                    >
+                                                                        View all {r.totalTests} tests →
+
+                                                                        {/* Tooltip */}
+                                                                        <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block z-50">
+                                                                            <div className="bg-gray-900 text-white text-xs rounded p-2 w-64 shadow-lg">
+                                                                                {/* Active Tests */}
+                                                                                {r.testNames && r.testNames.length > 0 && (
+                                                                                    <div className="mb-2">
+                                                                                        <div className="font-semibold text-green-300 mb-1">Active Tests:</div>
+                                                                                        {r.testNames.map((testName, index) => (
+                                                                                            <div key={index} className="flex items-center gap-1 mb-1">
+                                                                                                <div className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0"></div>
+                                                                                                <span>{testName}</span>
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+
+                                                                                {/* Cancelled Tests */}
+                                                                                {r.cancelledTestNames && r.cancelledTestNames.length > 0 && (
+                                                                                    <div>
+                                                                                        <div className="font-semibold text-red-300 mb-1">Cancelled Tests:</div>
+                                                                                        {r.cancelledTestNames.map((testName, index) => (
+                                                                                            <div key={`cancelled-${index}`} className="flex items-center gap-1 mb-1">
+                                                                                                <div className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0"></div>
+                                                                                                <span className="line-through">{testName}</span>
+                                                                                            </div>
+                                                                                        ))}
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </TableCell>
+
+                                                    {/* ✅ CREATED BY COLUMN */}
+                                                    <TableCell>
+                                                        {r.assignedBy ? (
+                                                            <div className="flex flex-col">
+                                                                <span className="font-medium text-sm">{r.assignedBy.name}</span>                                                               
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-gray-400 text-sm">N/A</span>
+                                                        )}
+                                                    </TableCell>
+
+                                                    {/* ✅ CANCELLED BY COLUMN */}
+                                                    <TableCell>
+                                                        {r.cancelledTests > 0 && r.cancelledBy ? (
+                                                            <div className="flex flex-col">
+                                                                <span className="font-medium text-sm text-red-600">{r.cancelledBy.name}</span>
+                                                                {r.cancelReason && (
+                                                                    <span className="text-xs text-gray-500">Reason: {r.cancelReason}</span>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-gray-400 text-sm">N/A</span>
+                                                        )}
+                                                    </TableCell>
+
                                                     <TableCell className="text-muted-foreground">
                                                         {dayjs(r.date).format("DD MMM YYYY")}
                                                     </TableCell>

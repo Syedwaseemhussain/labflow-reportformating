@@ -21,6 +21,15 @@ export interface ReferenceItem {
     activeTests?: number;
     cancelledTests?: number;
     cancelledTestNames?: string[];
+    assignedBy?: {
+        _id: string;
+        name: string;
+    };
+    cancelledBy?: {
+        _id: string;
+        name: string;
+    };
+    cancelReason?: string;
 }
 
 export const exportColumns: ExportColumn[] = [
@@ -31,6 +40,9 @@ export const exportColumns: ExportColumn[] = [
     { id: "testNames", label: "Test Names", selected: true },
     { id: "totalAmount", label: "Total Amount", selected: true },
     { id: "date", label: "Date", selected: true },
+    { id: "assignedBy", label: "Created By", selected: true },
+    { id: "cancelledBy", label: "Cancelled By", selected: false },
+    { id: "cancelReason", label: "Cancel Reason", selected: false },
 ];
 
 export const exportToExcel = (
@@ -38,7 +50,7 @@ export const exportToExcel = (
     selectedColumns: string[],
     startDate: string,
     endDate: string,
-    currencyCode: string 
+    currencyCode: string
 ) => {
     const worksheetData = referenceList.map(item => {
         const row: any = {};
@@ -64,6 +76,15 @@ export const exportToExcel = (
                     break;
                 case "date":
                     row["Date"] = dayjs(item.date).format("DD MMM YYYY");
+                    break;
+                case "assignedBy":
+                    row["Created By"] = item.assignedBy?.name || "N/A";
+                    break;
+                case "cancelledBy":
+                    row["Cancelled By"] = item.cancelledBy?.name || "N/A";
+                    break;
+                case "cancelReason":
+                    row["Cancel Reason"] = item.cancelReason || "N/A";
                     break;
             }
         });
@@ -123,6 +144,12 @@ export const exportToPDF = (
                     return `${currencyCode}${item.totalAmount?.toFixed(2) || "0.00"}`;
                 case "date":
                     return dayjs(item.date).format("DD MMM YYYY");
+                case "assignedBy":
+                    return item.assignedBy?.name || "N/A";
+                case "cancelledBy":
+                    return item.cancelledBy?.name || "N/A";
+                case "cancelReason":
+                    return item.cancelReason?.substring(0, 30) + (item.cancelReason?.length > 30 ? "..." : "") || "N/A";
                 default:
                     return "";
             }

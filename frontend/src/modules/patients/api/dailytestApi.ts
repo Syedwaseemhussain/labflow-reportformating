@@ -10,6 +10,14 @@ export interface TestItem {
     price: number;
     createdAt: string;
     paymentStatus?: string;
+    assignedBy?: {  // ✅ New field
+        _id: string;
+        name: string;
+    };
+    cancelledBy?: {
+        _id: string;
+        name: string;
+    };
 }
 
 export interface DailyTest {
@@ -23,6 +31,14 @@ export interface DailyTest {
     totalAmount: number;
     tests: TestItem[];
     patientInfo?: any;
+    assignedBy?: {  // ✅ Patient level pe bhi creator
+        _id: string;
+        name: string;
+    };
+    cancelledBy?: {
+        _id: string;
+        name: string;
+    };
 }
 
 export interface DailyTestsResponse {

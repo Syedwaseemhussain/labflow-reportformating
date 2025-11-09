@@ -307,7 +307,7 @@ const DailyTests: React.FC = () => {
                     },
                 }),
             ]);
-
+           
             // No tests -> clear table + summary and exit
             if (!testsRes.data.data || testsRes.data.data.length === 0) {
                 setTests([]);
@@ -389,6 +389,8 @@ const DailyTests: React.FC = () => {
                         overallStatus: "pending",
                         totalAmount: 0,
                         tests: [],
+                        assignedBy: test.assignedBy || null,
+                        cancelledBy: test.cancelledBy || null,
                         patientInfo: {
                             ...(invoicePatientData || test.patient || {}),
                             invoiceNumber: inv?.invoiceNumber || null,
@@ -410,6 +412,8 @@ const DailyTests: React.FC = () => {
                     price: test.price || test.test?.price || 0,
                     paymentStatus: patientGroups[patientId].paymentStatus,
                     createdAt: test.createdAt,
+                    assignedBy: test.assignedBy || null,
+                    cancelledBy: test.cancelledBy || null,
                 });
 
                 patientGroups[patientId].testCount += 1;
@@ -695,6 +699,8 @@ const DailyTests: React.FC = () => {
                             <th className="px-4 py-3 font-semibold">Tests</th>
                             <th className="px-4 py-3 font-semibold">Payment</th>
                             <th className="px-4 py-3 font-semibold">Status</th>
+                            <th className="px-4 py-3 font-semibold">Created by</th>
+                            <th className="px-4 py-3 font-semibold">Cancelled by by</th>
                             <th className="px-4 py-3 font-semibold text-right">Actions</th>
                         </tr>
                     </thead>
@@ -723,7 +729,29 @@ const DailyTests: React.FC = () => {
                                             }`}>
                                             {test.paymentStatus?.replace('_', ' ') || "unpaid"}
                                         </span>
-                                    </td>                                    <td className="px-4 py-2 capitalize dark:text-white">{test.overallStatus || "pending"}</td>
+                                    </td>
+                                    <td className="px-4 py-2 capitalize dark:text-white">{test.overallStatus || "pending"}</td>
+                                    {/* ✅ CREATED BY COLUMN */}
+                                    <td className="px-4 py-2">
+                                        {test.assignedBy ? (
+                                            <div className="flex flex-col">
+                                                <span className="font-medium text-sm dark:text-white">{test.assignedBy.name}</span>
+                                            </div>
+                                        ) : (
+                                            <span className="text-gray-400 text-sm">N/A</span>
+                                        )}
+                                    </td>
+
+                                    <td className="px-4 py-2">
+                                        {test.overallStatus === "cancelled" && test.cancelledBy ? (
+                                            <div className="flex flex-col">
+                                                <span className="font-medium text-sm dark:text-white">{test.cancelledBy.name}</span>
+                                            </div>
+                                        ) : (
+                                            <span className="text-gray-400 text-sm">N/A</span>
+                                        )}
+                                    </td>
+
                                     <td className="px-4 py-2 text-right flex justify-end gap-2">
 
                                         {/* ✅ OPTIMIZED Invoice Button */}
@@ -763,7 +791,7 @@ const DailyTests: React.FC = () => {
                                 {/* Expanded individual test rows */}
                                 {expandedRows.has(test._id) && test.tests && test.tests.length > 0 && (
                                     <tr className="bg-gray-50 dark:bg-gray-700/30">
-                                        <td colSpan={6} className="px-6 py-3">
+                                        <td colSpan={8} className="px-8 py-3">
                                             <div className="space-y-2">
                                                 {test.tests.map((t: TestItem) => (
                                                     <div
@@ -775,6 +803,18 @@ const DailyTests: React.FC = () => {
                                                             <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
                                                                 ({t.category})
                                                             </span>
+                                                            {t.status === "cancelled" && t.cancelledBy && (
+                                                                <div className="flex items-center gap-1 text-xs text-red-500 dark:text-red-400 mt-1">
+                                                                    <span>❌</span>
+                                                                    <span>Cancelled by: </span>
+                                                                    <span className="font-medium">{t.cancelledBy.name}</span>
+                                                                    {t.cancelReason && (
+                                                                        <span className="text-gray-500 ml-2">
+                                                                            (Reason: {t.cancelReason})
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </div>
                                                         <div className="flex items-center gap-3">
                                                             {/* paid statues */}

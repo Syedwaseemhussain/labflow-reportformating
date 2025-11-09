@@ -151,8 +151,8 @@ const styles = StyleSheet.create({
   },
 
   section: {
-    marginBottom: 6,
-    padding: 8,
+    marginBottom: 5,
+    padding: 4,
     border: "1 solid #000000",
     borderRadius: 4,
     backgroundColor: "#f9fbfd",
@@ -392,12 +392,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: FOOTER_HEIGHT + 35, // ✅ CHANGE: 0 se 35 kar dein
+    bottom: FOOTER_HEIGHT+2.5, // ✅ CHANGE: 0 se 35 kar dein
     flexDirection: "row",
     justifyContent: "flex-start",
     gap: 30,
     backgroundColor: '#fff', // ✅ ADD: White background
-    paddingVertical: 8, // ✅ ADD: Padding
+    paddingVertical: 6, // ✅ ADD: Padding
     borderTop: "1 solid #eee", // ✅ ADD: Border for separation
   },
 
