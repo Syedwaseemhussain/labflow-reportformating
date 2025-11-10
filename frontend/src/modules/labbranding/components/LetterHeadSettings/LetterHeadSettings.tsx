@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { DEFAULT_BRANDING } from "../../utils/letterheadUtils";
 import LabFlowSignatureFormat from "./LabFlowSignatureFormat";
+import IDCHeader from "./IDCFormat";
 import WelfareReportFormat from "./WelfareReportFormat";
 import { useLabProfile } from "@/hooks/useLabProfile";
 import LabFlowLegacyFormat from "./LabFlowSignatureFormat";
@@ -17,7 +18,7 @@ import { Save, Palette, Eye, Settings } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-type LetterheadFormat = "labflow" | "welfare";
+type LetterheadFormat = "labflow" | "welfare" | "IDC";
 
 export default function LetterheadSettings() {
     const { token, user } = useAuth();
@@ -156,28 +157,28 @@ export default function LetterheadSettings() {
                             <RadioGroup
                                 value={selectedFormat}
                                 onValueChange={(value: LetterheadFormat) => setSelectedFormat(value)}
-                                className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto"
+                                className="grid grid-cols-3 gap-4 max-w-4xl mx-auto"  
                             >
-                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${
-                                    selectedFormat === "labflow"
-                                        ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-400 shadow-sm"
-                                        : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
-                                }`}>
+                                {/* --- LabFlow --- */}
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "labflow"
+                                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-400 shadow-sm"
+                                    : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
+                                    }`}>
                                     <div className="flex items-start space-x-3">
-                                        <RadioGroupItem 
-                                            value="labflow" 
-                                            id="labflow" 
+                                        <RadioGroupItem
+                                            value="labflow"
+                                            id="labflow"
                                             className="dark:border-gray-400"
                                         />
                                         <div className="flex-1">
-                                            <Label 
-                                                htmlFor="labflow" 
+                                            <Label
+                                                htmlFor="labflow"
                                                 className="text-lg font-semibold flex items-center dark:text-white"
                                             >
-                                                Professional Format
+                                                LabFlow Format
                                             </Label>
                                             <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                                                Modern medical lab design with bilingual support
+                                                Modern medical lab design
                                             </p>
                                             <span className="text-xs text-green-600 dark:text-green-400 font-medium">
                                                 ✓ Urdu Supported
@@ -186,29 +187,57 @@ export default function LetterheadSettings() {
                                     </div>
                                 </div>
 
-                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${
-                                    selectedFormat === "welfare"
-                                        ? "border-green-500 bg-green-50 dark:bg-green-900/20 dark:border-green-400 shadow-sm"
-                                        : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
-                                }`}>
+                                {/* --- Welfare --- */}
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "welfare"
+                                    ? "border-green-500 bg-green-50 dark:bg-green-900/20 dark:border-green-400 shadow-sm"
+                                    : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
+                                    }`}>
                                     <div className="flex items-start space-x-3">
-                                        <RadioGroupItem 
-                                            value="welfare" 
-                                            id="welfare" 
+                                        <RadioGroupItem
+                                            value="welfare"
+                                            id="welfare"
                                             className="dark:border-gray-400"
                                         />
                                         <div className="flex-1">
-                                            <Label 
-                                                htmlFor="welfare" 
+                                            <Label
+                                                htmlFor="welfare"
                                                 className="text-lg font-semibold flex items-center dark:text-white"
                                             >
                                                 Welfare Format
                                             </Label>
                                             <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                                                Clean and simple design for administrative use
+                                                For administrative use
                                             </p>
                                             <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                                                 ✗ Urdu Not Supported
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* --- Third Format --- */}
+                                <div className={`border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-md ${selectedFormat === "IDC"
+                                    ? "border-purple-500 bg-purple-50 dark:bg-purple-900/20 dark:border-purple-400 shadow-sm"
+                                    : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 bg-white dark:bg-gray-700"
+                                    }`}>
+                                    <div className="flex items-start space-x-3">
+                                        <RadioGroupItem
+                                            value="IDC"
+                                            id="IDC"
+                                            className="dark:border-gray-400"
+                                        />
+                                        <div className="flex-1">
+                                            <Label
+                                                htmlFor="IDC"
+                                                className="text-lg font-semibold flex items-center dark:text-white"
+                                            >
+                                                SimpleFormat
+                                            </Label>
+                                            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                                                Clean & simple design
+                                            </p>
+                                            <span className="text-xs text-green-600 dark:text-green-400 font-medium">
+                                                ✓ Urdu Supported
                                             </span>
                                         </div>
                                     </div>
@@ -290,78 +319,101 @@ export default function LetterheadSettings() {
                     </Card>
 
                     {/* Live Preview - Centered */}
-                    <Card className="dark:bg-gray-800 dark:border-gray-700">
-                        <CardHeader className="pb-4">
-                            <CardTitle className="flex items-center gap-2 text-xl justify-center dark:text-white">
-                                <Eye className="h-5 w-5" />
-                                Live Design Preview
-                            </CardTitle>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-                                Real-time preview of your report design
-                            </p>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="flex justify-center">
-                                <div className="max-w-2xl w-full">
-                                    {selectedFormat === "labflow" ? (
-                                        <LabFlowLegacyFormat
+                    <CardContent>
+                        <div className="flex justify-center">
+                            <div className="max-w-2xl w-full">
+                                {selectedFormat === "labflow" ? (
+                                    <LabFlowLegacyFormat
+                                        data={{
+                                            labName: lab?.name,
+                                            labNameUrdu: lab?.nameUrdu,
+                                            logoUrl: lab?.logoUrl,
+                                            tagline: lab?.tagline,
+                                            address: lab?.address,
+                                            city: lab?.city,
+                                            contact: lab?.contact,
+                                            email: lab?.email,
+                                            clinicRegNumber: lab?.clinicRegNumber,
+                                            showClinicReg: customization.showClinicRegOnReport,
+                                            showEnglishName: customization.showEnglishName,
+                                            showUrduName: customization.showUrduName,
+                                            enableUrduSupport: true,
+                                            themeColor: themeColor,
+                                            accentColor: accentColor,
+                                            footerNote: lab?.footerNote,
+                                            legalDisclaimer: lab?.legalDisclaimer,
+                                            showLegalDisclaimer: customization.showLegalDisclaimer,
+                                            lablogoWatermark: customization?.lablogoWatermark,
+                                        }}
+                                    />
+                                ) : selectedFormat === "welfare" ? (
+                                    lab && (
+                                        <WelfareReportFormat
                                             data={{
-                                                labName: lab?.name,
-                                                labNameUrdu: lab?.nameUrdu,
-                                                logoUrl: lab?.logoUrl,
-                                                tagline: lab?.tagline,
-                                                address: lab?.address,
-                                                city: lab?.city,
-                                                contact: lab?.contact,
-                                                email: lab?.email,
+                                                labName: lab?.name || "",
+                                                city: lab?.city || "",
+                                                address: lab?.address || "",
+                                                contact: lab?.contact || "",
+                                                email: lab?.email || "",
                                                 clinicRegNumber: lab?.clinicRegNumber,
-                                                showClinicReg: customization.showClinicRegOnReport,
-                                                showEnglishName: customization.showEnglishName,
-                                                showUrduName: customization.showUrduName,
-                                                enableUrduSupport: true,
+                                                showClinicReg: customization?.showClinicRegOnReport,
+                                                legalDisclaimer: customization?.showLegalDisclaimer ? lab?.legalDisclaimer : "",
+                                                showLegalDisclaimer: customization?.showLegalDisclaimer,
                                                 themeColor: themeColor,
                                                 accentColor: accentColor,
+                                                logoUrl: lab?.logoUrl,
+                                                lablogoWatermarkUrl: lab?.logoUrl,
+                                                lablogoWatermark: customization?.lablogoWatermark,
+                                                useWelfareFormat: customization.useWelfareFormat,
+                                                projectText: customization.projectText,
+                                                ngoName: customization.ngoName,
+                                            }}
+                                        />
+                                    )
+                                ) : selectedFormat === "IDC" ? (
+                                    lab && (
+                                        <IDCHeader
+                                            data={{
+                                                labName: lab?.name || "",
+                                                labNameUrdu: lab?.nameUrdu || "",
+                                                tagline: lab?.tagline || "IMAGING & LAB SERVICES",
+                                                address: lab?.address || "",
+                                                city: lab?.city || "",
+                                                contact: lab?.contact || "",
+                                                email: lab?.email || "",
+                                                logoUrl: lab?.logoUrl,
+                                                lablogoWatermark: customization.lablogoWatermark,
+
+                                                // Toggles
+                                                showEnglishName: customization.showEnglishName,
+                                                showUrduName: customization.showUrduName,
+
+                                                // Colors
+                                                themeColor: themeColor,
+                                                accentColor: accentColor,
+
+                                                // Registration
+                                                clinicRegNumber: lab?.clinicRegNumber,
+                                                showClinicReg: customization.showClinicRegOnReport,
+
+                                                // Footer
                                                 footerNote: lab?.footerNote,
                                                 legalDisclaimer: lab?.legalDisclaimer,
                                                 showLegalDisclaimer: customization.showLegalDisclaimer,
-                                                lablogoWatermark: customization?.lablogoWatermark,
+
                                             }}
                                         />
-                                    ) : (
-                                        lab && (
-                                            <WelfareReportFormat
-                                                data={{
-                                                    labName: lab?.name || "",
-                                                    city: lab?.city || "",
-                                                    address: lab?.address || "",
-                                                    contact: lab?.contact || "",
-                                                    email: lab?.email || "",
-                                                    clinicRegNumber: lab?.clinicRegNumber,
-                                                    showClinicReg: customization?.showClinicRegOnReport,
-                                                    legalDisclaimer: customization?.showLegalDisclaimer ? lab?.legalDisclaimer : "",
-                                                    showLegalDisclaimer: customization?.showLegalDisclaimer,
-                                                    themeColor: themeColor,
-                                                    accentColor: accentColor,
-                                                    logoUrl: lab?.logoUrl,
-                                                    lablogoWatermarkUrl: lab?.logoUrl,
-                                                    lablogoWatermark: customization?.lablogoWatermark,
-                                                    useWelfareFormat: customization.useWelfareFormat,
-                                                    projectText: customization.projectText,
-                                                    ngoName: customization.ngoName,
-                                                }}
-                                            />
-                                        )
-                                    )}
-                                </div>
+                                    )
+                                ) : null}
                             </div>
+                        </div>
 
-                            <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 max-w-2xl mx-auto">
-                                <p className="text-sm text-blue-700 dark:text-blue-300 text-center">
-                                    All changes update instantly. Click "Save Settings" to apply to all future reports.
-                                </p>
-                            </div>
-                        </CardContent>
-                    </Card>
+                        <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 max-w-2xl mx-auto">
+                            <p className="text-sm text-blue-700 dark:text-blue-300 text-center">
+                                All changes update instantly. Click "Save Settings" to apply to all future reports.
+                            </p>
+                        </div>
+                    </CardContent>
                 </div>
 
                 {/* Right Column - Display Options */}
@@ -387,11 +439,10 @@ export default function LetterheadSettings() {
                                     />
                                 </div>
 
-                                <div className={`flex items-center justify-between p-3 rounded-lg transition-colors ${
-                                    selectedFormat === "welfare"
-                                        ? "bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600"
-                                        : "hover:bg-gray-50 dark:hover:bg-gray-700"
-                                }`}>
+                                <div className={`flex items-center justify-between p-3 rounded-lg transition-colors ${selectedFormat === "welfare"
+                                    ? "bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600"
+                                    : "hover:bg-gray-50 dark:hover:bg-gray-700"
+                                    }`}>
                                     <div>
                                         <Label htmlFor="showUrdu" className="font-medium dark:text-white">Urdu Name</Label>
                                         <p className="text-xs text-gray-500 dark:text-gray-400">

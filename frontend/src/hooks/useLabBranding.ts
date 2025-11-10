@@ -26,7 +26,7 @@ export interface LabBranding {
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
   lablogoWatermark?: boolean;
-  letterheadFormat?: "labflow" | "welfare";
+  letterheadFormat?: "labflow" | "welfare" | "IDC";
   themeColor?: string;
   accentColor?: string;
   useWelfareFormat?: boolean;
@@ -88,7 +88,7 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           projectText: lab.projectText,
 
 
-        };//console.log('branding:', branding)
+        };console.log('branding:', branding)
 
 
         setBranding(labBranding);

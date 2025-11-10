@@ -58,7 +58,7 @@ export function usePWAInstallPrompt(fallbackDelay = 3000): PWAInstallHook {
         setShowManualInstructions(false);
         setManualInstructions(undefined);
 
-        console.log('PWA prompt dismissed');
+      //  console.log('PWA prompt dismissed');
     }, []);
 
     const trackInstallEvent = useCallback((event: string, metadata?: any) => {

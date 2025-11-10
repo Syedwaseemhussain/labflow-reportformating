@@ -22,6 +22,8 @@ import { apiClient } from "@/lib/api";
 import QRCode from "qrcode";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
+import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
+import { Footer } from "react-day-picker";
 
 
 // ✅ Fonts register
@@ -47,7 +49,7 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 10,
     paddingTop: 4,
-    paddingBottom: FOOTER_HEIGHT + 30, 
+    paddingBottom: FOOTER_HEIGHT + 30,
     paddingLeft: PAGE_MARGIN_HORIZONTAL,
     paddingRight: PAGE_MARGIN_HORIZONTAL,
     fontFamily: "LiberationSans",
@@ -372,7 +374,7 @@ const styles = StyleSheet.create({
 
   remarksBlock: {
     marginTop: 6,
-    marginBottom:9,
+    marginBottom: 9,
     fontSize: 9,
     lineHeight: 1.5,
     backgroundColor: "#f5f7fb",
@@ -388,11 +390,11 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
 
-   doctorsRow: {
+  doctorsRow: {
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: FOOTER_HEIGHT+2.5, // ✅ CHANGE: 0 se 35 kar dein
+    bottom: FOOTER_HEIGHT + 2.5, // ✅ CHANGE: 0 se 35 kar dein
     flexDirection: "row",
     justifyContent: "flex-start",
     gap: 30,
@@ -467,6 +469,7 @@ const styles = StyleSheet.create({
 const formatRegistry = {
   labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
   welfare: { Header: WelfareHeader, Footer: WelfareFooter },
+  IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter }
 };
 
 // ------------- Normal Ranges Formatting --------------
@@ -860,9 +863,9 @@ interface TestResultPDFProps {
     letterheadFormat?: string,
     themeColor?: string;
     accentColor?: string;
-    useWelfareFormat ? : boolean;
-    projectText? : string;
-    ngoName ? : string;
+    useWelfareFormat?: boolean;
+    projectText?: string;
+    ngoName?: string;
   } | null;
   qrImage?: string;
   plainMode?: boolean;

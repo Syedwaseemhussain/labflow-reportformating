@@ -235,7 +235,7 @@ export function SampleCollectionForm({
         ? [patient.id]
         : [];
 
-    console.log('Test+PatientId', testIds, patientTestIds)
+    //console.log('Test+PatientId', testIds, patientTestIds)
 
 
 
@@ -282,7 +282,7 @@ export function SampleCollectionForm({
           //   : testIds[0]
         })),
       };
-      console.log("Payload submit hony wala hai:", payload);
+      //console.log("Payload submit hony wala hai:", payload);
 
       await createSampleCollection(payload, token);
 

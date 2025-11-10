@@ -36,10 +36,14 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
   useEffect(() => {
     if (open && inventoryEnabled) {
       fetchGroupedAvailableStock(token)
-        .then(data => setInventoryStocks(data))
-        .catch(() => toast({ title: "Failed to fetch inventory", variant: "destructive" }));
+        .then(data => {
+          setInventoryStocks(data);
+        })
+        .catch((error) => {
+          toast({ title: "Failed to fetch inventory", variant: "destructive" });
+        });
     }
-  }, [open, token, toast]);
+  }, [open, token, toast, inventoryEnabled]);
 
   // Fetch and prefill required regents for this test
   useEffect(() => {
@@ -48,7 +52,7 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
         .then(data => {
           // Group by itemId
           const grouped = {};
-          data.forEach(item => {
+          data.forEach((item) => {
             if (!grouped[item.itemId]) {
               grouped[item.itemId] = {
                 inventoryId: item.itemId,
@@ -56,14 +60,15 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
                 unit: item.unit,
                 required: item.required,
                 batches: [],
-                batchId: undefined,       // <-- Will set below
+                batchId: undefined,
                 batchNo: undefined,
                 issuanceId: undefined,
                 quantity: item.required || 1,
                 type: item.type,
               };
             }
-            grouped[item.itemId].batches.push({
+
+            const batch = {
               batchId: item.batchId,
               batchNo: item.batchNo,
               available: item.available,
@@ -71,25 +76,29 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
               expiry: item.expiry,
               unit: item.unit,
               issuanceId: item.issuanceId,
-            });
+            };
+
+            grouped[item.itemId].batches.push(batch);
           });
 
           // Set first batchId **and** issuanceId as default selected for each regent
-          Object.values(grouped).forEach(r => {
-            if ((!r.batchId || !r.issuanceId) && r.batches.length > 0) {
-              r.batchId = r.batches[0].batchId;
-              r.batchNo = r.batches[0].batchNo;
-              r.issuanceId = r.batches[0].issuanceId ?? "";
+          Object.values(grouped).forEach((r: any) => {
+            if (r.batches.length > 0) {
+              const firstBatch = r.batches[0];
+              r.batchId = firstBatch.batchId;
+              r.batchNo = firstBatch.batchNo;
+              r.issuanceId = firstBatch.issuanceId ?? "";
               r.quantity = Math.min(r.quantity, firstBatch.available);
             }
           });
 
           setRegents(Object.values(grouped));
         })
-        .catch(() => toast({ title: "Failed to fetch required items", variant: "destructive" }));
+        .catch((error) => {
+          toast({ title: "Failed to fetch required items", variant: "destructive" });
+        });
     }
-  }, [open, test?.testId, token, toast]);
-
+  }, [open, test?.testId, token, toast, inventoryEnabled]);
   const allowedTypes = ['Reagent/Kit', 'Reagent', 'Kit', 'Radiology Supply'];
   const allowedTypesLower = allowedTypes.map(t => t.toLowerCase());
 
