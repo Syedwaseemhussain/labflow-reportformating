@@ -363,7 +363,7 @@ export default function Settings({ isOnboarding = false }) {
               disabled={isOnboarding && unlockedTabIndex < 3}
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
-              Letterhead Settings
+              Report Format
             </TabsTrigger>
           </IfHasPermission>
 

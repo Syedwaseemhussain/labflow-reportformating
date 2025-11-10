@@ -41,6 +41,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "manage_system_preferences",
     "payments_methods",
     "view_lab_staff_doctors",
+    "view_letter_head",
 
     "view_users", 
     "create_user",

@@ -59,7 +59,7 @@ const ACTION_GROUPS: Record<string, string[]> = {
   view_finance: ["view_income", "view_expenses", "view_commissions", "view_unpaid"],
   view_inventory: INVENTORY_ACTIONS,
   view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
-  view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods", "view_lab_staff_doctors"],
+  view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods", "view_lab_staff_doctors", "view_letter_head"],
   view_users_management: [
     "view_users", "create_user", "update_user", "delete_user", "assign_roles"
   ],

@@ -96,6 +96,7 @@ export class RolesService {
     'manage_system_preferences',
     'payments_methods',
     'view_lab_staff_doctors',
+    'view_letter_head',
 
 
     'view_users_management',
@@ -133,7 +134,7 @@ export class RolesService {
       'check_log', 'edit_issue', 'check_stockconsumption',
       'labflow_inventory'
     ],
-    view_settings : ['edit_lab_details', 'manage_system_preferences', 'payments_methods','view_lab_staff_doctors'],
+    view_settings : ['edit_lab_details', 'manage_system_preferences', 'payments_methods','view_lab_staff_doctors', 'view_letter_head'],
     view_users_management: ['create_user', 'update_user', 'delete_user', 'assign_roles'],
     view_doctor_referrals: ['add_referral', 'edit_referral', 'view_profile'],
     view_roles: ['create_role', 'update_role', 'delete_role'],

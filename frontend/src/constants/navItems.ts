@@ -163,12 +163,14 @@ export function navItems(labType: string) {
         {
           label: "Lab Profile",
           path: "/settings#profile",
-          description: "Update lab name, logo, contact info"
+          description: "Update lab name, logo, contact info",
+          permission: "edit_lab_details",
         },
         {
           label: "Doctors",
           path: "/settings#doctors",
-          description: "Manage referral doctors"
+          description: "Manage lab staff doctors",
+          permission: "view_lab_staff_doctors",
         },
         {
           label: "System",
@@ -176,9 +178,16 @@ export function navItems(labType: string) {
           description: "Configure lab preferences"
         },
         {
+          permission: "payments_methods",
           label: "Payments & Cards",
           path: "/settings#payments",
           description: "Setup payment options"
+        },
+        {
+          permission: "view_letter_head",
+          label: "Report Format",
+          path: "/settings#letterhead",
+          description: "Setup report format"
         }
       ]
     }

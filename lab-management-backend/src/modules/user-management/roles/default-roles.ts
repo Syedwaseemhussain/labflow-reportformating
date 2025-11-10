@@ -17,7 +17,7 @@ export const DEFAULT_ROLES = [
       "labflow_inventory",
 
       "view_settings",
-      "edit_lab_details", "manage_system_preferences", "payments_methods","view_lab_staff_doctors",
+      "edit_lab_details", "manage_system_preferences", "payments_methods","view_lab_staff_doctors", "view_letter_head",
 
       // ====== Fixes Here ======
       "view_users_management", // <-- true parent!
