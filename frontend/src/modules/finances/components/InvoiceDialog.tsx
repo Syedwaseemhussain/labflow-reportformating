@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     borderTop: "1pt solid #eee",
     paddingTop: 3,
   },
-  
+
   // ✅ REGULAR LAYOUT STYLES (A4, A5) - FIXED
   regularPage: {
     padding: 20, // ✅ Proper margins
@@ -326,7 +326,7 @@ const InvoicePDF = ({
           <Text style={{ fontSize: 10, fontWeight: "bold", marginBottom: 4 }}>
             Tests Conducted ({testsToRender.length})
           </Text>
-          
+
           <View style={[styles.tableHeader, { paddingBottom: 3, marginBottom: 3 }]}>
             <Text style={{ flex: 0.5, fontWeight: 700, fontSize: 8 }}>#</Text>
             <Text style={{ flex: 5, fontWeight: 700, fontSize: 8 }}>Test Name</Text>
@@ -455,7 +455,7 @@ const InvoicePDF = ({
   const renderRegularContent = (testsToRender: any[], copyType?: "patient" | "lab", pageIndex?: number) => {
     const isA5 = layout === "A5";
     const isReceipt = layout === "receipt";
-    
+
     return (
       <View style={styles.regularPageContainer}>
         {/* Main Content */}
@@ -478,7 +478,7 @@ const InvoicePDF = ({
 
           {/* Watermark */}
           {invoice?.paymentStatus !== "Paid" && (
-            <Text style={[styles.watermark, { 
+            <Text style={[styles.watermark, {
               fontSize: isA5 ? 28 : 42,
             }]}>
               {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
@@ -487,16 +487,16 @@ const InvoicePDF = ({
 
           {/* Patient Information */}
           <View style={styles.section}>
-            <Text style={[styles.header, { 
-              textAlign: "left", 
+            <Text style={[styles.header, {
+              textAlign: "left",
               fontSize: isA5 ? 12 : 14,
               marginBottom: 6
             }]}>
               Client Information
             </Text>
-            <View style={{ 
-              flexDirection: "row", 
-              flexWrap: "wrap" 
+            <View style={{
+              flexDirection: "row",
+              flexWrap: "wrap"
             }}>
               {[
                 ["Patient ID", patient.patientId],
@@ -523,8 +523,8 @@ const InvoicePDF = ({
           <View style={styles.section}>
             <Text style={[
               styles.header,
-              { 
-                textAlign: "left", 
+              {
+                textAlign: "left",
                 fontSize: isA5 ? 12 : 14,
                 marginBottom: 6
               }
@@ -534,22 +534,22 @@ const InvoicePDF = ({
 
             {/* Table Header */}
             <View style={styles.tableHeader}>
-              <Text style={{ 
-                flex: 0.5, 
-                fontWeight: 700, 
-                fontSize: isA5 ? 9 : 10 
+              <Text style={{
+                flex: 0.5,
+                fontWeight: 700,
+                fontSize: isA5 ? 9 : 10
               }}>#</Text>
-              <Text style={{ 
-                flex: 5, 
-                fontWeight: 700, 
-                fontSize: isA5 ? 9 : 10 
+              <Text style={{
+                flex: 5,
+                fontWeight: 700,
+                fontSize: isA5 ? 9 : 10
               }}>Test Name</Text>
               {copyType !== "lab" && (
-                <Text style={{ 
-                  flex: 1.5, 
-                  textAlign: "right", 
-                  fontWeight: 700, 
-                  fontSize: isA5 ? 9 : 10 
+                <Text style={{
+                  flex: 1.5,
+                  textAlign: "right",
+                  fontWeight: 700,
+                  fontSize: isA5 ? 9 : 10
                 }}>Amount</Text>
               )}
             </View>
@@ -560,19 +560,19 @@ const InvoicePDF = ({
                 styles.tableRow,
                 { marginBottom: 3 }
               ]}>
-                <Text style={{ 
-                  flex: 0.5, 
-                  fontSize: isA5 ? 9 : 10 
+                <Text style={{
+                  flex: 0.5,
+                  fontSize: isA5 ? 9 : 10
                 }}>{i + 1}</Text>
-                <Text style={{ 
-                  flex: 5, 
-                  fontSize: isA5 ? 9 : 10 
+                <Text style={{
+                  flex: 5,
+                  fontSize: isA5 ? 9 : 10
                 }}>{test.name}</Text>
                 {copyType !== "lab" && (
-                  <Text style={{ 
-                    flex: 1.5, 
-                    textAlign: "right", 
-                    fontSize: isA5 ? 9 : 10 
+                  <Text style={{
+                    flex: 1.5,
+                    textAlign: "right",
+                    fontSize: isA5 ? 9 : 10
                   }}>
                     {formatCurrency(test.price)}
                   </Text>
@@ -633,11 +633,11 @@ const InvoicePDF = ({
           {/* QR Code - last page only */}
           {pageIndex === testsChunks.length - 1 && copyType === "patient" && (
             <View style={[styles.section, { marginTop: 12 }]}>
-              <Text style={{ 
-                fontSize: isA5 ? 11 : 12, 
-                fontWeight: 700, 
-                marginBottom: 4, 
-                textAlign: "center" 
+              <Text style={{
+                fontSize: isA5 ? 11 : 12,
+                fontWeight: 700,
+                marginBottom: 4,
+                textAlign: "center"
               }}>
                 Online Report Access
               </Text>
@@ -667,10 +667,10 @@ const InvoicePDF = ({
                 )}
 
                 <View style={{ flex: 1 }}>
-                  <Text style={{ 
-                    fontSize: isA5 ? 8 : 9, 
-                    marginBottom: 2, 
-                    fontWeight: 700 
+                  <Text style={{
+                    fontSize: isA5 ? 8 : 9,
+                    marginBottom: 2,
+                    fontWeight: 700
                   }}>
                     Login Credentials:
                   </Text>
@@ -693,12 +693,12 @@ const InvoicePDF = ({
 
           {/* Logo */}
           <View style={{ alignItems: "flex-end", marginTop: 10 }}>
-            <Image 
-              src={NurrixLogoBase64} 
-              style={{ 
-                width: isA5 ? 35 : 45, 
-                height: isA5 ? 35 : 45 
-              }} 
+            <Image
+              src={NurrixLogoBase64}
+              style={{
+                width: isA5 ? 35 : 45,
+                height: isA5 ? 35 : 45
+              }}
             />
           </View>
         </View>
@@ -722,10 +722,10 @@ const InvoicePDF = ({
     <Document>
       {layout === "A4Half" ? (
         testsChunks.map((chunk, pageIndex) => (
-          <Page 
-            key={pageIndex} 
-            size="A4" 
-            orientation="landscape" 
+          <Page
+            key={pageIndex}
+            size="A4"
+            orientation="landscape"
             style={styles.a4HalfPage}
           >
             <View style={styles.halfPageContainer}>
@@ -741,9 +741,9 @@ const InvoicePDF = ({
       ) : (
         // ✅ FIXED: A4 & A5 now properly render
         testsChunks.map((chunk, pageIndex) => (
-          <Page 
-            key={pageIndex} 
-            size={getPageSize()} 
+          <Page
+            key={pageIndex}
+            size={getPageSize()}
             style={styles.regularPage}
           >
             {renderRegularContent(chunk, "patient", pageIndex)}
@@ -969,16 +969,18 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
             <div className="flex items-center justify-between mb-4">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700"
-                onClick={() => onBackToEdit?.()}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Edit</span>
-              </Button>
+              {onBackToEdit && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="px-3 py-2 flex items-center gap-2 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700"
+                  onClick={() => onBackToEdit?.()}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Edit</span>
+                </Button>
+              )}
               <DialogTitle className="text-lg font-bold dark:text-white">
                 Invoice Summary
               </DialogTitle>

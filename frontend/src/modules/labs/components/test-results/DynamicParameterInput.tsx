@@ -27,6 +27,15 @@ interface DynamicParameterInputProps {
     onChange: (value: string) => void;
     onKeyDown?: (e: React.KeyboardEvent) => void;
 }
+// AUTO-CAPITALIZE FUNCTION
+const autoCapitalize = (text: string): string => {
+    if (!text) return text;
+
+    return text
+        .split(' ')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+};
 
 export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicParameterInputProps) {
     const classification = param.classification || { inputType: "text" };
@@ -39,6 +48,22 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
             setIsCustom(!isValueInOptions && param.value !== "");
         }
     }, [param.value, classification.inputType, classification.options]);
+
+    // ✅ SIMPLE TEXT INPUT WITH AUTO-CAPITALIZE
+    if (classification.inputType === "text") {
+        return (
+            <Input
+                type="text"
+                value={param.value ?? ""}
+                onChange={(e) => {
+                    const capitalized = autoCapitalize(e.target.value);
+                    onChange(capitalized);
+                }}
+                onKeyDown={onKeyDown}
+                placeholder={`Enter ${param.name || "result"}`}
+            />
+        );
+    }
 
     // 🔹 Dropdown with Custom Option
     if (classification.inputType === "dropdown") {
@@ -76,7 +101,10 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
                 ) : (
                     <Input
                         value={param.value || ""}
-                        onChange={(e) => onChange(e.target.value)}
+                        onChange={(e) => {
+                            const capitalized = autoCapitalize(e.target.value);
+                            onChange(capitalized);
+                        }}
                         onKeyDown={onKeyDown}
                         placeholder={`Enter custom ${param.name || "value"}`}
                         onBlur={() => {
@@ -111,7 +139,10 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
         <Input
             type="text"
             value={param.value ?? ""}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+                const capitalized = autoCapitalize(e.target.value);
+                onChange(capitalized);
+            }}
             onKeyDown={onKeyDown}
             placeholder={`Enter ${param.name || "result"}`}
         />
