@@ -409,7 +409,7 @@ const DailyTests: React.FC = () => {
                     name: test.testName || test.test?.testName || "Unknown Test",
                     status: test.status || "pending",
                     category: test.test?.testCategory || test.testType || "General",
-                    price: test.price || test.test?.price || 0,
+                    price: test.price ?? 0, 
                     paymentStatus: patientGroups[patientId].paymentStatus,
                     createdAt: test.createdAt,
                     assignedBy: test.assignedBy || null,
@@ -417,7 +417,9 @@ const DailyTests: React.FC = () => {
                 });
 
                 patientGroups[patientId].testCount += 1;
-                patientGroups[patientId].totalAmount += test.price || test.test?.price || 0;
+                patientGroups[patientId].totalAmount += (test.price ?? 0);
+
+
             });
 
             // Set overall status

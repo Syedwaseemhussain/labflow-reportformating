@@ -120,6 +120,8 @@ export class InventoryService {
   // inventory.service.ts
   async findPaginatedDropdownItems(
     labId: Types.ObjectId,
+    page = 1,
+    pageSize = 25,
     search = '',
     category = ''
   ) {
@@ -127,6 +129,8 @@ export class InventoryService {
 
     if (search) filter.name = { $regex: search, $options: "i" };
     if (category && category !== "all") filter.category = category;
+
+    const skip = (page - 1) * pageSize;
 
     // ✅ Skip, limit remove kar do
     const items = await this.itemModel
@@ -140,11 +144,16 @@ export class InventoryService {
         color: 1,
       })
       .sort({ name: 1 })
+      .skip(skip)
+      .limit(pageSize)
       .lean();
+    const total = await this.itemModel.countDocuments(filter);
 
     return {
       items,
-      total: items.length
+      total,
+       page,
+    pageSize
     };
   }
 

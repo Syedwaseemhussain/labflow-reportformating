@@ -88,7 +88,8 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           projectText: lab.projectText,
 
 
-        };console.log('branding:', branding)
+        };
+        //console.log('branding:', branding)
 
 
         setBranding(labBranding);

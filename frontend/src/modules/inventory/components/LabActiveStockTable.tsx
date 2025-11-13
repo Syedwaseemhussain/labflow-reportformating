@@ -148,6 +148,13 @@ export function LabActiveStockTable() {
   const [globalThreshold, setGlobalThreshold] = useState(25);
   const [showConsumeDialog, setShowConsumeDialog] = useState(false);
   const [batches, setBatches] = useState([]);
+  const [backendCounts, setBackendCounts] = useState({
+    pending: 0,
+    approved: 0,
+    issues: 0,
+    all: 0
+  });
+
 
   const [batchPages, setBatchPages] = useState<
     Record<string, { batches: Batch[]; cursor?: string; hasMore?: boolean; loading?: boolean }>
@@ -187,6 +194,15 @@ export function LabActiveStockTable() {
     setLoading(true);
     try {
       const res = await fetchLabActiveStock(page, pageSize);
+      setBackendCounts(res.counts || {
+        pending: 0,
+        approved: 0,
+        issues: 0,
+        all: 0
+      });
+
+
+
       const groupMap = new Map<string, GroupedItem>();
 
       for (const row of res.data as Batch[]) {
@@ -376,16 +392,16 @@ export function LabActiveStockTable() {
     })
     .filter((g) => g.batches.length > 0);
 
-  const counts = {
-    pending: summaries.reduce((a, g) => a + g.batches.filter((b) => b.status === "pending").length, 0),
-    approved: summaries.reduce((a, g) => a + g.batches.filter((b) => b.status === "approved").length, 0),
-    issues: summaries.reduce(
-      (a, g) =>
-        a + g.batches.filter((b) => b.status === "rejected" || b.status === "partial_rejection").length,
-      0
-    ),
-    all: summaries.reduce((a, g) => a + g.batches.length, 0),
-  };
+  // const counts = {
+  //   pending: summaries.reduce((a, g) => a + g.batches.filter((b) => b.status === "pending").length, 0),
+  //   approved: summaries.reduce((a, g) => a + g.batches.filter((b) => b.status === "approved").length, 0),
+  //   issues: summaries.reduce(
+  //     (a, g) =>
+  //       a + g.batches.filter((b) => b.status === "rejected" || b.status === "partial_rejection").length,
+  //     0
+  //   ),
+  //   all: summaries.reduce((a, g) => a + g.batches.length, 0),
+  // };
 
   const getStatusIcon = (status: IssueStatus) => {
     switch (status) {
@@ -454,10 +470,10 @@ export function LabActiveStockTable() {
           </div>
           <div className="flex flex-wrap gap-2 bg-muted/50 rounded-lg p-1 mb-2 max-w-full md:max-w-2xl mx-auto">
             {[
-              { key: "pending", label: "Pending", icon: Clock, count: counts.pending },
-              { key: "approved", label: "Approved", icon: CheckCircle, count: counts.approved },
-              { key: "issues", label: "Issues", icon: XCircle, count: counts.issues },
-              { key: "all", label: "All", icon: Truck, count: counts.all },
+              { key: "pending", label: "Pending", icon: Clock, count: backendCounts.pending },
+              { key: "approved", label: "Approved", icon: CheckCircle, count: backendCounts.approved },
+              { key: "issues", label: "Issues", icon: XCircle, count: backendCounts.issues },
+              { key: "all", label: "All", icon: Truck, count: backendCounts.all },
             ].map((s) => {
               const Icon = s.icon as any;
               return (
@@ -649,7 +665,7 @@ export function LabActiveStockTable() {
                                   </td>
                                   <td className="px-4 py-3">
                                     <span className="text-foreground">
-                                      {batch.issuedTo?.name  || 'Unknown User'}
+                                      {batch.issuedTo?.name || 'Unknown User'}
                                     </span>
                                   </td>
                                   <td className="px-4 py-3">
@@ -678,7 +694,7 @@ export function LabActiveStockTable() {
                                             </>
                                           ) : (
                                             <span className="text-xs text-muted-foreground">
-                                                Waiting for {batch.issuedTo?.name} to verify
+                                              Waiting for {batch.issuedTo?.name} to verify
                                             </span>
                                           )}
                                         </>

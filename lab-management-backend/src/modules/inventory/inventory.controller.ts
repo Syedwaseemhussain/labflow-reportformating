@@ -68,6 +68,8 @@ export class InventoryController {
   @Get('items')
   async getDropdownItems(
     @Req() req,
+    @Query('page') page: number = 1,
+    @Query('pageSize') pageSize: number = 25,
     @Query('search') search = '',
     @Query('category') category = ''
   ) {
@@ -75,16 +77,14 @@ export class InventoryController {
     const labId = toObjectId(req.user.labId, 'labId');
 
     // ✅ items.items use karo kyunki object return ho raha hai
-    const result = await this.inventoryService.findPaginatedDropdownItems(
+     return this.inventoryService.findPaginatedDropdownItems(
       labId,
+      page,
+      pageSize,
       search,
       category
     );
 
-    return {
-      items: result.items,  // ✅ result.items
-      total: result.items.length  // ✅ result.items.length
-    };
   }
 
 

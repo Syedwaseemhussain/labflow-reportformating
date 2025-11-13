@@ -67,9 +67,9 @@ export function RenewalModal({ open, onClose, lab, user }: RenewalModalProps) {
             onChange={e => setPlan(e.target.value)}
             className="w-full border rounded px-3 py-2"
           >
-            <option value="Basic">Basic (Rs. 2000/mo)</option>
-            <option value="Standard">Standard (Rs. 4000/mo)</option>
-            <option value="Premium">Premium (Rs. 8000/mo)</option>
+            <option value="Basic">Basic (Rs. 2500/mo)</option>
+            {/* <option value="Standard">Standard (Rs. 4000/mo)</option>
+            <option value="Premium">Premium (Rs. 8000/mo)</option> */}
           </select>
 
           <div className="bg-blue-50 rounded p-3">
@@ -77,7 +77,7 @@ export function RenewalModal({ open, onClose, lab, user }: RenewalModalProps) {
             <div>JazzCash: <b>{jazzcash}</b></div>
             <div>EasyPaisa: <b>{easypaisa}</b></div>
             <div className="text-xs text-gray-500 mt-1">
-              Amount: <b>Rs. {planPrices[plan]}</b> (apne number se send kro, reference save kro)
+              {/* Amount: <b>Rs. {planPrices[plan]}</b> (apne number se send kro, reference save kro) */}
             </div>
           </div>
 

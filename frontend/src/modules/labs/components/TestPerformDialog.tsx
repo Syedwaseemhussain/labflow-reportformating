@@ -319,9 +319,13 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
                 {regents.map((r, idx) => (
                   <li
                     key={idx}
-                    className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 shadow-sm"
+                    className="flex items-center gap-2 
+                       bg-secondary 
+                       border border-border 
+                       rounded-xl px-3 py-2 shadow-sm"
                   >
                     <Badge className="text-xs px-2 py-1">{r.name}</Badge>
+
                     {/* Batch Dropdown */}
                     {r.batches && r.batches.length > 1 ? (
                       <Select
@@ -345,14 +349,14 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
                                   </SelectItem>
                                 );
                               })}
-
                         </SelectContent>
                       </Select>
                     ) : (
-                      <span className="text-xs font-mono bg-blue-50 rounded px-2">
+                      <span className="text-xs font-mono bg-muted rounded px-2">
                         {r.batchNo}
                       </span>
                     )}
+
                     {(r.type || '').toLowerCase().includes('kit') ? (
                       <>
                         <Label className="text-xs">Tests to Use</Label>
@@ -393,6 +397,7 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
             )}
           </div>
         )}
+
 
 
         {/* Inventory Selector Dialog */}

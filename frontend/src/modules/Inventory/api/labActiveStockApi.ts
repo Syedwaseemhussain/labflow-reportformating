@@ -35,21 +35,39 @@ function normalizeLabActiveStock(item: any): LabActiveStock {
 /** Fetch lab active stock (paginated) */
 export async function fetchLabActiveStock(page = 1, pageSize = 10) {
   try {
-    const res = await apiClient.get<{
-      data: LabActiveStock[];
-      total: number;
-    }>("/lab-active-stock/issued", { params: { page, limit: pageSize } });
-    //console.log("LabActiveStock API response:", res.data);
+    const res = await apiClient.get("/lab-active-stock/issued", {
+      params: { page, limit: pageSize }
+    });
 
     return {
-      data: Array.isArray(res.data.data) ? res.data.data.map(normalizeLabActiveStock) : [],
+      data: Array.isArray(res.data.data)
+        ? res.data.data.map(normalizeLabActiveStock)
+        : [],
       total: res.data.total ?? 0,
+      counts: res.data.counts ?? {
+        pending: 0,
+        approved: 0,
+        issues: 0,
+        all: 0
+      },
     };
   } catch (error) {
     console.error("Failed to fetch lab active stock:", error);
-    return { data: [], total: 0 };
+
+    // 🟢 FIX: Always return counts on fallback
+    return {
+      data: [],
+      total: 0,
+      counts: {
+        pending: 0,
+        approved: 0,
+        issues: 0,
+        all: 0
+      }
+    };
   }
 }
+
 
 /** Add lab active stock */
 export async function addLabActiveStock(data: Partial<LabActiveStock>) {
@@ -100,10 +118,10 @@ export async function handleQuickConsume({ batchId, itemId, issuanceId, quantity
       reason,
       phase: "quick-consume",
     });
-    
+
   } catch (err) {
     console.error(err.response?.data?.message || "Failed to consume stock.");
-    throw(err);
+    throw (err);
   }
 }
 

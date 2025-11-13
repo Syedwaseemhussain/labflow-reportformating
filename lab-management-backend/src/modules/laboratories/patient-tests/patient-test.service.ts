@@ -490,6 +490,7 @@ export class PatientTestService {
           patient: 1,
           test: 1,
           status: 1,
+          price: 1,
           createdAt: 1,
           visitDate: 1,
           sampleNumber: { $arrayElemAt: ["$samples.sampleNumber", 0] },

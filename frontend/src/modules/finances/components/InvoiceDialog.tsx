@@ -224,7 +224,13 @@ const InvoicePDF = ({
   logoBase64?: string | null;
   branding?: any;
 }) => {
-  const total = tests.reduce((sum, t) => sum + (t.price || 0), 0);
+  const total = tests.filter(t =>
+    (t.status || "").toLowerCase().trim() !== "cancelled"
+  ).reduce((sum, t) => sum + (t.price || 0), 0);
+
+  const validTests = tests.filter(
+    t => (t.status || "").toLowerCase().trim() !== "cancelled"
+  );
   const paid = invoice?.paidAmount || 0;
   const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
 
@@ -246,8 +252,8 @@ const InvoicePDF = ({
 
   const TESTS_PER_PAGE = getTestsPerPage();
   const testsChunks = [];
-  for (let i = 0; i < tests.length; i += TESTS_PER_PAGE) {
-    testsChunks.push(tests.slice(i, i + TESTS_PER_PAGE));
+  for (let i = 0; i < validTests.length; i += TESTS_PER_PAGE) {
+    testsChunks.push(validTests.slice(i, i + TESTS_PER_PAGE));
   }
 
   const formatRegistry = {
@@ -359,7 +365,7 @@ const InvoicePDF = ({
               <View style={[styles.row, { marginBottom: 3 }]}>
                 <Text style={{ fontWeight: 700, fontSize: 9 }}>Discount:</Text>
                 <Text style={{ fontSize: 9 }}>
-                  {invoice.discount}% ({formatCurrency(total * invoice.discount / 100)})
+                  {invoice.discount}% ({formatCurrency(total - (total * (invoice?.discount || 0) / 100))})
                 </Text>
               </View>
             )}
@@ -368,7 +374,8 @@ const InvoicePDF = ({
               <View style={[styles.row, { marginBottom: 3 }]}>
                 <Text style={[styles.bold, { fontSize: 10 }]}>Total Amount:</Text>
                 <Text style={[styles.bold, { fontSize: 10 }]}>
-                  {formatCurrency(invoice?.totalAmount || total)}
+                  {formatCurrency(total - (total * (invoice?.discount || 0) / 100))
+                  }
                 </Text>
               </View>
 
@@ -601,7 +608,7 @@ const InvoicePDF = ({
                 <View style={[styles.row, { marginBottom: 4 }]}>
                   <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>Total Amount:</Text>
                   <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>
-                    {formatCurrency(invoice?.totalAmount || total)}
+                    {formatCurrency(total - (total * (invoice?.discount || 0) / 100))}
                   </Text>
                 </View>
 
@@ -842,6 +849,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     }
   };
 
+  const activeTests = tests.filter(
+    t => (t.status || "").toLowerCase().trim() !== "cancelled"
+  );
+
+
   const handleWhatsAppShare = () => {
     const number = patient.contactNumber
       ?.replace(/^\+?92/, "92")
@@ -1036,8 +1048,24 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                   {tests.map((test, i) => (
                     <tr key={i} className="border-t dark:border-gray-600">
                       <td className="p-2 dark:text-white">{i + 1}</td>
-                      <td className="p-2 dark:text-white">{test.name}</td>
-                      <td className="p-2 text-right dark:text-white">{formatCurrency(test.price)}</td>
+                      <td
+                        className={
+                          `p-2 dark:text-white ` +
+                          (test.status === "cancelled" ? "line-through text-red-500" : "")
+                        }
+                      >
+                        {test.name}
+                      </td>
+
+                      <td
+                        className={
+                          `p-2 text-right dark:text-white ` +
+                          (test.status === "cancelled" ? "line-through text-red-500" : "")
+                        }
+                      >
+                        {formatCurrency(test.price)}
+                      </td>
+
                     </tr>
                   ))}
                 </tbody>
@@ -1049,7 +1077,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-800">
             <div className="flex justify-between dark:text-white">
               <span>Subtotal:</span>
-              <span>{formatCurrency(tests.reduce((sum, t) => sum + (t.price || 0), 0))}</span>
+              <span>{formatCurrency(activeTests.reduce((sum, t) => sum + (t.price || 0), 0))}</span>
             </div>
             <div className="flex justify-between dark:text-white">
               <span>Discount:</span>
@@ -1058,7 +1086,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <div className="flex justify-between font-semibold text-base border-t pt-2 dark:border-gray-600">
               <span className="dark:text-white">Total Amount:</span>
               <span className="text-blue-600 dark:text-blue-400">
-                {formatCurrency(invoice?.totalAmount ?? tests.reduce((sum, t) => sum + (t.price || 0), 0))}
+                {formatCurrency(invoice?.totalAmount ?? activeTests.reduce((sum, t) => sum + (t.price || 0), 0))}
               </span>
 
             </div>

@@ -704,26 +704,38 @@ export const AddBatchDialog = ({
             {/* Dates */}
             <div className="space-y-4">
               <h3 className="text-lg font-medium">Dates</h3>
+
               <div className="grid grid-cols-2 gap-4">
+
+                {/* Expiry Date */}
                 <FormField
                   control={form.control}
                   name="expiryDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Expiry Date</FormLabel>
+
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
                               variant="outline"
-                              className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
+                              className={cn(
+                                "pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground",
+                              )}
                             >
                               {field.value ? format(field.value, "PPP") : "Select expiry date"}
                               <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+
+                        {/* DARK THEME FIX */}
+                        <PopoverContent
+                          align="start"
+                          className="w-auto p-0 bg-popover border-border shadow-lg"
+                        >
                           <Calendar
                             mode="single"
                             selected={field.value}
@@ -731,53 +743,68 @@ export const AddBatchDialog = ({
                             fromYear={new Date().getFullYear()}
                             toYear={2050}
                             captionLayout="dropdown"
+                            className="bg-background text-foreground"
                             classNames={{
-                              caption_label: "hidden", // ✅ hides the default month/year title
+                              caption_label: "hidden",
                             }}
                             initialFocus
                           />
                         </PopoverContent>
                       </Popover>
+
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                {/* Received Date */}
                 <FormField
                   control={form.control}
                   name="receivedDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Received Date</FormLabel>
+
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
                               variant="outline"
-                              className={cn("pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
+                              className={cn(
+                                "pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground",
+                              )}
                             >
                               {field.value ? format(field.value, "PPP") : "Select received date"}
                               <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+
+                        {/* DARK THEME FIX */}
+                        <PopoverContent
+                          align="start"
+                          className="w-auto p-0 bg-popover border-border shadow-lg"
+                        >
                           <Calendar
                             mode="single"
                             selected={field.value}
                             onSelect={field.onChange}
-                            disabled={(date) => date > new Date()}
+                            disabled={date => date > new Date()}
                             initialFocus
-                            className="pointer-events-auto"
-
+                            className="bg-background text-foreground pointer-events-auto"
                           />
                         </PopoverContent>
                       </Popover>
+
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
               </div>
             </div>
+
 
             <Separator />
 

@@ -749,7 +749,7 @@ export class PatientService {
   //   }
   // }
 
-  async quickTest(body: QuickTestBody, labId: string, labShortCode: string) {
+  async quickTest(body: QuickTestBody, labId: string, labShortCode: string, user: any) {
 
     if (!body?.tests?.length) throw new BadRequestException("No tests provided!");
 
@@ -775,7 +775,7 @@ export class PatientService {
 
       // 3️⃣ TEST INSERTION
       const { insertedTests, invoiceNumber, referenceId } =
-        await this.insertTests(body.tests, labObjectId, labShortCode, patient, visitDate, rollbackOps);
+        await this.insertTests(body.tests, labObjectId, labShortCode, patient, visitDate, rollbackOps, user);
 
       // 4️⃣ DOCTOR COMMISSION
       await this.updateDoctorCommissions(insertedTests, labObjectId, rollbackOps);
@@ -890,7 +890,7 @@ export class PatientService {
   }
 
   //---------- Test Insertion----------------
-  private async insertTests(tests, labId, labShortCode, patient, visitDate, rollbackOps) {
+  private async insertTests(tests, labId, labShortCode, patient, visitDate, rollbackOps, user) {
     const invoiceNumber = await generateInvoiceNumber(labShortCode, labId, this.invoiceCounterModel);
     const referenceId = await generateReferenceId(labShortCode, labId, this.invoiceCounterModel);
 
@@ -903,6 +903,7 @@ export class PatientService {
         price: t.price,
         referredDoctorId: t.referredDoctorId ? new Types.ObjectId(t.referredDoctorId) : undefined,
         referredByName: t.referredByName || "",
+        assignedBy: user?._id || null, 
         visitDate,
         invoiceNumber,
         referenceId,

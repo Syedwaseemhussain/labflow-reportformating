@@ -90,6 +90,7 @@ export const TransactionTable = ({
           typeof t === "string" ? t : t._id
         ) || [];
 
+
         testArray = allTests
           .filter((t: any) => invoiceTestIds.includes(t._id))
           .map((t: any, i: number) => ({
@@ -97,6 +98,7 @@ export const TransactionTable = ({
             name: t.testName || t.test?.testName || `Test ${i + 1}`,
             price: t.price || t.test?.price || 0,
             status: t.status || "completed",
+            cancelled: (t.status || "").toLowerCase().trim() === "cancelled",
             category: t.test?.testCategory || "General",
           }));
 
@@ -123,6 +125,18 @@ export const TransactionTable = ({
         }];
       }
 
+      // ✅ Calculate subtotal excluding cancelled tests
+      const validTestsTotal = testArray
+        .filter(t => (t.status || "").toLowerCase().trim() !== "cancelled")
+        .reduce((sum, t) => sum + (t.price || 0), 0);
+
+      const discountAmount = (validTestsTotal * (inv.discount || 0)) / 100;
+
+      const finalTotal = validTestsTotal - discountAmount;
+
+
+
+
       // ✅ Calculate age dynamically
       const calculateAge = (dob: string | null) => {
         if (!dob) return "N/A";
@@ -141,9 +155,9 @@ export const TransactionTable = ({
           invoiceNumber: inv.invoiceNumber || "N/A",
           referenceId: inv.referenceId || "N/A",
           createdAt: inv.createdAt,
-          subtotal: inv.subtotal || 0,
+          subtotal: validTestsTotal || 0,
           discount: inv.discount || 0,
-          totalAmount: inv.totalAmount || 0,
+          totalAmount: finalTotal,
           paidAmount: inv.paidAmount || 0,
           paymentStatus: inv.paymentStatus || "Unpaid",
           paymentMethod: inv.paymentMethod || "N/A",

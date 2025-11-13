@@ -54,7 +54,7 @@ export class PatientController {
   ) {
 
     const { labId, labShortCode } = user;
-    return this.patientService.quickTest(body, labId, labShortCode);
+    return this.patientService.quickTest(body, labId, labShortCode, user);
   }
 
 

@@ -129,10 +129,21 @@ export function useLabDepartments(token?: string) {
 }
 
 //Drop Down Inventory Item call
-export async function fetchInventoryDropdownItems(token?: string) {
-  const res = await apiClient.get(
-    "/inventory/items",
-    token ? { headers: { Authorization: `Bearer ${token}` } } : {}
-  );
+export async function fetchInventoryDropdownItems(
+  search: string = "",
+  category: string = "all",
+  page: number = 1,
+  pageSize: number = 2000,   // load large list for dropdown
+  token?: string
+) {
+  const config: any = {
+    params: { search, category, page, pageSize }
+  };
+
+  if (token) {
+    config.headers = { Authorization: `Bearer ${token}` };
+  }
+
+  const res = await apiClient.get("/inventory/items", config);
   return res.data;
 }

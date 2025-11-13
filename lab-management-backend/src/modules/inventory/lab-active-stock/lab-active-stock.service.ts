@@ -356,6 +356,35 @@ export class LabActiveStockService {
     const labObjId = new Types.ObjectId(labId);
     const skip = (page - 1) * limit;
 
+    // 🔹 1. GLOBAL COUNTS (NO PAGINATION)
+    const globalCountsRaw = await this.issuedStockModel.aggregate([
+      { $match: { labId: labObjId, deleted: { $ne: true } } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const counts = {
+      pending: 0,
+      approved: 0,
+      issues: 0,
+      all: 0
+    };
+
+    globalCountsRaw.forEach(r => {
+      if (r._id === "pending") counts.pending = r.count;
+      if (r._id === "approved") counts.approved = r.count;
+      if (r._id === "rejected" || r._id === "partial_rejection")
+        counts.issues += r.count;
+
+      counts.all += r.count;
+    });
+
+      // 🔹 2. PAGINATED DATA
+
     const filter: any = {
       labId: labObjId,
       deleted: { $ne: true },
@@ -381,11 +410,11 @@ export class LabActiveStockService {
         .lean()
     ]);
 
-     console.log('DEBUG issuedTo data:', issuedList.map(item => ({
-      id: item._id,
-      issuedTo: item.issuedTo,
-      issuedBy: item.issuedBy
-    })));
+    //  console.log('DEBUG issuedTo data:', issuedList.map(item => ({
+    //   id: item._id,
+    //   issuedTo: item.issuedTo,
+    //   issuedBy: item.issuedBy
+    // })));
 
     const data = await StockTransformer.transformStockList(
       issuedList,
@@ -396,6 +425,7 @@ export class LabActiveStockService {
     return {
       data,
       total,
+      counts,
       page,
       limit,
       totalPages: Math.ceil(total / limit)
@@ -598,10 +628,10 @@ export class LabActiveStockService {
         { itemId: 1, batchId: 1 }
       );
 
-      console.log("issued", issued);
+      //console.log("issued", issued);
 
       if (!issued?.itemId || !issued?.batchId) {
-        console.error("itemId/batchId missing in issuedStock", { issued });
+        //console.error("itemId/batchId missing in issuedStock", { issued });
         return 0;
       }
 

@@ -24,7 +24,7 @@ export function LabExpiryBanner({ expiryDate, onRenew }: LabExpiryBannerProps) {
   const isInGrace = isExpired && afterExpiryDays <= GRACE_PERIOD_DAYS;
   const isGraceOver = isExpired && afterExpiryDays > GRACE_PERIOD_DAYS;
 
-  if (!isExpired && diffDays > 15) return null;
+  if (!isExpired && diffDays > 3) return null;
 
   let bannerText = "";
   let bannerColor = "bg-yellow-100 text-yellow-800";
