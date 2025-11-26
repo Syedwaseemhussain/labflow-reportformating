@@ -674,127 +674,6 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
 
 
 
-// Rest of the components (Header, Footer, etc.) remain EXACTLY THE SAME as your original code...
-// const Header = ({ branding }: { branding: any }) => {
-//   // ✅ Yeh sab component ke START mein hona chahiye
-//   const showBoth = branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
-//   const showUrduOnly = !branding?.showEnglishName && branding?.enableUrduSupport && branding?.showUrduName && branding?.nameUrdu;
-//   // ✅ DYNAMIC FONT SIZE FUNCTION ADD KARENGE
-//   const getDynamicFontSize = (text: string, isUrdu: boolean = false): number => {
-//     const length = text?.length || 0;
-//     const baseSize = isUrdu ? 20 : 20;
-
-//     if (length > 25) return baseSize - 4;
-//     if (length > 20) return baseSize - 2;
-//     if (length < 10) return baseSize + 4;
-//     return baseSize;
-//   };
-//   const englishFontSize = getDynamicFontSize(branding?.name, false);
-//   const urduFontSize = getDynamicFontSize(branding?.nameUrdu, true);
-
-//   return (
-//     <View style={styles.header} fixed>
-//       {branding.logoUrl && <Image src={branding.logoUrl} style={styles.logo} />}
-
-//       <View style={styles.headerTextCol}>
-//         {/* --------------English + Urdu Name----------- */}
-//         {branding.name && (
-//           <View style={styles.labNameContainer}>
-//             {showBoth ? (
-//               // ✅ DONO NAMES KE LIYE IMPROVED LAYOUT
-//               <>
-//                 <Text style={[
-//                   styles.labNameEnglish,
-//                   { fontSize: englishFontSize, flex: branding?.name?.length > 25 ? 2 : 1 }
-//                 ]}>
-//                   {branding.name}
-//                 </Text>
-//                 <Text style={[
-//                   styles.labNameUrdu,
-//                   { fontSize: urduFontSize, flex: branding?.nameUrdu?.length > 15 ? 2 : 1 }
-//                 ]}>
-//                   {branding.nameUrdu}
-//                 </Text>
-//                 <View style={{
-//                   position: 'absolute',
-//                   bottom: 1,
-//                   left: 0,
-//                   right: 0,
-//                   height: 2,
-//                   backgroundColor: '#1e295b',
-//                   borderRadius: 1,
-//                 }} />
-//               </>
-//             ) : showUrduOnly ? (
-//               // ✅ SIRF URDU KE LIYE
-//               <Text style={[styles.labNameUrdu, {
-//                 fontSize: urduFontSize,
-//                 textAlign: 'left',
-//                 flex: 1
-//               }]}>
-//                 {branding.nameUrdu}
-//               </Text>
-//             ) : (
-//               // ✅ SIRF ENGLISH KE LIYE
-//               <Text
-//                 style={[
-//                   styles.labNameEnglish,
-//                   {
-//                     fontSize: englishFontSize,
-//                     textAlign: 'left',
-//                     flex: 1,
-//                   },
-//                 ]}
-//                 wrap={false}   // ✅ This must be a separate prop, NOT inside style
-//               >
-//                 {branding.name}
-//               </Text>
-
-//             )}
-//           </View>
-//         )}
-
-//         {branding.tagline && <Text style={styles.tagline}>{branding.tagline}</Text>}
-//         {branding.address && <Text style={styles.address}>{branding.address}-{branding.city}</Text>}
-//         {branding.contact && (
-//           <Text style={styles.contact}>Contact: {branding.contact}</Text>
-//         )}
-//       </View>
-
-//       <View style={{ flex: 2, flexDirection: 'column', alignItems: 'flex-end' }}>
-//         {branding.showClinicRegOnReport && branding.clinicRegNumber && (
-//           <View style={styles.clinicReg}>
-//             <Text style={styles.clinicRegText} wrap={false}>
-//               Registration #: {branding.clinicRegNumber}
-//             </Text>
-//           </View>
-//         )}
-//       </View>
-//     </View >
-//   );
-// };
-
-
-// const Footer = ({ branding }: { branding: any }) => (
-//   <View style={styles.footer} fixed>
-//     <Text>{branding.footerNote}</Text>
-//     {!!branding.poweredBy && (
-//       <Text style={{ fontSize: 9, marginTop: 4 }}>
-//         Powered by: {branding.poweredBy}
-//       </Text>
-//     )}
-
-//     {branding.showLegalDisclaimer && branding.legalDisclaimer && (
-//       <View style={styles.legalDisclaimerBar}>
-//         <Text style={styles.legalDisclaimerText}>
-//           {branding.legalDisclaimer}
-//         </Text>
-//       </View>
-//     )}
-
-//   </View >
-// );
-
 const PageNumber = () => (
   <Text
     style={styles.pageNumber}
@@ -805,37 +684,94 @@ const PageNumber = () => (
   />
 );
 
-const WatermarkLogo = () => (
-  <Image src={NurrixLogoBase64} style={styles.watermarkLogo} fixed />
+const WatermarkLogo = ({ plainMode }) => (
+  <Image
+    src={NurrixLogoBase64}
+    style={{
+      ...styles.watermarkLogo,
+      bottom: plainMode ? 75 : 35  // 👈 Plain mode me upar utha do
+      //width: plainMode ? 55 : 40,    // 👈 Height/size increase
+    }}
+    fixed
+  />
 );
 
-const DoctorsRow = ({ doctors }: { doctors: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }> }) => (
-  <>
-    {doctors.map((doc, idx) => (
-      <View
-        key={`${doc.name}-${idx}`}
-        style={{
-          minWidth: 120,
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ fontSize: 12, fontWeight: "bold", textAlign: "center" }}>
-          {doc.name}
-        </Text>
-        {doc.qualification?.length > 0 && (
-          <Text style={{ fontSize: 11, textAlign: "center", marginTop: 2 }}>
-            {doc.qualification.join(", ")}
+
+const DoctorsRow = ({ doctors, plainMode }) => {
+  // 👉 KEEP FIRST POSITION EVEN IF ONLY ONE DOCTOR
+  const widthPercent = doctors.length === 1 ? "25%" : `${100 / doctors.length}%`;
+
+  return (
+    <View
+      style={{
+        position: "absolute",
+         bottom: FOOTER_HEIGHT + (plainMode ? 5 : 15),
+        left: 25,
+        right: 25,
+
+        flexDirection: "row",
+        justifyContent: "flex-start",   // ❗ NEVER CENTER
+        alignItems: "flex-start",
+
+        borderTop: "1 solid #ddd",
+        paddingTop: 6,
+        backgroundColor: "#fff",
+      }}
+    >
+      {doctors.map((doc, i) => (
+        <View
+          key={i}
+          style={{
+            width: widthPercent,
+            minHeight: 38,
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 9,
+              fontFamily: "LiberationSans",
+              fontWeight: "bold",
+              textAlign: "center",
+            }}
+          >
+            {doc.name}
           </Text>
-        )}
-        {doc.pmdcNumber && (
-          <Text style={{ fontSize: 10, textAlign: "center", color: "#000000ff", marginTop: 1 }}>
-            PMDC: {doc.pmdcNumber}
-          </Text>
-        )}
-      </View>
-    ))}
-  </>
-);
+
+          {doc.qualification?.length > 0 && (
+            <Text
+              style={{
+                fontSize: 8.2,
+                fontFamily: "LiberationSans",
+                textAlign: "center",
+                marginTop: 2,
+              }}
+            >
+              {doc.qualification.join(", ")}
+            </Text>
+          )}
+
+          {doc.pmdcNumber && (
+            <Text
+              style={{
+                fontSize: 7,
+                textAlign: "center",
+                marginTop: 2,
+              }}
+            >
+              PMDC: {doc.pmdcNumber}
+            </Text>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+};
+
+
+
+
+
 
 interface TestResultPDFProps {
   result: any;
@@ -868,6 +804,7 @@ interface TestResultPDFProps {
     ngoName?: string;
   } | null;
   qrImage?: string;
+  printedMeta?: { printedBy: string; printedAt: string };
   plainMode?: boolean;
   doctors?: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }>;
   showComparison?: boolean;
@@ -880,6 +817,7 @@ export const TestResultPDF = ({
   plainMode = false,
   doctors = [],
   qrImage,
+  printedMeta,
   showComparison = true,
 }: TestResultPDFProps) => {
   const patient = result?.patientTest?.patient || {};
@@ -891,7 +829,6 @@ export const TestResultPDF = ({
     ? doctors
     : (signatoryDoctors || [])
   ).filter(doc => !!doc.showOnReport);
-
 
   const safeBranding = {
     // ✅ COMMON FIELDS (Both formats)
@@ -913,7 +850,7 @@ export const TestResultPDF = ({
     showEnglishName: branding?.showEnglishName ?? true,
     enableUrduSupport: branding?.enableUrduSupport ?? false,
 
-    // ✅ WELFARE SPECIFIC  
+    // ✅ WELFARE SPECIFIC  ]
     showClinicReg: branding?.showClinicRegOnReport ?? false,
     watermarkUrl: branding?.logoUrl || "",
     lablogoWatermarkUrl: branding?.logoUrl || "",
@@ -954,8 +891,11 @@ export const TestResultPDF = ({
 
   const status = result?.patientTest?.status || result?.status || "-";
   const showWatermark = branding?.showUnverifiedWatermark;
+  //console.log("🧪 Patient Info for PDF:", patient); // <--- ✔️ Move it here
+
 
   const renderContent = () => (
+
     <>
       {/* Patient Info - COMPLETE AND RESTORED */}
       <View style={styles.section}>
@@ -995,12 +935,37 @@ export const TestResultPDF = ({
               </View>
             </View>
 
-            {/* ✅ Row 3: Referred By + Visit Date */}
+            {/* Row 3: Contact + CNIC / Passport */}
+            {(patient?.contactNumber || patient?.idNumber) && (
+              <View style={styles.patientRow}>
+                {/* Contact Number */}
+                {patient?.contactNumber && (
+                  <View style={styles.patientItem}>
+                    <Text style={styles.label}>Mobile:</Text>
+                    <Text style={styles.value}>{patient.contactNumber}</Text>
+                  </View>
+                )}
+
+                {/* ID Number → CNIC or Passport */}
+                {patient?.idNumber && (
+                  <View style={styles.patientItem}>
+                    <Text style={styles.label}>
+                      {patient?.idType?.toUpperCase() === "PASSPORT" ? "Passport No:" : "CNIC:"}
+                    </Text>
+                    <Text style={styles.value}>{patient.idNumber}</Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* ✅ Row 4: Referred By + Visit Date */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Referred By:</Text>
                 <Text style={styles.value}>
-                  {result?.patientTest?.referredByName || "-"}
+                  {result?.patientTest?.referredByName ||
+                    result?.patientTest?.referredDoctorId?.doctorName ||
+                    "-"}
                 </Text>
               </View>
 
@@ -1016,7 +981,7 @@ export const TestResultPDF = ({
               </View>
             </View>
 
-            {/* ✅ Row 4: Collected At + Sample Time */}
+            {/* ✅ Row 5: Collected At + Sample Time */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Collected At:</Text>
@@ -1046,7 +1011,7 @@ export const TestResultPDF = ({
               </View>
             </View>
 
-            {/* ✅ Row 5: Reporting Time (Full width) */}
+            {/* ✅ Row 6: Reporting Time (Full width) */}
             <View style={styles.patientRow}>
               <View style={[styles.patientItem, { flex: 2 }]}>
                 <Text style={styles.label}>Reporting Time:</Text>
@@ -1061,6 +1026,9 @@ export const TestResultPDF = ({
                 </Text>
               </View>
             </View>
+
+
+
 
           </View>
 
@@ -1153,7 +1121,8 @@ export const TestResultPDF = ({
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? 80 : 10,
+    paddingTop: plainMode ? 150 : 10,
+    //paddingBottom: plainMode ? 60 : FOOTER_HEIGHT + 40,
   });
 
   // ✅ Get current format components
@@ -1170,18 +1139,27 @@ export const TestResultPDF = ({
         {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
         {renderContent()}
 
-        {finalDoctors.length > 0 && (
-          <View style={styles.doctorsRow}>
-            <DoctorsRow doctors={finalDoctors} />
+
+        {printedMeta && (
+          <View style={{ marginTop: 2.5 }}>
+            <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
+              Printed By: {printedMeta.printedBy}
+            </Text>
+            <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
+              Printed At: {printedMeta.printedAt}
+            </Text>
           </View>
         )}
+
+
+
+        {finalDoctors.length > 0 && <DoctorsRow doctors={finalDoctors} plainMode={plainMode} />}
 
         {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
           <Image src={safeBranding.logoUrl} style={styles.watermarkCenterLogo} fixed />
         )}
 
-
-        <WatermarkLogo />
+        <WatermarkLogo plainMode={plainMode} />
         {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
         {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
 

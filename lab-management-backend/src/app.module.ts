@@ -50,6 +50,8 @@ import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-ac
 //LabflowInventoryModule
 import { LabflowInventoryItemsModule } from '@labflow-admin/labflow-inventoryitems/labflow-inventoryitems.module';
 import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-performance-stats.module";
+import { LabflowBillingModule } from './labflow-admin/labflow-billing/labflow-billing.module';
+import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
 
 
 
@@ -61,14 +63,27 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
       isGlobal: true,
       envFilePath: '.env.production', // ✅ Change to .env.dev for local
     }),
+
+    // LABFLOW LABS DATABASE (default connection)
     MongooseModule.forRootAsync({
-      useFactory: async () => {
+      useFactory: async () => ({
         // const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/labflow'
-        const uri = process.env.MONGODB_URI || process.env.Test_MONGODB_URI || 'mongodb://localhost:27017/labflow'
-        console.log('🔗 Connecting to:', uri);
-        return { uri };
-      },
+        uri: process.env.MONGODB_URI || process.env.Test_MONGODB_URI || 'mongodb://localhost:27017/labflow',
+          dbName: process.env.LAB_DB_NAME || 'Testing_LabFlow',
+
+      }),
     }),
+
+    // LABFLOW ADMIN DATABASE
+    MongooseModule.forRootAsync({
+      connectionName: 'labflow_admin',
+      useFactory: async () => ({
+        uri: process.env.Super_ADMIN_URI,
+         dbName: process.env.SUPERADMIN_DB_NAME || 'labflow_admin', // ✅ Environment variable
+      }),
+    }),
+
+
     // Feature Modules
     UsersModule,
     RolesModule,
@@ -102,7 +117,9 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
     //LabflowInventoryModule
     LabflowInventoryItemsModule,
     LabPerformanceStatsModule,
-    
+    LabflowBillingModule,
+    LabsDataModule
+
 
   ],
   controllers: [UploadController, OwnerDashboardController, AccessController],

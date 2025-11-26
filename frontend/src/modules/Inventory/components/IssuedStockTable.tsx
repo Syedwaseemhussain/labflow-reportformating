@@ -60,6 +60,7 @@ export interface IssuedStockRow {
   quantity: number;               // containers issued OR total units when entryMode=total
   unit: string;                   // item unit (ml, pcs, tests, etc)
   issuedTo: string;
+  issuedBy?: { name?: string; fullName?: string } | string;
   issueDate?: string | Date;
   expiryDate?: string | Date;     // fallback
   batchExpiry?: string | Date;    // snapshot preferred
@@ -532,8 +533,30 @@ export default function IssuedStockTable({
             open={showCorrectionDialog}
             onClose={() => setShowCorrectionDialog(false)}
             onSubmit={handleSubmitCorrection}
-            issuedRecord={correctionRecord as any}
+            issuedRecord={
+              correctionRecord
+                ? {
+                  _id: correctionRecord._id,
+                  itemName: correctionRecord.itemName || "—",
+                  batchNumber: correctionRecord.batchNumber || "—",
+                  quantity: correctionRecord.quantity ?? 0,
+                  unit: correctionRecord.unit || "",
+                  issuedTo:
+                    typeof correctionRecord.issuedTo === "object"
+                      ? (correctionRecord.issuedTo as any)?.name || "Unknown"
+                      : correctionRecord.issuedTo || "Unknown",
+                  issuedBy:
+                    typeof correctionRecord.issuedBy === "object"
+                      ? (correctionRecord.issuedBy as any)?.name || "Unknown"
+                      : correctionRecord.issuedBy || "Unknown",
+                  remarks: correctionRecord.remarks || "",
+                  status: correctionRecord.status || "pending",
+                  corrections: correctionRecord.corrections || [],
+                }
+                : null
+            }
           />
+
         </CardContent>
       </Card>
     </IfHasPermission>

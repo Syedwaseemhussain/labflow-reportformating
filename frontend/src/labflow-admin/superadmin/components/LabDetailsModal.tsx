@@ -5,39 +5,77 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
     Building, Users, MapPin, Calendar, DollarSign, Clock,
-    Phone, Mail, Shield, Activity, CreditCard, TrendingUp, CurrencyIcon,
+    Phone, Mail, Shield, Activity, CreditCard, TrendingUp,
+    Star,
+    Currency,
+    Banknote,
 } from "lucide-react";
 import { useLabFormat } from "@/hooks/useLabFormat";
-
 
 interface LabDetailsModalProps {
     isOpen: boolean;
     onClose: () => void;
     lab: any;
+    billing?: any; // ✅ Billing data from admin database
 }
 
-export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) {
+export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsModalProps) {
     if (!lab) return null;
     const { formatCurrency } = useLabFormat();
 
+    // ✅ Combine data from both sources
+    const displayData = {
+        // Lab data (from lab database)a
+        ...lab,
+        // Billing data (from admin database) - takes priority
+        plan: billing?.plan || lab.plan || "Basic",
+        status: billing?.status || lab.status || "Active",
+        expiryDate: billing?.nextBillingDate || lab.expiryDate,
+        monthlyRevenue: billing?.amount || lab.monthlyRevenue || 0,
+        billingCycle: billing?.billingCycle,
+        invoiceNumber: billing?.invoiceNumber,
+        trialEndsAt: billing?.trialEndsAt,
+    };
+
+    console.log(displayData);
 
     const getStatusColor = (status: string) => {
-        switch (status) {
-            case "Active": return "bg-green-100 text-green-800";
-            case "Suspended": return "bg-red-100 text-red-800";
-            case "Inactive": return "bg-gray-100 text-gray-800";
+        switch (status?.toLowerCase()) {
+            case "active":
+            case "paid": return "bg-green-100 text-green-800";
+            case "suspended":
+            case "overdue": return "bg-red-100 text-red-800";
+            case "inactive":
+            case "pending": return "bg-gray-100 text-gray-800";
+            case "trial": return "bg-blue-100 text-blue-800";
             default: return "bg-blue-100 text-blue-800";
         }
     };
 
     const getPlanColor = (plan: string) => {
-        switch (plan) {
-            case "Premium": return "bg-[#FFD700] text-black";
-            case "Standard": return "bg-[#008080] text-white";
-            case "Basic": return "bg-gray-500 text-white";
+        switch (plan?.toLowerCase()) {
+            case "premium": return "bg-[#FFD700] text-black";
+            case "enterprise": return "bg-purple-500 text-white";
+            case "standard": return "bg-[#008080] text-white";
+            case "basic": return "bg-gray-500 text-white";
+            case "trial": return "bg-blue-500 text-white";
             default: return "bg-blue-500 text-white";
         }
     };
+
+    const formatDate = (dateString: string | Date) => {
+        if (!dateString) return "N/A";
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    };
+
+    const isTrialActive = displayData.status?.toLowerCase() === 'trial' &&
+        displayData.trialEndsAt &&
+        new Date(displayData.trialEndsAt) > new Date();
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
@@ -48,8 +86,15 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                             <Building className="h-6 w-6 text-white" />
                         </div>
                         <div>
-                            <DialogTitle className="text-2xl">{lab.name}</DialogTitle>
-                            <p className="text-muted-foreground">Lab Management Details</p>
+                            <DialogTitle className="text-2xl">{displayData.name}</DialogTitle>
+                            <p className="text-muted-foreground flex items-center gap-2">
+                                <span>{displayData.uniqueId}</span>
+                                {isTrialActive && (
+                                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                                        Trial Active
+                                    </Badge>
+                                )}
+                            </p>
                         </div>
                     </div>
                 </DialogHeader>
@@ -67,19 +112,21 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm font-medium text-muted-foreground">Lab Name</label>
-                                    <p className="text-lg font-semibold">{lab.name}</p>
+                                    <p className="text-lg ">{displayData.name}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-muted-foreground">Owner</label>
-                                    <p className="text-lg font-semibold">{lab.owner}</p>
+                                    <label className="text-sm font-medium text-muted-foreground">Owner Name</label>
+                                    <p className="text-lg ">{displayData.owner || "Not Provided"}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-muted-foreground">Plan</label>
-                                    <Badge className={getPlanColor(lab.plan)}>{lab.plan}</Badge>
+                                    <label className="text-sm font-medium text-muted-foreground">Short Code</label>
+                                    <p className="text-lg ">{displayData.shortCode || "Not Provided"}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-muted-foreground">Status</label>
-                                    <Badge className={getStatusColor(lab.status)}>{lab.status}</Badge>
+                                    <label className="text-sm font-medium text-muted-foreground">Contact #</label>
+                                    <p className="text-lg ">
+                                        {displayData.ownerPhone || displayData.contact || "Not provided"}
+                                    </p>
                                 </div>
                             </div>
 
@@ -90,23 +137,38 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                                     <MapPin className="h-4 w-4 text-muted-foreground mt-1" />
                                     <div>
                                         <label className="text-sm font-medium text-muted-foreground">Address</label>
-                                        <p>{lab.address}</p>
+                                        <p>{displayData.address || "Not provided"}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Phone className="h-4 w-4 text-muted-foreground" />
                                     <div>
                                         <label className="text-sm font-medium text-muted-foreground">Contact</label>
-                                        <p>{lab.phone || "Not provided"}</p>
+                                        <p>{displayData.contact || displayData.phone || "Not provided"}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Mail className="h-4 w-4 text-muted-foreground" />
                                     <div>
                                         <label className="text-sm font-medium text-muted-foreground">Email</label>
-                                        <p>{lab.email || "Not provided"}</p>
+                                        <p>{displayData.email || "Not provided"}</p>
                                     </div>
                                 </div>
+                                {displayData.departments && displayData.departments.length > 0 && (
+                                    <div className="flex items-start gap-2">
+                                        <Activity className="h-4 w-4 text-muted-foreground mt-1" />
+                                        <div>
+                                            <label className="text-sm font-medium text-muted-foreground">Departments</label>
+                                            <div className="flex gap-1 mt-1">
+                                                {displayData.departments.map((dept: string) => (
+                                                    <Badge key={dept} variant="outline" className="text-xs">
+                                                        {dept}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </CardContent>
                     </Card>
@@ -116,25 +178,50 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                                 <Shield className="h-5 w-5" />
-                                Status & Plan
+                                Subscription Details
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="text-center p-4 rounded-lg bg-muted/50">
-                                <Badge className={getStatusColor(lab.status)} size="lg">
-                                    {lab.status}
-                                </Badge>
-                                <Badge className={getPlanColor(lab.plan)} size="lg" className="ml-2">
-                                    {lab.plan}
-                                </Badge>
+                                <div className="space-y-3">
+                                    {/* Plan */}
+                                    <div className="flex items-center gap-2">
+                                        <Star className="w-4 h-4 text-muted-foreground" />
+                                        <span className="text-sm font-medium text-muted-foreground">Plan:</span>
+                                        <Badge className={`${getPlanColor(displayData.plan)} text-sm px-3 py-1`}>
+                                            {displayData.plan}
+                                        </Badge>
+                                    </div>
+
+                                    <hr className="border-gray-200" />
+
+                                    {/* Status */}
+                                    <div className="flex items-center gap-2">
+                                        <Shield className="w-4 h-4 text-muted-foreground" />
+                                        <span className="text-sm font-medium text-muted-foreground">Status:</span>
+                                        <Badge className={`${getStatusColor(displayData.status)} text-sm px-3 py-1`}>
+                                            {displayData.status}
+                                        </Badge>
+                                    </div>
+                                </div>
+
+                                {displayData.billingCycle && (
+                                    <p className="text-sm text-muted-foreground mt-2">
+                                        Billing: {displayData.billingCycle}
+                                    </p>
+                                )}
                             </div>
 
                             <div className="space-y-3">
                                 <div className="flex items-center gap-2">
                                     <Calendar className="h-4 w-4 text-muted-foreground" />
                                     <div>
-                                        <label className="text-sm font-medium text-muted-foreground">Expires</label>
-                                        <p className="font-medium">{lab.expiryDate}</p>
+                                        <label className="text-sm font-medium text-muted-foreground">
+                                            {displayData.status === 'Trial' ? 'Trial Ends' : 'Next Billing'}
+                                        </label>
+                                        <p className="font-medium">
+                                            {formatDate(displayData.expiryDate)}
+                                        </p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -142,10 +229,19 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                                     <div>
                                         <label className="text-sm font-medium text-muted-foreground">Created</label>
                                         <p className="font-medium">
-                                            {lab.joinDate ? lab.joinDate.slice(0, 10) : (lab.createdAt ? lab.createdAt.slice(0, 10) : "N/A")}
+                                            {formatDate(displayData.joinDate || displayData.createdAt)}
                                         </p>
                                     </div>
                                 </div>
+                                {displayData.invoiceNumber && (
+                                    <div className="flex items-center gap-2">
+                                        <CreditCard className="h-4 w-4 text-muted-foreground" />
+                                        <div>
+                                            <label className="text-sm font-medium text-muted-foreground">Invoice #</label>
+                                            <p className="font-medium text-sm">{displayData.invoiceNumber}</p>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </CardContent>
                     </Card>
@@ -162,25 +258,25 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                 <div className="text-center p-4 rounded-lg bg-blue-50">
                                     <Users className="h-8 w-8 text-blue-600 mx-auto mb-2" />
-                                    <p className="text-2xl font-bold text-blue-600">{lab.userCount}</p>
+                                    <p className="text-2xl font-bold text-blue-600">{displayData.userCount || 0}</p>
                                     <p className="text-sm text-muted-foreground">Active Users</p>
                                 </div>
                                 <div className="text-center p-4 rounded-lg bg-green-50">
                                     <Users className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                                    <p className="text-2xl font-bold text-green-600">{lab.patientsCount}</p>
+                                    <p className="text-2xl font-bold text-green-600">{displayData.patientsCount || 0}</p>
                                     <p className="text-sm text-muted-foreground">Total Patients</p>
                                 </div>
                                 <div className="text-center p-4 rounded-lg bg-orange-50">
-                                    <CurrencyIcon className="h-8 w-8 text-orange-600 mx-auto mb-2" />
+                                    <Banknote className="h-8 w-8 text-orange-600 mx-auto mb-2" />
                                     <p className="text-2xl font-bold text-orange-600">
-                                        {formatCurrency(lab.monthlyRevenue || 0)}
+                                        {formatCurrency(displayData.monthlyRevenue)}
                                     </p>
                                     <p className="text-sm text-muted-foreground">Monthly Revenue</p>
                                 </div>
                                 <div className="text-center p-4 rounded-lg bg-purple-50">
                                     <TrendingUp className="h-8 w-8 text-purple-600 mx-auto mb-2" />
                                     <p className="text-2xl font-bold text-purple-600">
-                                        {lab.testsThisMonth || "0"}
+                                        {displayData.testsThisMonth || 0}
                                     </p>
                                     <p className="text-sm text-muted-foreground">Tests This Month</p>
                                 </div>
@@ -194,7 +290,7 @@ export function LabDetailsModal({ isOpen, onClose, lab }: LabDetailsModalProps) 
                         Close
                     </Button>
                     <Button className="bg-[#008080] hover:bg-[#008080]/90">
-                        Edit Lab Details
+                        View Lab Details
                     </Button>
                 </div>
             </DialogContent>

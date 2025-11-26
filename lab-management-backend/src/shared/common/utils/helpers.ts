@@ -1,17 +1,24 @@
-import { BillingCycle, BillingStatus } from '@labflow-admin/labflow-billing/enums/billing.enums';
+import { BillingCycle, BillingPlan, BillingStatus } from '@labflow-admin/labflow-billing/enums/billing.enums';
+import { BillingDocument } from '@/labflow-admin/labflow-billing/schema/billing.schema';
+
 
 /**
  * Generate unique invoice number
  * Format: LABF-YYYYMM-XXXXX
  */
-export const generateInvoiceNumber = (): string => {
+export const generateInvoiceNumber = async (billingModel): Promise<string> => {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
-  const random = Math.random().toString(36).substring(2, 7).toUpperCase();
-  
-  return `LABF-${year}${month}-${random}`;
+
+  // Count existing invoices for this month
+  const count = await billingModel.countDocuments({
+    invoiceNumber: new RegExp(`LABF-${year}${month}`),
+  });
+
+  return `LABF-${year}${month}-${String(count + 1).padStart(4, '0')}`;
 };
+
 
 /**
  * Calculate next billing date based on billing cycle
@@ -19,7 +26,7 @@ export const generateInvoiceNumber = (): string => {
 export const calculateNextBillingDate = (billingCycle: BillingCycle, fromDate?: Date): Date => {
   const baseDate = fromDate || new Date();
   const nextDate = new Date(baseDate);
-  
+
   switch (billingCycle) {
     case BillingCycle.MONTHLY:
       nextDate.setMonth(nextDate.getMonth() + 1);
@@ -33,7 +40,7 @@ export const calculateNextBillingDate = (billingCycle: BillingCycle, fromDate?: 
     default:
       nextDate.setMonth(nextDate.getMonth() + 1);
   }
-  
+
   return nextDate;
 };
 
@@ -55,10 +62,10 @@ export const generateLabCode = (labName: string): string => {
     .substring(0, 3)
     .toUpperCase()
     .replace(/[^A-Z]/g, 'A'); // Replace non-alphabet with A
-  
+
   const randomNum = Math.floor(1000 + Math.random() * 9000);
   const timestamp = Date.now().toString().slice(-4);
-  
+
   return `LAB${namePart}${randomNum}${timestamp}`;
 };
 
@@ -100,8 +107,8 @@ export const daysUntilDue = (dueDate: Date): number => {
  * Calculate total amount including tax and discount
  */
 export const calculateTotalAmount = (
-  amount: number, 
-  taxAmount: number = 0, 
+  amount: number,
+  taxAmount: number = 0,
   discountAmount: number = 0
 ): number => {
   return amount + taxAmount - discountAmount;
@@ -113,20 +120,21 @@ export const calculateTotalAmount = (
 export const determineBillingStatus = (
   currentStatus: BillingStatus,
   nextBillingDate: Date,
+  plan: BillingPlan,
   trialEndsAt?: Date
 ): BillingStatus => {
   const now = new Date();
-  
-  // If trial has expired, move to pending
-  if (currentStatus === BillingStatus.TRIAL && trialEndsAt && now > trialEndsAt) {
+
+  // Handle trial expiration: change status from Active to Pending if expired
+  if (plan === BillingPlan.TRIAL && trialEndsAt && now > trialEndsAt) {
     return BillingStatus.PENDING;
   }
-  
-  // If payment is overdue
+
+  // If payment overdue
   if (currentStatus === BillingStatus.PAID && now > nextBillingDate) {
     return BillingStatus.OVERDUE;
   }
-  
+
   return currentStatus;
 };
 
@@ -141,7 +149,7 @@ export const generatePaymentReminder = (
 ): string => {
   const formattedAmount = formatCurrency(amount);
   const dueDateFormatted = dueDate.toLocaleDateString();
-  
+
   if (daysUntilDue > 0) {
     return `Reminder: Payment of ${formattedAmount} for ${labName} is due in ${daysUntilDue} days (${dueDateFormatted}).`;
   } else if (daysUntilDue === 0) {
@@ -163,7 +171,7 @@ export const formatDate = (date: Date, format: string = 'en-US'): string => {
  */
 export const generateBillingCSV = (billingRecords: any[]): string => {
   if (!billingRecords.length) return '';
-  
+
   const headers = [
     'Invoice Number',
     'Lab Name',
@@ -176,7 +184,7 @@ export const generateBillingCSV = (billingRecords: any[]): string => {
     'Last Payment Date',
     'Join Date'
   ];
-  
+
   const rows = billingRecords.map(record => [
     record.invoiceNumber,
     record.labName,
@@ -189,7 +197,7 @@ export const generateBillingCSV = (billingRecords: any[]): string => {
     record.lastPaymentDate ? formatDate(record.lastPaymentDate) : 'N/A',
     formatDate(record.joinDate)
   ]);
-  
+
   return [headers, ...rows]
     .map(row => row.map(field => `"${field}"`).join(','))
     .join('\n');
@@ -207,7 +215,7 @@ export const calculateProratedAmount = (
   const dailyRateCurrent = currentPlanAmount / totalDaysInCycle;
   const dailyRateNew = newPlanAmount / totalDaysInCycle;
   const proratedDifference = (dailyRateNew - dailyRateCurrent) * daysRemainingInCycle;
-  
+
   return Math.max(0, proratedDifference);
 };
 
@@ -225,12 +233,12 @@ export const isValidEmail = (email: string): boolean => {
 export const generateRandomPassword = (length: number = 12): string => {
   const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
   let password = '';
-  
+
   for (let i = 0; i < length; i++) {
     const randomIndex = Math.floor(Math.random() * charset.length);
     password += charset[randomIndex];
   }
-  
+
   return password;
 };
 
@@ -259,7 +267,7 @@ export const debounce = <T extends (...args: any[]) => any>(
   wait: number
 ): ((...args: Parameters<T>) => void) => {
   let timeout: NodeJS.Timeout;
-  
+
   return (...args: Parameters<T>) => {
     clearTimeout(timeout);
     timeout = setTimeout(() => func(...args), wait);
@@ -273,14 +281,14 @@ export const deepClone = <T>(obj: T): T => {
   if (obj === null || typeof obj !== 'object') return obj;
   if (obj instanceof Date) return new Date(obj.getTime()) as unknown as T;
   if (obj instanceof Array) return obj.map(item => deepClone(item)) as unknown as T;
-  
+
   const cloned = {} as T;
   for (const key in obj) {
     if (obj.hasOwnProperty(key)) {
       cloned[key] = deepClone(obj[key]);
     }
   }
-  
+
   return cloned;
 };
 

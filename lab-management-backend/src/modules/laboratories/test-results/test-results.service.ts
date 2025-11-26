@@ -126,13 +126,9 @@ export class TestResultsService {
   }
 
 
-
-
-
-
   /**   * Get by patient test (single)   */
 
- 
+
   async getByPatientTest(patientTestId: string, labId: string) {
     // Result fetch with all population
     const result = await this.resultModel
@@ -143,8 +139,12 @@ export class TestResultsService {
       .populate({
         path: 'patientTest',
         populate: [
-          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId' },
+          {
+            path: 'patient', select:
+              'fullName patientId gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
+          },
           { path: 'test', select: 'testName testType domain testCategory' },
+          { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' } 
         ],
       })
       .populate({
@@ -343,7 +343,15 @@ export class TestResultsService {
     })
       .populate({
         path: 'patientTest',
-        populate: [{ path: 'patient' }, { path: 'test' }],
+        populate: [
+          {
+            path: 'patient',
+            select: 'fullName patientId gender dateOfBirth birthYear contactNumber idType idNumber email'
+          },
+          {
+            path: 'test'
+          }
+        ]
       })
       .populate('reportedBy')
       .populate('createdBy')

@@ -46,6 +46,7 @@ export class LabflowBillingController {
   @ApiOperation({ summary: 'Get billing record by Lab ID' })
   @ApiResponse({ status: 404, description: 'Billing record not found' })
   findByLabId(@Param('labId') labId: string) {
+    console.log(labId);
     return this.billingService.findByLabId(labId);
   }
 

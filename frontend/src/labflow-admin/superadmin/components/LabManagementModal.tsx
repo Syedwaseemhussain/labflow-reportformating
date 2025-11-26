@@ -1,6 +1,5 @@
 
 import { useState, useEffect } from "react";
-
 import {
     Dialog,
     DialogContent,
@@ -19,9 +18,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import {
     Settings, Users, CreditCard, Shield, AlertTriangle,
-    Calendar, Clock, DollarSign, Activity, Bell, Key
+    Calendar, Clock, DollarSign, Activity, Bell, Key,
+    Currency,
+    CurrencyIcon
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { getLabBilling, getLabWithUsers } from "../api/labsAdminApi";
 
 interface LabManagementModalProps {
     isOpen: boolean;
@@ -33,11 +35,14 @@ interface LabManagementModalProps {
 export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManagementModalProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
+    const [billingLoading, setBillingLoading] = useState(false);
+    const [billingData, setBillingData] = useState<any>(null); // ✅ ADD THIS STATE
     const [formData, setFormData] = useState({
-        status: lab?.status || "Active",
-        plan: lab?.plan || "Basic",
-        expiryDate: lab?.expiryDate || "",
+        status: lab?.status,
+        plan: lab?.plan,
+        expiryDate: "",
         monthlyLimit: lab?.monthlyLimit || 1000,
+        billingCycle: lab?.billingCycle || "Monthly",
         features: {
             advancedReports: lab?.features?.advancedReports || false,
             multiLocation: lab?.features?.multiLocation || false,
@@ -45,30 +50,75 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
             customBranding: lab?.features?.customBranding || false,
         }
     });
+    const [labUsers, setLabUsers] = useState([]);
 
+    // ✅ FIXED: Fetch billing data when lab changes
     useEffect(() => {
+        if (!lab?._id) return;
 
-        setFormData({
+        const fetchBillingData = async () => {
+            try {
+                setBillingLoading(true);
+                const billing = await getLabBilling(lab._id);
+                setBillingData(billing);
+
+                // ✅ Set expiryDate from billing data
+                if (billing?.nextBillingDate) {
+                    setFormData(prev => ({
+                        ...prev,
+                        expiryDate: new Date(billing.nextBillingDate.$date || billing.nextBillingDate)
+                            .toISOString().split('T')[0],
+                        billingCycle: billing.billingCycle || "Monthly"
+                    }));
+                }
+            } catch (error) {
+                console.error("Failed to fetch billing data:", error);
+            } finally {
+                setBillingLoading(false);
+            }
+        };
+
+        fetchBillingData();
+    }, [lab]);
+
+    // ✅ FIXED: Main useEffect for lab data
+    useEffect(() => {
+        if (!lab || !lab._id) {
+            setLabUsers([]);
+            return;
+        }
+
+        setFormData(prev => ({
+            ...prev,
             status: lab?.status || "Active",
             plan: lab?.plan || "Basic",
-            expiryDate: lab?.expiryDate ? lab.expiryDate.slice(0, 10) : "",
             monthlyLimit: lab?.monthlyLimit || 1000,
+            billingCycle: lab?.billingCycle || "Monthly",
             features: {
                 advancedReports: lab?.features?.advancedReports || false,
                 multiLocation: lab?.features?.multiLocation || false,
                 apiAccess: lab?.features?.apiAccess || false,
                 customBranding: lab?.features?.customBranding || false,
             }
-        });
-    }, [lab]); // **lab change hone par update**
+        }));
 
+        // 🔥 Fetch lab users
+        getLabWithUsers(lab._id)
+            .then((data) => {
+                setLabUsers(data.labUsers || []);
+            })
+            .catch((err) => console.error("Failed to load lab users:", err));
+    }, [lab]);
+
+    // **lab change hone par update**
     const handleUpdate = async () => {
         try {
             setLoading(true);
-            await onUpdate(lab.id, {
+            await onUpdate(lab._id, {
                 status: formData.status,
                 plan: formData.plan,
-                expiryDate: formData.expiryDate,
+                nextBillingDate: formData.expiryDate,
+                billingCycle: formData.billingCycle,
             });
             toast({
                 title: "Success",
@@ -93,6 +143,34 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
             default: return "bg-blue-100 text-blue-800";
         }
     };
+
+    const handleGenerateInvoice = async () => {
+        try {
+            if (!lab || !lab.id) return;
+
+            const res = await generateInvoice(lab.id);
+
+            toast({
+                title: "Invoice Generated",
+                description: `Invoice Number: ${res.invoiceNumber}`,
+            });
+
+            // ⚡ OPTIONAL: Auto-download PDF
+            if (res.downloadUrl) {
+                window.open(res.downloadUrl, "_blank");
+            }
+
+        } catch (error) {
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to generate invoice",
+            });
+        }
+    };
+
+    //console.log(lab.expiryDate);
+
 
     if (!lab) return null;
 
@@ -168,15 +246,34 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                </div>
 
-                                <div className="space-y-2">
-                                    <Label>Expiry Date</Label>
-                                    <Input
-                                        type="date"
-                                        value={formData.expiryDate}
-                                        onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                                    />
+                                    <div className="space-y-2">
+                                        <Label>Billing Cycle</Label>
+                                        <Select
+                                            value={formData.billingCycle}
+                                            onValueChange={(value) => setFormData({ ...formData, billingCycle: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select billing cycle" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Monthly">Monthly</SelectItem>
+                                                <SelectItem value="Quarterly">Quarterly</SelectItem>
+                                                <SelectItem value="Half-Yearly">Half-Yearly</SelectItem>
+                                                <SelectItem value="Annual">Annual</SelectItem>
+                                                <SelectItem value="Custom">Custom</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label>Expiry Date</Label>
+                                        <Input
+                                            type="date"
+                                            value={formData.expiryDate}
+                                            onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                                        />
+                                    </div>
                                 </div>
 
                                 <Button
@@ -204,6 +301,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                     <div className="text-center p-4 rounded-lg bg-blue-50">
                                         <p className="text-2xl font-bold text-blue-600">{lab.userCount}</p>
                                         <p className="text-sm text-muted-foreground">Active Users</p>
+
                                     </div>
                                     <div className="text-center p-4 rounded-lg bg-green-50">
                                         <p className="text-2xl font-bold text-green-600">{lab.patientsCount}</p>
@@ -211,7 +309,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                     </div>
                                     <div className="text-center p-4 rounded-lg bg-orange-50">
                                         <p className="text-2xl font-bold text-orange-600">
-                                            {console.log('testsThisMonth value:', lab.testsThisMonth)}
+                                            {/* {console.log('testsThisMonth value:', lab.testsThisMonth)} */}
                                             {lab.testsThisMonth !== undefined && lab.testsThisMonth !== null
                                                 ? lab.testsThisMonth
                                                 : 0}
@@ -238,6 +336,38 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                         onChange={(e) => setFormData({ ...formData, monthlyLimit: parseInt(e.target.value) })}
                                     />
                                 </div>
+                                <div className="mt-6 space-y-4">
+                                    <h3 className="text-lg font-semibold">Users of this Lab</h3>
+
+                                    {labUsers.length === 0 && (
+                                        <p className="text-sm text-muted-foreground">No users found for this lab.</p>
+                                    )}
+
+                                    <div className="space-y-2">
+                                        {labUsers.map((u: any) => (
+                                            <div
+                                                key={u._id}
+                                                className="flex items-center justify-between p-3 rounded-md border bg-white shadow-sm hover:shadow transition-all"
+                                            >
+                                                <div className="flex flex-col leading-tight">
+                                                    <span className="font-medium text-sm">{u.name}</span>
+
+                                                    <span className="text-xs text-muted-foreground">{u.email}</span>
+
+                                                    {u.mobile && (
+                                                        <span className="text-xs text-muted-foreground">{u.mobile}</span>
+                                                    )}
+                                                </div>
+
+                                                <Badge className="text-xs px-2 py-0.5">
+                                                    {u.role?.name || "No Role"}
+                                                </Badge>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+
 
                                 <div className="flex gap-2">
                                     <Button variant="outline">View All Users</Button>
@@ -259,7 +389,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                             <CardContent className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div className="text-center p-4 rounded-lg bg-green-50">
-                                        <DollarSign className="h-8 w-8 text-green-600 mx-auto mb-2" />
+                                        <CurrencyIcon className="h-8 w-8 text-green-600 mx-auto mb-2" />
                                         <p className="text-2xl font-bold text-green-600">
                                             ${lab.monthlyRevenue?.toLocaleString() || "0"}
                                         </p>
@@ -272,7 +402,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                     </div>
                                     <div className="text-center p-4 rounded-lg bg-orange-50">
                                         <Clock className="h-8 w-8 text-orange-600 mx-auto mb-2" />
-                                        <p className="text-2xl font-bold text-orange-600">{lab.expiryDate}</p>
+                                        <p className="text-2xl font-bold text-orange-600"> {formData.expiryDate || "No date set"}</p>
                                         <p className="text-sm text-muted-foreground">Expires</p>
                                     </div>
                                 </div>
@@ -281,7 +411,10 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
 
                                 <div className="flex gap-2">
                                     <Button variant="outline">View Payment History</Button>
-                                    <Button variant="outline">Generate Invoice</Button>
+                                    <Button variant="outline" onClick={handleGenerateInvoice}>
+                                        Generate Invoice
+                                    </Button>
+
                                     <Button variant="outline">Apply Discount</Button>
                                 </div>
                             </CardContent>
@@ -427,6 +560,6 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                     </Button>
                 </div>
             </DialogContent>
-        </Dialog>
+        </Dialog >
     );
 }

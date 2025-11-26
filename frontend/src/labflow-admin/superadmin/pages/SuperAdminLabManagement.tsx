@@ -16,13 +16,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getAllLabs, getLabStats, updateLab, deleteLab } from "@superadmin/api/labsAdminApi";
+import { getAllLabs, getLabStats, updateLab, deleteLab, getLabBilling } from "@superadmin/api/labsAdminApi";
 import { LabDetailsModal } from "@superadmin/components/LabDetailsModal";
 import { LabManagementModal } from "@superadmin/components/LabManagementModal";
 import { useToast } from "@/components/ui/use-toast";
-import { useAuth } from "@/contexts/AuthContext"; // Use your auth context to get token
+import { useAuth } from "@/contexts/AuthContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
-
 
 export default function SuperAdminLabManagement() {
   const navigate = useNavigate();
@@ -31,9 +30,11 @@ export default function SuperAdminLabManagement() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [labs, setLabs] = useState<any[]>([]);
   const [selectedLab, setSelectedLab] = useState(null);
+  const [selectedBilling, setSelectedBilling] = useState(null); // ✅ ADD THIS
   const [stats, setStats] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [billingLoading, setBillingLoading] = useState(false); // ✅ ADD THIS
 
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isManagementModalOpen, setIsManagementModalOpen] = useState(false);
@@ -44,16 +45,36 @@ export default function SuperAdminLabManagement() {
 
   // Fetch labs
   const fetchLabs = async () => {
-
     try {
-
       setLoading(true);
       const labsData = await getAllLabs({
         search: searchTerm,
         status: statusFilter === "All" ? "" : statusFilter
       });
-      console.log("Current lab data:", labsData);
-      setLabs(labsData);
+
+      // console.log("🔴 FRONTEND API RESPONSE:", labsData);
+
+      const labsWithActualPlan = await Promise.all(
+        labsData.map(async (lab) => {
+          try {
+            const billing = await getLabBilling(lab._id || lab.id);
+            return {
+              ...lab,
+              actualPlan: billing?.plan || lab.plan,
+              status: billing?.status || lab.status,
+              expiry: billing?.nextBillingDate
+            };
+          } catch (error) {
+            console.error("Failed to fetch plan for lab:", lab._id, error);
+            return {
+              ...lab,
+              actualPlan: lab.plan // ✅ FALLBACK TO lab.plan
+            };
+          }
+        })
+      );
+
+      setLabs(labsWithActualPlan);
     } catch (error) {
       console.log("🔴 ERROR IN fetchLabs:", error, error?.response?.data);
       toast({
@@ -66,6 +87,7 @@ export default function SuperAdminLabManagement() {
     }
   };
 
+
   // Fetch stats
   const fetchStats = async () => {
     try {
@@ -76,26 +98,64 @@ export default function SuperAdminLabManagement() {
     }
   };
 
+  // ✅ ADD: Fetch billing data for a lab
+  const fetchBillingData = async (labId: string) => {
+    try {
+      setBillingLoading(true);
+      const billingData = await getLabBilling(labId);
+      setSelectedBilling(billingData);
+    } catch (error) {
+      console.error("Failed to fetch billing data:", error);
+      setSelectedBilling(null);
+    } finally {
+      setBillingLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchLabs();
     fetchStats();
   }, [searchTerm, statusFilter]);
 
-  // Modal handlers
-  const handleViewDetails = (lab: any) => {
+  // Modal handlers - UPDATED
+  const handleViewDetails = async (lab: any) => {
     setSelectedLab(lab);
     setIsDetailsModalOpen(true);
+
+    // ✅ Fetch billing data when opening details
+    await fetchBillingData(lab._id || lab.id);
   };
 
-  const handleManageLab = (lab: any) => {
-    setSelectedLab(lab);
-    setIsManagementModalOpen(true);
+  const handleManageLab = async (lab: any) => {
+    try {
+      // ✅ Complete billing data fetch karo
+      const billingData = await getLabBilling(lab._id || lab.id);
+
+      // ✅ Lab data billing response se lo (kyunki wo updated hai)
+      const completeLabData = billingData?.lab || lab;
+
+      // ✅ Billing fields add karo
+      const labWithCompleteData = {
+        ...completeLabData,
+        nextBillingDate: billingData?.nextBillingDate,
+        billingStatus: billingData?.status,
+        plan: billingData?.plan || completeLabData.plan,
+        monthlyRevenue: billingData?.monthlyRevenue || completeLabData.monthlyRevenue
+      };
+
+      //console.log("🔴 COMPLETE LAB DATA:", labWithCompleteData);
+      setSelectedLab(labWithCompleteData);
+      setIsManagementModalOpen(true);
+    } catch (error) {
+      console.error("Failed to fetch billing data:", error);
+      setSelectedLab(lab);
+      setIsManagementModalOpen(true);
+    }
   };
 
   // Single function for all updates
   const handleLabUpdate = async (labId: string, updates: any) => {
     try {
-      //console.log("Sending updates:", updates);
       await updateLab(labId, updates);
 
       toast({
@@ -127,8 +187,8 @@ export default function SuperAdminLabManagement() {
         title: "Success",
         description: "Lab deleted successfully",
       });
-      fetchLabs(); // Refresh data
-      fetchStats(); // Refresh stats
+      fetchLabs();
+      fetchStats();
     } catch (error) {
       toast({
         variant: "destructive",
@@ -140,24 +200,39 @@ export default function SuperAdminLabManagement() {
     }
   };
 
+  // ✅ ADD: Close modal handler
+  const handleCloseDetailsModal = () => {
+    setIsDetailsModalOpen(false);
+    setSelectedLab(null);
+    setSelectedBilling(null);
+  };
+
   // Helpers
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Active": return "bg-green-100 text-green-800";
-      case "Suspended": return "bg-red-100 text-red-800";
-      case "Inactive": return "bg-gray-100 text-gray-800";
+    switch (status?.toLowerCase()) {
+      case "active":
+      case "paid": return "bg-green-100 text-green-800";
+      case "suspended":
+      case "overdue": return "bg-red-100 text-red-800";
+      case "pending": return "bg-gray-100 text-gray-800";
+      case "expired trial": return "bg-red-100 text-red-800";
+      case "trial": return "bg-blue-100 text-blue-800";
       default: return "bg-blue-100 text-blue-800";
     }
   };
 
+
   const getPlanColor = (plan: string) => {
-    switch (plan) {
-      case "Premium": return "bg-[#FFD700] text-black";
-      case "Standard": return "bg-[#008080] text-white";
-      case "Basic": return "bg-gray-500 text-white";
-      default: return "bg-blue-500 text-white";
+    switch (plan?.toLowerCase()) {
+      case "premium": return "bg-[#FFD700] text-black";
+      case "enterprise": return "bg-purple-500 text-white";
+      case "standard": return "bg-[#008080] text-white";
+      case "basic": return "bg-gray-500 text-white";
+      case "trial": return "bg-blue-500 text-white";
+      default: return "bg-slate-500 text-white";
     }
   };
+
 
   return (
     <div className="space-y-6">
@@ -169,7 +244,7 @@ export default function SuperAdminLabManagement() {
         </div>
         <Button
           className="bg-[#0A2463] hover:bg-[#0A2463]/90"
-          onClick={() => navigate('/admin/signup')}
+          onClick={() => navigate('/admin/create-lab')}
         >
           <Building className="h-4 w-4 mr-2" />
           Add New Lab
@@ -275,11 +350,11 @@ export default function SuperAdminLabManagement() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleViewDetails(lab)}>
                         <Eye className="h-4 w-4 mr-2" />
                         View Details
                       </DropdownMenuItem>
-                      <DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleManageLab(lab)}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit Lab
                       </DropdownMenuItem>
@@ -287,7 +362,10 @@ export default function SuperAdminLabManagement() {
                         <Pause className="h-4 w-4 mr-2" />
                         Suspend Lab
                       </DropdownMenuItem>
-                      <DropdownMenuItem className="text-red-600">
+                      <DropdownMenuItem
+                        className="text-red-600"
+                        onClick={() => handleDeleteLab(lab._id || lab.id)}
+                      >
                         <Trash className="h-4 w-4 mr-2" />
                         Delete Lab
                       </DropdownMenuItem>
@@ -297,9 +375,14 @@ export default function SuperAdminLabManagement() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <Badge className={getPlanColor(lab.plan)}>{lab.plan}</Badge>
-                  <Badge className={getStatusColor(lab.status)}>{lab.status}</Badge>
+                  <Badge className={getPlanColor(lab.actualPlan || lab.plan)}>
+                    {lab.actualPlan || lab.plan}
+                  </Badge>
+                  <Badge className={getStatusColor(lab.status)}>
+                    {lab.status}
+                  </Badge>
                 </div>
+
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4 text-gray-400" />
@@ -317,34 +400,47 @@ export default function SuperAdminLabManagement() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-gray-400" />
-                    <span className="text-gray-600">Expires: {lab.expiryDate}</span>
+                    <span className="text-gray-600">
+                      <span className="text-gray-600">
+                        Expires: {lab.expiry 
+                          ? new Date(lab.expiry).toLocaleDateString('en-GB')
+                          : "N/A"
+                        }
+                      </span>
+                    </span>
+
                   </div>
                 </div>
                 <div className="flex gap-2 pt-2">
-                  <Button variant="outline"
+                  <Button
+                    variant="outline"
                     size="sm"
                     className="flex-1"
                     onClick={() => handleViewDetails(lab)}
                   >
                     View Details
                   </Button>
-                  <Button size="sm" className="flex-1 bg-[#008080] hover:bg-[#008080]/90"
-                    onClick={() => handleManageLab(lab)} >
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-[#008080] hover:bg-[#008080]/90"
+                    onClick={() => handleManageLab(lab)}
+                  >
                     Manage
                   </Button>
                 </div>
               </CardContent>
             </Card>
           ))
-        )
-        }
-      </div >
+        )}
+      </div>
 
-      {/* Modals */}
+      {/* Modals - UPDATED */}
       <LabDetailsModal
         isOpen={isDetailsModalOpen}
-        onClose={() => setIsDetailsModalOpen(false)}
+        onClose={handleCloseDetailsModal}
         lab={selectedLab}
+        billing={selectedBilling}
+        loading={billingLoading}
       />
 
       <LabManagementModal
@@ -353,6 +449,6 @@ export default function SuperAdminLabManagement() {
         lab={selectedLab}
         onUpdate={handleLabUpdate}
       />
-    </div >
+    </div>
   );
 }

@@ -8,7 +8,25 @@ import { Lab, LabDocument } from '@modules/laboratories/labs/schemas/labs.schema
 import { Model, Types } from 'mongoose'; // ✅ For ObjectId typing
 import { LabsModule } from '@modules/laboratories/labs/labs.module';
 import { User, UserDocument } from "@modules/user-management/users/schemas/user.schema"; // Adjust path if needed
+import { AdminUser, AdminUserDocument } from '@/labflow-admin/admin_auth/schemas/admin-user.schema';
+import { AdminAuthService } from '@/labflow-admin/admin_auth/admin_auth.service';
 
+
+// ✅ Proper interface definition
+interface SuperAdmin {
+  _id: Types.ObjectId;  // ✅ Correct type for ObjectId
+  name: string;
+  email: string;
+  password: string;
+  status: string;
+  role: Types.ObjectId; // ✅ ObjectId for role reference
+  refreshToken?: string;
+  // Add other fields that exist in your admin document
+  mobile?: string;
+  emailVerified?: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
 
 
 @Injectable()
@@ -16,8 +34,10 @@ export class AuthService {
   constructor(
     private usersService: UsersService,  // 🔁 Service to access user DB
     private jwtService: JwtService,       // 🔐 Used to sign JWT tokens
+    private superAdminAuthService: AdminAuthService,   // Super Admin access
     @InjectModel(Lab.name) private labModel: Model<LabDocument>, // ✅ Inject Lab model
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(AdminUser.name) private superAdminModel: Model<AdminUserDocument>,
 
   ) { }
 
@@ -56,66 +76,108 @@ export class AuthService {
 
   // 🚀 Login function to return JWT + user profile
   async login(email: string, password: string) {
-    // ✅ Validate and get populated user
-    const user = await this.validateUser(email, password) as UserDocument;
-    await user.populate(['lab', 'role']);
+
+    try {
+      const admin = await this.superAdminAuthService.validateLogin(email, password);
+
+      if (admin) {
+
+        const role = admin.role;
+
+        // Admin payload
+        const adminPayload = {
+          _id: String(admin._id),
+          email: admin.email,
+          role:
+            typeof role === 'object' && 'name' in role
+              ? role.name
+              : "superadmin",
+          permissions:
+            typeof role === 'object' && 'permissions' in role
+              ? role.permissions
+              : [],
+          labId: null,
+          labName: null,
+          labShortCode: null,
+        };
+
+        // Generate tokens using shared function
+        const { accessToken, refreshToken } = this.generateTokens(adminPayload, true);
+
+        // Save refresh token
+        admin.refreshToken = await bcrypt.hash(refreshToken, 10);
+        await admin.save();
+        
+        // Return response
+        return {
+          accessToken,
+          refreshToken,
+          user: adminPayload
+        };
+      }
+
+    } catch (error) {
+      console.log("Admin login failed, trying regular user...");
+    }
+
+    // -------------------------
+    // USER LOGIN FLOW
+    // -------------------------
+
+    const user = await this.validateUser(email, password);
+    await user.populate(["lab", "role"]);
+
     const role = user.role as any;
-    // ✅ Extract lab info from populated reference
-    let lab: LabDocument | null = null;
-    if (user.lab && (user.lab as any).shortCode) {
-      lab = user.lab as unknown as LabDocument;
+    const lab = user.lab ? (user.lab as any) : null;
 
-    }
-
-    // ❌ Make sure lab details exist
     if (!lab && role?.name !== "superadmin") {
-      throw new UnauthorizedException('Lab info incomplete or shortCode missing.');
+      throw new UnauthorizedException("Lab info incomplete or shortCode missing.");
     }
-    /// ✅ Create token payload with embedded lab info
 
-    const payload = {
-      _id: String(user._id),              // ✅ FIXED
+    // User payload
+    const userPayload = {
+      _id: String(user._id),
       email: user.email,
-      role: (user.role as any).name,
+      role: role.name,
       permissions: role.permissions,
-      labId: lab?._id ? String(lab._id) : null,
+      labId: lab?._id || null,
       labName: lab?.name || null,
       labShortCode: lab?.shortCode || null,
-
     };
 
-    // Short-lived access token
-    const accessToken = this.jwtService.sign(payload, {
+    // Generate tokens using shared function
+    const { accessToken, refreshToken } = this.generateTokens(userPayload);
 
-      secret: process.env.JWT_SECRET,
-      expiresIn: process.env.JWT_ACCESS_EXPIRES || '1h'
-    });
-    // Long-lived refresh token
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_REFRESH_SECRET,
-      expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
-    });
-
-    // Store hashed refresh token
+    // Save hashed refresh token
     user.refreshToken = await bcrypt.hash(refreshToken, 10);
     await user.save();
 
-    // ✅ Return signed token + public profile
     return {
       accessToken,
       refreshToken,
-
-      user: {
-        _id: String(user._id),
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        labId: lab ? String(lab._id) : null,
-        labName: lab ? lab.name : null,
-        labShortCode: lab ? lab.shortCode : null,
-      },
+      user: userPayload,
     };
+
   }
+
+  private generateTokens(payload: any, isAdmin = false) {
+    const accessToken = this.jwtService.sign(payload, {
+      secret: isAdmin
+        ? process.env.ADMIN_JWT_SECRET
+        : process.env.JWT_SECRET,
+      expiresIn: process.env.JWT_ACCESS_EXPIRES || "1h",
+    });
+
+    const refreshToken = this.jwtService.sign(payload, {
+      secret: isAdmin
+        ? process.env.ADMIN_JWT_REFRESH_SECRET
+        : process.env.JWT_REFRESH_SECRET,
+      expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
+    });
+
+    return { accessToken, refreshToken };
+  }
+
 
   //Refresh Token
 

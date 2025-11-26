@@ -113,6 +113,7 @@ export class InventoryService {
         category: 1,
         unit: 1,
         color: 1,
+        purchasedAs: 1,
       }
     ).sort({ name: 1 }).lean();
   }
@@ -142,6 +143,7 @@ export class InventoryService {
         category: 1,
         unit: 1,
         color: 1,
+        purchasedAs: 1,
       })
       .sort({ name: 1 })
       .skip(skip)
@@ -152,8 +154,8 @@ export class InventoryService {
     return {
       items,
       total,
-       page,
-    pageSize
+      page,
+      pageSize
     };
   }
 

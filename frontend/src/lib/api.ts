@@ -9,7 +9,18 @@ export const apiClient = axios.create({
     "Content-Type": "application/json",
   },
 });
-
+/**
+ * 🧠 Helper: Get user role from local storage
+ * Used to detect if logged-in user is admin
+ */
+function getUserRole() {
+  try {
+    const user = JSON.parse(localStorage.getItem("user")!);
+    return user?.role?.name ?? null;
+  } catch {
+    return null;
+  }
+}
 // ✅ Token handling
 apiClient.interceptors.request.use(
   (config) => {
@@ -46,7 +57,7 @@ apiClient.interceptors.response.use(
 
     // 1. Handle refresh token failure
     if (isRefreshRequest && status === 401) {
-      localStorage.removeItem("labflow_token");
+      localStorage.removeItem("labflow_accessToken");
       localStorage.removeItem("refresh_token");
       if (!isOnLoginPage) {
         window.location.replace("/login");
@@ -56,24 +67,24 @@ apiClient.interceptors.response.use(
 
     // 2. Handle expired access token
     if (
-      status === 401 &&
-      !originalRequest._retry &&
-      refreshToken &&
-      !isOnLoginPage
+      status === 401 && !originalRequest._retry && refreshToken && !isOnLoginPage
     ) {
       originalRequest._retry = true;
 
       if (!isRefreshing) {
         isRefreshing = true;
         try {
-            console.log("REFRESH TOKEN BODY:", refreshToken);
+          const isAdmin = getUserRole() === "superadmin";
+          const endpoint = isAdmin
+            ? "/auth/admin/refresh-token"
+            : "/auth/refresh-token";
 
           const { data } = await axios.post(
-            `${import.meta.env.VITE_API_URL || API_BASE_URL}/auth/refresh-token`,
+            `${import.meta.env.VITE_API_URL || API_BASE_URL}${endpoint}`,
             { refreshToken }
           );
 
-          localStorage.setItem("labflow_token", data.accessToken);
+          localStorage.setItem("labflow_accessToken", data.accessToken);
           if (data.refreshToken) {
             localStorage.setItem("refresh_token", data.refreshToken);
           }
@@ -83,7 +94,7 @@ apiClient.interceptors.response.use(
           onRefreshed(data.accessToken);
         } catch (refreshError) {
           isRefreshing = false;
-          localStorage.removeItem("labflow_token");
+          localStorage.removeItem("labflow_accessToken");
           localStorage.removeItem("refresh_token");
           if (!isOnLoginPage) {
             window.location.replace("/login");
@@ -102,30 +113,30 @@ apiClient.interceptors.response.use(
 
     // 3. Handle other 401 errors
     if (status === 401 && !refreshToken && !isOnLoginPage) {
-      localStorage.removeItem("labflow_token");
+      localStorage.removeItem("labflow_accessToken");
       localStorage.removeItem("refresh_token");
       window.location.replace("/login");
       return Promise.reject(err);
     }
 
     if (
-    err.response?.data?.code === 11000 ||
-    (typeof err.response?.data?.message === "string" && err.response.data.message.includes("E11000"))
-  ) {
-    toast({
-      variant: "destructive",
-      title: "Duplicate Entry",
-      description: "Record already exists. Please refresh or try another value.",
-    });
-    return Promise.reject(err);
-  }
+      err.response?.data?.code === 11000 ||
+      (typeof err.response?.data?.message === "string" && err.response.data.message.includes("E11000"))
+    ) {
+      toast({
+        variant: "destructive",
+        title: "Duplicate Entry",
+        description: "Record already exists. Please refresh or try another value.",
+      });
+      return Promise.reject(err);
+    }
 
     // 4. Show error toasts for non-401 errors
     if (status && status >= 400 && status !== 401) {
       let message = err.response?.data?.message ||
-                    err.response?.data?.error ||
-                    err.message ||
-                    "Something went wrong";
+        err.response?.data?.error ||
+        err.message ||
+        "Something went wrong";
 
       if (Array.isArray(message)) message = message.join(", ");
       if (typeof message === "object") message = JSON.stringify(message);

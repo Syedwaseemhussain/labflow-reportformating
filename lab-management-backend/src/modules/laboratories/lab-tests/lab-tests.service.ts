@@ -212,7 +212,7 @@ export class LabTestService {
 
     // 🔹 2. Positive/Negative
     if (/\b(positive|negative|equivocal|borderline)\b/.test(range)) {
-      return { inputType: "dropdown", options: ["Positive", "Negative", "Equivocal", "Borderline"] };
+      return { inputType: "dropdown", options: ["Positive", "Negative", "Equivocal", "Borderline", "Nil", "Numerous"] };
     }
 
     // 🔹 3. Reactive / Non-reactive

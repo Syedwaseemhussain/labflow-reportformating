@@ -12,9 +12,10 @@ import { useState } from "react";
 
 
 export function useReportActions() {
+
   const { toast } = useToast();
   const { branding } = useLabBranding();
-  const { token } = useAuth();
+  const { user, token } = useAuth();
   const { hasPermission } = usePermission();
   const { doctors } = useSignatoryDoctors();
   const [isLoading, setIsLoading] = useState(false);
@@ -69,6 +70,14 @@ export function useReportActions() {
     }
   };
 
+  const getPrintedMeta = () => ({
+    printedBy: user?.name || "",
+    printedAt: new Date().toLocaleString("en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }),
+  });
+
 
   const generateAndDownloadPDF = async (result: any, previousResults: any[], fileName: string, printMode?: "plain" | "letterhead") => {
     const qrImage = await generateReportQR(result);
@@ -80,6 +89,7 @@ export function useReportActions() {
         plainMode={printMode === "plain"}
         doctors={doctors}
         qrImage={qrImage}
+        printedMeta={getPrintedMeta()}
       />
     ).toBlob();
     saveAs(blob, fileName);
@@ -112,6 +122,7 @@ export function useReportActions() {
         plainMode={printMode === "plain"}
         doctors={doctors}
         qrImage={qrImage}
+        printedMeta={getPrintedMeta()}
       />
     ).toBlob();
 
@@ -131,6 +142,7 @@ export function useReportActions() {
         plainMode={printMode === "plain"}
         doctors={doctors}
         qrImage={qrImage}
+        printedMeta={getPrintedMeta()}
       />
     ).toBlob();
 
@@ -167,6 +179,7 @@ export function useReportActions() {
           plainMode={printMode === "plain"}
           doctors={doctors}
           qrImage={qrImage}
+          printedMeta={getPrintedMeta()}
         />
       ).toBlob();
 
@@ -179,7 +192,7 @@ export function useReportActions() {
       document.body.appendChild(iframe);
 
       iframe.onload = () => {
-      //  console.log("✅ PDF loaded in iframe, triggering print...");
+        //  console.log("✅ PDF loaded in iframe, triggering print...");
 
         // Multiple attempts for reliability
         setTimeout(() => {

@@ -32,13 +32,39 @@ export function DashboardLayout({
 
 
   useEffect(() => {
+    async function fetchLabData() {
+      try {
+        if (user?.labId) {
+          // Fetch lab profile (basic info)
+          const profileRes = await apiClient.get(`/lab/${user.labId}/profile`);
+          const labData = profileRes.data;
 
-    if (user?.labId) {
-      apiClient.get(`/lab/${user.labId}/profile`)
-        .then(res => setLab(res.data))
-        .catch(() => setLab(null));
+          // Fetch billing info
+          const billingRes = await apiClient.get(`/billing/lab/${user.labId}`);
+          const billingData = billingRes.data;
+
+          // Merge expiry data from billing into lab object 🧩
+          setLab({
+            ...labData,
+            expiryDate:
+              billingData?.plan === "Trial"
+                ? billingData.trialEndsAt
+                : billingData.nextBillingDate ?? null,
+
+            billingStatus: billingData?.status ?? "Trial",
+            trialEndsAt: billingData?.trialEndsAt ?? null,
+            nextBillingDate: billingData?.nextBillingDate ?? null,
+          });
+
+        }
+      } catch (err) {
+        console.error("Error fetching lab or billing info:", err);
+        setLab(null);
+      }
     }
+    fetchLabData();
   }, [user?.labId]);
+
 
 
 
@@ -65,7 +91,12 @@ export function DashboardLayout({
         />
         {/* Banner */}
         {expiryDate && (
-          <LabExpiryBanner expiryDate={expiryDate} onRenew={() => setRenewModalOpen(true)} />
+          <LabExpiryBanner
+            labId={user?.labId}     // 📌 new
+            expiryDate={lab?.expiryDate}
+            onRenew={() => setRenewModalOpen(true)}
+          />
+
         )}
 
         {/* Main Content Lock */}
@@ -74,8 +105,8 @@ export function DashboardLayout({
             <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white bg-opacity-95">
               <div className="text-2xl font-bold text-red-600 mb-4">Your subscription and grace period have ended.</div>
               <div className="mb-6">Please renew your subscription to regain access.</div>
-              <Button size="lg" className="bg-[#008080] hover:bg-[#008080]/90" 
-              onClick={() => setRenewModalOpen(true)}>
+              <Button size="lg" className="bg-[#008080] hover:bg-[#008080]/90"
+                onClick={() => setRenewModalOpen(true)}>
                 Renew Now
               </Button>
             </div>
@@ -99,18 +130,30 @@ export function DashboardLayout({
 
 //-----------------Expiry Calculation--------------
 function getLabExpiryStatus(expiryDate?: string) {
-  if (!expiryDate) return { isExpiring: false, isExpired: false, isInGrace: false, isGraceOver: false, daysLeft: 0 };
+  if (!expiryDate) {
+    return {
+      isExpiring: false,
+      isExpired: false,
+      isInGrace: false,
+      isGraceOver: false,
+      daysLeft: 0,
+    };
+  }
 
   const now = new Date();
   const expiry = new Date(expiryDate);
   const diffDays = Math.floor((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const isExpired = diffDays < 0;
   const afterExpiryDays = Math.abs(diffDays);
   const GRACE_PERIOD_DAYS = 5;
 
-  const isExpired = diffDays < 0;
-  const isInGrace = isExpired && afterExpiryDays <= GRACE_PERIOD_DAYS;
-  const isGraceOver = isExpired && afterExpiryDays > GRACE_PERIOD_DAYS;
-  const isExpiring = !isExpired && diffDays <= 15;
-
-  return { isExpiring, isExpired, isInGrace, isGraceOver, daysLeft: diffDays, graceDaysLeft: Math.max(0, GRACE_PERIOD_DAYS - afterExpiryDays) };
+  return {
+    isExpiring: !isExpired && diffDays <= 15,
+    isExpired,
+    isInGrace: isExpired && afterExpiryDays <= GRACE_PERIOD_DAYS,
+    isGraceOver: isExpired && afterExpiryDays > GRACE_PERIOD_DAYS,
+    daysLeft: diffDays,
+    graceDaysLeft: Math.max(0, GRACE_PERIOD_DAYS - afterExpiryDays),
+  };
 }
+

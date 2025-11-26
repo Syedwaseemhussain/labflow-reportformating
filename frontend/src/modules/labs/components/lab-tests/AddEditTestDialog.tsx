@@ -98,6 +98,7 @@ const categoryMap: Record<string, string[]> = {
     "Doppler",
     "Fluoroscopy",
     "ECHO",
+    "ECG",
   ],
 };
 
@@ -133,6 +134,7 @@ const testNameMap: Record<string, Record<string, string[]>> = {
     Doppler: ["Carotid Doppler", "DVT Screening"],
     Fluoroscopy: ["Barium Meal", "HSG"],
     ECHO: ["2D Echo", "Stress Echo"],
+    ECG : ["ECG"],
   },
 };
 

@@ -57,6 +57,10 @@ export default function Login() {
             ? rawUser.role
             : { name: rawUser.role, permissions: [] },
         };
+        if (normalizedUser.role.name === "superadmin" &&
+          normalizedUser.role.permissions.length === 0) {
+          normalizedUser.role.permissions = ["super_admin_access"];
+        }
 
         localStorage.setItem("labflow_accessToken", accessToken);
         localStorage.setItem("labflow_refreshToken", refreshToken);
@@ -69,11 +73,16 @@ export default function Login() {
         });
 
         // Redirect based on role
-        if (normalizedUser.role.name === "patient") {
-          navigate("/patient/reports");
+        if (
+          normalizedUser.role.name.toLowerCase() === "superadmin" ||
+          normalizedUser.permissions?.includes("super_admin_access")
+        ) {
+          navigate("/super-admin/dashboard");
         } else {
           navigate("/dashboard");
         }
+
+
       } else {
         toast({
           variant: "destructive",

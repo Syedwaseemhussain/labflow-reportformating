@@ -34,39 +34,4 @@ export class LabController {
     return this.labService.updateProfile(labId, dto);
   }
 
-  //---------------- Super Admin Access------------------------------------------
-
-  @Get('admin/all')
-  @UseGuards(JwtAuthGuard, SuperAdminAuthGuard)
-  async getAllLabs(
-    @Query('search') search: string = '',
-    @Query('status') status: string = ''
-  ) {
-    return this.labService.getAllLabsForAdmin(search, status);
-  }
-
-  // Get lab stats for dashboard
-  @Get('admin/stats')
-  @UseGuards(JwtAuthGuard, SuperAdminAuthGuard)
-  async getLabStats() {
-    return this.labService.getLabStatsForAdmin();
-  }
-
-  // Update lab status (activate/suspend)
-  @Patch('admin/:id')
-  @UseGuards(JwtAuthGuard, SuperAdminAuthGuard)
-  async updateLab(
-    @Param('id') id: string,
-    @Body() updates: any
-  ) {
-    return this.labService.updateLab(id, updates);
-  }
-
-  // Delete a lab
-  @Delete('admin/:id')
-  @UseGuards(JwtAuthGuard, SuperAdminAuthGuard)
-  async deleteLab(@Param('id') id: string) {
-    return this.labService.deleteLab(id);
-  }
-
 }

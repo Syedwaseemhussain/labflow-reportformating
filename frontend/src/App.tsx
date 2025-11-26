@@ -71,6 +71,7 @@ import LabPerformanceStats from "@/modules/labperformancestat/Pages/LabPerforman
 
 import { PWAInstallPrompt } from './components/pwa/PWAInstallPrompt';
 import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
+import CreateLabForm from './labflow-admin/superadmin/components/CreateLabForm';
 
 const queryClient = new QueryClient();
 
@@ -426,14 +427,24 @@ export default function App() {
                 }
               />
 
-              <Route
+              {/* <Route
                 path="/admin/signup"
                 element={
                   <ProtectedRoute permission="super_admin_access">
                     <Signup />
                   </ProtectedRoute>
                 }
+              /> */}
+
+              <Route
+                path="/admin/create-lab"
+                element={
+                  <ProtectedRoute permission="super_admin_access">
+                    <CreateLabForm />
+                  </ProtectedRoute>
+                }
               />
+
 
               <Route
                 path="/super-admin/billing"

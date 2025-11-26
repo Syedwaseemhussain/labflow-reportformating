@@ -1,6 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Schema as MongooseSchema, Types } from 'mongoose';
 import { BillingPlan, BillingCycle, BillingStatus } from '../enums/billing.enums';
+import { generateInvoiceNumber } from '@/shared/common/utils/helpers';
+
 
 // ✅ Query Helpers Interface Define Karen
 export interface BillingQueryHelpers {
@@ -19,23 +21,27 @@ export type BillingDocument = Billing & Document;
 export class Billing {
     @Prop({
         type: MongooseSchema.Types.ObjectId,
-        ref: 'Lab',
         required: true,
-        unique: true,
-        index: true
+        index: true,
     })
     lab: Types.ObjectId;
+
+    @Prop({ required: true })
+    labName: string;
 
     @Prop({ enum: Object.values(BillingPlan), required: true })
     plan: BillingPlan;
 
     @Prop({ required: true, min: 0 })
+    planPrice: number;
+
+    @Prop({ required: true, min: 0 })
     amount: number;
 
-    @Prop({ enum: Object.values(BillingStatus), default: BillingStatus.TRIAL })
+    @Prop({ enum: Object.values(BillingStatus), default: BillingStatus.ACTIVE })
     status: BillingStatus;
 
-    @Prop({ enum: Object.values(BillingCycle), default: BillingCycle.MONTHLY })
+    @Prop({ enum: Object.values(BillingCycle), required: false })
     billingCycle: BillingCycle;
 
     @Prop({ required: true })
@@ -59,10 +65,11 @@ export class Billing {
     @Prop({ default: 0 })
     taxAmount: number;
 
-    @Prop({ type: Object })
-    discount: {
-        amount: number;
-        reason: string;
+    @Prop({ type: Object, required: false })
+    discount?: {
+        type: 'percentage' | 'fixed';
+        value: number;
+        reason?: string;
         couponCode?: string;
     };
 
@@ -80,8 +87,8 @@ export class Billing {
 export const BillingSchema = SchemaFactory.createForClass(Billing);
 
 // ✅ Indexes
-BillingSchema.index({ lab: 1 }, { unique: true });
 BillingSchema.index({ invoiceNumber: 1 }, { unique: true });
+BillingSchema.index({ lab: 1, createdAt: -1 });
 BillingSchema.index({ lab: 1, status: 1 });
 BillingSchema.index({ status: 1, nextBillingDate: 1 });
 BillingSchema.index({ plan: 1, status: 1 });
@@ -109,8 +116,10 @@ BillingSchema.virtual('daysUntilDue').get(function () {
 });
 
 BillingSchema.virtual('totalAmount').get(function () {
-    return this.amount + (this.taxAmount || 0) - (this.discount?.amount || 0);
+    const discountValue = this.discount?.value || 0;
+    return this.amount + (this.taxAmount || 0) - discountValue;
 });
+
 
 BillingSchema.virtual('isTrialExpired').get(function () {
     if (!this.trialEndsAt) return false;
@@ -143,10 +152,25 @@ BillingSchema.virtual('isTrialExpired').get(function () {
 
 // ✅ Pre-save middleware
 BillingSchema.pre('save', function (next) {
-    if (this.isNew && this.status === BillingStatus.TRIAL && !this.trialEndsAt) {
+    if (this.isNew && this.plan === BillingPlan.TRIAL && !this.trialEndsAt) {
         const trialEnds = new Date();
         trialEnds.setDate(trialEnds.getDate() + 30);
         this.trialEndsAt = trialEnds;
+    }
+    next();
+});
+
+// Pre-save hook to auto-generate invoiceNumber if missing
+BillingSchema.pre<BillingDocument>('save', async function (next) {
+    if (this.isNew && !this.invoiceNumber) {
+        // Access the model constructor to perform a query
+        const BillingModel = this.constructor as any;
+
+        try {
+            this.invoiceNumber = await generateInvoiceNumber(BillingModel);
+        } catch (err) {
+            return next(err);
+        }
     }
     next();
 });

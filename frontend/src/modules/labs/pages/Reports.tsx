@@ -231,30 +231,30 @@ export default function Reports() {
   }, [currentTab, searchQuery, startDate, endDate]);
 
   // Direct print without blob opening
-  const handlePrintClick = async (report: Report) => {
-    const actionId = `print-${report._id}`;
-    setProcessingActions(prev => new Set(prev).add(actionId));
+  // const handlePrintClick = async (report: Report) => {
+  //   const actionId = `print-${report._id}`;
+  //   setProcessingActions(prev => new Set(prev).add(actionId));
 
-    try {
-      await handleReportAction("print", report, "single");
-      toast({
-        title: "Print initiated",
-        description: "Report sent to printer successfully"
-      });
-    } catch (error) {
-      toast({
-        title: "Print failed",
-        description: "Could not print the report",
-        variant: "destructive"
-      });
-    } finally {
-      setProcessingActions(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(actionId);
-        return newSet;
-      });
-    }
-  };
+  //   try {
+  //     await handleReportAction("print", report, "single");
+  //     toast({
+  //       title: "Print initiated",
+  //       description: "Report sent to printer successfully"
+  //     });
+  //   } catch (error) {
+  //     toast({
+  //       title: "Print failed",
+  //       description: "Could not print the report",
+  //       variant: "destructive"
+  //     });
+  //   } finally {
+  //     setProcessingActions(prev => {
+  //       const newSet = new Set(prev);
+  //       newSet.delete(actionId);
+  //       return newSet;
+  //     });
+  //   }
+  // };
 
   // For bulk/group prints, show dialog
   const handleBulkPrintClick = (reports: Report[]) => {
@@ -309,10 +309,12 @@ export default function Reports() {
 
   const handleActionWithPrintDialog = (action: string, report: Report) => {
     if (action === "print") {
-      handlePrintClick(report);
+      setSelectedReport(report);
+      setPrintDialogOpen(true);
     } else {
       handleReportAction(action, report);
     }
+
   };
 
   const toggleReportSelection = (id: string) => {
@@ -785,7 +787,11 @@ export default function Reports() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handlePrintClick(report)}
+                        onClick={() => {
+                          setSelectedReport(report);
+                          setPrintDialogOpen(true);
+                        }}
+
                         disabled={processingActions.has(`print-${report._id}`)}
                         className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50 transition-all hover:scale-105"
                         title="Print this report"

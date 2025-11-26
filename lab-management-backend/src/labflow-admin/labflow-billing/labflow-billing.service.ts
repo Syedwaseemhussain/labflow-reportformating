@@ -1,20 +1,27 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Billing, BillingDocument } from './schema/billing.schema';
 import { CreateBillingDto } from './dto/create-billing.dto';
 import { UpdateBillingDto } from './dto/update-billing.dto';
 import { BillingQueryDto } from './dto/billing-query.dto';
-import { BillingPlan, BillingCycle, BillingStatus } from './enums/billing.enums';
+import { BillingPlan, BillingCycle, BillingStatus, PLAN_PRICES } from './enums/billing.enums';
 import { generateInvoiceNumber, calculateNextBillingDate } from '@shared/common/utils/helpers';
+import { User } from '@/modules/user-management/users/schemas/user.schema';
+import { Lab } from '@/modules/laboratories/labs/schemas/labs.schema';
 
 @Injectable()
 export class LabflowBillingService {
     private readonly logger = new Logger(LabflowBillingService.name);
 
     constructor(
-        @InjectModel(Billing.name) private billingModel: Model<BillingDocument>,
-        @InjectModel('Lab') private labModel: Model<any>,
+        @InjectModel(Billing.name, 'labflow_admin') private billingModel: Model<BillingDocument>,
+
+        @InjectModel(User.name)
+        private readonly userModel: Model<User>,
+
+        @InjectModel(Lab.name)
+        private readonly labModel: Model<Lab>,
     ) { }
 
     async create(createBillingDto: CreateBillingDto): Promise<Billing> {
@@ -37,8 +44,8 @@ export class LabflowBillingService {
             lab: lab._id,
             plan: createBillingDto.plan,
             billingCycle: createBillingDto.billingCycle,
-            amount: amount,
-            invoiceNumber: await generateInvoiceNumber(),
+            amount: PLAN_PRICES[createBillingDto.plan],
+            invoiceNumber: await generateInvoiceNumber(this.billingModel),
             nextBillingDate: calculateNextBillingDate(createBillingDto.billingCycle),
             status: this.determineInitialStatus(lab),
             trialEndsAt: this.calculateTrialEndDate(lab.joinDate || new Date()),
@@ -88,8 +95,8 @@ export class LabflowBillingService {
     }
 
     private determineInitialStatus(lab: any): BillingStatus {
-        if (lab.plan === 'Trial') {
-            return BillingStatus.TRIAL;
+        if (lab.plan === BillingPlan.TRIAL) {
+            return BillingStatus.ACTIVE;
         }
         return BillingStatus.PENDING;
     }
@@ -100,34 +107,62 @@ export class LabflowBillingService {
         return trialEnds;
     }
 
-    async findOne(id: string): Promise<Billing> {
+    async findOne(id: string): Promise<any> {
         const billing = await this.billingModel
             .findById(id)
-            .populate('lab')
             .exec();
 
         if (!billing) {
             throw new NotFoundException('Billing record not found');
         }
+        const labData = await this.labModel.findById(billing.lab).lean();
 
-        return billing;
+        return {
+            ...billing,
+            lab: labData
+        };
     }
 
-    async findByLabId(labId: string): Promise<Billing> {
+    async findByLabId(labId: string): Promise<any> {
+        // 1) Billing (no populate)
         const billing = await this.billingModel
             .findOne({
-                lab: labId,
+                lab: new Types.ObjectId(labId),
                 deletedAt: { $exists: false }
             })
-            .populate('lab')
-            .exec();
+            .lean();
 
-        if (!billing) {
-            throw new NotFoundException(`Billing record for lab ${labId} not found`);
+        // 2) Manual lab data fetch
+        const labData = await this.labModel.findById(labId).lean();
+        if (!labData) {
+            throw new NotFoundException('Lab not found');
         }
 
-        return billing;
+        // 3) Lab Users
+        const users = await this.userModel
+            .find({ lab: new Types.ObjectId(labId) })
+            .populate('role', 'name')
+            .lean();
+
+        // 4) Combine data
+        if (billing) {
+            return {
+                ...billing,
+                lab: labData,  // ✅ CORRECT
+                labUsers: users,
+                hasBilling: true
+            };
+        }
+
+        return {
+            lab: labData,  // ✅ CORRECT
+            labUsers: users,
+            hasBilling: false,
+            message: "No billing record found"
+        };
     }
+
+
 
     async findAll(query: BillingQueryDto) {
         const { page = 1, limit = 10, ...filters } = query;
@@ -135,16 +170,25 @@ export class LabflowBillingService {
 
         const finalFilters = { ...filters, deletedAt: { $exists: false } };
 
-        const [data, total] = await Promise.all([
+        const [billingData, total] = await Promise.all([
             this.billingModel
                 .find(finalFilters)
-                .populate('lab')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
-                .exec(),
+                .lean(),  // ✅ REMOVED populate
             this.billingModel.countDocuments(finalFilters),
         ]);
+
+        // ✅ Manual populate for all records
+        const labIds = billingData.map(b => b.lab);
+        const labs = await this.labModel.find({ _id: { $in: labIds } }).lean();
+        const labMap = new Map(labs.map(lab => [lab._id.toString(), lab]));
+
+        const data = billingData.map(billing => ({
+            ...billing,
+            lab: labMap.get(billing.lab.toString()) || null
+        }));
 
         return {
             data,
@@ -156,6 +200,7 @@ export class LabflowBillingService {
             },
         };
     }
+
 
     async processPayment(
         billingId: string,
@@ -336,15 +381,13 @@ export class LabflowBillingService {
     }
 
     async getExpiredTrials(): Promise<Billing[]> {
-        return this.billingModel
-            .find({
-                status: BillingStatus.TRIAL,
-                trialEndsAt: { $lte: new Date() },
-                deletedAt: { $exists: false }
-            })
-            .populate('lab')
-            .exec();
+        return this.billingModel.find({
+            plan: BillingPlan.TRIAL,
+            trialEndsAt: { $lte: new Date() },
+            deletedAt: { $exists: false },
+        }).populate('lab').exec();
     }
+
 
     async getUpcomingRenewals(days: number = 7): Promise<Billing[]> {
         const targetDate = new Date();

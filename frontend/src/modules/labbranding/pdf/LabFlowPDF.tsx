@@ -314,29 +314,32 @@ export const LabFlowHeader = ({ data, theme }: { data: any; theme: any }) => {
                 >
                     {/* Contact (Left) */}
                     <Text style={styles.contactText}>
-                        Contact: {data?.contact || "N/A"} {data?.email ? ` • Email: ${data.email}` : ""}
+                        Contact: {data?.contact || "N/A"}
+                        {data?.email && (
+                            <Text style={{ fontSize: 8 }}> • Email: {data.email}</Text>
+                        )}
                     </Text>
 
                     {/* ✅ Registration - ONLY FOR REPORTS, NOT INVOICES */}
                     {shouldShowRegistration && (
-                       // { data?.showClinicRegOnReport && data?.clinicRegNumber && (
-                            <View
-                                style={{
-                                    position: "absolute",
-                                    right: 15, // <-- yeh sabse important hai (cut nahi hoga)
-                                    top: -2,
-                                    backgroundColor: finalTheme.accentColor,
-                                }}
-                                wrap={false}
-                            >
-                                <View style={styles.clinicReg}>
-                                    <Text style={styles.clinicRegText}>
-                                        Registration #: {data.clinicRegNumber}
-                                    </Text>
-                                </View>
+                        // { data?.showClinicRegOnReport && data?.clinicRegNumber && (
+                        <View
+                            style={{
+                                position: "absolute",
+                                right: 4.25, // <-- yeh sabse important hai (cut nahi hoga)
+                                top: -2,
+                                backgroundColor: finalTheme.accentColor,
+                            }}
+                            wrap={false}
+                        >
+                            <View style={styles.clinicReg}>
+                                <Text style={styles.clinicRegText}>
+                                    Registration #: {data.clinicRegNumber}
+                                </Text>
                             </View>
-                       // )}
-                )}
+                        </View>
+                        // )}
+                    )}
                 </View>
 
 
@@ -354,7 +357,7 @@ export const LabFlowFooter = ({ data, theme }: { data: any; theme: any }) => {
 
     const finalTheme = { ...defaultTheme, ...theme };
 
-     // ✅ SIMPLE CONDITIONS: Invoice par disclaimer HIDE karo
+    // ✅ SIMPLE CONDITIONS: Invoice par disclaimer HIDE karo
     const shouldShowDisclaimer = !data?.isInvoice && data?.showLegalDisclaimer && data?.legalDisclaimer;
 
     // ✅ Invoice par footer note bhi HIDE karo (optional - agar chahein toh true rakhein)

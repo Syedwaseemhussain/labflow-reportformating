@@ -100,34 +100,38 @@ export class Lab {
   @Prop({ type: String, nullable: true })
   ngoName: string;
 
-
-  // --- SaaS/Management fields ---
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   owner: Types.ObjectId;
-
-  @Prop({ enum: ['Premium', 'Standard', 'Basic', 'Trial'], default: 'Basic' })
-  plan: string;
-
-  @Prop({ enum: ['Active', 'Suspended', 'Inactive'], default: 'Active' })
-  status: string;
-
-  @Prop({ default: 0 })
-  userCount: number;
 
   @Prop({ default: 0 })
   patientsCount: number;
 
-  @Prop({ default: 0 })
-  testsThisMonth: number;
-
-  @Prop({ default: 0 })
-  monthlyRevenue: number;
-
   @Prop({ default: Date.now })
   joinDate: Date;
 
-  @Prop({ default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) })
-  expiryDate: Date;
+
+  // --- SaaS/Management fields ---
+  // @Prop({ enum: ['Premium', 'Standard', 'Basic', 'Trial'], default: 'Basic' })
+  // plan: string;
+
+  // @Prop({ enum: ['Active', 'Suspended', 'Inactive'], default: 'Active' })
+  // status: string;
+
+  // @Prop({ default: 0 })
+  // userCount: number;
+
+
+
+  // @Prop({ default: 0 })
+  // testsThisMonth: number;
+
+  // @Prop({ default: 0 })
+  // monthlyRevenue: number;
+
+
+
+  // @Prop({ default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) })
+  // expiryDate: Date;
 }
 
 export const LabSchema = SchemaFactory.createForClass(Lab);

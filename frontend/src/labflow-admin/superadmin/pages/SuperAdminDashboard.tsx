@@ -80,11 +80,12 @@ export default function SuperAdminDashboard() {
             System Alerts
             <Badge variant="destructive" className="ml-1">5</Badge>
           </Button>
-          <Button className="gap-2 bg-[#0A2463] hover:bg-[#0A2463]/90"
-            onClick={() => navigate('/admin/signup')}
+          <Button
+            className="bg-[#0A2463] hover:bg-[#0A2463]/90"
+            onClick={() => navigate('/admin/create-lab')}
           >
-            <Plus className="h-4 w-4" />
-            Add Lab
+            <Building className="h-4 w-4 mr-2" />
+            Add New Lab
           </Button>
         </div>
       </div>
@@ -263,8 +264,8 @@ export default function SuperAdminDashboard() {
               {recentActivities.map((activity, index) => (
                 <div key={index} className="flex items-center gap-4 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors">
                   <div className={`p-2 rounded-full ${activity.type === 'success' ? 'bg-green-100 text-green-600' :
-                      activity.type === 'warning' ? 'bg-yellow-100 text-yellow-600' :
-                        'bg-blue-100 text-blue-600'
+                    activity.type === 'warning' ? 'bg-yellow-100 text-yellow-600' :
+                      'bg-blue-100 text-blue-600'
                     }`}>
                     <activity.icon className="h-4 w-4" />
                   </div>

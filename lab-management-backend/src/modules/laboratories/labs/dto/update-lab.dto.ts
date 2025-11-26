@@ -129,18 +129,10 @@ export class UpdateLabDto {
   @MaxLength(255)
   ngoName?: string;
 
+  @IsOptional()
+  @IsString()
+  watermarkUrl?: string;   // <- ADD THIS
 
-
-  //------------------ Admin Display-------------------
-
-  @IsOptional() @IsIn(['Premium', 'Standard', 'Basic', 'Trial'])
-  plan?: string;
-
-  @IsOptional() @IsIn(['Active', 'Suspended', 'Inactive'])
-  status?: string;
-
-  @IsOptional() @IsDateString()
-  expiryDate?: Date;
 
   // For owner transfer (rare, super admin only)
   @IsOptional() @IsString()
