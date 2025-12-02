@@ -87,6 +87,7 @@ export class AuthService {
         // Admin payload
         const adminPayload = {
           _id: String(admin._id),
+          name: admin.name,
           email: admin.email,
           role:
             typeof role === 'object' && 'name' in role
@@ -107,7 +108,7 @@ export class AuthService {
         // Save refresh token
         admin.refreshToken = await bcrypt.hash(refreshToken, 10);
         await admin.save();
-        
+
         // Return response
         return {
           accessToken,
@@ -137,6 +138,7 @@ export class AuthService {
     // User payload
     const userPayload = {
       _id: String(user._id),
+      name: user.name,
       email: user.email,
       role: role.name,
       permissions: role.permissions,

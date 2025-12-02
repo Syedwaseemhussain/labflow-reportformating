@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { getLabBilling, getLabWithUsers } from "../api/labsAdminApi";
+import { InvoiceGenerationForm } from "@/labflow-admin/labflow-invoices/components/InvoiceGenerationForm";
+import { generateInvoice } from "../api/labsAdminApi";
+import BillingHistoryModal from "@/labflow-admin/labflow-invoices/components/LabPaymentHistory";
 
 interface LabManagementModalProps {
     isOpen: boolean;
@@ -36,7 +39,14 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [billingLoading, setBillingLoading] = useState(false);
-    const [billingData, setBillingData] = useState<any>(null); // ✅ ADD THIS STATE
+    const [billingData, setBillingData] = useState<any>(null);
+
+    const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
+    const [selectedLabForInvoice, setSelectedLabForInvoice] = useState(null);
+
+    const [billingHistoryOpen, setBillingHistoryOpen] = useState(false);
+
+
     const [formData, setFormData] = useState({
         status: lab?.status,
         plan: lab?.plan,
@@ -144,29 +154,17 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
         }
     };
 
-    const handleGenerateInvoice = async () => {
-        try {
-            if (!lab || !lab.id) return;
-
-            const res = await generateInvoice(lab.id);
-
-            toast({
-                title: "Invoice Generated",
-                description: `Invoice Number: ${res.invoiceNumber}`,
-            });
-
-            // ⚡ OPTIONAL: Auto-download PDF
-            if (res.downloadUrl) {
-                window.open(res.downloadUrl, "_blank");
-            }
-
-        } catch (error) {
+    const handleInvoiceClick = () => {
+        if (!lab) {
             toast({
                 variant: "destructive",
                 title: "Error",
-                description: "Failed to generate invoice",
+                description: "No lab selected"
             });
+            return;
         }
+        setSelectedLabForInvoice(lab);
+        setInvoiceFormOpen(true);
     };
 
     //console.log(lab.expiryDate);
@@ -175,391 +173,427 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
     if (!lab) return null;
 
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-lg bg-[#008080] flex items-center justify-center">
-                                <Settings className="h-6 w-6 text-white" />
+        <>
+            {/* Lab Management Modal */}
+            <Dialog open={isOpen} onOpenChange={onClose}>
+                <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-lg bg-[#008080] flex items-center justify-center">
+                                    <Settings className="h-6 w-6 text-white" />
+                                </div>
+                                <div>
+                                    <DialogTitle className="text-2xl">Manage {lab.name}</DialogTitle>
+                                    <p className="text-muted-foreground">Advanced lab management controls</p>
+                                </div>
                             </div>
-                            <div>
-                                <DialogTitle className="text-2xl">Manage {lab.name}</DialogTitle>
-                                <p className="text-muted-foreground">Advanced lab management controls</p>
-                            </div>
+                            <Badge className={getStatusColor(lab.status)}>{lab.status}</Badge>
                         </div>
-                        <Badge className={getStatusColor(lab.status)}>{lab.status}</Badge>
-                    </div>
-                </DialogHeader>
+                    </DialogHeader>
 
-                <Tabs defaultValue="status" className="mt-6">
-                    <TabsList className="grid w-full grid-cols-5">
-                        <TabsTrigger value="status">Status & Plan</TabsTrigger>
-                        <TabsTrigger value="users">Users</TabsTrigger>
-                        <TabsTrigger value="billing">Billing</TabsTrigger>
-                        <TabsTrigger value="features">Features</TabsTrigger>
-                        <TabsTrigger value="security">Security</TabsTrigger>
-                    </TabsList>
+                    <Tabs defaultValue="status" className="mt-6">
+                        <TabsList className="grid w-full grid-cols-5">
+                            <TabsTrigger value="status">Status & Plan</TabsTrigger>
+                            <TabsTrigger value="users">Users</TabsTrigger>
+                            <TabsTrigger value="billing">Billing</TabsTrigger>
+                            <TabsTrigger value="features">Features</TabsTrigger>
+                            <TabsTrigger value="security">Security</TabsTrigger>
+                        </TabsList>
 
-                    {/* Status & Plan Management */}
-                    <TabsContent value="status" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Shield className="h-5 w-5" />
-                                    Lab Status & Plan Management
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div className="space-y-2">
-                                        <Label>Lab Status</Label>
-                                        <Select
-                                            value={formData.status}
-                                            onValueChange={(value) => setFormData({ ...formData, status: value })}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="Active">Active</SelectItem>
-                                                <SelectItem value="Suspended">Suspended</SelectItem>
-                                                <SelectItem value="Inactive">Inactive</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label>Subscription Plan</Label>
-                                        <Select
-                                            value={formData.plan}
-                                            onValueChange={(value) => setFormData({ ...formData, plan: value })}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="Trial">Trial</SelectItem>
-                                                <SelectItem value="Basic">Basic</SelectItem>
-                                                <SelectItem value="Standard">Standard</SelectItem>
-                                                <SelectItem value="Premium">Premium</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label>Billing Cycle</Label>
-                                        <Select
-                                            value={formData.billingCycle}
-                                            onValueChange={(value) => setFormData({ ...formData, billingCycle: value })}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select billing cycle" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="Monthly">Monthly</SelectItem>
-                                                <SelectItem value="Quarterly">Quarterly</SelectItem>
-                                                <SelectItem value="Half-Yearly">Half-Yearly</SelectItem>
-                                                <SelectItem value="Annual">Annual</SelectItem>
-                                                <SelectItem value="Custom">Custom</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label>Expiry Date</Label>
-                                        <Input
-                                            type="date"
-                                            value={formData.expiryDate}
-                                            onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                                        />
-                                    </div>
-                                </div>
-
-                                <Button
-                                    onClick={handleUpdate}
-                                    disabled={loading}
-                                    className="bg-[#008080] hover:bg-[#008080]/90"
-                                >
-                                    Update Status & Plan
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    {/* User Management */}
-                    <TabsContent value="users" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Users className="h-5 w-5" />
-                                    User Management
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                    <div className="text-center p-4 rounded-lg bg-blue-50">
-                                        <p className="text-2xl font-bold text-blue-600">{lab.userCount}</p>
-                                        <p className="text-sm text-muted-foreground">Active Users</p>
-
-                                    </div>
-                                    <div className="text-center p-4 rounded-lg bg-green-50">
-                                        <p className="text-2xl font-bold text-green-600">{lab.patientsCount}</p>
-                                        <p className="text-sm text-muted-foreground">Total Patients</p>
-                                    </div>
-                                    <div className="text-center p-4 rounded-lg bg-orange-50">
-                                        <p className="text-2xl font-bold text-orange-600">
-                                            {/* {console.log('testsThisMonth value:', lab.testsThisMonth)} */}
-                                            {lab.testsThisMonth !== undefined && lab.testsThisMonth !== null
-                                                ? lab.testsThisMonth
-                                                : 0}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">Tests This Month</p>
-                                    </div>
-                                    <div className="text-center p-4 rounded-lg bg-purple-50">
-                                        <p className="text-2xl font-bold text-purple-600">
-                                            {/* Lab Monthly Revenue */}
-                                            {lab.monthlyRevenue !== undefined && lab.monthlyRevenue !== null
-                                                ? `Rs ${lab.monthlyRevenue.toLocaleString()}`
-                                                : 'Rs 0'}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">Lab Monthly Revenue</p>
-                                    </div>
-
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Monthly User Limit</Label>
-                                    <Input
-                                        type="number"
-                                        value={formData.monthlyLimit}
-                                        onChange={(e) => setFormData({ ...formData, monthlyLimit: parseInt(e.target.value) })}
-                                    />
-                                </div>
-                                <div className="mt-6 space-y-4">
-                                    <h3 className="text-lg font-semibold">Users of this Lab</h3>
-
-                                    {labUsers.length === 0 && (
-                                        <p className="text-sm text-muted-foreground">No users found for this lab.</p>
-                                    )}
-
-                                    <div className="space-y-2">
-                                        {labUsers.map((u: any) => (
-                                            <div
-                                                key={u._id}
-                                                className="flex items-center justify-between p-3 rounded-md border bg-white shadow-sm hover:shadow transition-all"
+                        {/* Status & Plan Management */}
+                        <TabsContent value="status" className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Shield className="h-5 w-5" />
+                                        Lab Status & Plan Management
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="space-y-2">
+                                            <Label>Lab Status</Label>
+                                            <Select
+                                                value={formData.status}
+                                                onValueChange={(value) => setFormData({ ...formData, status: value })}
                                             >
-                                                <div className="flex flex-col leading-tight">
-                                                    <span className="font-medium text-sm">{u.name}</span>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Active">Active</SelectItem>
+                                                    <SelectItem value="Suspended">Suspended</SelectItem>
+                                                    <SelectItem value="Inactive">Inactive</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
 
-                                                    <span className="text-xs text-muted-foreground">{u.email}</span>
+                                        <div className="space-y-2">
+                                            <Label>Subscription Plan</Label>
+                                            <Select
+                                                value={formData.plan}
+                                                onValueChange={(value) => setFormData({ ...formData, plan: value })}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Trial">Trial</SelectItem>
+                                                    <SelectItem value="Basic">Basic</SelectItem>
+                                                    <SelectItem value="Standard">Standard</SelectItem>
+                                                    <SelectItem value="Premium">Premium</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
 
-                                                    {u.mobile && (
-                                                        <span className="text-xs text-muted-foreground">{u.mobile}</span>
-                                                    )}
+                                        <div className="space-y-2">
+                                            <Label>Billing Cycle</Label>
+                                            <Select
+                                                value={formData.billingCycle}
+                                                onValueChange={(value) => setFormData({ ...formData, billingCycle: value })}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select billing cycle" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Monthly">Monthly</SelectItem>
+                                                    <SelectItem value="Quarterly">Quarterly</SelectItem>
+                                                    <SelectItem value="Half-Yearly">Half-Yearly</SelectItem>
+                                                    <SelectItem value="Annual">Annual</SelectItem>
+                                                    <SelectItem value="Custom">Custom</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label>Expiry Date</Label>
+                                            <Input
+                                                type="date"
+                                                value={formData.expiryDate}
+                                                onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <Button
+                                        onClick={handleUpdate}
+                                        disabled={loading}
+                                        className="bg-[#008080] hover:bg-[#008080]/90"
+                                    >
+                                        Update Status & Plan
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        {/* User Management */}
+                        <TabsContent value="users" className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Users className="h-5 w-5" />
+                                        User Management
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                        <div className="text-center p-4 rounded-lg bg-blue-50">
+                                            <p className="text-2xl font-bold text-blue-600">{lab.userCount}</p>
+                                            <p className="text-sm text-muted-foreground">Active Users</p>
+
+                                        </div>
+                                        <div className="text-center p-4 rounded-lg bg-green-50">
+                                            <p className="text-2xl font-bold text-green-600">{lab.patientsCount}</p>
+                                            <p className="text-sm text-muted-foreground">Total Patients</p>
+                                        </div>
+                                        <div className="text-center p-4 rounded-lg bg-orange-50">
+                                            <p className="text-2xl font-bold text-orange-600">
+                                                {/* {console.log('testsThisMonth value:', lab.testsThisMonth)} */}
+                                                {lab.testsThisMonth !== undefined && lab.testsThisMonth !== null
+                                                    ? lab.testsThisMonth
+                                                    : 0}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">Tests This Month</p>
+                                        </div>
+                                        <div className="text-center p-4 rounded-lg bg-purple-50">
+                                            <p className="text-2xl font-bold text-purple-600">
+                                                {/* Lab Monthly Revenue */}
+                                                {lab.monthlyRevenue !== undefined && lab.monthlyRevenue !== null
+                                                    ? `Rs ${lab.monthlyRevenue.toLocaleString()}`
+                                                    : 'Rs 0'}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">Lab Monthly Revenue</p>
+                                        </div>
+
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label>Monthly User Limit</Label>
+                                        <Input
+                                            type="number"
+                                            value={formData.monthlyLimit}
+                                            onChange={(e) => setFormData({ ...formData, monthlyLimit: parseInt(e.target.value) })}
+                                        />
+                                    </div>
+                                    <div className="mt-6 space-y-4">
+                                        <h3 className="text-lg font-semibold">Users of this Lab</h3>
+
+                                        {labUsers.length === 0 && (
+                                            <p className="text-sm text-muted-foreground">No users found for this lab.</p>
+                                        )}
+
+                                        <div className="space-y-2">
+                                            {labUsers.map((u: any) => (
+                                                <div
+                                                    key={u._id}
+                                                    className="flex items-center justify-between p-3 rounded-md border bg-white shadow-sm hover:shadow transition-all"
+                                                >
+                                                    <div className="flex flex-col leading-tight">
+                                                        <span className="font-medium text-sm">{u.name}</span>
+
+                                                        <span className="text-xs text-muted-foreground">{u.email}</span>
+
+                                                        {u.mobile && (
+                                                            <span className="text-xs text-muted-foreground">{u.mobile}</span>
+                                                        )}
+                                                    </div>
+
+                                                    <Badge className="text-xs px-2 py-0.5">
+                                                        {u.role?.name || "No Role"}
+                                                    </Badge>
                                                 </div>
+                                            ))}
+                                        </div>
+                                    </div>
 
-                                                <Badge className="text-xs px-2 py-0.5">
-                                                    {u.role?.name || "No Role"}
-                                                </Badge>
+
+
+                                    <div className="flex gap-2">
+                                        <Button variant="outline">View All Users</Button>
+                                        <Button variant="outline">Export User Data</Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        {/* Billing Management */}
+                        <TabsContent value="billing" className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <CreditCard className="h-5 w-5" />
+                                        Billing & Revenue
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="text-center p-4 rounded-lg bg-green-50">
+                                            <CurrencyIcon className="h-8 w-8 text-green-600 mx-auto mb-2" />
+                                            <p className="text-2xl font-bold text-green-600">
+                                                ${lab.monthlyRevenue?.toLocaleString() || "0"}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">Monthly Revenue</p>
+                                        </div>
+                                        <div className="text-center p-4 rounded-lg bg-blue-50">
+                                            <Calendar className="h-8 w-8 text-blue-600 mx-auto mb-2" />
+                                            <p className="text-2xl font-bold text-blue-600">{lab.plan}</p>
+                                            <p className="text-sm text-muted-foreground">Current Plan</p>
+                                        </div>
+                                        <div className="text-center p-4 rounded-lg bg-orange-50">
+                                            <Clock className="h-8 w-8 text-orange-600 mx-auto mb-2" />
+                                            <p className="text-2xl font-bold text-orange-600"> {formData.expiryDate || "No date set"}</p>
+                                            <p className="text-sm text-muted-foreground">Expires</p>
+                                        </div>
+                                    </div>
+
+                                    <Separator />
+
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" onClick={() => setBillingHistoryOpen(true)}>
+                                            View Billing History
+                                        </Button>
+
+                                        <Button variant="outline" onClick={handleInvoiceClick}>
+                                            Generate Invoice
+                                        </Button>
+
+                                        <Button variant="outline">Apply Discount</Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        {/* Features Management */}
+                        <TabsContent value="features" className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Activity className="h-5 w-5" />
+                                        Feature Management
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    <div className="space-y-4">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <Label className="text-base">Advanced Reports</Label>
+                                                <p className="text-sm text-muted-foreground">Enable advanced reporting features</p>
                                             </div>
-                                        ))}
+                                            <Switch
+                                                checked={formData.features.advancedReports}
+                                                onCheckedChange={(checked) =>
+                                                    setFormData({
+                                                        ...formData,
+                                                        features: { ...formData.features, advancedReports: checked }
+                                                    })
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <Label className="text-base">Multi-Location Support</Label>
+                                                <p className="text-sm text-muted-foreground">Allow multiple lab locations</p>
+                                            </div>
+                                            <Switch
+                                                checked={formData.features.multiLocation}
+                                                onCheckedChange={(checked) =>
+                                                    setFormData({
+                                                        ...formData,
+                                                        features: { ...formData.features, multiLocation: checked }
+                                                    })
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <Label className="text-base">API Access</Label>
+                                                <p className="text-sm text-muted-foreground">Enable API integration access</p>
+                                            </div>
+                                            <Switch
+                                                checked={formData.features.apiAccess}
+                                                onCheckedChange={(checked) =>
+                                                    setFormData({
+                                                        ...formData,
+                                                        features: { ...formData.features, apiAccess: checked }
+                                                    })
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <Label className="text-base">Custom Branding</Label>
+                                                <p className="text-sm text-muted-foreground">Allow custom logo and branding</p>
+                                            </div>
+                                            <Switch
+                                                checked={formData.features.customBranding}
+                                                onCheckedChange={(checked) =>
+                                                    setFormData({
+                                                        ...formData,
+                                                        features: { ...formData.features, customBranding: checked }
+                                                    })
+                                                }
+                                            />
+                                        </div>
                                     </div>
-                                </div>
 
+                                    <Button
+                                        onClick={handleUpdate}
+                                        disabled={loading}
+                                        className="bg-[#008080] hover:bg-[#008080]/90"
+                                    >
+                                        Update Features
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
 
-
-                                <div className="flex gap-2">
-                                    <Button variant="outline">View All Users</Button>
-                                    <Button variant="outline">Export User Data</Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    {/* Billing Management */}
-                    <TabsContent value="billing" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <CreditCard className="h-5 w-5" />
-                                    Billing & Revenue
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div className="text-center p-4 rounded-lg bg-green-50">
-                                        <CurrencyIcon className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                                        <p className="text-2xl font-bold text-green-600">
-                                            ${lab.monthlyRevenue?.toLocaleString() || "0"}
+                        {/* Security Management */}
+                        <TabsContent value="security" className="space-y-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Key className="h-5 w-5" />
+                                        Security & Access Control
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200">
+                                        <div className="flex items-center gap-2">
+                                            <AlertTriangle className="h-5 w-5 text-yellow-600" />
+                                            <p className="font-medium text-yellow-800">Security Actions</p>
+                                        </div>
+                                        <p className="text-sm text-yellow-700 mt-1">
+                                            Use these actions carefully as they affect lab operations
                                         </p>
-                                        <p className="text-sm text-muted-foreground">Monthly Revenue</p>
-                                    </div>
-                                    <div className="text-center p-4 rounded-lg bg-blue-50">
-                                        <Calendar className="h-8 w-8 text-blue-600 mx-auto mb-2" />
-                                        <p className="text-2xl font-bold text-blue-600">{lab.plan}</p>
-                                        <p className="text-sm text-muted-foreground">Current Plan</p>
-                                    </div>
-                                    <div className="text-center p-4 rounded-lg bg-orange-50">
-                                        <Clock className="h-8 w-8 text-orange-600 mx-auto mb-2" />
-                                        <p className="text-2xl font-bold text-orange-600"> {formData.expiryDate || "No date set"}</p>
-                                        <p className="text-sm text-muted-foreground">Expires</p>
-                                    </div>
-                                </div>
-
-                                <Separator />
-
-                                <div className="flex gap-2">
-                                    <Button variant="outline">View Payment History</Button>
-                                    <Button variant="outline" onClick={handleGenerateInvoice}>
-                                        Generate Invoice
-                                    </Button>
-
-                                    <Button variant="outline">Apply Discount</Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    {/* Features Management */}
-                    <TabsContent value="features" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Activity className="h-5 w-5" />
-                                    Feature Management
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="space-y-4">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <Label className="text-base">Advanced Reports</Label>
-                                            <p className="text-sm text-muted-foreground">Enable advanced reporting features</p>
-                                        </div>
-                                        <Switch
-                                            checked={formData.features.advancedReports}
-                                            onCheckedChange={(checked) =>
-                                                setFormData({
-                                                    ...formData,
-                                                    features: { ...formData.features, advancedReports: checked }
-                                                })
-                                            }
-                                        />
                                     </div>
 
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <Label className="text-base">Multi-Location Support</Label>
-                                            <p className="text-sm text-muted-foreground">Allow multiple lab locations</p>
-                                        </div>
-                                        <Switch
-                                            checked={formData.features.multiLocation}
-                                            onCheckedChange={(checked) =>
-                                                setFormData({
-                                                    ...formData,
-                                                    features: { ...formData.features, multiLocation: checked }
-                                                })
-                                            }
-                                        />
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <Button variant="outline" className="justify-start">
+                                            <Key className="h-4 w-4 mr-2" />
+                                            Reset Admin Password
+                                        </Button>
+                                        <Button variant="outline" className="justify-start">
+                                            <Bell className="h-4 w-4 mr-2" />
+                                            Send Security Alert
+                                        </Button>
+                                        <Button variant="outline" className="justify-start">
+                                            <Shield className="h-4 w-4 mr-2" />
+                                            View Access Logs
+                                        </Button>
+                                        <Button variant="outline" className="justify-start text-red-600 hover:text-red-700">
+                                            <AlertTriangle className="h-4 w-4 mr-2" />
+                                            Suspend Account
+                                        </Button>
                                     </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                    </Tabs>
 
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <Label className="text-base">API Access</Label>
-                                            <p className="text-sm text-muted-foreground">Enable API integration access</p>
-                                        </div>
-                                        <Switch
-                                            checked={formData.features.apiAccess}
-                                            onCheckedChange={(checked) =>
-                                                setFormData({
-                                                    ...formData,
-                                                    features: { ...formData.features, apiAccess: checked }
-                                                })
-                                            }
-                                        />
-                                    </div>
+                    <div className="flex justify-end gap-2 mt-6">
+                        <Button variant="outline" onClick={onClose}>
+                            Close
+                        </Button>
+                        <Button className="bg-[#0A2463] hover:bg-[#0A2463]/90">
+                            Save All Changes
+                        </Button>
+                    </div>
+                </DialogContent>
 
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <Label className="text-base">Custom Branding</Label>
-                                            <p className="text-sm text-muted-foreground">Allow custom logo and branding</p>
-                                        </div>
-                                        <Switch
-                                            checked={formData.features.customBranding}
-                                            onCheckedChange={(checked) =>
-                                                setFormData({
-                                                    ...formData,
-                                                    features: { ...formData.features, customBranding: checked }
-                                                })
-                                            }
-                                        />
-                                    </div>
-                                </div>
+            </Dialog >
 
-                                <Button
-                                    onClick={handleUpdate}
-                                    disabled={loading}
-                                    className="bg-[#008080] hover:bg-[#008080]/90"
-                                >
-                                    Update Features
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
+            {/* ✅ Invoice Form - SEPARATE MODAL */}
+            <InvoiceGenerationForm
+                isOpen={invoiceFormOpen}
+                onClose={() => setInvoiceFormOpen(false)}
+                lab={selectedLabForInvoice}
+                billingId={billingData?._id} // ✅ Use actual billing data
+                onSuccess={() => {
+                    // fetchLabs();
+                    // Refresh billing data
+                    if (lab?._id) {
+                        getLabBilling(lab._id).then(setBillingData);
+                    }
+                }}
+            />
 
-                    {/* Security Management */}
-                    <TabsContent value="security" className="space-y-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Key className="h-5 w-5" />
-                                    Security & Access Control
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200">
-                                    <div className="flex items-center gap-2">
-                                        <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                                        <p className="font-medium text-yellow-800">Security Actions</p>
-                                    </div>
-                                    <p className="text-sm text-yellow-700 mt-1">
-                                        Use these actions carefully as they affect lab operations
-                                    </p>
-                                </div>
+            {/* ✅ Billing History */}
+            <BillingHistoryModal
+                isOpen={billingHistoryOpen}
+                onClose={() => setBillingHistoryOpen(false)}
+                lab={{
+                    _id: lab._id,
+                    name: lab.name,
+                    contactNumber: lab.contactNumber,
+                    plan: billingData?.plan || lab.plan,
+                    planPrice: billingData?.planPrice || lab.planPrice,
+                }}
+            />
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <Button variant="outline" className="justify-start">
-                                        <Key className="h-4 w-4 mr-2" />
-                                        Reset Admin Password
-                                    </Button>
-                                    <Button variant="outline" className="justify-start">
-                                        <Bell className="h-4 w-4 mr-2" />
-                                        Send Security Alert
-                                    </Button>
-                                    <Button variant="outline" className="justify-start">
-                                        <Shield className="h-4 w-4 mr-2" />
-                                        View Access Logs
-                                    </Button>
-                                    <Button variant="outline" className="justify-start text-red-600 hover:text-red-700">
-                                        <AlertTriangle className="h-4 w-4 mr-2" />
-                                        Suspend Account
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-                </Tabs>
-
-                <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="outline" onClick={onClose}>
-                        Close
-                    </Button>
-                    <Button className="bg-[#0A2463] hover:bg-[#0A2463]/90">
-                        Save All Changes
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog >
+        </>
     );
 }

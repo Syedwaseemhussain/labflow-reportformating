@@ -28,7 +28,7 @@ export function RenewalModal({ open, onClose, lab, user }: RenewalModalProps) {
     Premium: 8000,
   };
 
-  
+
 
   const handleSubmit = async () => {
     setSubmitting(true);
@@ -68,8 +68,8 @@ export function RenewalModal({ open, onClose, lab, user }: RenewalModalProps) {
             className="w-full border rounded px-3 py-2"
           >
             <option value="Basic">Basic (Rs. 2500/mo)</option>
-            {/* <option value="Standard">Standard (Rs. 4000/mo)</option>
-            <option value="Premium">Premium (Rs. 8000/mo)</option> */}
+            <option value="Standard">Standard (Rs. 5000/mo)</option>
+            <option value="Premium">Premium (Rs. 10000/mo)</option>
           </select>
 
           <div className="bg-blue-50 rounded p-3">

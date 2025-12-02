@@ -40,6 +40,10 @@ import isBetween from 'dayjs/plugin/isBetween';
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { useLocation } from "react-router-dom";
+import { exportFinanceToExcel, exportFinanceToPDF, incomeColumns, expenseColumns, } from "../utils/financeExportUtils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FinanceExportDialog } from "../components/FinanceExportDialog";
+
 
 dayjs.extend(isBetween);
 
@@ -57,6 +61,7 @@ export default function Finance() {
   const [refreshKey, setRefreshKey] = useState(0);
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
 
   useEffect(() => {
@@ -159,6 +164,75 @@ export default function Finance() {
     }
   ];
 
+  const handleExportFinance = (format: "excel" | "pdf", options: any) => {
+    const { columns, includePaid, includeUnpaid, includePartial, includeExpenses } = options;
+
+    let rows: any[] = [];
+
+    // Income: Paid + Partially Paid + Unpaid (based on checkboxes)
+    if (includePaid) {
+      rows.push(...paidInvoices.map(inv => ({
+        invoiceId: inv.referenceId,
+        patient: inv.patientId?.fullName || "-",
+        amount: inv.totalAmount,
+        paid: inv.paidAmount,
+        pending: inv.totalAmount - inv.paidAmount,
+        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
+        date: formatDate(inv.createdAt),
+      })));
+    }
+
+    if (includePartial) {
+      rows.push(...partiallyPaidInvoices.map(inv => ({
+        invoiceId: inv.referenceId,
+        patient: inv.patientId?.fullName || "-",
+        amount: inv.totalAmount,
+        paid: inv.paidAmount,
+        pending: inv.totalAmount - inv.paidAmount,
+        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
+        date: formatDate(inv.createdAt),
+      })));
+    }
+
+    if (includeUnpaid) {
+      rows.push(...unpaidInvoices.map(inv => ({
+        invoiceId: inv.referenceId,
+        patient: inv.patientId?.fullName || "-",
+        amount: inv.totalAmount,
+        paid: inv.paidAmount,
+        pending: inv.totalAmount - inv.paidAmount,
+        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
+        date: formatDate(inv.createdAt),
+      })));
+    }
+
+    // Expenses (only if checked)
+    if (includeExpenses) {
+      rows.push(...expenses.map(e => ({
+        title: e.title,
+        category: e.category,
+        expenseAmount: e.amount,
+        date: formatDate(e.date),
+      })));
+    }
+
+    if (rows.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No data to export",
+        description: "Selected filters returned no records.",
+      });
+      return;
+    }
+
+    if (format === "excel") {
+      exportFinanceToExcel(rows, columns, startDate, endDate, "FINANCE");
+    } else {
+      exportFinanceToPDF(rows, columns, startDate, endDate, "FINANCE", incomeColumns);
+    }
+  };
+
+
 
   if (invoicesLoading) return <LoadingScreen />;
 
@@ -184,10 +258,11 @@ export default function Finance() {
               compact
             />
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="flex items-center gap-2">
-                <Download className="h-4 w-4" />
-                Export
+              <Button onClick={() => setExportDialogOpen(true)}>
+                <Download className="h-4 w-4" /> Export
               </Button>
+
+
               <Button onClick={refreshAll} size="sm" className="flex items-center gap-2">
                 <RefreshCw className="h-4 w-4" />
                 Refresh
@@ -400,6 +475,14 @@ export default function Finance() {
           />
         )}
       </div>
+      <FinanceExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        availableColumns={incomeColumns}
+        dataCount={allInvoices.length}
+        onExport={handleExportFinance}
+      />
+
     </IfHasPermission>
   );
 }

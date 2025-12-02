@@ -46,9 +46,15 @@ export default function Login() {
         ? { patientId: identifier, password, labId }
         : { email: identifier, password };
 
-      const response = await apiClient.post("/auth/login", payload);
-      const { accessToken, refreshToken, user: rawUser } = response.data || {};
+      console.log("Sending login request with payload:", payload);
 
+      const response = await apiClient.post("/auth/login", payload);
+      console.log("Login API Response:", response.data);
+
+      const { accessToken, refreshToken, user: rawUser } = response.data || {};
+      
+      console.log("Raw User Object from API:", rawUser);
+      console.log("Raw User Keys:", rawUser ? Object.keys(rawUser) : "No user");
 
       if (accessToken && refreshToken && rawUser) {
         const normalizedUser = {

@@ -43,7 +43,8 @@ import WriteReportPage from "@labs/pages/TestResults/WriteReportPage";
 import Profile from "./pages/Profile";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgetPassword from "@/pages/ForgetPassword";
-import RolesTab from "@usermanagement/pages/RolesTab";
+//import RolesTab from "@usermanagement/pages/RolesTab";
+import RolesTab from './modules/usermanagement/pages/RolesTab';
 
 // Clinic
 import DoctorDashboard from "@clinic/pages/DoctorDashboard";
@@ -85,7 +86,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         {/* ⚠️ No BrowserRouter here */}
-        <SuperAdminAuthProvider>
+        {/* <SuperAdminAuthProvider> */}
           <Toaster />
 
           <OfflineIndicator />
@@ -526,7 +527,7 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           )}
-        </SuperAdminAuthProvider>
+        {/* </SuperAdminAuthProvider> */}
       </TooltipProvider>
     </QueryClientProvider>
   );

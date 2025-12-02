@@ -79,7 +79,7 @@ export default function Settings({ isOnboarding = false }) {
     const {
       _id, uniqueId, createdAt, updatedAt, __v, shortCode,
       userCount, patientsCount, testsThisMonth, monthlyRevenue, joinDate,
-      owner, watermarkUrl, 
+      owner, watermarkUrl, expiryDate, plan, status,
       ...cleanLab
     } = lab;
     try {

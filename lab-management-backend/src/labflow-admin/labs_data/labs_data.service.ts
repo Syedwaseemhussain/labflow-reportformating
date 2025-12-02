@@ -44,13 +44,16 @@ export class LabsDataService {
       plan, billingCycle, status, trialEndsAt,
       discountType, discountValue, discountReason, discountCode
     } = createUserDto;
+
     // Check for existing user
     const existing = await this.userModel.findOne({ email });
     if (existing) throw new ConflictException('Email already registered');
 
+    // Generate Lab short code
     const shortCode = await generateSmartShortCode(createUserDto.labName, this.labModel);
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
     const uniqueId = `LAB-${Date.now().toString(36).toUpperCase()}`;
+
     // Base price from enum list
     const planPrice = PLAN_PRICES[plan] ?? 0;
 
@@ -70,7 +73,7 @@ export class LabsDataService {
       password: hashedPassword,
       mobile,
       isPrimary: true,
-      status: 'active',
+      status: BillingStatus.ACTIVE,
     });
 
     // 2. Create Lab
@@ -96,6 +99,41 @@ export class LabsDataService {
       settingsCompleted: false,
     });
 
+    // Trial logic apply karo ✅
+
+    const isTrial = plan === BillingPlan.TRIAL;
+    let nextBillingDate: Date;
+    let trialEndDate: Date | undefined = undefined;
+    let invoiceNumber: string | null = null;
+
+    if (isTrial) {
+      const today = new Date();
+
+      // ✅ If frontend sends a date, validate and use it
+      if (trialEndsAt) {
+        const parsed = new Date(trialEndsAt);
+        if (!isNaN(parsed.getTime())) {
+          trialEndDate = parsed;
+        } else {
+          throw new BadRequestException("Invalid trial end date received");
+        }
+      } else {
+        // ✅ Otherwise set default 7 days
+        trialEndDate = new Date(today);
+        trialEndDate.setDate(today.getDate() + 7);
+      }
+
+      nextBillingDate = trialEndDate;
+      invoiceNumber = null; // no invoice for trial
+    } else {
+      if (!billingCycle) {
+        throw new BadRequestException("Billing cycle is required for paid plans");
+      }
+      nextBillingDate = calculateNextBillingDate(billingCycle);
+      // ✅ Invoice generate only for paid plans
+      invoiceNumber = await generateInvoiceNumber(this.billingModel);
+    }
+
     // 4. Create Billing info
     await this.billingModel.create({
       lab: lab._id,
@@ -105,14 +143,7 @@ export class LabsDataService {
       amount,
       status,
       billingCycle: plan !== 'Trial' ? billingCycle : undefined,
-      nextBillingDate:
-        plan === 'Trial'
-          ? new Date(trialEndsAt!)
-          : billingCycle
-            ? calculateNextBillingDate(billingCycle)
-            : (() => {
-              throw new BadRequestException('Billing cycle is required for non-trial plans');
-            })(),
+      nextBillingDate,
       discount:
         discountAmount > 0
           ? {
@@ -122,7 +153,8 @@ export class LabsDataService {
             couponCode: discountCode,
           }
           : undefined,
-      invoiceNumber: await generateInvoiceNumber(this.billingModel),
+      trialEndsAt: isTrial ? trialEndDate : undefined,
+      invoiceNumber,
     });
 
 

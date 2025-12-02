@@ -2,20 +2,32 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException, 
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Billing, BillingDocument } from './schema/billing.schema';
-import { CreateBillingDto } from './dto/create-billing.dto';
+import { GenerateInvoiceDto } from './dto/generate-invoice.dto';
 import { UpdateBillingDto } from './dto/update-billing.dto';
 import { BillingQueryDto } from './dto/billing-query.dto';
 import { BillingPlan, BillingCycle, BillingStatus, PLAN_PRICES } from './enums/billing.enums';
-import { generateInvoiceNumber, calculateNextBillingDate } from '@shared/common/utils/helpers';
+import { calculateNextBillingDate } from '@shared/common/utils/helpers';
 import { User } from '@/modules/user-management/users/schemas/user.schema';
 import { Lab } from '@/modules/laboratories/labs/schemas/labs.schema';
+import { Invoice, InvoiceDocument } from './schema/invoice.schema';
+import { InvoiceStatus } from './enums/invoice-status.enum';
+import { generateLabFlowInvoiceNumber } from '@/shared/common/utils/labflow-invoice-number';
+import { LabFlowInvoiceCounter } from './schema/laflow-invoice-counter.schema';
+
 
 @Injectable()
 export class LabflowBillingService {
     private readonly logger = new Logger(LabflowBillingService.name);
 
     constructor(
-        @InjectModel(Billing.name, 'labflow_admin') private billingModel: Model<BillingDocument>,
+        @InjectModel(LabFlowInvoiceCounter.name, 'labflow_admin')
+        private readonly labFlowInvoiceCounterModel: Model<LabFlowInvoiceCounter>,
+
+        @InjectModel(Billing.name, 'labflow_admin')
+        private readonly billingModel: Model<Billing>,
+
+        @InjectModel(Invoice.name, 'labflow_admin')
+        private readonly invoiceModel: Model<Invoice>,
 
         @InjectModel(User.name)
         private readonly userModel: Model<User>,
@@ -24,58 +36,143 @@ export class LabflowBillingService {
         private readonly labModel: Model<Lab>,
     ) { }
 
-    async create(createBillingDto: CreateBillingDto): Promise<Billing> {
-        const lab = await this.labModel.findById(createBillingDto.labId);
+
+    async generateLabFlowInvoice(generateInvoiceDto: GenerateInvoiceDto, createdBy: string) {
+        const { labId, billingId, plan, planPrice, billingCycle, amount, nextBillingDate, manualDiscount, cycleDiscount } = generateInvoiceDto;
+
+
+        // 1.  invoice number generate karo
+        const lab = await this.labModel.findById(labId).select('shortCode name').exec();
         if (!lab) {
-            throw new NotFoundException(`Lab with ID ${createBillingDto.labId} not found`);
+            throw new NotFoundException('Lab not found');
         }
 
-        const existingBilling = await this.billingModel.findOne({
-            lab: createBillingDto.labId
+        const labShortCode = lab.shortCode || lab.name?.substring(0, 3).toUpperCase().replace(/\s/g, '') || 'LAB';
+
+        // ✅ INVOICE NUMBER FIRST
+        const invoiceNumber = await generateLabFlowInvoiceNumber(
+            this.labFlowInvoiceCounterModel, // ✅ Counter model use karein
+            labShortCode,
+            labId,
+            'LF'
+        );
+
+
+        // 2. Update Billing Record
+        const updatedBilling = await this.billingModel.findByIdAndUpdate(
+            billingId,
+            {
+                plan,
+                planPrice,
+                billingCycle,
+                amount,
+                //nextBillingDate: new Date(nextBillingDate),
+                discountDetails: {
+                    manualDiscount,
+                    cycleDiscount,
+                    totalDiscount: (manualDiscount?.value || 0) + (cycleDiscount?.value || 0)
+                },
+                status: BillingStatus.ACTIVE
+            },
+            { new: true }
+        );
+
+        if (!updatedBilling) {
+            throw new NotFoundException('Billing record not found');
+        }
+
+        // 3. Create Invoice Record
+        const invoice = await this.invoiceModel.create({
+            lab: labId,
+            labName: updatedBilling.labName,
+            createdBy: new Types.ObjectId(createdBy),
+            invoiceNumber: invoiceNumber,
+            plan,
+            billingCycle,
+            amount,
+            pricing: {
+                basePrice: planPrice,
+                planPrice,
+                finalAmount: amount,
+                taxAmount: 0
+            },
+            discountDetails: {
+                manualDiscount,
+                cycleDiscount,
+                totalDiscount: (manualDiscount?.value || 0) + (cycleDiscount?.value || 0)
+            },
+            dueDate: new Date(nextBillingDate),
+            billing: billingId,
+            status: InvoiceStatus.GENERATED
         });
 
-        if (existingBilling) {
-            throw new ConflictException(`Billing record already exists for lab: ${lab.name}`);
-        }
-
-        const amount = this.calculatePlanAmount(createBillingDto.plan, createBillingDto.billingCycle);
-
-        const billingData = {
-            lab: lab._id,
-            plan: createBillingDto.plan,
-            billingCycle: createBillingDto.billingCycle,
-            amount: PLAN_PRICES[createBillingDto.plan],
-            invoiceNumber: await generateInvoiceNumber(this.billingModel),
-            nextBillingDate: calculateNextBillingDate(createBillingDto.billingCycle),
-            status: this.determineInitialStatus(lab),
-            trialEndsAt: this.calculateTrialEndDate(lab.joinDate || new Date()),
+        // 4. Return both records
+        return {
+            billing: updatedBilling,
+            invoice: invoice
         };
-
-        try {
-            const createdBilling = new this.billingModel(billingData);
-            const savedBilling = await createdBilling.save();
-
-            await this.labModel.findByIdAndUpdate(
-                createBillingDto.labId,
-                {
-                    plan: createBillingDto.plan,
-                    status: 'Active'
-                }
-            );
-
-            this.logger.log(`Billing created for lab: ${lab.name} (${lab.uniqueId})`);
-            return savedBilling;
-
-        } catch (error) {
-            this.logger.error(`Failed to create billing: ${error.message}`);
-
-            if (error.code === 11000) {
-                throw new ConflictException('Duplicate billing record detected');
-            }
-
-            throw new BadRequestException(`Failed to create billing record: ${error.message}`);
-        }
     }
+    // Fetching Billing History
+    async getLabBillingHistory(labId: string) {
+        const invoices = await this.invoiceModel.find({ lab: labId })
+            .sort({ createdAt: -1 })
+            .exec();
+
+        if (invoices.length === 0) {
+            return { history: [], message: "No invoices found" };
+        }
+
+        // Lab details ke liye alag query
+        const lab = await this.labModel.findById(labId)
+            .select('contact address city')
+            .lean()
+            .exec();
+        const firstInvoice = invoices[0];
+        return {
+            labName: firstInvoice.labName,
+            contactNumber: lab?.contact || 'N/A',
+            address: lab?.address || 'N/A',
+            city: lab?.city || 'N/A',
+            plan: firstInvoice.plan,
+            planPrice: firstInvoice.pricing?.planPrice || firstInvoice.amount,
+            nextBillingDate: firstInvoice.dueDate,
+            billingCycle: firstInvoice.billingCycle,
+            history: invoices
+        };
+    }
+
+    async markInvoicePaid(body, createdBy) {
+        const { invoiceId, billingId, paymentDate, paymentMethod, transactionId, notes } = body;
+
+        // First get the invoice
+        const existingInvoice = await this.invoiceModel.findById(invoiceId);
+        if (!existingInvoice) throw new NotFoundException("Invoice not found");
+
+        //  update the invoice
+        const invoice = await this.invoiceModel.findByIdAndUpdate(
+            invoiceId,
+            {
+                status: "paid",
+                paidAt: new Date(paymentDate),
+                paymentMethod,
+                updatedBy: createdBy
+            },
+            { new: true }
+        );
+
+        if (!invoice) throw new NotFoundException("Invoice not found");
+
+        // Update billing
+        await this.billingModel.findByIdAndUpdate(billingId, {
+            nextBillingDate: invoice.dueDate ? new Date(invoice.dueDate) : existingInvoice.dueDate,
+            invoiceNumber: invoice.invoiceNumber,
+            status: "Active",
+        });
+
+        return { success: true, invoice };
+    }
+
+
 
     private calculatePlanAmount(plan: BillingPlan, billingCycle: BillingCycle): number {
         const basePrices = {
@@ -435,13 +532,8 @@ export class LabflowBillingService {
         };
     }
 
-    async generateInvoice(billingId: string): Promise<{ message: string; invoiceNumber: string }> {
-        const billing = await this.findOne(billingId);
+    // billing.service.ts
 
-        this.logger.log(`Invoice generated for: ${billing.invoiceNumber}`);
-        return {
-            message: 'Invoice generated successfully',
-            invoiceNumber: billing.invoiceNumber
-        };
-    }
 }
+
+

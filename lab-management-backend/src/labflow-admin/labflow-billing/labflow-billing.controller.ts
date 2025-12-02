@@ -1,34 +1,102 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Patch, 
-  Param, 
-  Delete, 
-  Query, 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
   HttpStatus,
-  HttpCode 
+  HttpCode,
+  BadRequestException,
+  Req,
+  UseGuards
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { LabflowBillingService } from './labflow-billing.service';
-import { CreateBillingDto } from './dto/create-billing.dto';
+import { GenerateInvoiceDto } from './dto/generate-invoice.dto';
 import { UpdateBillingDto } from './dto/update-billing.dto';
 import { BillingQueryDto } from './dto/billing-query.dto';
+import { AdminAuthGuard } from '../admin_auth/strategies/admin-auth.guard';
+
+
+//****** Don't Add AdminAuthGuard on controller level, Some functions are called at Lab level */
+
+
 
 @ApiTags('billing')
 @ApiBearerAuth()
 @Controller('billing')
 export class LabflowBillingController {
-  constructor(private readonly billingService: LabflowBillingService) {}
+  constructor(private readonly billingService: LabflowBillingService) { }
 
-  @Post()
-  @ApiOperation({ summary: 'Create new billing record' })
-  @ApiResponse({ status: 201, description: 'Billing record created successfully' })
-  @ApiResponse({ status: 409, description: 'Billing record already exists for this lab' })
-  create(@Body() createBillingDto: CreateBillingDto) {
-    return this.billingService.create(createBillingDto);
+
+
+  @UseGuards(AdminAuthGuard)
+  @Post('generate-invoice')
+  @ApiOperation({ summary: 'Generate invoice for billing record' })
+  async generateInvoice(
+    @Body() generateInvoiceDto: GenerateInvoiceDto,
+    @Req() req: any
+  ) {
+    try {
+      const result = await this.billingService.generateLabFlowInvoice(
+        generateInvoiceDto,
+        req.user.id
+      );
+
+      return {
+        success: true,
+        message: 'Invoice generated successfully',
+        data: result
+      };
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
   }
+
+  @UseGuards(AdminAuthGuard)
+  @Get("history/:labId")
+  @ApiOperation({
+    summary: 'Get lab invoice history with lab details'  // ✅ Correct summary
+  })
+  async getLabBillingHistory(@Param("labId") labId: string) {
+    return this.billingService.getLabBillingHistory(labId);
+  }
+
+  @UseGuards(AdminAuthGuard)
+  @Patch("mark-paid")
+  @ApiOperation({ summary: "Mark Lab Invoice as Paid" })
+  async markInvoicePaid(
+    @Body() body: {
+      invoiceId: string;
+      billingId: string;
+      paymentDate: string;
+      paymentMethod: string;
+      transactionId?: string;
+      notes?: string;
+    },
+    @Req() req: any // Add this to get user info
+  ) {
+    const createdBy = req.user?.id; // Adjust based on your auth setup
+    return this.billingService.markInvoicePaid(body, createdBy);
+  }
+
+
+
+
+
+
+
+
+  // @Post()
+  // @ApiOperation({ summary: 'Create new billing record' })
+  // @ApiResponse({ status: 201, description: 'Billing record created successfully' })
+  // @ApiResponse({ status: 409, description: 'Billing record already exists for this lab' })
+  // create(@Body() createBillingDto: GenerateInvoiceDto) {
+  //   return this.billingService.create(GenerateInvoiceDto);
+  // }
 
   @Get()
   @ApiOperation({ summary: 'Get all billing records with pagination and filtering' })
@@ -42,6 +110,8 @@ export class LabflowBillingController {
     return this.billingService.getBillingStats();
   }
 
+
+  //****** Used at Lab Dashboard to check the Billing Date, Don't mess with it */
   @Get('lab/:labId')
   @ApiOperation({ summary: 'Get billing record by Lab ID' })
   @ApiResponse({ status: 404, description: 'Billing record not found' })
@@ -49,6 +119,7 @@ export class LabflowBillingController {
     console.log(labId);
     return this.billingService.findByLabId(labId);
   }
+  //***************************************************************************** */
 
   @Get(':id')
   @ApiOperation({ summary: 'Get billing record by ID' })
@@ -80,7 +151,7 @@ export class LabflowBillingController {
   @ApiOperation({ summary: 'Process payment for billing record' })
   @ApiResponse({ status: 200, description: 'Payment processed successfully' })
   processPayment(
-    @Param('id') id: string, 
+    @Param('id') id: string,
     @Body() paymentData: { amount: number; paymentMethod: any }
   ) {
     return this.billingService.processPayment(id, paymentData);
@@ -95,7 +166,7 @@ export class LabflowBillingController {
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Cancel subscription' })
   cancelSubscription(
-    @Param('id') id: string, 
+    @Param('id') id: string,
     @Body() body: { reason?: string }
   ) {
     return this.billingService.cancelSubscription(id, body.reason);
@@ -126,29 +197,19 @@ export class LabflowBillingController {
     return this.billingService.getOverduePayments();
   }
 
-  
+
   @Post(':id/send-reminder')
   @ApiOperation({ summary: 'Send payment reminder to lab' })
   async sendReminder(@Param('id') id: string) {
     // This method needs to be implemented in service
     const billing = await this.billingService.findOne(id);
     // TODO: Implement email service integration
-    return { 
+    return {
       message: `Payment reminder sent to ${(billing.lab as any).name}`,
       lab: (billing.lab as any).name,
       email: (billing.lab as any).email
     };
   }
 
-  @Post(':id/generate-invoice')
-  @ApiOperation({ summary: 'Generate invoice for billing record' })
-  async generateInvoice(@Param('id') id: string) {
-    // This method needs to be implemented in service
-    const billing = await this.billingService.findOne(id);
-    return { 
-      message: 'Invoice generated successfully',
-      invoiceNumber: billing.invoiceNumber,
-      downloadUrl: `/invoices/${billing.invoiceNumber}.pdf` // Placeholder
-    };
-  }
+
 }

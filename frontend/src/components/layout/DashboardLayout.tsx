@@ -46,11 +46,7 @@ export function DashboardLayout({
           // Merge expiry data from billing into lab object 🧩
           setLab({
             ...labData,
-            expiryDate:
-              billingData?.plan === "Trial"
-                ? billingData.trialEndsAt
-                : billingData.nextBillingDate ?? null,
-
+            expiryDate: billingData?.nextBillingDate ? new Date(billingData.nextBillingDate).toISOString() : null,
             billingStatus: billingData?.status ?? "Trial",
             trialEndsAt: billingData?.trialEndsAt ?? null,
             nextBillingDate: billingData?.nextBillingDate ?? null,
@@ -90,14 +86,14 @@ export function DashboardLayout({
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         />
         {/* Banner */}
-        {expiryDate && (
+        {lab?.expiryDate && (
           <LabExpiryBanner
-            labId={user?.labId}     // 📌 new
+            labId={user?.labId}
             expiryDate={lab?.expiryDate}
             onRenew={() => setRenewModalOpen(true)}
           />
-
         )}
+
 
         {/* Main Content Lock */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-8 py-4 relative">

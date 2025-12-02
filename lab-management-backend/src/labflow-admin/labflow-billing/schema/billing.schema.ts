@@ -50,9 +50,6 @@ export class Billing {
     @Prop()
     lastPaymentDate: Date;
 
-    @Prop({ required: true, unique: true })
-    invoiceNumber: string;
-
     @Prop({ default: 'manual' })
     paymentMethod: string;
 
@@ -66,13 +63,20 @@ export class Billing {
     taxAmount: number;
 
     @Prop({ type: Object, required: false })
-    discount?: {
-        type: 'percentage' | 'fixed';
-        value: number;
-        reason?: string;
-        couponCode?: string;
+    discountDetails?: {
+        manualDiscount?: {
+            type: 'percentage' | 'fixed';
+            value: number;
+            reason?: string;
+            couponCode?: string;
+        };
+        cycleDiscount?: {
+            type: 'percentage';
+            value: number;
+            reason?: string;
+        };
+        totalDiscount: number;
     };
-
     @Prop()
     notes: string;
 
@@ -87,7 +91,6 @@ export class Billing {
 export const BillingSchema = SchemaFactory.createForClass(Billing);
 
 // ✅ Indexes
-BillingSchema.index({ invoiceNumber: 1 }, { unique: true });
 BillingSchema.index({ lab: 1, createdAt: -1 });
 BillingSchema.index({ lab: 1, status: 1 });
 BillingSchema.index({ status: 1, nextBillingDate: 1 });
@@ -116,8 +119,8 @@ BillingSchema.virtual('daysUntilDue').get(function () {
 });
 
 BillingSchema.virtual('totalAmount').get(function () {
-    const discountValue = this.discount?.value || 0;
-    return this.amount + (this.taxAmount || 0) - discountValue;
+    const totalDiscount = this.discountDetails?.totalDiscount || 0;
+    return this.amount + (this.taxAmount || 0) - totalDiscount;
 });
 
 
@@ -160,17 +163,4 @@ BillingSchema.pre('save', function (next) {
     next();
 });
 
-// Pre-save hook to auto-generate invoiceNumber if missing
-BillingSchema.pre<BillingDocument>('save', async function (next) {
-    if (this.isNew && !this.invoiceNumber) {
-        // Access the model constructor to perform a query
-        const BillingModel = this.constructor as any;
 
-        try {
-            this.invoiceNumber = await generateInvoiceNumber(BillingModel);
-        } catch (err) {
-            return next(err);
-        }
-    }
-    next();
-});

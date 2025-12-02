@@ -23,109 +23,232 @@ export class LabPerformanceStatsService {
 
     // Get Test Stats
     async getTestsAnalytics(startDate: string, endDate: string, labId: string, page = 1, pageSize = 10) {
-        const labSettings = await this.labsettingsModel.findOne({ labId: new Types.ObjectId(labId) });
+        const labSettings = await this.labsettingsModel.findOne({
+            labId: new Types.ObjectId(labId)
+        });
         const labTimezone = labSettings?.timezone || "Asia/Karachi";
 
-        const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
-        const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
+        const start = dayjs.utc(startDate).tz(labTimezone).startOf("day").toDate();
+        const end = dayjs.utc(endDate).tz(labTimezone).endOf("day").toDate();
         const skip = (page - 1) * pageSize;
+        const labObjId = new Types.ObjectId(labId);
 
-        // ✅ 1. NEW: Get old pending tests completed today
-        const oldPendingCompletedAgg = await this.testResultModel.aggregate([
-            {
-                $match: {
-                    // Visit date is before today but completed today
-                    visitDate: { $lt: start }, // Previous days
-                    updatedAt: { $gte: start, $lte: end },  // Completed day
-                    lab: new Types.ObjectId(labId),
-                    status: "completed"
-                }
-            },
-            {
-                $group: {
-                    _id: null,
-                    oldPendingCompleted: { $sum: 1 }
-                }
-            }
+        // ✅ 1. SINGLE PARALLEL EXECUTION
+        const [
+            pendingData,
+            invoiceAggResult,
+            testAnalyticsResult
+        ] = await Promise.all([
+            this.getPendingData(start, end, labObjId),
+            this.getInvoiceAnalytics(start, end, labObjId),
+            this.patientTestModel.aggregate(
+                this.getTestAnalyticsPipeline(start, end, labObjId, skip, pageSize) as PipelineStage[]
+            )
+
         ]);
 
-        // ✅ 2. NEW: Get new tests received today
-        const newTestsTodayAgg = await this.patientTestModel.aggregate([
-            {
-                $match: {
-                    // Created today AND visit date is today
-                    createdAt: { $gte: start, $lte: end },
-                    visitDate: { $gte: start, $lte: end },
-                    lab: new Types.ObjectId(labId)
-                }
-            },
-            {
-                $group: {
-                    _id: null,
-                    newTestsToday: { $sum: 1 }
-                }
-            }
-        ]);
+        const { oldPendingCompleted, newTestsToday, oldPendingRemaining } = pendingData;
+        const { invoiceStats, revenueMap } = invoiceAggResult;
+        const testsResult = testAnalyticsResult[0] || {};
 
-        // ✅ 3. NEW: Get remaining old pending tests
-        const oldPendingRemainingAgg = await this.patientTestModel.aggregate([
-            {
-                $match: {
-                    // Visit date before today AND still pending/in-progress
-                    visitDate: { $lt: start },
-                    updatedAt: { $lt: start },
-                    lab: new Types.ObjectId(labId),
-                    status: { $in: ["pending"] }
-                }
-            },
-            {
-                $group: {
-                    _id: null,
-                    oldPendingRemaining: { $sum: 1 }
-                }
-            }
-        ]);
-
-        const oldPendingCompleted = oldPendingCompletedAgg[0]?.oldPendingCompleted || 0;
-        const newTestsToday = newTestsTodayAgg[0]?.newTestsToday || 0;
-        const oldPendingRemaining = oldPendingRemainingAgg[0]?.oldPendingRemaining || 0;
-
-        // ✅ 4. INVOICES SE REVENUE CALCULATE KARO
-        const invoiceAggregation = await this.invoiceModel.aggregate([
-            {
-                $match: {
-                    createdAt: { $gte: start, $lte: end },
-                    labId: new Types.ObjectId(labId),
-                    paymentStatus: { $ne: "Cancelled" } // Only active invoices
-                }
-            },
-            {
-                $group: {
-                    _id: null,
-                    totalRevenue: { $sum: "$totalAmount" },
-                    totalCollected: { $sum: "$paidAmount" },
-                    totalPending: {
-                        $sum: { $subtract: ["$totalAmount", "$paidAmount"] }
-                    },
-                    totalInvoices: { $sum: 1 }
-                }
-            }
-        ]);
-
-        const invoiceStats = invoiceAggregation[0] || {
-            totalRevenue: 0,
-            totalCollected: 0,
-            totalPending: 0,
-            totalInvoices: 0
+        // ✅ 2. OPTIMIZED POST-PROCESSING
+        const stats = testsResult.stats?.[0] || {
+            totalTests: 0, pendingTests: 0, inProgressTests: 0, completedTests: 0
         };
 
-        // ✅ 5. PATIENT TESTS SE TEST COUNTS & ANALYTICS
-        const testAggregation = await this.patientTestModel.aggregate([
+        // ✅ 3. FAST REVENUE CALCULATION (No async needed)
+        const testsByType = this.calculateCategoryRevenue(
+            testsResult.testsByType || [],
+            revenueMap
+        );
+
+        const testDetails = this.calculateTestDetailsRevenue(
+            testsResult.testDetailsPaged || [],
+            revenueMap
+        );
+
+        const totalCount = testsResult.testDetailsCount?.[0]?.total || 0;
+        const totalPages = Math.ceil(totalCount / pageSize) || 1;
+
+        // ✅ 4. FAST RESPONSE
+        return {
+            stats: {
+                totalTests: stats.totalTests,
+                totalRevenue: invoiceStats.totalRevenue,
+                totalCollected: invoiceStats.totalCollected,
+                totalPending: invoiceStats.totalPending,
+                pendingTests: stats.pendingTests,
+                inProgressTests: stats.inProgressTests,
+                completedTests: stats.completedTests,
+                avgTestsPerDay: stats.totalTests / Math.max(1, dayjs(endDate).diff(dayjs(startDate), "day") + 1),
+                completionRate: stats.totalTests > 0 ? (stats.completedTests / stats.totalTests) * 100 : 0,
+                mostPopularTest: testsResult.mostPopularTest?.[0]?.testName || "",
+                newTestsToday,
+                oldPendingCompleted,
+                oldPendingRemaining,
+                totalProcessedToday: newTestsToday + oldPendingCompleted,
+                avgInvoiceValue: invoiceStats.totalInvoices > 0 ? invoiceStats.totalRevenue / invoiceStats.totalInvoices : 0,
+            },
+            testsByType,
+            testDetails,
+            pagination: { total: totalCount, page: Number(page), pageSize: Number(pageSize), totalPages }
+        };
+    }
+
+    // ✅ OPTIMIZED: Use countDocuments instead of aggregation
+    private async getPendingData(start: Date, end: Date, labObjId: Types.ObjectId) {
+        const [oldCompleted, newToday, oldRemaining] = await Promise.all([
+            this.testResultModel.countDocuments({
+                visitDate: { $lt: start },
+                updatedAt: { $gte: start, $lte: end },
+                lab: labObjId,
+                status: "completed"
+            }),
+            this.patientTestModel.countDocuments({
+                createdAt: { $gte: start, $lte: end },
+                visitDate: { $gte: start, $lte: end },
+                lab: labObjId
+            }),
+            this.patientTestModel.countDocuments({
+                visitDate: { $lt: start },
+                updatedAt: { $lt: start },
+                lab: labObjId,
+                status: "pending"
+            })
+        ]);
+
+        return {
+            oldPendingCompleted: oldCompleted,
+            newTestsToday: newToday,
+            oldPendingRemaining: oldRemaining
+        };
+    }
+
+    // ✅ FIXED: Correct revenue calculation with proper grouping
+    private async getInvoiceAnalytics(start: Date, end: Date, labObjId: Types.ObjectId) {
+        const result = await this.invoiceModel.aggregate([
             {
                 $match: {
                     createdAt: { $gte: start, $lte: end },
-                    lab: new Types.ObjectId(labId),
-                    status: { $ne: "cancelled" } // Only active tests
+                    labId: labObjId,
+                    paymentStatus: { $ne: "Cancelled" },
+                    deleted: { $ne: true }
+                }
+            },
+            {
+                $lookup: {
+                    from: "patienttests",
+                    let: { testIds: "$testIds" },
+                    pipeline: [
+                        {
+                            $match: {
+                                $expr: { $in: ["$_id", "$$testIds"] },
+                                status: { $ne: "cancelled" }
+                            }
+                        },
+                        {
+                            $lookup: {
+                                from: "labtests",
+                                localField: "test",
+                                foreignField: "_id",
+                                as: "testInfo"
+                            }
+                        },
+                        { $unwind: { path: "$testInfo", preserveNullAndEmptyArrays: true } },
+                        {
+                            $project: {
+                                _id: 1,
+                                price: { $ifNull: ["$testInfo.price", 0] }
+                            }
+                        }
+                    ],
+                    as: "patientTests"
+                }
+            },
+            {
+                $addFields: {
+                    // ✅ Calculate total price BEFORE unwind
+                    totalTestPrice: {
+                        $reduce: {
+                            input: "$patientTests",
+                            initialValue: 0,
+                            in: { $add: ["$$value", "$$this.price"] }
+                        }
+                    }
+                }
+            },
+            {
+                $facet: {
+                    // Invoice stats
+                    invoiceStats: [
+                        {
+                            $group: {
+                                _id: null,
+                                totalRevenue: { $sum: "$totalAmount" },
+                                totalCollected: { $sum: "$paidAmount" },
+                                totalPending: { $sum: { $subtract: ["$totalAmount", "$paidAmount"] } },
+                                totalInvoices: { $sum: 1 }
+                            }
+                        }
+                    ],
+
+                    // Revenue map data
+                    revenueData: [
+                        { $unwind: "$patientTests" },
+                        {
+                            $project: {
+                                testId: "$patientTests._id",
+                                testPrice: "$patientTests.price",
+                                totalTestPrice: 1,
+                                invoiceAmount: "$totalAmount",
+                                testCount: { $size: "$testIds" },
+                                // ✅ Calculate share with proper logic
+                                revenueShare: {
+                                    $cond: [
+                                        { $gt: ["$totalTestPrice", 0] },
+                                        {
+                                            $multiply: [
+                                                "$totalAmount",
+                                                { $divide: ["$patientTests.price", "$totalTestPrice"] }
+                                            ]
+                                        },
+                                        { $divide: ["$totalAmount", { $size: "$testIds" }] }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            $group: {
+                                _id: "$testId",
+                                totalRevenue: { $sum: "$revenueShare" }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]);
+
+        const facetResult = result[0] || {};
+        const invoiceStats = facetResult.invoiceStats?.[0] || {
+            totalRevenue: 0, totalCollected: 0, totalPending: 0, totalInvoices: 0
+        };
+
+        // ✅ Build revenue map efficiently
+        const revenueMap: Record<string, number> = {};
+        (facetResult.revenueData || []).forEach(item => {
+            revenueMap[item._id.toString()] = item.totalRevenue;
+        });
+
+        return { invoiceStats, revenueMap };
+    }
+
+    private getTestAnalyticsPipeline(start: Date, end: Date, labObjId: Types.ObjectId, skip: number, pageSize: number) {
+        return [
+            {
+                $match: {
+                    createdAt: { $gte: start, $lte: end },
+                    lab: labObjId,
+                    status: { $ne: "cancelled" }
                 }
             },
             {
@@ -133,161 +256,97 @@ export class LabPerformanceStatsService {
                     from: "labtests",
                     localField: "test",
                     foreignField: "_id",
-                    as: "testInfo",
+                    as: "testInfo"
                 }
             },
-            {
-                $unwind: {
-                    path: "$testInfo",
-                    preserveNullAndEmptyArrays: true,
-                }
-            },
+            { $unwind: { path: "$testInfo", preserveNullAndEmptyArrays: true } },
             {
                 $facet: {
-                    // Overall test stats
                     stats: [
                         {
                             $group: {
                                 _id: null,
                                 totalTests: { $sum: 1 },
-                                pendingTests: {
-                                    $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] }
-                                },
-                                inProgressTests: {
-                                    $sum: { $cond: [{ $eq: ["$status", "in-progress"] }, 1, 0] }
-                                },
-                                completedTests: {
-                                    $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] }
-                                },
-                                totalRevenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
+                                pendingTests: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+                                inProgressTests: { $sum: { $cond: [{ $eq: ["$status", "in-progress"] }, 1, 0] } },
+                                completedTests: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } }
                             }
                         }
                     ],
-
-                    // Top categories
                     testsByType: [
                         {
                             $group: {
-                                _id: {
-                                    category: {
-                                        $ifNull: ["$testInfo.testCategory", "Uncategorized"],
-                                    },
-                                },
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
+                                _id: { category: { $ifNull: ["$testInfo.testCategory", "Uncategorized"] } },
+                                ids: { $push: "$_id" },
+                                count: { $sum: 1 }
                             }
                         },
+                        { $project: { _id: 0, name: "$_id.category", count: 1, ids: 1 } },
                         { $sort: { count: -1 } },
-                        { $limit: 5 },
-                        {
-                            $project: {
-                                _id: 0,
-                                name: "$_id.category",
-                                count: 1,
-                                revenue: 1
-                            }
-                        }
+                        { $limit: 5 }
                     ],
-
-                    // Test details for pagination
                     testDetailsCount: [
                         {
                             $group: {
                                 _id: {
                                     testName: "$testName",
-                                    type: {
-                                        $ifNull: ["$testInfo.testCategory", "Uncategorized"],
-                                    },
-                                },
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
+                                    type: { $ifNull: ["$testInfo.testCategory", "Uncategorized"] }
+                                }
                             }
                         },
                         { $count: "total" }
                     ],
-
                     testDetailsPaged: [
                         {
                             $group: {
                                 _id: {
                                     testName: "$testName",
-                                    type: {
-                                        $ifNull: ["$testInfo.testCategory", "Uncategorized"],
-                                    },
+                                    type: { $ifNull: ["$testInfo.testCategory", "Uncategorized"] }
                                 },
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } },
-                                avgPrice: { $avg: { $ifNull: ["$testInfo.price", 0] } }
+                                ids: { $push: "$_id" },
+                                count: { $sum: 1 }
                             }
                         },
-                        {
-                            $project: {
-                                _id: 0,
-                                testName: "$_id.testName",
-                                type: "$_id.type",
-                                count: 1,
-                                revenue: 1,
-                                avgPrice: 1
-                            }
-                        },
+                        { $project: { _id: 0, testName: "$_id.testName", type: "$_id.type", count: 1, ids: 1 } },
                         { $sort: { count: -1 } },
                         { $skip: skip },
                         { $limit: pageSize }
                     ],
-
-                    // Most popular test
                     mostPopularTest: [
-                        {
-                            $group: {
-                                _id: "$testName",
-                                count: { $sum: 1 },
-                                revenue: { $sum: { $ifNull: ["$testInfo.price", 0] } }
-                            }
-                        },
+                        { $group: { _id: "$testName", count: { $sum: 1 } } },
                         { $sort: { count: -1 } },
                         { $limit: 1 },
-                        { $project: { _id: 0, testName: "$_id", revenue: 1 } }
+                        { $project: { _id: 0, testName: "$_id" } }
                     ]
                 }
             }
-        ]);
-
-        const testResult = testAggregation[0] || {};
-        const totalCount = testResult.testDetailsCount?.[0]?.total || 0;
-        const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-        const testStats = testResult.stats?.[0] || {
-            totalTests: 0, pendingTests: 0, inProgressTests: 0, completedTests: 0
-        };
-
-        // ✅ 6. COMBINE BOTH RESULTS
-        return {
-            stats: {
-                totalTests: testStats.totalTests,
-                totalRevenue: invoiceStats.totalRevenue, // ✅ ACTUAL REVENUE FROM INVOICES
-                totalCollected: invoiceStats.totalCollected,
-                totalPending: invoiceStats.totalPending,
-                pendingTests: testStats.pendingTests,
-                inProgressTests: testStats.inProgressTests,
-                completedTests: testStats.completedTests,
-                avgTestsPerDay: testStats.totalTests / (dayjs(endDate).diff(dayjs(startDate), "day") + 1),
-                completionRate: testStats.totalTests > 0 ?
-                    (testStats.completedTests / testStats.totalTests) * 100 : 0,
-                mostPopularTest: testResult.mostPopularTest?.[0]?.testName || "",
-                newTestsToday: newTestsToday,
-                oldPendingCompleted: oldPendingCompleted,
-                oldPendingRemaining: oldPendingRemaining,
-                totalProcessedToday: newTestsToday + oldPendingCompleted,
-            },
-            testsByType: testResult.testsByType || [],
-            testDetails: testResult.testDetailsPaged || [],
-            pagination: {
-                total: totalCount,
-                page: Number(page),
-                pageSize: Number(pageSize),
-                totalPages,
-            },
-        };
+        ];
     }
+
+    // ✅ FAST: Simple synchronous calculation (no await needed)
+    private calculateCategoryRevenue(categories: any[], revenueMap: Record<string, number>) {
+        return categories.map(category => {
+            const totalRevenue = category.ids.reduce((sum, id) =>
+                sum + (revenueMap[id.toString()] || 0), 0
+            );
+            const { ids, ...rest } = category;
+            return { ...rest, revenue: totalRevenue };
+        });
+    }
+
+    private calculateTestDetailsRevenue(testDetails: any[], revenueMap: Record<string, number>) {
+        return testDetails.map(detail => {
+            const totalRevenue = detail.ids.reduce((sum, id) =>
+                sum + (revenueMap[id.toString()] || 0), 0
+            );
+            const avgPrice = detail.ids.length > 0 ? totalRevenue / detail.ids.length : 0;
+            const { ids, ...rest } = detail;
+            return { ...rest, revenue: totalRevenue, avgPrice };
+        });
+    }
+
+
+// ---------------------------------------------end of analytical stats-----------------------------------------------------------------------------------------------
 
     //Get ReferenceID stats
     async getReferenceStats(labId: string, startDate: string, endDate: string, page = 1, limit = 20) {

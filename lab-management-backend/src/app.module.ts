@@ -52,6 +52,7 @@ import { LabflowInventoryItemsModule } from '@labflow-admin/labflow-inventoryite
 import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-performance-stats.module";
 import { LabflowBillingModule } from './labflow-admin/labflow-billing/labflow-billing.module';
 import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
+import { CompanySettingsModule } from './labflow-admin/company-settings/company-settings.module';
 
 
 
@@ -69,7 +70,7 @@ import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
       useFactory: async () => ({
         // const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/labflow'
         uri: process.env.MONGODB_URI || process.env.Test_MONGODB_URI || 'mongodb://localhost:27017/labflow',
-          dbName: process.env.LAB_DB_NAME || 'Testing_LabFlow',
+        dbName: process.env.LAB_DB_NAME || 'Testing_LabFlow',
 
       }),
     }),
@@ -79,7 +80,7 @@ import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
       connectionName: 'labflow_admin',
       useFactory: async () => ({
         uri: process.env.Super_ADMIN_URI,
-         dbName: process.env.SUPERADMIN_DB_NAME || 'labflow_admin', // ✅ Environment variable
+        dbName: process.env.SUPERADMIN_DB_NAME || 'labflow_admin', // ✅ Environment variable
       }),
     }),
 
@@ -118,7 +119,8 @@ import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
     LabflowInventoryItemsModule,
     LabPerformanceStatsModule,
     LabflowBillingModule,
-    LabsDataModule
+    LabsDataModule,
+    CompanySettingsModule,
 
 
   ],

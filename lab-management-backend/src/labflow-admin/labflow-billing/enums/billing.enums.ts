@@ -11,6 +11,7 @@ export enum BillingPlan {
 export enum BillingCycle {
   MONTHLY = 'Monthly',
   QUARTERLY = 'Quarterly',
+  HalfYearly = 'HalfYearly',
   YEARLY = 'Yearly',
 }
 
@@ -21,7 +22,7 @@ export enum BillingStatus {
   PENDING = 'Pending',
   CANCELLED = 'Cancelled',
   REFUNDED = 'Refunded',
-  EXPIRED = 'Expired',   
+  EXPIRED = 'Expired',
 }
 
 
