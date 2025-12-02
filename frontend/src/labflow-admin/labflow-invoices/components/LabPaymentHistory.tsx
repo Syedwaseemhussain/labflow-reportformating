@@ -66,7 +66,7 @@ const getCycleDescription = (billingCycle: string) => {
     if (cycle.includes('quarter')) return 'Quarterly (x3 Months)';
     if (cycle.includes('annual')) return 'Annual (x12 Months)';
     if (cycle.includes('bi-annual') || cycle.includes('biannual')) return 'Bi-Annual (x6 Months)';
-    if (cycle.includes('semi-annual')) return 'Semi-Annual (x6 Months)';
+    if (cycle.includes('halfyearly')) return 'HalfYearly (x6 Months)';
     return 'Monthly (x1 Month)';
 };
 
@@ -76,6 +76,7 @@ const getCycleMultiplier = (billingCycle: string) => {
     if (cycle.includes('annual')) return 12;
     if (cycle.includes('bi-annual') || cycle.includes('biannual')) return 6;
     if (cycle.includes('semi-annual')) return 6;
+    if (cycle.includes('halfyearly')) return 6;
     return 1;
 };
 
@@ -120,6 +121,14 @@ const InvoicePDFDocument = (
 
     // ✅ Title change based on status
     const documentTitle = invoice.status === 'paid' ? 'RECEIPT' : 'INVOICE';
+
+    const basePrice = invoice.pricing?.basePrice || invoice.pricing?.planPrice || labData.planPrice || 0;
+    const discountAmount = invoice.discountDetails?.totalDiscount || 0;
+    const finalAmount = invoice.amount || 0; // ✅ Yeh 1000 hai database mein
+
+    // ✅ Use existing getCycleMultiplier function
+    const cycleMultiplier = getCycleMultiplier(invoice.billingCycle);
+    const calculatedAmount = basePrice * cycleMultiplier;
 
     // Calculate subscription amount
     const calculateSubscription = (billingCycle: string, planPrice: number) => {
@@ -504,13 +513,35 @@ const InvoicePDFDocument = (
                                 {getCycleDescription(invoice.billingCycle)}
                             </Text>
                             <Text style={{ fontSize: 8, color: '#64748b', marginTop: 2 }}>
+                                Calculation: Rs {basePrice.toLocaleString()} × {cycleMultiplier} months
+                            </Text>
+                            <Text style={{ fontSize: 8, color: '#64748b', marginTop: 2 }}>
                                 Validity: {getValidityPeriod(invoice)}
                             </Text>
                         </View>
                         <Text style={[styles.tableCell, { width: '30%', textAlign: 'right' }]}>
-                            Rs. {subscriptionAmount.toLocaleString()}
+                            Rs. {calculatedAmount.toLocaleString()}
                         </Text>
                     </View>
+
+                    {/* ✅ DISCOUNT ROW (if discount exists) */}
+                    {discountAmount > 0 && (
+                        <View style={[styles.tableRow, { backgroundColor: '#fef2f2' }]}>
+                            <View style={[styles.tableCell, { width: '70%' }]}>
+                                <Text style={{ color: '#dc2626', fontWeight: 'bold' }}>
+                                    Discount
+                                </Text>
+                                {invoice.discountDetails?.manualDiscount?.reason && (
+                                    <Text style={{ fontSize: 8, color: '#dc2626' }}>
+                                        {invoice.discountDetails.manualDiscount.reason}
+                                    </Text>
+                                )}
+                            </View>
+                            <Text style={[styles.tableCell, { width: '30%', textAlign: 'right', color: '#dc2626', fontWeight: 'bold' }]}>
+                                - Rs. {discountAmount.toLocaleString()}
+                            </Text>
+                        </View>
+                    )}
 
                     {/* Total Row */}
                     <View style={styles.totalRow}>
@@ -518,7 +549,7 @@ const InvoicePDFDocument = (
                             {invoice.status === 'paid' ? 'AMOUNT PAID:' : 'TOTAL AMOUNT:'}
                         </Text>
                         <Text style={[styles.totalValue, { width: '30%' }]}>
-                            Rs. {subscriptionAmount.toLocaleString()}
+                            Rs. {finalAmount.toLocaleString()}
                         </Text>
                     </View>
                 </View>
@@ -563,25 +594,22 @@ const InvoicePreview = ({ invoice, labData, billingData, companyInfo }:
     { invoice: any; labData: any; billingData?: any, companyInfo?: any }) => {
     if (!invoice) return <div className="p-8 text-center">Loading invoice...</div>;
 
-    const calculateSubscription = (billingCycle: string, planPrice: number) => {
-        const cycleMonths = billingCycle?.toLowerCase().includes('month') ? 1 :
-            billingCycle?.toLowerCase().includes('quarter') ? 3 :
-                billingCycle?.toLowerCase().includes('annual') ? 12 : 1;
+    // ✅ FIXED: Use correct amounts from invoice
+    const finalAmount = invoice.amount || 0;
+    const basePrice = invoice.pricing?.basePrice || invoice.pricing?.planPrice || labData.planPrice || 0;
+    const discountAmount = invoice.discountDetails?.totalDiscount || 0;
 
-        return planPrice * cycleMonths;
-    };
+    const cycleMultiplier = getCycleMultiplier(invoice.billingCycle);
+    const calculatedAmount = basePrice * cycleMultiplier;
 
-    const planPrice = billingData?.planPrice || labData.planPrice || 0;
-    const subscriptionAmount = calculateSubscription(invoice.billingCycle, planPrice);
     const contactNumber = billingData?.contactNumber || labData.contactNumber || labData.contact || 'N/A';
     const address = billingData?.address || labData.address || 'N/A';
     const city = billingData?.city || labData.city || 'N/A';
     const labName = billingData?.labName || labData.name || 'Lab Name';
-    const plan = billingData?.plan || labData.plan || 'Basic';
+    const plan = billingData?.plan || labData.plan || invoice.plan || 'Basic';
 
     // ✅ Title change based on status
     const documentTitle = invoice.status === 'paid' ? 'RECEIPT' : 'INVOICE';
-    const titleIcon = invoice.status === 'paid' ? <Receipt className="h-5 w-5" /> : <Printer className="h-5 w-5" />;
 
     // Format payment method
     const getPaymentMethodDisplay = (method: string) => {
@@ -601,154 +629,147 @@ const InvoicePreview = ({ invoice, labData, billingData, companyInfo }:
     const companyEmail = companyInfo?.companyEmail;
 
     return (
-        <div id="invoice-content" className="bg-white p-6 max-w-4xl mx-auto">
-            {/* ✅ Title with icon based on status */}
-            <div className="text-center mb-8 border-b pb-4">
-                <div className="flex items-center justify-center gap-3 mb-2">
-                    {titleIcon}
-                    <h1 className="text-3xl font-bold text-gray-800">{documentTitle}</h1>
-                </div>
-                <p className="text-gray-600 mt-2">Professional Laboratory Management</p>
+        <div id="invoice-content" className="bg-white p-6 max-w-3xl mx-auto">
+            {/* ✅ Simple Header */}
+            <div className="text-center mb-6">
+                <h1 className="text-2xl font-bold text-gray-800">{documentTitle}</h1>
+                <p className="text-gray-500 text-sm mt-1">LABFLOW360 - Laboratory Management System</p>
             </div>
 
-            {/* ✅ PAID STAMP */}
-            {invoice.status === 'paid' && (
-                <div className="absolute top-32 right-12 transform rotate-12">
-                    <div className="bg-green-500 text-white px-6 py-2 rounded-md shadow-lg border-2 border-green-600">
-                        <span className="font-bold text-lg">PAID</span>
-                    </div>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            {/* ✅ From/To Simple */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div>
-                    <h3 className="font-semibold text-gray-700 mb-3 text-lg">From:</h3>
-                    <div className="space-y-1">
-                        <p className="text-gray-800 font-medium">{companyName}</p>
-                        <p className="text-gray-600">{companyAddress}</p>
-                        <p className="text-gray-600">{companyCity}</p>
-                        <p className="text-gray-600">{companyEmail}</p>
+                    <h3 className="font-semibold text-gray-700 mb-2">FROM</h3>
+                    <div className="text-sm">
+                        <p className="font-medium">{companyName}</p>
+                        <p>{companyAddress}, {companyCity}</p>
+                        <p>{companyEmail}</p>
                     </div>
                 </div>
 
-                <div className="bg-gray-50 p-4 rounded-lg border">
-                    <h3 className="font-semibold text-gray-700 mb-3 text-lg">BILL TO:</h3>
-                    <div className="space-y-1">
-                        <p className="text-gray-800 font-medium">{labName}</p>
-                        <p className="text-gray-600">{contactNumber}</p>
-                        <p className="text-gray-600">{address}, {city}</p>
+                <div className="bg-gray-50 p-3 rounded">
+                    <h3 className="font-semibold text-gray-700 mb-2">BILL TO</h3>
+                    <div className="text-sm">
+                        <p className="font-medium">{labName}</p>
+                        <p>{contactNumber}</p>
+                        <p>{address}, {city}</p>
                     </div>
                 </div>
             </div>
 
-            {/* Invoice Details */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 p-4 bg-blue-50 rounded-lg">
+            {/* ✅ Invoice Details - Simple Grid */}
+            <div className="grid grid-cols-3 gap-3 mb-6 text-sm">
                 <div>
-                    <span className="font-semibold text-gray-700">
-                        {invoice.status === 'paid' ? 'Receipt #:' : 'Invoice #:'}
-                    </span>
-                    <p className="text-gray-800">{invoice.invoiceNumber || 'N/A'}</p>
-                </div>
-                <div>
-                    <span className="font-semibold text-gray-700">Date:</span>
-                    <p className="text-gray-800">
-                        {formatDateBusiness(invoice.createdAt)}
+                    <p className="font-semibold text-gray-600">
+                        {invoice.status === 'paid' ? 'Receipt #' : 'Invoice #'}
                     </p>
+                    <p className="font-bold">{invoice.invoiceNumber || 'N/A'}</p>
                 </div>
                 <div>
-                    <span className="font-semibold text-gray-700">Billing Cycle:</span>
-                    <p className="text-gray-800">{invoice.billingCycle || 'Monthly'}</p>
+                    <p className="font-semibold text-gray-600">Date</p>
+                    <p>{formatDateBusiness(invoice.createdAt)}</p>
+                </div>
+                <div>
+                    <p className="font-semibold text-gray-600">Plan</p>
+                    <p>{plan}</p>
                 </div>
             </div>
 
-            {/* Items Table */}
-            <div className="mb-8">
-                <table className="w-full border-collapse">
-                    <thead>
-                        <tr className="bg-gray-800 text-white">
-                            <th className="p-3 text-left font-semibold">Description</th>
-                            <th className="p-3 text-right font-semibold">Amount (PKR)</th>
+            {/* ✅ SIMPLE BILLING TABLE */}
+            <div className="border rounded-lg overflow-hidden mb-6">
+                <table className="w-full">
+                    <thead className="bg-gray-800 text-white">
+                        <tr>
+                            <th className="p-3 text-left text-sm font-semibold">Description</th>
+                            <th className="p-3 text-right text-sm font-semibold">Amount (PKR)</th>
                         </tr>
                     </thead>
                     <tbody>
+                        {/* Plan Subscription */}
                         <tr className="border-b">
                             <td className="p-3">
-                                <div>
-                                    <p className="font-medium">Monthly Subscription - {plan} Plan</p>
-                                    <p className="text-sm text-gray-500 mt-1">
-                                        {invoice.billingCycle || 'Monthly'} × Rs {formatPrice(planPrice)}
-                                    </p>
-                                </div>
+                                <p className="font-medium">{plan} Plan Subscription</p>
+                                <p className="text-xs text-gray-500 mt-1">
+                                    {invoice.billingCycle || 'Monthly'} billing cycle
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                    Calculation: {basePrice} × {cycleMultiplier} months
+                                </p>
                             </td>
+
                             <td className="p-3 text-right font-semibold">
-                                Rs. {formatPrice(subscriptionAmount)}
+                                Rs. {formatPrice(calculatedAmount)}
                             </td>
                         </tr>
 
-                        {/* Total Row */}
-                        <tr className="bg-gray-100 font-bold">
-                            <td className="p-3 text-right">
-                                {invoice.status === 'paid' ? 'Amount Paid:' : 'Total Amount:'}
+                        {/* Discount (if any) */}
+                        {discountAmount > 0 && (
+                            <tr className="border-b bg-red-50">
+                                <td className="p-3">
+                                    <p className="font-medium text-red-700">Discount</p>
+                                    {invoice.discountDetails?.manualDiscount?.reason && (
+                                        <p className="text-xs text-red-600">
+                                            {invoice.discountDetails.manualDiscount.reason}
+                                        </p>
+                                    )}
+                                </td>
+                                <td className="p-3 text-right font-semibold text-red-700">
+                                    - Rs. {formatPrice(discountAmount)}
+                                </td>
+                            </tr>
+                        )}
+
+                        {/* Total */}
+                        <tr className="bg-gray-100">
+                            <td className="p-3 text-right font-bold">
+                                {invoice.status === 'paid' ? 'Amount Paid' : 'Total Amount'}
                             </td>
-                            <td className="p-3 text-right text-lg">Rs. {formatPrice(subscriptionAmount)}</td>
+                            <td className="p-3 text-right font-bold text-lg">
+                                Rs. {formatPrice(finalAmount)}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            {/* ✅ PAYMENT DETAILS (Only for paid invoices) */}
+            {/* ✅ Payment Details (Only for paid) */}
             {invoice.status === 'paid' && invoice.paidAt && (
-                <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                    <h3 className="font-bold text-green-800 mb-3 text-lg flex items-center gap-2">
-                        <CheckCircle className="h-5 w-5" />
-                        PAYMENT DETAILS
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-green-50 p-4 rounded-lg mb-6">
+                    <h3 className="font-bold text-green-800 mb-3">PAYMENT DETAILS</h3>
+                    <div className="grid grid-cols-3 gap-4 text-sm">
                         <div>
-                            <span className="font-medium text-green-700">Payment Date:</span>
-                            <p className="font-semibold text-green-900">{formatDateBusiness(invoice.paidAt)}</p>
+                            <p className="font-medium text-green-700">Payment Date</p>
+                            <p>{formatDateBusiness(invoice.paidAt)}</p>
                         </div>
                         <div>
-                            <span className="font-medium text-green-700">Payment Mode:</span>
-                            <p className="font-semibold text-green-900">{getPaymentMethodDisplay(invoice.paymentMethod)}</p>
+                            <p className="font-medium text-green-700">Payment Method</p>
+                            <p>{getPaymentMethodDisplay(invoice.paymentMethod)}</p>
                         </div>
                         <div>
-                            <span className="font-medium text-green-700">Transaction ID:</span>
-                            <p className="font-semibold text-green-900">{invoice.transactionId || 'N/A'}</p>
+                            <p className="font-medium text-green-700">Transaction ID</p>
+                            <p>{invoice.transactionId || 'N/A'}</p>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* Status and Footer */}
-            <div className="flex justify-between items-center border-t pt-6">
-                <div>
+            {/* ✅ Simple Footer */}
+            <div className="border-t pt-4 text-center text-sm text-gray-500">
+                <div className="mb-2">
                     <Badge className={
                         invoice.status === 'paid' ? 'bg-green-500 text-white' :
                             invoice.status === 'overdue' ? 'bg-red-500 text-white' :
                                 'bg-blue-500 text-white'
                     }>
-                        Status: {invoice.status?.toUpperCase() || 'PENDING'}
+                        {invoice.status?.toUpperCase() || 'PENDING'}
                     </Badge>
                 </div>
-                <div className="text-right text-sm text-gray-500">
-                    {invoice.status === 'paid' ? (
-                        <>
-                            <p>Official Payment Receipt</p>
-                            <p>Thank you for your payment!</p>
-                        </>
-                    ) : (
-                        <>
-                            <p>System Generated Invoice</p>
-                            <p>No signature required</p>
-                        </>
-                    )}
-                </div>
+                <p>This is a system generated {invoice.status === 'paid' ? 'receipt' : 'invoice'}</p>
+                <p className="mt-1">For queries: {companyEmail}</p>
             </div>
         </div>
     );
 };
-
 // ✅ MAIN COMPONENT
 export default function BillingHistoryModal({ isOpen, onClose, lab }: BillingHistoryModalProps) {
     const [billingData, setBillingData] = useState<any>(null);

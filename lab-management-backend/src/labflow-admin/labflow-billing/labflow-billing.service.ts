@@ -155,6 +155,7 @@ export class LabflowBillingService {
                 status: "paid",
                 paidAt: new Date(paymentDate),
                 paymentMethod,
+                transactionId,
                 updatedBy: createdBy
             },
             { new: true }
