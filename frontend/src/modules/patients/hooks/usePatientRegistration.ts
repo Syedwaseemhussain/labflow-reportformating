@@ -9,6 +9,8 @@ import { formatCnic } from "@/lib/validators";
 export const PatientRegistrationSchema = z.object({
   patientId: z.string().optional(),
   isManualPatientId: z.boolean().default(false),
+  mrNo: z.string().optional(),
+  isManualmrNo: z.boolean().default(false),
   patientType: z.enum(["normal", "subsidized", "charity"]).default("normal"),
   defaultDiscount: z.number().min(0).max(100).default(0),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
@@ -82,6 +84,17 @@ export const PatientRegistrationSchema = z.object({
       });
     }
   }
+  // 🔥 MR No validation
+  if (data.isManualmrNo) {
+    if (!data.mrNo?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mrNo"],
+        message: "Hospital MR No is required when manual MR is enabled",
+      });
+    }
+  }
+
 
 
 });
@@ -121,6 +134,7 @@ export function usePatientRegistration() {
     const usingDob = data.dobMode === "dob";
     const payload = cleanPayload({
       patientId: data.isManualPatientId ? data.patientId : undefined,
+      mrNo: data.isManualmrNo ? data.mrNo : undefined,
       patientType: data.patientType,
       defaultDiscount: data.patientType !== "normal" ? data.defaultDiscount ?? 0 : 0,
       fullName: data.fullName,

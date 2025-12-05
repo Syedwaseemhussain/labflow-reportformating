@@ -29,6 +29,10 @@ export class Patient {
   @Prop({ required: true, unique: true, trim: true })
   patientId: string;
 
+  // Hospital generated Mr no
+  @Prop({ type: String })
+  mrNo?: string;
+
   @Prop({ type: String, enum: ['normal', 'subsidized', 'charity'], default: 'normal' })
   patientType: string;
 
@@ -51,7 +55,6 @@ export class Patient {
 
   @Prop({ set: trimU })
   email?: string;
-
 
   // ------------ DOB / Age Model ------------
   @Prop({ enum: ['date', 'year'], default: 'date' })

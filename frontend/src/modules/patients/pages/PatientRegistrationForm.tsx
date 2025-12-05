@@ -71,6 +71,8 @@ export default function PatientRegistrationForm({
     defaultValues: {
       patientId: "",
       isManualPatientId: false,
+      mrNo: "",
+      isManualmrNo: false,
       patientType: "normal",
       defaultDiscount: 0,
       fullName: "",
@@ -417,7 +419,7 @@ export default function PatientRegistrationForm({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Patient ID / MR No.
+                    Patient ID (System / Old MR No)
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -444,7 +446,45 @@ export default function PatientRegistrationForm({
                 className="h-4 w-4"
               />
               <label htmlFor="isManualPatientId" className="text-sm text-muted-foreground">
-                Enter MR No manually
+                Enter old MR No manually
+              </label>
+            </div>
+
+            {/* ✅ Patient ID / MR Number */}
+            <FormField
+              control={form.control}
+              name="mrNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    Hospital MR No (Optional)
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Enter Hospital MR No"
+                      {...field}
+                      disabled={!form.watch("isManualmrNo")} // disable if not manual
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* ✅ Checkbox to enable Hospital MR No */}
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="isManualmrNo"
+                checked={form.watch("isManualmrNo")}
+                onChange={(e) => {
+                  form.setValue("isManualmrNo", e.target.checked);
+                  if (!e.target.checked) form.setValue("mrNo", ""); // clear field if unchecked
+                }}
+                className="h-4 w-4"
+              />
+              <label htmlFor="isManualmrNo" className="text-xs text-muted-foreground">
+                Check to enable input for Hospital MR No
               </label>
             </div>
 

@@ -126,13 +126,20 @@ export function AddResultDialog({
 
     if (field === "value") {
       if (param.valueType === "number") {
-        if (/^-?\d*\.?\d*$/.test(value) || value === "") {
+        // allow number, "1-2", "3 - 5", "<5", ">10"
+        if (
+          value === "" ||
+          /^-?\d*\.?\d*$/.test(value) ||                      // pure number
+          /^\d*\.?\d*\s*-\s*\d*\.?\d*$/.test(value) ||        // range
+          /^[<>]\s*\d*\.?\d*$/.test(value)                    // <5 or >10
+        ) {
           param.value = value;
         }
       } else {
         param.value = value;
       }
-    } else {
+    }
+    else {
       (param as any)[field] = value;
     }
 
@@ -158,9 +165,23 @@ export function AddResultDialog({
       }
 
       // ✅ NUMERIC VALIDATION
-      const invalidNumericParams = parameters.filter(p =>
-        p.valueType === "number" && isNaN(Number(p.value))
-      );
+      const invalidNumericParams = parameters.filter(p => {
+        if (p.valueType !== "number") return false;
+
+        const val = p.value.trim();
+
+        // pure number
+        if (!isNaN(Number(val))) return false;
+
+        // range 1-2
+        if (/^\d+\.?\d*\s*-\s*\d+\.?\d*$/.test(val)) return false;
+
+        // <5 or >10
+        if (/^[<>]\s*\d+\.?\d*$/.test(val)) return false;
+
+        return true; // invalid
+      });
+
 
       if (invalidNumericParams.length > 0) {
         toast({

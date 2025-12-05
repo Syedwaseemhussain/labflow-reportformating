@@ -705,7 +705,7 @@ const DoctorsRow = ({ doctors, plainMode }) => {
     <View
       style={{
         position: "absolute",
-         bottom: FOOTER_HEIGHT + (plainMode ? 5 : 15),
+        bottom: FOOTER_HEIGHT + (plainMode ? 5 : 15),
         left: 25,
         right: 25,
 
@@ -766,6 +766,23 @@ const DoctorsRow = ({ doctors, plainMode }) => {
       ))}
     </View>
   );
+};
+
+const formatPrintedTime = (dateString: string) => {
+  if (!dateString) return "-";
+
+  const date = new Date(dateString);
+
+  const options: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  };
+
+  return date.toLocaleString("en-US", options);
 };
 
 
@@ -904,6 +921,17 @@ export const TestResultPDF = ({
         <View style={styles.patientHeaderRow}>
           {/* -------- Left: Patient Info Grid (2 columns) -------- */}
           <View style={styles.patientGrid}>
+
+            {/* ✅ Row 0: Hospital MR No */}
+            {patient.mrNo !== undefined && patient.mrNo !== null && (
+              <View style={styles.patientRow}>
+                <View style={styles.patientItem}>
+                  <Text style={styles.label}>MR No:</Text>
+                  <Text style={styles.value}>{patient.mrNo}</Text>
+                </View>
+              </View>
+            )}
+
 
             {/* ✅ Row 1: Patient ID + Name */}
             <View style={styles.patientRow}>
@@ -1146,7 +1174,7 @@ export const TestResultPDF = ({
               Printed By: {printedMeta.printedBy}
             </Text>
             <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
-              Printed At: {printedMeta.printedAt}
+              Printed At: {formatPrintedTime(printedMeta.printedAt)}
             </Text>
           </View>
         )}

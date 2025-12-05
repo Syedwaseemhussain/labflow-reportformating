@@ -112,6 +112,7 @@ export class PatientService {
 
 
     delete data.isManualPatientId;
+    delete data.isManualmrNo;
 
     // ---- Normalize ----
     const now = new Date();
@@ -222,7 +223,17 @@ export class PatientService {
       );
     }
 
-    // ---- Create ----
+    // ✅ MR No uniqueness check (IMPORTANT)
+    if (data.mrNo?.trim()) {
+      const mrExists = await this.patientModel.findOne({
+        labId,
+        mrNo: data.mrNo.trim(),
+      }).lean();
+
+      if (mrExists) {
+        throw new ConflictException(`MR No "${data.mrNo}" already exists in this lab`);
+      }
+    }
     // ✅ Handle manual MR No (Patient ID) before creating
     if (data.patientId?.trim()) {
       const exists = await this.patientModel.findOne({
@@ -426,6 +437,29 @@ export class PatientService {
       }
     }
 
+    // MR NO DUPLICATE CHECK (SAFE + ALLOW EMPTY)
+    if (data.mrNo !== undefined) {
+
+      // Ensure string conversion (avoid trim crash)
+      const newMr = typeof data.mrNo === "string" ? data.mrNo.trim() : "";
+
+      // Only check duplicates when MR is NOT empty
+      if (newMr !== "") {
+        const mrExists = await this.patientModel.findOne({
+          labId: _labId,
+          mrNo: newMr,
+          _id: { $ne: _id },
+        });
+
+        if (mrExists) {
+          throw new ConflictException(`MR No "${newMr}" already exists in this lab`);
+        }
+      }
+
+      data.mrNo = newMr; // Always update MR No (empty allowed)
+    }
+
+
     const updated = await this.patientModel.findOneAndUpdate(
       { _id, labId: _labId },
       { $set: data },
@@ -495,259 +529,6 @@ export class PatientService {
   }
 
   //------------------------ Quick Test Add-------------------------
-  // async quickTestaaa(
-  //   body: {
-  //     patient: any;
-  //     tests: { test: string; testName: string; price: number; referredDoctorId?: string; referredByName?: string; }[];
-  //     invoice: any;
-  //     isUpdate?: boolean;
-  //     existingInvoiceId?: string;
-  //   },
-  //   labId: string,
-  //   labShortCode: string,
-  // ) {
-  //   if (!body?.tests || body.tests.length === 0) throw new BadRequestException("No tests provided!");
-
-  //   // ✅ UPDATE MODE
-  //   if (body.isUpdate && body.existingInvoiceId) {
-  //     return await this.updateQuickTest(body, labId, body.existingInvoiceId);
-  //   }
-  //   const labObjectId = new Types.ObjectId(labId);
-  //   const rollbackOps: { model: any; id: any }[] = [];
-
-  //   try {
-  //     // --- 1. Patient FIND/CREATE LOGIC ---
-  //     let patient: any = null;
-  //     const normName = (body.patient.fullName || '').trim().toLowerCase();
-
-  //     // 1.1 By name+contact+dob/year
-  //     patient = await this.patientModel.findOne({
-  //       labId: new Types.ObjectId(labId),
-  //       normalizedFullName: normName,
-  //       contactNumber: body.patient.contactNumber,
-  //       ...(body.patient.dateOfBirth ? { dateOfBirth: body.patient.dateOfBirth } : {}),
-  //       ...(body.patient.birthYear ? { birthYear: body.patient.birthYear } : {}),
-  //     });
-
-  //     // 1.2 By idType/idNumber
-  //     if (!patient && body.patient.idType && body.patient.idNumber) {
-  //       patient = await this.patientModel.findOne({
-  //         labId: labObjectId,
-  //         idType: body.patient.idType,
-  //         idNumber: body.patient.idNumber,
-  //       });
-  //     }
-
-  //     // 1.3 Create new patient if not found
-  //     if (!patient) {
-  //       const { dobMode, referredBy, ageYears, ...patientData } = body.patient;
-  //       labId: labObjectId;
-  //       const patientId = await this.generatePatientId(labObjectId);
-
-  //       // create single doc (returns doc, not array)
-  //       const newPatient = await this.patientModel.create([{
-  //         ...patientData,
-  //         labId: new Types.ObjectId(labId),
-  //         patientId,
-  //         normalizedFullName: normName
-  //       }]);
-  //       rollbackOps.push({ model: this.patientModel, id: newPatient[0]._id });
-  //       patient = newPatient[0];
-
-  //     }
-
-  //     // --- 2. Invoice Number ---
-  //     const invoiceNumber = await generateInvoiceNumber(labShortCode, labId, this.invoiceCounterModel);
-  //     const referenceId = await generateReferenceId(labShortCode, labId, this.invoiceCounterModel);
-
-  //     // --- 3. Duplicate Test Prevention ---
-  //     const visitDate = body.invoice?.visitDate || new Date();
-
-  //     const tests = body.tests.map(t => new Types.ObjectId(t.test));
-  //     const existingTests = await this.patientTestModel.find({
-  //       lab: labObjectId,
-  //       patient: patient._id,
-  //       test: { $in: tests },
-  //       visitDate,
-  //       status: { $in: ["pending", "in-progress"] }
-  //     });
-
-  //     if (existingTests.length > 0) {
-  //       const duplicateNames = existingTests.map(t => t.testName).join(', ');
-  //       throw new BadRequestException(`Tests already assigned: ${duplicateNames}`);
-  //     }
-
-  //     // --- 4. Insert Tests ---
-  //     const insertedTests = await this.patientTestModel.insertMany(
-  //       body.tests.map(test => ({
-  //         lab: labObjectId,
-  //         patient: patient._id,
-  //         assignedBy: body.invoice.createdBy ? new Types.ObjectId(body.invoice.createdBy) : undefined,
-  //         test: new Types.ObjectId(test.test),
-  //         testName: test.testName,
-  //         price: test.price,
-  //         visitDate,
-  //         invoiceNumber,
-  //         referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-  //         referredByName: test.referredByName || "",
-  //         status: "pending",
-  //       })),
-  //     );
-  //     rollbackOps.push(
-  //       ...insertedTests.map((t) => ({ model: this.patientTestModel, id: t._id })),
-  //     );
-
-  //     // --- 5. Doctor Referral Commission Update ---
-  //     const doctorIds = insertedTests
-  //       .map(t => t.referredDoctorId)
-  //       .filter(id => id && Types.ObjectId.isValid(id))
-  //       .map(id => new Types.ObjectId(id));
-
-  //     if (doctorIds.length > 0) {
-  //       // 1. Bulk fetch doctors
-  //       const doctors = await this.doctorModel.find({
-  //         _id: { $in: doctorIds },
-  //         labId: labObjectId
-  //       });
-
-  //       const doctorMap = new Map(doctors.map(d => [
-  //         (d._id as Types.ObjectId).toString(), d]));
-
-  //       const bulkOps: any[] = [];
-
-  //       for (const test of insertedTests) {
-  //         if (!test.referredDoctorId) continue;
-  //         const doctor = doctorMap.get(test.referredDoctorId.toString());
-
-  //         if (!doctor) continue;
-  //         const commissionEarned = (test.price * (doctor.commission || 0)) / 100;
-
-  //         bulkOps.push({
-  //           updateOne: {
-  //             filter: { _id: doctor._id },
-  //             update: {
-  //               $push: {
-  //                 patients: {
-  //                   patient: test.patient,
-  //                   test: test.test,
-  //                   testName: test.testName,
-  //                   testPrice: test.price,
-  //                   visitDate: test.visitDate,
-  //                   commissionEarned,
-  //                 },
-  //               },
-  //             },
-  //           },
-  //         });
-  //       }
-
-  //       if (bulkOps.length > 0) {
-  //         await this.doctorModel.bulkWrite(bulkOps);
-  //       }
-  //     }
-
-  //     // --- 6. Invoice Calculation ---
-  //     const testIds = insertedTests.map(t => t._id);
-  //     const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
-  //     const discount = Number(body.invoice?.discount || 0);
-  //     const discountAmount = Math.round(subtotal * (discount / 100));
-  //     const totalAmount = subtotal - discountAmount;
-
-  //     let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-  //     let paidAmount = 0;
-
-  //     // Use consistent field name
-  //     const paymentStatus = body.invoice.paymentStatus || body.invoice.status;
-
-  //     if (paymentStatus === 'Paid') {
-  //       status = 'Paid';
-  //       paidAmount = totalAmount;
-  //     } else if (paymentStatus === 'Partially Paid') {
-  //       paidAmount = Number(body.invoice.paidAmount) || 0;
-  //       if (paidAmount >= totalAmount) {
-  //         status = 'Paid';
-  //         paidAmount = totalAmount;
-  //       } else if (paidAmount > 0) {
-  //         status = 'Partially Paid';
-  //       } else {
-  //         throw new BadRequestException("Partial payment must include a valid paid amount");
-  //       }
-  //     }
-
-  //     // --- 7. Create Invoice ---
-  //     const invoice = new this.invoiceModel({
-  //       invoiceNumber,
-  //       referenceId,
-  //       patientId: new Types.ObjectId(patient._id),
-  //       testIds: testIds.map(tid => new Types.ObjectId(tid)),
-  //       visitDate,
-  //       subtotal,
-  //       discount,
-  //       totalAmount,
-  //       paidAmount,
-  //       createdBy: body.invoice.createdBy ? new Types.ObjectId(body.invoice.createdBy) : undefined,
-  //       paymentStatus: status,
-  //       paymentMethod: body.invoice.paymentMethod,
-  //       bankName: body.invoice.bankName,
-  //       labId: labObjectId,
-  //     });
-
-  //     await invoice.save();
-  //     rollbackOps.push({ model: this.invoiceModel, id: invoice._id });
-
-
-  //     // --- 8. Generate Access PIN ---
-  //     await this.patientAccessService.generateAccessPin(patient._id, labId, invoice.id);
-
-  //     // --- 9. Return Response ---
-  //     const populatedTests = await this.patientTestModel.find({ _id: { $in: testIds } })
-  //       .populate("test")
-  //       .populate("patient");
-
-  //     const populatedInvoice = await this.invoiceModel.findById(invoice._id)
-  //       .populate("patientId")
-  //       .populate({
-  //         path: "testIds",
-  //         populate: {
-  //           path: "test",
-  //           select: "name price"
-  //         }
-  //       })
-  //       .populate({
-  //         path: "createdBy",
-  //         select: "name email"
-  //       });
-
-  //     if (!populatedInvoice) {
-  //       throw new NotFoundException("Invoice not found after creation.");
-  //     }
-
-  //     return {
-  //       invoice: {
-  //         ...populatedInvoice.toObject(),
-  //         patient: populatedInvoice.patientId,
-  //       },
-  //       tests: populatedTests,
-  //       patient: populatedInvoice.patientId,
-  //     };
-
-  //   } catch (err) {
-  //     console.error("Error in quickTest:", err);
-
-  //     // Manual rollback (reverse order to undo latest first)
-  //     for (const op of rollbackOps.reverse()) {
-  //       try {
-  //         if (op?.model && op?.id) {
-  //           await op.model.findByIdAndDelete(op.id);
-  //         }
-  //       } catch (rollbackErr) {
-  //         console.error(`Rollback failed for ${op.model.modelName}:`, rollbackErr);
-  //       }
-  //     }
-
-  //     throw new BadRequestException("Quick test creation failed and has been rolled back safely.");
-  //   }
-  // }
 
   async quickTest(body: QuickTestBody, labId: string, labShortCode: string, user: any) {
 
@@ -842,7 +623,7 @@ export class PatientService {
     }
 
     if (!patient) {
-      const { dobMode, referredBy, ageYears, isManualPatientId, ...rest } = patientData;
+      const { dobMode, referredBy, ageYears, isManualPatientId, isManualmrNo, ...rest } = patientData;
       if (patientData.patientId?.trim()) {
         const existingWithSameId = await this.patientModel.findOne({
           labId: labObjectId,
@@ -858,7 +639,7 @@ export class PatientService {
 
       const patientId = patientData.patientId?.trim()
         ? patientData.patientId.trim()
-        : await this.generatePatientId(labObjectId, patientData.patientType );
+        : await this.generatePatientId(labObjectId, patientData.patientType);
       const newPatient = await this.patientModel.create([{
         ...rest,
         labId: labObjectId,
@@ -903,7 +684,7 @@ export class PatientService {
         price: t.price,
         referredDoctorId: t.referredDoctorId ? new Types.ObjectId(t.referredDoctorId) : undefined,
         referredByName: t.referredByName || "",
-        assignedBy: user?._id || null, 
+        assignedBy: user?._id || null,
         visitDate,
         invoiceNumber,
         referenceId,

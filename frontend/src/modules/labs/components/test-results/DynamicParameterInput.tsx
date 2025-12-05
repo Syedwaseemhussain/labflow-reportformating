@@ -122,17 +122,40 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
     if (classification.inputType === "number") {
         return (
             <Input
-                type="number"
+                type="text"   // IMPORTANT: allow ranges like 1-2, <5, >10
                 value={param.value ?? ""}
-                onChange={(e) => onChange(e.target.value)}
+                onChange={(e) => {
+                    const val = e.target.value;
+
+                    // allow pure number
+                    if (/^-?\d*\.?\d*$/.test(val)) {
+                        onChange(val);
+                        return;
+                    }
+
+                    // allow range (1-2)
+                    if (/^\d*\.?\d*\s*-\s*\d*\.?\d*$/.test(val)) {
+                        onChange(val);
+                        return;
+                    }
+
+                    // allow <5 or >10
+                    if (/^[<>]\s*\d*\.?\d*$/.test(val)) {
+                        onChange(val);
+                        return;
+                    }
+
+                    // allow empty
+                    if (val === "") {
+                        onChange("");
+                    }
+                }}
                 onKeyDown={onKeyDown}
-                min={classification.min}
-                max={classification.max}
-                step="any"
-                placeholder={`Enter value${classification.min ? ` (${classification.min}-${classification.max})` : ''}`}
+                placeholder={`Enter value e.g. 5, 1-2, <5`}
             />
         );
     }
+
 
     // 🔹 Default text input
     return (

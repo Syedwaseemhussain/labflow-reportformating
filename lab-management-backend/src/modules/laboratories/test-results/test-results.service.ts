@@ -141,10 +141,10 @@ export class TestResultsService {
         populate: [
           {
             path: 'patient', select:
-              'fullName patientId gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
+              'fullName patientId mrNo gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
           },
           { path: 'test', select: 'testName testType domain testCategory' },
-          { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' } 
+          { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' }
         ],
       })
       .populate({
@@ -346,7 +346,7 @@ export class TestResultsService {
         populate: [
           {
             path: 'patient',
-            select: 'fullName patientId gender dateOfBirth birthYear contactNumber idType idNumber email'
+            select: 'fullName patientId mrNo gender dateOfBirth birthYear contactNumber idType idNumber email'
           },
           {
             path: 'test'
@@ -508,7 +508,7 @@ export class TestResultsService {
       .populate({
         path: 'patientTest',
         populate: [
-          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId' },
+          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId mrNo' },
           { path: 'test', select: 'testName testType' },
         ],
       })

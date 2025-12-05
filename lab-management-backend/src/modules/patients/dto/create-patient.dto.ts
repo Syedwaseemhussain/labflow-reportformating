@@ -49,6 +49,11 @@ export class CreatePatientDto {
   patientId?: string;
 
   @IsOptional()
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  mrNo?: string;
+
+  @IsOptional()
   @IsEnum(PatientType, { message: 'patientType must be normal, subsidized, or charity' })
   patientType?: PatientType = PatientType.NORMAL;
 
@@ -73,7 +78,7 @@ export class CreatePatientDto {
   @IsOptional()
   @IsMobilePhone('en-PK', {}, { message: 'Invalid Pakistani mobile number' })
   @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\D/g, '') : value))
-  contactNumber!: string;
+  contactNumber?: string;
 
   @IsOptional()
   @IsEmail({}, { message: 'Invalid email address' })

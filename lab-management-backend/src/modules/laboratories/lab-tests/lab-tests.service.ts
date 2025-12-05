@@ -201,29 +201,47 @@ export class LabTestService {
   //------------------Lab Departments--------------
 
   //  -------------Ranges check----------------
-  private classifyParameter(param: any) {
+  private classifyParameter(param: any, testCategory: string) {
     const name = param.name.toLowerCase();
     const range = (param.normalRange || "").toLowerCase().trim();
 
+
+    // 🔹0. WBC/RBC/Pus Cell special dropdown
+    // if (
+    //   testCategory?.toLowerCase() === "urinalysis" &&
+    //   (name.includes("wbc") || name.includes("rbc") || name.includes("pus"))
+    // ) {
+
+    //   return {
+    //     inputType: "dropdown",
+    //     options: ["Nil", "1-2", "2-4", "4-6", "6-10", "10-15", "Numerous"]
+    //   };
+    // }
+
     // 🔹 1. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
-    if (/^\d+(\.\d+)?\s*-\s*\d+(\.\d+)?$/.test(range)) {
+    if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
       return { inputType: "number" };
     }
 
-    // 🔹 2. Positive/Negative
-    if (/\b(positive|negative|equivocal|borderline)\b/.test(range)) {
-      return { inputType: "dropdown", options: ["Positive", "Negative", "Equivocal", "Borderline", "Nil", "Numerous"] };
+    // 🔹 2. Nil / Trace / Plus grading
+    if (name.includes("protein") || name.includes("glucose") || name.includes("bile")|| name.includes("ketones")|| name.includes("bilirubin")|| name.includes("nitrite")) {
+      return {
+        inputType: "dropdown",
+        options: ["Nil", "Trace", "+", "++", "+++", "++++", "Numerous"]
+      };
     }
 
-    // 🔹 3. Reactive / Non-reactive
+    // 🔹 3. Positive/Negative
+    if (/\b(positive|negative|equivocal|borderline)\b/.test(range)) {
+      return { inputType: "dropdown", options: ["Positive", "Negative", "Equivocal", "Borderline"] };
+    }
+
+
+    // 🔹 4. Reactive / Non-reactive
     if (/\b(reactive|non[-\s]?reactive)\b/.test(range)) {
       return { inputType: "dropdown", options: ["Reactive", "Non-Reactive"] };
     }
 
-    // 🔹 4. Nil / Trace / Plus grading
-    if (/\b(nil|trace|1\+|2\+|3\+|4\+)\b/.test(range)) {
-      return { inputType: "dropdown", options: ["Nil", "Trace", "1+", "2+", "3+", "4+"] };
-    }
 
     // 🔹 5. Urine appearance / clarity
     if (/\b(clear|turbid|hazy|cloudy)\b/.test(range)) {
@@ -245,11 +263,11 @@ export class LabTestService {
       return { inputType: "dropdown", options: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] };
     }
 
-       // 🔹 9.  Color dropdown
+    // 🔹 9.  Color dropdown
     if (name.includes('color')) {
       return {
         inputType: "dropdown",
-        options: [, "Yellow", "Pale Yellow", "Light Yellow", "Deep Yellow", "Dark Yellow", "Red", "Black", "Amber", "Brown", "Green"]
+        options: ["Yellow", "Pale Yellow", "Light Yellow", "Deep Yellow", "Dark Yellow", "Red", "Black", "Amber", "Brown", "Green"]
       };
     }
 
@@ -270,6 +288,8 @@ export class LabTestService {
       };
     }
 
+
+
     // 🔹 Default fallback
     return { inputType: "text" };
   }
@@ -286,7 +306,7 @@ export class LabTestService {
     // 🧠 Classify each parameter intelligently
     test.parameters = (test.parameters || []).map((param: any) => ({
       ...param,
-      classification: this.classifyParameter(param),
+      classification: this.classifyParameter(param, test.testCategory),
     }));
     return test; // ✅ Final return
   }

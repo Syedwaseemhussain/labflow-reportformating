@@ -112,6 +112,7 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
         idType: values.idType,
         parentCnic: values.parentCnic ? formatCnic(values.parentCnic) : undefined,
         guardianName: values.guardianName?.trim() || undefined,
+        mrNo: values.mrNo?.trim() ?? "",
       };
 
       // ✅ DOB / Age handling
