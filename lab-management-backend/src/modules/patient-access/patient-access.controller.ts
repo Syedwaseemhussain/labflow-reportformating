@@ -1,20 +1,16 @@
 import {
-  Controller,
-  Post,
-  Get,
-  Param,
-  Body,
-  BadRequestException,
-  NotFoundException,
+  Controller, Post, Get, Param, UseGuards, Body, BadRequestException, NotFoundException,
   UnauthorizedException,
+  Req,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
 import { PatientAccessService } from './patient-access.service';
 import { LoginPatientDto } from './dto/login-patient.dto';
-import { GeneratePinDto } from './dto/generate-pin.dto';
+import { GeneratePinDto, BatchAccessPinsDto } from './dto/generate-pin.dto';
 import { PatientAccess } from './schemas/patient-access.schema';
+import { JwtAuthGuard } from '../authentication/auth/jwt-auth.guard';
 
 @Controller('patient-access')
 export class PatientAccessController {
@@ -62,5 +58,16 @@ export class PatientAccessController {
   async getAccessPinByPatient(@Param('patientId') patientId: string) {
     console.log('🔍 Backend - Patient ID received:', patientId);
     return this.patientAccessService.getAccessPinByPatientId(patientId);
+  }
+
+  // Batch access pins endpoint
+  @UseGuards(JwtAuthGuard)
+  @Post('batch-access-pins')
+  async getBatchAccessPins(
+    @Body() dto: BatchAccessPinsDto,
+    @Req() req: any
+  ) {
+    const labId = req.user.labId;
+    return await this.patientAccessService.getBatchAccessPins(dto.patientIds, labId);
   }
 }

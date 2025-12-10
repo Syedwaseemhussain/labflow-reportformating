@@ -848,4 +848,315 @@ export class TestResultsService {
 
     return this.computeStatuses(results);
   }
+
+  /**
+ * Get bulk report
+ */
+
+  async bulkFetchReports(
+    reportIds: string[],
+    labId: string,
+    options: {
+      includePreviousResults?: boolean;
+      includePaymentInfo?: boolean
+    } = {}
+  ) {
+    const { includePreviousResults = true, includePaymentInfo = true } = options;
+
+    if (!reportIds || reportIds.length === 0) {
+      return [];
+    }
+
+    const objectIds = reportIds.map(id => {
+      try {
+        return new Types.ObjectId(id);
+      } catch {
+        throw new BadRequestException(`Invalid report ID: ${id}`);
+      }
+    });
+
+    // ✅ SINGLE OPTIMIZED AGGREGATION PIPELINE
+    const pipeline: any[] = [
+      // Match only requested reports
+      {
+        $match: {
+          _id: { $in: objectIds },
+          lab: new Types.ObjectId(labId)
+        }
+      },
+
+      // Lookup patientTest with all necessary data
+      {
+        $lookup: {
+          from: "patienttests",
+          localField: "patientTest",
+          foreignField: "_id",
+          as: "patientTest",
+          pipeline: [
+            {
+              $lookup: {
+                from: "patients",
+                localField: "patient",
+                foreignField: "_id",
+                as: "patient",
+                pipeline: [{
+                  $project: {
+                    fullName: 1,
+                    patientId: 1,
+                    mrNo: 1,
+                    gender: 1,
+                    dateOfBirth: 1,
+                    dobPrecision: 1,
+                    birthYear: 1,
+                    contactNumber: 1,
+                    idType: 1,
+                    idNumber: 1,
+                    email: 1
+                  }
+                }],
+              },
+            },
+            {
+              $lookup: {
+                from: "labtests",
+                localField: "test",
+                foreignField: "_id",
+                as: "test",
+                pipeline: [{
+                  $project: {
+                    testName: 1,
+                    testType: 1,
+                    domain: 1,
+                    testCategory: 1
+                  }
+                }],
+              },
+            },
+            {
+              $lookup: {
+                from: "doctors",
+                localField: "referredDoctorId",
+                foreignField: "_id",
+                as: "referredDoctorId",
+                pipeline: [{
+                  $project: {
+                    doctorName: 1,
+                    specialization: 1,
+                    mobile_number: 1
+                  }
+                }],
+              },
+            },
+            { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
+            { $unwind: { path: "$test", preserveNullAndEmptyArrays: true } },
+            { $unwind: { path: "$referredDoctorId", preserveNullAndEmptyArrays: true } },
+          ],
+        },
+      },
+      { $unwind: { path: "$patientTest", preserveNullAndEmptyArrays: true } },
+
+      // Lookup reportedBy user with role
+      {
+        $lookup: {
+          from: "users",
+          localField: "reportedBy",
+          foreignField: "_id",
+          as: "reportedBy",
+          pipeline: [
+            { $project: { name: 1, email: 1, role: 1 } },
+            {
+              $lookup: {
+                from: "roles",
+                localField: "role",
+                foreignField: "_id",
+                as: "role",
+                pipeline: [{ $project: { name: 1 } }],
+              },
+            },
+            { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
+          ],
+        },
+      },
+      { $unwind: { path: "$reportedBy", preserveNullAndEmptyArrays: true } },
+
+      // Sample collection lookup
+      {
+        $lookup: {
+          from: "samplecollections",
+          let: { patientTestId: "$patientTest._id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $in: ["$$patientTestId", "$patientTestIds"]
+                },
+                labId: new Types.ObjectId(labId)
+              }
+            },
+            { $limit: 1 }
+          ],
+          as: "sampleCollection"
+        }
+      },
+      { $unwind: { path: "$sampleCollection", preserveNullAndEmptyArrays: true } },
+
+      // ✅ CRITICAL FIX #1: Add patient and test at ROOT LEVEL
+      {
+        $addFields: {
+          patient: "$patientTest.patient",
+          test: "$patientTest.test",
+          referredDoctorId: "$patientTest.referredDoctorId"
+        }
+      }
+    ];
+
+    // Add payment info if requested
+    if (includePaymentInfo) {
+      pipeline.push(
+        {
+          $lookup: {
+            from: "invoices",
+            let: { patientTestId: "$patientTest._id" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $in: ["$$patientTestId", "$testIds"]
+                  },
+                  labId: new Types.ObjectId(labId)
+                }
+              },
+              {
+                $project: {
+                  referenceId: 1,
+                  paymentStatus: 1,
+                  paidAmount: 1,
+                  totalAmount: 1
+                }
+              },
+              { $sort: { createdAt: -1 } },
+              { $limit: 1 }
+            ],
+            as: "invoiceData"
+          }
+        },
+        {
+          $addFields: {
+            referenceId: { $arrayElemAt: ["$invoiceData.referenceId", 0] },
+            paymentStatus: {
+              $ifNull: [
+                { $arrayElemAt: ["$invoiceData.paymentStatus", 0] },
+                "unpaid"
+              ]
+            },
+            paidAmount: {
+              $ifNull: [
+                { $arrayElemAt: ["$invoiceData.paidAmount", 0] },
+                0
+              ]
+            },
+            totalAmount: {
+              $ifNull: [
+                { $arrayElemAt: ["$invoiceData.totalAmount", 0] },
+                0
+              ]
+            }
+          }
+        }
+      );
+    }
+
+    // Execute aggregation
+    const reports = await this.resultModel.aggregate(pipeline);
+
+    // Compute statuses
+    const reportsWithStatus = this.computeStatuses(reports);
+
+    // Add previous results if requested
+    if (includePreviousResults) {
+      return await this.getBulkPreviousResults(reportsWithStatus, labId);
+    }
+
+    return reportsWithStatus;
+  }
+
+  // Helper method for bulk previous results - FIXED VERSION
+  private async getBulkPreviousResults(reports: any[], labId: string) {
+    if (!reports.length) return reports;
+
+    // Group reports by patient+test for efficient querying
+    const patientTestMap = new Map();
+
+    reports.forEach((report, index) => {
+      // ✅ NOW patient and test are at ROOT level
+      const patientId = report.patient?._id?.toString() ||
+        (report.patientTest?.patient?._id?.toString() || report.patient?.toString());
+
+      const testId = report.test?._id?.toString() ||
+        (report.patientTest?.test?._id?.toString() || report.test?.toString());
+
+      if (!patientId || !testId) {
+        console.warn(`Missing patient or test for report ${report._id}`);
+        return;
+      }
+
+      const key = `${patientId}-${testId}`;
+
+      if (!patientTestMap.has(key)) {
+        patientTestMap.set(key, {
+          patientId: new Types.ObjectId(patientId),
+          testId: new Types.ObjectId(testId),
+          currentResultIds: [],
+          reportsIndices: []
+        });
+      }
+
+      const entry = patientTestMap.get(key);
+      entry.currentResultIds.push(new Types.ObjectId(report._id));
+      entry.reportsIndices.push(index);
+    });
+
+    // Fetch previous results for each unique combination
+    const previousResultsPromises = Array.from(patientTestMap.values()).map(async (entry) => {
+      const previousResults = await this.resultModel
+        .find({
+          patient: entry.patientId,
+          test: entry.testId,
+          lab: new Types.ObjectId(labId),
+          _id: { $nin: entry.currentResultIds }
+        })
+        .populate({
+          path: 'patientTest',
+          populate: [{ path: 'patient' }, { path: 'test' }],
+        })
+        .sort({ createdAt: -1 })
+        .limit(2) // Last 2 previous results
+        .lean();
+
+      return {
+        key: `${entry.patientId}-${entry.testId}`,
+        previousResults: this.computeStatuses(previousResults),
+        reportsIndices: entry.reportsIndices
+      };
+    });
+
+    const previousResultsData = await Promise.all(previousResultsPromises);
+
+    // Attach previous results to each report
+    const finalReports = [...reports];
+
+    previousResultsData.forEach(data => {
+      data.reportsIndices.forEach(index => {
+        if (finalReports[index]) {
+          finalReports[index] = {
+            ...finalReports[index],
+            previousResults: data.previousResults
+          };
+        }
+      });
+    });
+
+    return finalReports;
+  }
+
 }

@@ -44,7 +44,7 @@ const PAGE_MARGIN_HORIZONTAL = 30;
 const HEADER_SPACE = 175;
 const FOOTER_HEIGHT = 40;
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   page: {
     padding: 10,
     fontSize: 10,
@@ -220,8 +220,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
   },
   qrCode: {
-    width: 60,
-    height: 60,
+    width: 50,
+    height: 50,
   },
   qrCodeLabel: {
     fontSize: 6,
@@ -809,7 +809,7 @@ interface TestResultPDFProps {
     showLegalDisclaimer?: boolean;
     showUnverifiedWatermark?: boolean;
     enableUrduSupport?: boolean;
-    nameUrdu?: boolean,
+    nameUrdu?: string,
     showUrduName?: boolean,
     showEnglishName?: boolean,
     lablogoWatermark?: boolean,
@@ -827,7 +827,7 @@ interface TestResultPDFProps {
   showComparison?: boolean;
 }
 
-export const TestResultPDF = ({
+export const TestResultPDFContent = ({
   result,
   previousResults = [],
   branding,
@@ -923,7 +923,7 @@ export const TestResultPDF = ({
           <View style={styles.patientGrid}>
 
             {/* ✅ Row 0: Hospital MR No */}
-            {patient.mrNo !== undefined && patient.mrNo !== null && (
+            {patient.mrNo && patient.mrNo.length > 0 && (
               <View style={styles.patientRow}>
                 <View style={styles.patientItem}>
                   <Text style={styles.label}>MR No:</Text>
@@ -1162,37 +1162,45 @@ export const TestResultPDF = ({
   const { Header, Footer } = getFormatComponents(Reportformat);
 
   return (
-    <Document>
-      <Page style={getPageStyle(plainMode)} wrap>
-        {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
-        {renderContent()}
+    <>
+      {/* <Page style={getPageStyle(plainMode)} wrap> */}
+      {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
+      {renderContent()}
 
 
-        {printedMeta && (
-          <View style={{ marginTop: 2.5 }}>
-            <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
-              Printed By: {printedMeta.printedBy}
-            </Text>
-            <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
-              Printed At: {formatPrintedTime(printedMeta.printedAt)}
-            </Text>
-          </View>
-        )}
+      {printedMeta && (
+        <View style={{ marginTop: 2.5 }}>
+          <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
+            Printed By: {printedMeta.printedBy}
+          </Text>
+          <Text style={{ fontSize: 6, color: "#333", textAlign: "left" }}>
+            Printed At: {formatPrintedTime(printedMeta.printedAt)}
+          </Text>
+        </View>
+      )}
 
 
 
-        {finalDoctors.length > 0 && <DoctorsRow doctors={finalDoctors} plainMode={plainMode} />}
+      {finalDoctors.length > 0 && <DoctorsRow doctors={finalDoctors} plainMode={plainMode} />}
 
-        {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
-          <Image src={safeBranding.logoUrl} style={styles.watermarkCenterLogo} fixed />
-        )}
+      {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
+        <Image src={safeBranding.logoUrl} style={styles.watermarkCenterLogo} fixed />
+      )}
 
-        <WatermarkLogo plainMode={plainMode} />
-        {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
-        {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
+      <WatermarkLogo plainMode={plainMode} />
+      {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
+      {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
 
-        {/* <PageNumber /> */}
-      </Page>
-    </Document>
+      {/* <PageNumber /> */}
+      {/* </Page> */}
+    </>
   );
 };
+
+export const TestResultPDF = (props) => (
+  <Document>
+    <Page style={styles.page} wrap>
+      <TestResultPDFContent {...props} />
+    </Page>
+  </Document>
+);

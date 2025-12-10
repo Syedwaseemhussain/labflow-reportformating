@@ -7,13 +7,17 @@ import {
   Get,
   Param,
   Patch,
-  Query
+  Query,
+  Header,
+  Res
 } from '@nestjs/common';
 import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { TestResultsService } from './test-results.service';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.guard';
+import { BulkFetchReportsDto } from './dto/bulk-fetch-reports.dto';
+import { Response } from 'express';
 
 
 @Controller('test-results')
@@ -93,10 +97,24 @@ export class TestResultsController {
     return this.testResultsService.getReportById(id, req.user.labId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Post('bulk-fetch-report')
+  async bulkFetchReportsJSON(
+    @Body() dto: BulkFetchReportsDto,
+    @Req() req: any
+  ) {
+    const labId = req.user.labId;
 
+    const reports = await this.testResultsService.bulkFetchReports(
+      dto.reportIds,
+      labId,
+      {
+        includePreviousResults: dto.includePreviousResults,
+        includePaymentInfo: dto.includePaymentInfo
+      }
+    );
 
-
-
-
+    return reports; // plain JSON array
+  }
 
 }
