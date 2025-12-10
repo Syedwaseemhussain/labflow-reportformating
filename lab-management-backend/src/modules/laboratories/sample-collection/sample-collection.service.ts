@@ -711,7 +711,7 @@ export class SampleCollectionService {
 
     // This returns: [{ itemId, name, unit, batches: [{ batchId, batchNo, available, expiry }] }]
     const allStock = await this.labActiveStockService.getGroupedAvailableStock(labId);
-    this.logger.debug('Stock data', { allStock });
+    //this.logger.debug('Stock data', { allStock });
 
     // 3. Filter out only required items
     const requiredItemIds = requiredTubes.map(x => x.itemId);
