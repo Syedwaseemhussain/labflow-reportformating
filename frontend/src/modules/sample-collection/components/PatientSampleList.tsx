@@ -179,7 +179,6 @@ export function PatientSampleList() {
           testOrdered: selectedPatient.tests?.[0]?.testName || "N/A",
           orderDate: selectedPatient.tests?.[0]?.orderDate,
           sampleStatus: selectedPatient.tests?.[0]?.sampleStatus,
-          patientId: selectedPatient.patientId,
         }}
         order={selectedPatient.singleOrder}
         multipleOrders={selectedPatient.multipleOrders}
