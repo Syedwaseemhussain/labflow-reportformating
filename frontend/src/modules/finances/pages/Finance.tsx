@@ -16,14 +16,20 @@ import {
   TrendingUp,
   TrendingDown,
   DollarSign,
-  Banknote,
-  CreditCard,
+  Currency,
+  AlertCircle,
   PieChart,
   Download,
   RefreshCw,
-  Currency,
-  AlertCircleIcon,
-  AlertCircle
+  ArrowUpRight,
+  ArrowDownRight,
+  Calendar,
+  FileText,
+  Users,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Info
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { TransactionTable } from "@finances/components/TransactionTable";
@@ -39,11 +45,15 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { useLabBranding } from "@/hooks/useLabBranding";
-import { useLocation } from "react-router-dom";
 import { exportFinanceToExcel, exportFinanceToPDF, incomeColumns, expenseColumns, } from "../utils/financeExportUtils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FinanceExportDialog } from "../components/FinanceExportDialog";
-
+import { Progress } from "@/components/ui/progress";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 dayjs.extend(isBetween);
 
@@ -59,25 +69,10 @@ export default function Finance() {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const location = useLocation();
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
-
-  useEffect(() => {
-    const hash = location.hash.replace('#', '');
-    if (['overview', 'income', 'expense', 'commission', 'unpaid'].includes(hash)) {
-      setActiveTab(hash);
-    }
-  }, [location.hash]);
-
   const refreshAll = () => setRefreshKey(prev => prev + 1);
-
-  // Data fetching for each tab - separate to avoid confusion
-  // const { data: overviewInvoices = [], loading: overviewLoading } = useFilteredData("/invoices/filter", {
-  //   startDate,
-  //   endDate,
-  // }, [startDate, endDate, refreshKey]);
 
   const { data: allInvoices = [], loading: invoicesLoading } = useFilteredData("/invoices/filter", {
     startDate,
@@ -90,12 +85,12 @@ export default function Finance() {
     [startDate, endDate, refreshKey]
   );
 
-  // ✅ CLIENT-SIDE FILTERING
+  // Client-side filtering
   const paidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Paid' || inv.paymentStatus === 'Adjusted');
   const unpaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Unpaid');
   const partiallyPaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Partially Paid');
 
-  // Simple calculations - no complex memo dependencies
+  // Calculations
   const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0)
     + partiallyPaidInvoices.reduce((sum, i) => sum + (i.paidAmount || 0), 0);
 
@@ -107,10 +102,11 @@ export default function Finance() {
   const totalInvoiceAmount = allInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
   const collectionRate = totalInvoiceAmount > 0 ? (totalIncome / totalInvoiceAmount) * 100 : 100;
   const totalEarning = totalIncome + totalUnpaid;
+  const netProfit = totalIncome - totalExpenses;
+  const profitMargin = totalIncome > 0 ? (netProfit / totalIncome) * 100 : 0;
 
-  // ✅ CORRECT COUNT (Include partially paid)
   const totalInvoicesCount = allInvoices.length;
-
+  const avgInvoiceValue = paidInvoices.length ? totalIncome / paidInvoices.length : 0;
 
   // Process data for each tab
   const processIncomeData = (invoices: any[]) => {
@@ -125,43 +121,68 @@ export default function Finance() {
     });
   };
 
+  // Enhanced KPI Cards with better visual hierarchy
   const kpiCards = [
     {
-      title: "Total Earning",
+      title: "Total Revenue",
+      subtitle: "Collected + Pending",
       value: totalEarning,
       icon: TrendingUp,
+      trend: totalIncome > totalExpenses ? "up" : "down",
       color: "blue",
-      description: `${totalInvoicesCount} invoices`,
+      details: [
+        { label: "Invoices", value: totalInvoicesCount },
+        { label: "Avg Value", value: formatCurrency(avgInvoiceValue) }
+      ]
     },
     {
-      title: "Actual Cash",
+      title: "Cash Collected",
+      subtitle: "Actual payments received",
       value: totalIncome,
-      icon: Currency,
+      icon: CheckCircle2,
+      trend: "up",
       color: "green",
-      description: `${paidInvoices.length} collected invoices`,
+      details: [
+        { label: "Paid", value: paidInvoices.length },
+        { label: "Rate", value: `${collectionRate.toFixed(0)}%` }
+      ]
     },
     {
       title: "Outstanding",
+      subtitle: "Pending collections",
       value: totalUnpaid,
-      icon: AlertCircle,
+      icon: Clock,
+      trend: "neutral",
       color: "amber",
-      description: `${unpaidInvoices.length + partiallyPaidInvoices.length} pending invoices`,
+      details: [
+        { label: "Unpaid", value: unpaidInvoices.length },
+        { label: "Partial", value: partiallyPaidInvoices.length }
+      ]
     },
     {
       title: "Total Expenses",
+      subtitle: "Operating costs",
       value: totalExpenses,
       icon: TrendingDown,
+      trend: "down",
       color: "red",
-      description: `${expenses.length} expense entries`,
+      details: [
+        { label: "Entries", value: expenses.length },
+        { label: "Avg", value: formatCurrency(expenses.length ? totalExpenses / expenses.length : 0) }
+      ]
     },
-    {
-      title: "Collection Rate",
-      value: collectionRate,
-      icon: PieChart,
-      color: "purple",
-      description: "Payment efficiency",
-      isPercentage: true
-    }
+    // {
+    //   title: "Net Profit",
+    //   subtitle: "Revenue - Expenses",
+    //   value: netProfit,
+    //   icon: DollarSign,
+    //   trend: netProfit > 0 ? "up" : "down",
+    //   color: netProfit > 0 ? "green" : "red",
+    //   details: [
+    //     { label: "Margin", value: `${profitMargin.toFixed(1)}%` },
+    //     { label: "Status", value: netProfit > 0 ? "Profit" : "Loss" }
+    //   ]
+    // }
   ];
 
   const handleExportFinance = (format: "excel" | "pdf", options: any) => {
@@ -169,7 +190,6 @@ export default function Finance() {
 
     let rows: any[] = [];
 
-    // Income: Paid + Partially Paid + Unpaid (based on checkboxes)
     if (includePaid) {
       rows.push(...paidInvoices.map(inv => ({
         invoiceId: inv.referenceId,
@@ -206,7 +226,6 @@ export default function Finance() {
       })));
     }
 
-    // Expenses (only if checked)
     if (includeExpenses) {
       rows.push(...expenses.map(e => ({
         title: e.title,
@@ -232,18 +251,23 @@ export default function Finance() {
     }
   };
 
-
-
   if (invoicesLoading) return <LoadingScreen />;
 
   return (
     <IfHasPermission permission="view_finance">
       <div className="animate-fade-in px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        {/* Enhanced Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b dark:border-gray-700">
           <div className="flex-1">
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Financial Dashboard</h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">Track revenue, expenses, and financial performance</p>
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                <DollarSign className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Financial Dashboard</h1>
+                <p className="text-gray-600 dark:text-gray-400 mt-1">Complete financial overview and analytics</p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
@@ -258,129 +282,195 @@ export default function Finance() {
               compact
             />
             <div className="flex items-center gap-2">
-              <Button onClick={() => setExportDialogOpen(true)}>
-                <Download className="h-4 w-4" /> Export
+              <Button onClick={() => setExportDialogOpen(true)} variant="outline">
+                <Download className="h-4 w-4 mr-2" /> Export
               </Button>
-
-
-              <Button onClick={refreshAll} size="sm" className="flex items-center gap-2">
+              <Button onClick={refreshAll} variant="outline" size="sm">
                 <RefreshCw className="h-4 w-4" />
-                Refresh
               </Button>
             </div>
           </div>
         </div>
 
-        {/* KPI Cards - Dark Theme Fixed */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 p-4">
+        {/* Date Range Badge */}
+        <div className="flex items-center gap-2">
+          <Calendar className="h-4 w-4 text-gray-500" />
+          <Badge variant="outline" className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-sm px-3 py-1.5">
+            {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
+          </Badge>
+        </div>
+
+        {/* Enhanced KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {kpiCards.map((card, index) => (
-            <Card key={index} className="relative overflow-hidden border-l-4 border-l-blue-500 hover:shadow-lg transition-shadow duration-200 dark:bg-gray-800 dark:border-gray-700">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2 flex-1">
-                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{card.title}</p>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-                      {card.isPercentage ? `${card.value.toFixed(1)}%` : formatCurrency(card.value)}
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-1">{card.description}</p>
-                  </div>
-                  <div className={`p-1 rounded-full ${card.color === "green" ? "bg-green-100 dark:bg-green-900/30" :
-                    card.color === "amber" ? "bg-amber-100 dark:bg-amber-900/30" :
-                      card.color === "red" ? "bg-red-100 dark:bg-red-900/30" :
-                        card.color === "purple" ? "bg-purple-100 dark:bg-purple-900/30" :
-                          "bg-blue-100 dark:bg-blue-900/30"
-                    }`}>
-                    <card.icon className={`h-5 w-5 ${card.color === "green" ? "text-green-600 dark:text-green-400" :
-                      card.color === "amber" ? "text-amber-600 dark:text-amber-400" :
-                        card.color === "red" ? "text-red-600 dark:text-red-400" :
-                          card.color === "purple" ? "text-purple-600 dark:text-purple-400" :
+            <TooltipProvider key={index}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Card className={`relative overflow-hidden border-l-4 hover:shadow-xl transition-all duration-300 cursor-pointer group dark:bg-gray-800 dark:border-gray-700 ${
+                    card.color === "green" ? "border-l-green-500 hover:border-l-green-600" :
+                    card.color === "amber" ? "border-l-amber-500 hover:border-l-amber-600" :
+                    card.color === "red" ? "border-l-red-500 hover:border-l-red-600" :
+                    "border-l-blue-500 hover:border-l-blue-600"
+                  }`}>
+                    <CardContent className="p-5">
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{card.title}</p>
+                            <Info className="h-3 w-3 text-gray-400" />
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-gray-500">{card.subtitle}</p>
+                        </div>
+                        <div className={`p-2 rounded-lg transition-colors ${
+                          card.color === "green" ? "bg-green-100 dark:bg-green-900/30 group-hover:bg-green-200 dark:group-hover:bg-green-900/50" :
+                          card.color === "amber" ? "bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 dark:group-hover:bg-amber-900/50" :
+                          card.color === "red" ? "bg-red-100 dark:bg-red-900/30 group-hover:bg-red-200 dark:group-hover:bg-red-900/50" :
+                          "bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-900/50"
+                        }`}>
+                          <card.icon className={`h-5 w-5 ${
+                            card.color === "green" ? "text-green-600 dark:text-green-400" :
+                            card.color === "amber" ? "text-amber-600 dark:text-amber-400" :
+                            card.color === "red" ? "text-red-600 dark:text-red-400" :
                             "text-blue-600 dark:text-blue-400"
-                      }`} />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                          }`} />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <div className="flex items-baseline gap-2">
+                          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                            {formatCurrency(card.value)}
+                          </h3>
+                          {card.trend === "up" && (
+                            <ArrowUpRight className="h-4 w-4 text-green-500" />
+                          )}
+                          {card.trend === "down" && (
+                            <ArrowDownRight className="h-4 w-4 text-red-500" />
+                          )}
+                        </div>
+                        
+                        <div className="flex items-center justify-between text-xs pt-2 border-t dark:border-gray-700">
+                          <span className="text-gray-600 dark:text-gray-400">{card.details[0].label}</span>
+                          <span className="font-semibold dark:text-gray-300">{card.details[0].value}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-gray-600 dark:text-gray-400">{card.details[1].label}</span>
+                          <span className="font-semibold dark:text-gray-300">{card.details[1].value}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p className="text-sm">{card.subtitle}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ))}
         </div>
 
-        {/* Tabs - Dark Theme Fixed */}
+        {/* Quick Stats Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="dark:bg-gray-800 dark:border-gray-700">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Collection Rate</p>
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{collectionRate.toFixed(1)}%</p>
+                </div>
+                <Progress value={collectionRate} className="w-16 h-16" />
+              </div>
+            </CardContent>
+          </Card>
+
+          
+
+          <Card className="dark:bg-gray-800 dark:border-gray-700">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Avg Invoice</p>
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{formatCurrency(avgInvoiceValue)}</p>
+                </div>
+                <FileText className="h-8 w-8 text-blue-500" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Enhanced Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-            <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-x-auto">
-              <TabsTrigger
-                value="overview"
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"            >
-                Overview
+          <TabsList className="grid w-full sm:w-auto grid-cols-2 lg:grid-cols-5 gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <TabsTrigger value="overview" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md px-3 py-2 text-sm font-medium transition-all">
+              <PieChart className="h-4 w-4 mr-2" />
+              Overview
+            </TabsTrigger>
+            <IfHasPermission permission="view_income">
+              <TabsTrigger value="income" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md px-3 py-2 text-sm font-medium transition-all">
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Invoices
               </TabsTrigger>
-              <IfHasPermission permission="view_income">
-                <TabsTrigger
-                  value="income"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"
-                >
-                  Invoices & Payments
-                </TabsTrigger>
-              </IfHasPermission>
-              <IfHasPermission permission="view_expenses">
-                <TabsTrigger
-                  value="expense"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"                >
-                  Expenses
-
-                </TabsTrigger>
-              </IfHasPermission>
-              <IfHasPermission permission="view_unpaid">
-                <TabsTrigger
-                  value="unpaid"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"
-                >
-                  Unpaid
-                </TabsTrigger>
-              </IfHasPermission>
-              <IfHasPermission permission="view_commissions">
-                <TabsTrigger
-                  value="commission"
-                  className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap"                >
-                  Dr Commissions
-                </TabsTrigger>
-              </IfHasPermission>
-            </TabsList>
-
-            <Badge variant="outline" className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs sm:text-sm px-3 py-1 self-start sm:self-auto">
-              {dayjs(startDate).format('MMM DD')} - {dayjs(endDate).format('MMM DD, YYYY')}
-            </Badge>
-          </div>
+            </IfHasPermission>
+            <IfHasPermission permission="view_expenses">
+              <TabsTrigger value="expense" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md px-3 py-2 text-sm font-medium transition-all">
+                <TrendingDown className="h-4 w-4 mr-2" />
+                Expenses
+              </TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="view_unpaid">
+              <TabsTrigger value="unpaid" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md px-3 py-2 text-sm font-medium transition-all">
+                <Clock className="h-4 w-4 mr-2" />
+                Unpaid
+              </TabsTrigger>
+            </IfHasPermission>
+            <IfHasPermission permission="view_commissions">
+              <TabsTrigger value="commission" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md px-3 py-2 text-sm font-medium transition-all">
+                <Users className="h-4 w-4 mr-2" />
+                Commissions
+              </TabsTrigger>
+            </IfHasPermission>
+          </TabsList>
 
           {/* Chart */}
-          <div className="mb-6">
+          <div className="my-6">
             <FinancialOverviewChart
               startDate={startDate}
               endDate={endDate}
               activeTab={activeTab}
-              height={320}
+              height={350}
             />
           </div>
 
-          {/* Tab Contents - Dark Theme Fixed */}
+          {/* Tab Contents */}
           <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="dark:bg-gray-800 dark:border-gray-700">
                 <CardContent className="p-6">
                   <h3 className="font-semibold text-lg mb-4 flex items-center gap-2 dark:text-white">
                     <DollarSign className="h-5 w-5 text-green-600 dark:text-green-400" />
-                    Revenue Summary
+                    Revenue Breakdown
                   </h3>
                   <div className="space-y-4">
-                    <div className="flex justify-between items-center pb-2 border-b dark:border-gray-600">
-                      <span className="text-gray-600 dark:text-gray-400">Total Collected</span>
-                      <span className="font-semibold text-green-600 dark:text-green-400">{formatCurrency(totalIncome)}</span>
+                    <div className="flex justify-between items-center p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-green-600" />
+                        <span className="text-gray-700 dark:text-gray-300 font-medium">Collected</span>
+                      </div>
+                      <span className="font-bold text-green-600 dark:text-green-400">{formatCurrency(totalIncome)}</span>
                     </div>
-                    <div className="flex justify-between items-center pb-2 border-b dark:border-gray-600">
-                      <span className="text-gray-600 dark:text-gray-400">Pending Collection</span>
-                      <span className="font-semibold text-amber-600 dark:text-amber-400">{formatCurrency(totalUnpaid)}</span>
+                    <div className="flex justify-between items-center p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-amber-600" />
+                        <span className="text-gray-700 dark:text-gray-300 font-medium">Pending</span>
+                      </div>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">{formatCurrency(totalUnpaid)}</span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-600 dark:text-gray-400">Total Invoices</span>
-                      <span className="font-semibold dark:text-white">{allInvoices.length}</span>
+                    <div className="flex justify-between items-center p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-blue-600" />
+                        <span className="text-gray-700 dark:text-gray-300 font-medium">Total Invoices</span>
+                      </div>
+                      <span className="font-bold text-blue-600 dark:text-blue-400">{allInvoices.length}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -390,28 +480,29 @@ export default function Finance() {
                 <CardContent className="p-6">
                   <h3 className="font-semibold text-lg mb-4 flex items-center gap-2 dark:text-white">
                     <PieChart className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                    Performance Metrics
+                    Payment Status
                   </h3>
                   <div className="space-y-4">
                     <div>
-                      <div className="flex justify-between text-sm mb-2 dark:text-gray-300">
-                        <span>Collection Rate</span>
-                        <span className="font-semibold">{collectionRate.toFixed(1)}%</span>
+                      <div className="flex justify-between mb-2">
+                        <span className="text-sm text-gray-600 dark:text-gray-400">Fully Paid</span>
+                        <span className="text-sm font-semibold dark:text-white">{paidInvoices.length} invoices</span>
                       </div>
-                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                        <div
-                          className={`h-2 rounded-full ${collectionRate > 80 ? 'bg-green-500 dark:bg-green-400' :
-                            collectionRate > 60 ? 'bg-yellow-500 dark:bg-yellow-400' : 'bg-red-500 dark:bg-red-400'
-                            }`}
-                          style={{ width: `${collectionRate}%` }}
-                        />
-                      </div>
+                      <Progress value={(paidInvoices.length / totalInvoicesCount) * 100} className="h-2" />
                     </div>
-                    <div className="flex justify-between items-center pt-2">
-                      <span className="text-gray-600 dark:text-gray-400">Avg. Invoice Value</span>
-                      <span className="font-semibold dark:text-white">
-                        {formatCurrency(paidInvoices.length ? totalIncome / paidInvoices.length : 0)}
-                      </span>
+                    <div>
+                      <div className="flex justify-between mb-2">
+                        <span className="text-sm text-gray-600 dark:text-gray-400">Partially Paid</span>
+                        <span className="text-sm font-semibold dark:text-white">{partiallyPaidInvoices.length} invoices</span>
+                      </div>
+                      <Progress value={(partiallyPaidInvoices.length / totalInvoicesCount) * 100} className="h-2 bg-amber-200" />
+                    </div>
+                    <div>
+                      <div className="flex justify-between mb-2">
+                        <span className="text-sm text-gray-600 dark:text-gray-400">Unpaid</span>
+                        <span className="text-sm font-semibold dark:text-white">{unpaidInvoices.length} invoices</span>
+                      </div>
+                      <Progress value={(unpaidInvoices.length / totalInvoicesCount) * 100} className="h-2 bg-red-200" />
                     </div>
                   </div>
                 </CardContent>
@@ -482,7 +573,6 @@ export default function Finance() {
         dataCount={allInvoices.length}
         onExport={handleExportFinance}
       />
-
     </IfHasPermission>
   );
 }
