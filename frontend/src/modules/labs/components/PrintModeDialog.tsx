@@ -26,7 +26,10 @@ export function PrintModeDialog({ open, onClose, onSelect }) {
         <div className="flex flex-col gap-3 px-2 pb-1 sm:pb-2 pt-2">
           {/* LabFlow Design */}
           <button
-            onClick={() => onSelect("letterhead")}
+            onClick={() => {
+              onSelect("letterhead");
+              onClose();
+            }}
             className={`
               group w-full flex items-center gap-3 p-3 rounded-xl border border-blue-100
               bg-gradient-to-br from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100
@@ -51,7 +54,10 @@ export function PrintModeDialog({ open, onClose, onSelect }) {
           </button>
           {/* Letterhead */}
           <button
-            onClick={() => onSelect("plain")}
+            onClick={() => {
+              onSelect("plain");
+              onClose();
+            }}
             className={`
               group w-full flex items-center gap-3 p-3 rounded-xl border border-gray-200
               bg-white hover:bg-gray-50
@@ -72,9 +78,9 @@ export function PrintModeDialog({ open, onClose, onSelect }) {
         </div>
 
         <DialogFooter className="pt-2 pb-3 px-2">
-          
+
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </Dialog >
   );
 }

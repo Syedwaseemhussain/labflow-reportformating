@@ -1,623 +1,534 @@
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
-import { Page, pdf, Document as PDFDocument } from "@react-pdf/renderer";
+import { pdf, Document as PDFDocument } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
-import { TestResultPDF, TestResultPDFContent, styles } from "../components/test-results/TestResultPDF";
+import { TestResultPDF, TestResultPDFContent } from "../components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
+import { useLabProfile } from "@/hooks/useLabProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermission } from "@/hooks/usePermission";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import QRCode from "qrcode";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+type Action = "download" | "print" | "view" | "share";
+type PrintMode = "plain" | "letterhead";
+
+const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 
 export function useReportActions() {
-
   const { toast } = useToast();
+  const { lab } = useLabProfile();
   const { branding } = useLabBranding();
-  const { user, token } = useAuth();
+  const { token, user } = useAuth();
   const { hasPermission } = usePermission();
   const { doctors } = useSignatoryDoctors();
+
   const [isLoading, setIsLoading] = useState(false);
-  const [progress, setProgress] = useState(0); // ✅ Progress tracking
-  const [currentStage, setCurrentStage] = useState<string>(""); // ✅ Current stage
-  const [currentAction, setCurrentAction] = useState<"download" | "print" | "view" | "share" | null>(null);
-  const [processingActions, setProcessingActions] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState(0);
+  const [currentStage, setCurrentStage] = useState("");
+  const [currentAction, setCurrentAction] = useState<Action | null>(null);
+
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
+
+  const safeSet = useCallback(<T,>(setter: (v: T) => void, v: T) => {
+    if (isMounted.current) setter(v);
+  }, []);
 
 
-  const fetchFullReportById = async (patientTestId: string) => {
+  const sanitize = (s: string) =>
+    s.replace(/[\/\\:*?"<>|]+/g, "").replace(/\s+/g, "_");
+
+  const buildPatientFilename = (
+    labCode: string,
+    patientName: string,
+    date = new Date()
+  ) => {
+    const safeLab = sanitize(labCode || "LAB");
+    const safeName = sanitize(patientName || "Patient");
+
+    const formattedDate = date
+      .toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+      .replace(/ /g, "-");
+
+    return `${safeLab}_${safeName}_${formattedDate}.pdf`;
+  };
+  const buildFilenameFromReports = (
+    reports: any[],
+    labCode: string
+  ) => {
+    if (!reports || reports.length === 0) {
+      return buildPatientFilename(labCode, "Reports");
+    }
+
+    const firstPatientId = reports[0]?.patientTest?.patient?.patientId;
+
+    const isSinglePatient = reports.every(
+      r => r?.patientTest?.patient?.patientId === firstPatientId
+    );
+
+    if (isSinglePatient) {
+      const patientName =
+        reports[0]?.patientTest?.patient?.fullName ||
+        reports[0]?.patientTest?.patient?.name ||
+        "Patient";
+
+      return buildPatientFilename(labCode, patientName);
+    }
+
+    return buildPatientFilename(
+      labCode,
+      `${reports.length}`
+    );
+  };
+
+
+  const setStage = useCallback((p: number, stage: string) => {
+    safeSet(setProgress, p);
+    safeSet(setCurrentStage, stage);
+  }, [safeSet]);
+
+  /* ----------------- PERMISSIONS (SAFE) ----------------- */
+
+  const ensurePermission = useCallback((action: Action) => {
+    const map: Record<Action, string> = {
+      download: "download_report",
+      share: "share_report",
+      print: "generate_report",
+      view: "generate_report",
+    };
+
     try {
-      const res = await apiClient.get(
-        `/test-results/by-patient-test/${patientTestId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      return res.data;
-    } catch (err) {
+      const res = hasPermission(map[action]);
+      if (typeof res === "boolean" && !res) {
+        toast({
+          title: "Permission denied",
+          description: `You are not allowed to ${action} reports`,
+          variant: "destructive",
+        });
+        return false;
+      }
+      return true;
+    } catch (e: any) {
       toast({
-        title: "Error fetching report",
-        description: "Could not load full test result data.",
+        title: "Permission denied",
+        description: e?.message || `You are not allowed to ${action} reports`,
         variant: "destructive",
       });
-      return null;
+      return false;
     }
-  };
+  }, [hasPermission, toast]);
 
-  // ----------QR Code Maker-------------------
-  const generateReportQR = async (result) => {
-    const baseUrl = import.meta.env.VITE_FRONTEND_URL || "http://localhost:8080";
-    const patientId = result.patientTest?.patient?.patientId;
-    const reportId = result._id;
-    const fallbackUrl = `${baseUrl}/patient-login`;
+  /* ----------------- QR HELPERS ----------------- */
+
+  const baseUrl = import.meta.env.VITE_FRONTEND_URL || "http://localhost:8080";
+  const fallbackLogin = `${baseUrl}/patient-login`;
+
+  const qrFromUrl = useCallback((url: string) => {
+    return QRCode.toDataURL(url, { width: 180, margin: 1 });
+  }, []);
+
+  const buildReportUrl = useCallback((patientId: string, pin: string, reportId: string) => {
+    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/test-results/${reportId}`;
+  }, [baseUrl]);
+
+  // Single QR: keeps your old behavior
+  const generateQR = useCallback(async (result: any) => {
+    try {
+      const patientId = result?.patientTest?.patient?.patientId;
+      const reportId = result?._id;
+
+      if (!patientId || !reportId) return qrFromUrl(fallbackLogin);
+
+      const { data } = await apiClient.get(
+        `/patient-access/by-patient/${patientId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const url = buildReportUrl(patientId, data.accessPin, reportId);
+      return qrFromUrl(url);
+    } catch {
+      return qrFromUrl(fallbackLogin);
+    }
+  }, [buildReportUrl, fallbackLogin, qrFromUrl, token]);
+
+  // Bulk QR: IMPORTANT FIX (batch access pins)
+  const generateBulkQRMap = useCallback(async (reports: any[]) => {
+    const patientIds = Array.from(
+      new Set(
+        reports
+          .map(r => r?.patientTest?.patient?.patientId)
+          .filter(Boolean)
+      )
+    );
+
+    if (patientIds.length === 0) return new Map<string, string>();
 
     try {
-      if (!patientId || !reportId) {
-        return await QRCode.toDataURL(fallbackUrl, { width: 180, margin: 1 });
+      const { data } = await apiClient.post(
+        "/patient-access/batch-access-pins",
+        { patientIds },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const accessPins: Record<string, string> = data?.accessPins || {};
+      const map = new Map<string, string>();
+
+      // Generate QR images in parallel (still ok — but now NO extra network calls)
+      const qrJobs = reports.map(async (r) => {
+        const pid = r?.patientTest?.patient?.patientId;
+        const rid = r?._id;
+        const pin = pid ? accessPins[pid] : null;
+
+        if (!pid || !rid || !pin) {
+          map.set(rid, await qrFromUrl(fallbackLogin));
+          return;
+        }
+
+        const url = buildReportUrl(pid, pin, rid);
+        map.set(rid, await qrFromUrl(url));
+      });
+
+      await Promise.all(qrJobs);
+      return map;
+    } catch {
+      // fallback: generate login QR for all
+      const map = new Map<string, string>();
+      const fallback = await qrFromUrl(fallbackLogin);
+      for (const r of reports) {
+        map.set(r?._id, fallback);
       }
-
-      const response = await apiClient.get(`/patient-access/by-patient/${patientId}`);
-
-      const { accessPin } = response.data;
-
-      const reportUrl = `${baseUrl}/patient-login?patientId=${patientId}&pin=${accessPin}&redirectTo=/test-results/${reportId}`;
-
-      // ✅ Generate QR image safely
-      const qrDataUrl = await QRCode.toDataURL(reportUrl, { width: 180, margin: 1 });
-      return qrDataUrl;
-    } catch (error) {
-      console.error("❌ QR generation failed:", error.response?.data || error.message);
-      // ✅ Return a base64 fallback image instead of a plain string
-      return await QRCode.toDataURL(fallbackUrl, { width: 180, margin: 1 });
+      return map;
     }
-  };
+  }, [buildReportUrl, fallbackLogin, qrFromUrl, token]);
 
-  /*------------------ Bulk QR Code Maker ---------- */
+  /* ----------------- PDF HELPERS ----------------- */
 
-  const generateBulkQRCodes = async (reports: any[]): Promise<Map<string, string>> => {
-    // 1. Extract unique patient IDs
-    const patientIds = [...new Set(
-      reports
-        .map(r => r.patientTest?.patient?.patientId)
-        .filter(Boolean)
-    )];
-
-    if (patientIds.length === 0) {
-      console.warn('No patient IDs found for QR generation');
-      return new Map();
-    }
-
-    // 2. Batch fetch access pins (SINGLE API CALL)
-    try {
-      const response = await apiClient.post('/patient-access/batch-access-pins', {
-        patientIds
-      });
-
-      const accessPins = response.data.accessPins;
-      const baseUrl = import.meta.env.VITE_FRONTEND_URL || 'http://localhost:8080';
-
-
-      // 3. Generate QR codes in parallel
-      const qrPromises = reports.map(async (report) => {
-        const patientId = report.patientTest?.patient?.patientId;
-        const accessPin = patientId ? accessPins[patientId] : null;
-
-        if (!patientId || !accessPin) {
-          console.warn(`No access pin for patient ${patientId}`);
-          return { reportId: report._id, qrCode: null };
-        }
-
-        // Build QR URL
-        const qrUrl = `${baseUrl}/patient-login?patientId=${patientId}&pin=${accessPin}&redirectTo=/test-results/${report._id}`;
-
-        try {
-          const qrCode = await QRCode.toDataURL(qrUrl, { width: 180, margin: 1 });
-          return { reportId: report._id, qrCode };
-        } catch (error) {
-          console.error(`QR generation failed for report ${report._id}`, error);
-          return { reportId: report._id, qrCode: null };
-        }
-      });
-
-      const results = await Promise.all(qrPromises);
-
-      // Convert to Map
-      return new Map(results.map(r => [r.reportId, r.qrCode]));
-
-    } catch (error) {
-      console.error('Batch QR generation failed:', error);
-      return new Map(); // Return empty map on failure
-    }
-  };
-
-  const getPrintedMeta = () => ({
+  const printedMeta = useCallback(() => ({
     printedBy: user?.name || "",
     printedAt: new Date().toLocaleString("en-GB", {
       dateStyle: "medium",
       timeStyle: "short",
     }),
-  });
+  }), [user?.name]);
 
-
-  const generateAndDownloadPDF = async (result: any, previousResults: any[], fileName: string, printMode?: "plain" | "letterhead") => {
-    const qrImage = await generateReportQR(result);
-    const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        previousResults={previousResults} // ✅ Changed to array
-        branding={branding}
-        plainMode={printMode === "plain"}
-        doctors={doctors}
-        qrImage={qrImage}
-        printedMeta={getPrintedMeta()}
-      />
-    ).toBlob();
-    saveAs(blob, fileName);
-  };
-
-  const generateAndOpenPDF = async (result: any, previousResults: any[], printMode?: "plain" | "letterhead") => {
-    if (typeof window === "undefined") return;
-
-    const pdfWindow = window.open("", "_blank");
-    if (!pdfWindow) {
-      toast({
-        title: "Popup blocked",
-        description: "Please enable popups.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    pdfWindow.document.write(
-      "<p style='font-family:sans-serif;text-align:center;margin-top:2rem;'>Generating PDF...<br>Please wait.</p>"
-    );
-
-    const qrImage = await generateReportQR(result);
-
-    const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        previousResults={previousResults} // ✅ Changed to array
-        branding={branding}
-        plainMode={printMode === "plain"}
-        doctors={doctors}
-        qrImage={qrImage}
-        printedMeta={getPrintedMeta()}
-      />
-    ).toBlob();
-
-    const url = URL.createObjectURL(blob);
-    pdfWindow.location.href = url;
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
-
-  const generateAndSharePDF = async (result: any, previousResults: any[], printMode?: "plain" | "letterhead") => {
-    const qrImage = await generateReportQR(result);
-
-    const blob = await pdf(
-      <TestResultPDF
-        result={result}
-        previousResults={previousResults} // ✅ Changed to array
-        branding={branding}
-        plainMode={printMode === "plain"}
-        doctors={doctors}
-        qrImage={qrImage}
-        printedMeta={getPrintedMeta()}
-      />
-    ).toBlob();
-
-    const file = new File([blob], "report.pdf", { type: "application/pdf" });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ title: "Lab Report", files: [file] });
-      } catch (error) {
-        toast({ title: "Sharing cancelled or failed", variant: "default" });
-      }
-    } else {
-      toast({
-        title: "Sharing not supported",
-        description: "Your device or browser does not support PDF sharing.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const generateAndPrintPDF = async (
+  const renderSingleBlob = useCallback(async (
     result: any,
     previousResults: any[],
-    printMode?: "plain" | "letterhead"
+    printMode?: PrintMode
   ) => {
-    try {
-      const qrImage = await generateReportQR(result);
+    setStage(40, "Generating QR code...");
+    const qrImage = await generateQR(result);
 
-      const blob = await pdf(
-        <TestResultPDF
-          result={result}
-          previousResults={previousResults}
-          branding={branding}
-          plainMode={printMode === "plain"}
-          doctors={doctors}
-          qrImage={qrImage}
-          printedMeta={getPrintedMeta()}
-        />
-      ).toBlob();
+    setStage(70, "Creating PDF...");
+    const blob = await pdf(
+      <TestResultPDF
+        result={result}
+        previousResults={previousResults}
+        branding={branding}
+        plainMode={printMode === "plain"}
+        doctors={doctors}
+        qrImage={qrImage}
+        printedMeta={printedMeta()}
+      />
+    ).toBlob();
 
-      const url = URL.createObjectURL(blob);
+    return blob;
+  }, [branding, doctors, generateQR, printedMeta, setStage]);
 
-      // ✅ Method 1: Direct print using iframe (Most reliable)
-      const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.src = url;
-      document.body.appendChild(iframe);
+  const printBlobViaIframe = useCallback(async (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
 
-      iframe.onload = () => {
+    return new Promise<void>((resolve, reject) => {
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText = `
+        position: fixed;
+        width: 0;
+        height: 0;
+        border: 0;
+        visibility: hidden;
+      `;
 
-        // Multiple attempts for reliability
-        setTimeout(() => {
-          try {
-            iframe.contentWindow?.print();
-          } catch (e) {
-            console.error("First print attempt failed:", e);
-          }
-        }, 1000);
-
-        setTimeout(() => {
-          try {
-            iframe.contentWindow?.print();
-          } catch (e) {
-            console.error("Second print attempt failed:", e);
-          }
-        }, 2000);
-
-        // Cleanup after 10 seconds
-        setTimeout(() => {
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe);
-          }
-          URL.revokeObjectURL(url);
-        }, 10000);
-      };
-
-      iframe.onerror = () => {
-        console.error("❌ Failed to load PDF in iframe");
-        showDownloadFallback(blob, result);
+      const cleanup = () => {
+        try {
+          if (iframe.parentNode === document.body) document.body.removeChild(iframe);
+        } catch { }
         URL.revokeObjectURL(url);
       };
 
-    } catch (err) {
-      console.error("❌ PDF generation failed", err);
-      toast({
-        title: "Print failed",
-        description: "Could not generate the report.",
-        variant: "destructive",
-      });
-    }
-  };
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.print();
+          // fallback cleanup
+          setTimeout(() => {
+            cleanup();
+            resolve();
+          }, 8000);
+        } catch (e) {
+          cleanup();
+          reject(e);
+        }
+      };
 
+      iframe.onerror = () => {
+        cleanup();
+        reject(new Error("Failed to load PDF for printing"));
+      };
 
-  // Fallback function if auto-print fails
-  const showDownloadFallback = (blob: Blob, result: any) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `lab-report-${result.id || Date.now()}.pdf`;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    toast({
-      title: "Auto-print failed",
-      description: "PDF downloaded instead. Please print manually.",
-      variant: "default",
+      iframe.src = url;
+      document.body.appendChild(iframe);
     });
-  };
+  }, []);
 
-  // ✅ SINGLE FUNCTION FOR BOTH ACTIONS
-  const handleBulkAction = async (
+  /* ----------------- BULK ----------------- */
+
+  const handleBulkAction = useCallback(async (
     reportIds: string[],
-    action: "download" | "print" | "share"
+    action: Exclude<Action, "view">,
+    printMode?: PrintMode
   ) => {
-    if (!reportIds.length) {
-      toast({ title: "No reports selected" });
-      return;
-    }
+    if (!reportIds.length) return;
+    if (isLoading) return; // prevent double-click
+    if (!ensurePermission(action)) return;
 
-    setIsLoading(true);
-    setProgress(0);
-    setCurrentStage("Starting...");
-
-    let progressToastId: string | number | undefined;
+    safeSet(setIsLoading, true);
+    safeSet(setCurrentAction, action);
+    setStage(10, "Fetching reports...");
 
     try {
-
-      // ✅ Show initial toast with progress
-      const { id: toastId } = toast({
-        title: "📊 Processing Reports",
-        description: `Preparing ${reportIds.length} reports...`,
-        duration: Infinity, // Never auto-close
-      });
-      progressToastId = toastId;
-
-      // ✅ 1. Fetch reports
-      setCurrentStage("Fetching reports...");
-      setProgress(10);
-
-      const response = await apiClient.post('/test-results/bulk-fetch-report', {
-        reportIds,
-        includePreviousResults: true,
-        includePaymentInfo: true
-      });
-
-      const reports = response.data; // Backend should return array directly
-
-      setProgress(30);
-      setCurrentStage(`${reports.length} reports loaded`);
-
-      // Validation
-      if (!Array.isArray(reports) || reports.length === 0) {
-        throw new Error("Invalid response format or no reports found");
-      }
-
-      // 2. Generate QR codes
-      setCurrentStage("Generating QR codes...");
-      const qrMap = await generateBulkQRCodes(reports);
-      setProgress(50);
-      setCurrentStage("QR codes generated");
-
-      // 3. Create PDF
-      setCurrentStage("Generating PDF document...");
-      const BulkDocument = () => (
-        <PDFDocument>
-          {reports.map((report, index) => (
-            <Page key={index} size="A4" style={styles.page}>
-              <TestResultPDFContent
-                result={report}
-                previousResults={report.previousResults || []}
-                branding={branding}
-                plainMode={false}
-                doctors={doctors}
-                qrImage={qrMap.get(report._id)}
-                printedMeta={getPrintedMeta()}
-              />
-            </Page>
-          ))}
-        </PDFDocument>
+      const { data: reports } = await apiClient.post(
+        "/test-results/bulk-fetch-report",
+        {
+          reportIds,
+          includePreviousResults: true,
+          includePaymentInfo: true,
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      setProgress(70);
-      const blob = await pdf(<BulkDocument />).toBlob();
-      setProgress(90);
-      setCurrentStage("Finalizing...");
+      if (!Array.isArray(reports) || reports.length === 0) {
+        throw new Error("No reports found");
+      }
+
+      setStage(30, `Loaded ${reports.length} reports`);
+      setStage(45, "Generating QR codes...");
+
+      const qrMap = await generateBulkQRMap(reports);
+
+      setStage(70, "Generating PDF document...");
+
+      const blob = await pdf(
+        <PDFDocument>
+          {reports.map((r, i) => (
+            <TestResultPDFContent
+              key={r?._id || i}
+              result={r}
+              previousResults={r.previousResults || []}
+              branding={branding}
+              plainMode={printMode === "plain"}
+              doctors={doctors}
+              qrImage={qrMap.get(r?._id) || ""}
+              printedMeta={printedMeta()}
+            />
+          ))}
+        </PDFDocument>
+      ).toBlob();
+
+      setStage(90, "Finalizing...");
 
       if (action === "download") {
+        const filename = buildFilenameFromReports(
+          reports,
+          lab?.shortCode || "LAB"
+        );
 
-        // ✅ DOWNLOAD
-        saveAs(blob, `lab-reports-${reports.length}-${Date.now()}.pdf`);
+        saveAs(blob, filename);
 
-        toast({
-          title: "✅ Bulk Download Complete",
-          description: `${reports.length} reports downloaded as single PDF`,
-          variant: "default",
-        });
-      } else if (action === "share") {
-        // ✅ NEW: Share logic
-        const fileName = `patient-reports-${Date.now()}.pdf`;
-        const file = new File([blob], fileName, { type: "application/pdf" });
+        toast({ title: "✅ Download Complete", description: `${reports.length} reports downloaded` });
+      }
 
-        // Try native share
+      if (action === "print") {
+        await printBlobViaIframe(blob);
+        toast({ title: "✅ Print Initiated", description: `Printing ${reports.length} reports...` });
+      }
+
+      if (action === "share") {
+        const filename = buildFilenameFromReports(
+          reports,
+          lab?.shortCode || "LAB"
+        );
+        const file = new File([blob], filename, { type: "application/pdf" });
+
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
             await navigator.share({
-              title: "Patient Reports",
-              text: `${reports.length} lab reports`,
-              files: [file]
+              title: "Lab Reports",
+              text: `${reports.length} laboratory reports`,
+              files: [file],
             });
-
-            toast({
-              title: "✅ Reports Shared",
-              description: `${reports.length} reports shared successfully`,
-            });
-
-          } catch (error) {
-            if (error.name !== 'AbortError') {
-              // Fallback to download
+            toast({ title: "✅ Reports Shared", description: `${reports.length} reports shared successfully` });
+          } catch (e: any) {
+            if (e?.name !== "AbortError") {
               saveAs(blob, fileName);
-              toast({
-                title: "✅ Reports Downloaded",
-                description: "Sharing failed, PDF downloaded instead",
-              });
+              toast({ title: "✅ Downloaded Instead", description: "Sharing failed, file downloaded instead" });
             }
           }
+        } else {
+          saveAs(blob, fileName);
+          toast({ title: "📤 PDF Ready", description: "Downloaded. Share manually via email/WhatsApp." });
         }
-        // Fallback: Download and show message
-        toast({
-          title: "📤 PDF Ready to Share",
-          description: "Download the PDF and share it via WhatsApp/Email",
-        });
-
-      } else if (action === "print") {
-        // ✅ PRINT
-        const url = URL.createObjectURL(blob);
-        const iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        iframe.src = url;
-        document.body.appendChild(iframe);
-
-        iframe.onload = () => {
-          iframe.contentWindow?.print();
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-            URL.revokeObjectURL(url);
-          }, 10000);
-        };
-
-        setProgress(100);
-
-        toast({
-          title: "✅ Bulk Print Initiated",
-          description: `Printing ${reports.length} reports...`,
-          variant: "default",
-        });
       }
 
-    } catch (error) {
+      setStage(100, "Complete");
+    } catch (err: any) {
+      console.error("Bulk action error:", err);
       toast({
-        title: `Bulk ${action} Failed`,
-        description: `Could not ${action} reports`,
+        title: "Action failed",
+        description: err?.message || "Please try again",
         variant: "destructive",
       });
+      // do NOT force 100 on failure
+      setStage(0, "");
     } finally {
-      setIsLoading(false);
+      safeSet(setIsLoading, false);
+      safeSet(setCurrentAction, null);
+      setTimeout(() => {
+        safeSet(setProgress, 0);
+        safeSet(setCurrentStage, "");
+      }, 800);
     }
-  };
+  }, [
+    branding, doctors, ensurePermission, generateBulkQRMap,
+    isLoading, printedMeta, printBlobViaIframe, safeSet,
+    setStage, toast, token
+  ]);
 
-  // ✅ Keep old functions for backward compatibility
-  const handleBulkPrint = (reportIds: string[]) =>
-    handleBulkAction(reportIds, "print");
+  /* ----------------- SINGLE ----------------- */
 
-  const handleBulkDownload = (reportIds: string[]) =>
-    handleBulkAction(reportIds, "download");
-
-  const handleBulkShare = (reportIds: string[]) =>
-    handleBulkAction(reportIds, "share");
-
-  const base64ToBlob = (base64: string) => {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return new Blob([bytes], { type: 'application/pdf' });
-  };
-
-  const handleReportAction = async (
-    action: "download" | "print" | "view" | "share",
-    reports: any | any[],   // 👈 ek report ya multiple
-    printMode?: "plain" | "letterhead"
+  const handleReportAction = useCallback(async (
+    action: Action,
+    reports: any | any[],
+    printMode?: PrintMode
   ) => {
-    // ✅ CHECK IF BULK PRINT
-    const reportList = Array.isArray(reports) ? reports : [reports];
+    const list = Array.isArray(reports) ? reports : [reports];
 
-    if (action === "print" && reportList.length > 1) {
-      // ✅ USE BULK PRINT FOR MULTIPLE REPORTS
-      const reportIds = reportList.map(r => r._id);
-      await handleBulkPrint(reportIds);
-      return; // Early return - don't execute single report logic
+    // Bulk print shortcut
+    if (action === "print" && list.length > 1) {
+      return handleBulkAction(list.map(r => r._id), "print", printMode);
     }
 
-    // ✅ EXISTING SINGLE REPORT LOGIC CONTINUES...
+    if (isLoading) return;
+    if (!ensurePermission(action)) return;
 
-    setIsLoading(true);
-    setCurrentAction(action);
+    safeSet(setIsLoading, true);
+    safeSet(setCurrentAction, action);
+    setStage(10, "Starting...");
+
     try {
-      const reportList = Array.isArray(reports) ? reports : [reports]; // normalize
+      for (let i = 0; i < list.length; i++) {
+        const report = list[i];
+        setStage(20, `Processing report ${i + 1}/${list.length}...`);
 
-      for (let i = 0; i < reportList.length; i++) {
-        const report = reportList[i];
-
-        try {
-          if (action === "download") hasPermission("download_report");
-          if (action === "share") hasPermission("share_report");
-          if (action === "print" || action === "view") hasPermission("generate_report");
-        } catch (err: any) {
-          toast({
-            title: "Permission Denied",
-            description: err.message,
-            variant: "destructive",
-          });
-          return;
+        if (report?.status === "pending") {
+          toast({ title: "Report not ready", description: "This report is still pending" });
+          continue;
         }
 
         const patientTestId = report?.patientTest?._id;
         if (!patientTestId) {
-          toast({
-            title: "Invalid report",
-            description: "Missing patient test info.",
-            variant: "destructive",
-          });
+          toast({ title: "Invalid report", description: "Missing patient test info", variant: "destructive" });
           continue;
         }
 
-        if (report.status === "pending") {
-          toast({
-            title: "Report not ready",
-            description: "This report is still pending and not available for this action.",
-            variant: "default",
-          });
-          continue;
+        setStage(30, "Fetching full report...");
+        const { data: fullReport } = await apiClient.get(
+          `/test-results/by-patient-test/${patientTestId}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+
+        const blob = await renderSingleBlob(fullReport, fullReport.previousResults || [], printMode);
+
+        if (action === "download") {
+          const filename = buildPatientFilename(
+            lab?.shortCode || "LAB",
+            fullReport.patientTest.patient.fullName
+          );
+
+          saveAs(blob, filename);
         }
 
-        const fullReportData = await fetchFullReportById(patientTestId);
-        if (!fullReportData) continue;
-
-        const previousResults = fullReportData.previousResults || [];
-        let computedStatus: string = fullReportData.status || "pending";
-        const hasTestResult = (fullReportData.parameters || []).length > 0;
-        const hasRemarks = !!fullReportData.doctorRemarks;
-
-        if (hasTestResult && hasRemarks) computedStatus = "approved";
-        else if (hasTestResult && !hasRemarks) computedStatus = "completed";
-        else if (!hasTestResult && hasRemarks) computedStatus = "in-progress";
-        else if (!hasTestResult && !hasRemarks && fullReportData.status !== "pending") {
-          computedStatus = "in-progress";
-        } else {
-          computedStatus = fullReportData.status || "pending";
+        if (action === "print") {
+          await printBlobViaIframe(blob);
         }
 
-        const finalReportPayload = { ...fullReportData, status: computedStatus };
-
-        switch (action) {
-          case "download":
-            await generateAndDownloadPDF(
-              finalReportPayload,
-              previousResults,
-              `Report-${finalReportPayload?.patientTest?.patient?.patientId || report._id}-${i + 1}.pdf`,
-              printMode
-            );
-            break;
-          case "print":
-            await generateAndPrintPDF(finalReportPayload, previousResults, printMode);
-            break;
-          case "view":
-            await generateAndOpenPDF(finalReportPayload, previousResults, printMode);
-            break;
-          case "share":
-            await generateAndSharePDF(finalReportPayload, previousResults, printMode);
-            break;
+        if (action === "view") {
+          const url = URL.createObjectURL(blob);
+          window.open(url, "_blank");
+          setTimeout(() => URL.revokeObjectURL(url), 7000);
         }
 
-        // stagger to avoid overload
-        if (i < reportList.length - 1) {
-          await new Promise(res => setTimeout(res, 300));
+        if (action === "share") {
+          const filename = buildPatientFilename(
+            lab?.shortCode || "LAB",
+            fullReport.patientTest.patient.fullName
+          );
+
+          const file = new File([blob], filename, { type: "application/pdf" });
+
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ title: "Lab Report", files: [file] });
+            } catch (e: any) {
+              if (e?.name !== "AbortError") toast({ title: "Sharing failed", variant: "default" });
+            }
+          } else {
+            toast({
+              title: "Sharing not supported",
+              description: "Your device doesn't support direct sharing",
+              variant: "destructive",
+            });
+          }
         }
+
+        if (i < list.length - 1) await sleep(250);
       }
-    } catch (error) {
-      console.error("Report action failed:", error);
-      toast({
-        title: "Action failed",
-        description: "Something went wrong. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      // ✅ Loading end karen
-      setIsLoading(false);
-      setCurrentAction(null);
-    }
-  };
 
+      toast({ title: "✅ Action Completed", description: `Processed ${list.length} report(s)` });
+      setStage(100, "Complete");
+    } catch (err) {
+      console.error("Report action error:", err);
+      toast({ title: "Action failed", description: "Please try again", variant: "destructive" });
+      setStage(0, "");
+    } finally {
+      safeSet(setIsLoading, false);
+      safeSet(setCurrentAction, null);
+      setTimeout(() => {
+        safeSet(setProgress, 0);
+        safeSet(setCurrentStage, "");
+      }, 800);
+    }
+  }, [
+    ensurePermission, handleBulkAction, isLoading, printBlobViaIframe,
+    renderSingleBlob, safeSet, setStage, toast, token
+  ]);
 
   return {
     handleReportAction,
-    handleBulkPrint,
-    handleBulkDownload,
-    handleBulkShare,
-    generateBulkQRCodes,
+    handleBulkPrint: (ids: string[], m?: PrintMode) => handleBulkAction(ids, "print", m),
+    handleBulkDownload: (ids: string[]) => handleBulkAction(ids, "download"),
+    handleBulkShare: (ids: string[]) => handleBulkAction(ids, "share"),
     isLoading,
     progress,
     currentStage,
     currentAction,
-    processingActions
   };
 }

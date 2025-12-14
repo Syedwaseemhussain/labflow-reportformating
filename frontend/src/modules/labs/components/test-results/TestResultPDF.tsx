@@ -1149,7 +1149,7 @@ export const TestResultPDFContent = ({
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? 150 : 10,
+    paddingTop: plainMode? 150:10,
     //paddingBottom: plainMode ? 60 : FOOTER_HEIGHT + 40,
   });
 
@@ -1162,11 +1162,10 @@ export const TestResultPDFContent = ({
   const { Header, Footer } = getFormatComponents(Reportformat);
 
   return (
-    <>
-      {/* <Page style={getPageStyle(plainMode)} wrap> */}
+        
+      <Page style={getPageStyle(plainMode)} >
       {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
       {renderContent()}
-
 
       {printedMeta && (
         <View style={{ marginTop: 2.5 }}>
@@ -1179,8 +1178,6 @@ export const TestResultPDFContent = ({
         </View>
       )}
 
-
-
       {finalDoctors.length > 0 && <DoctorsRow doctors={finalDoctors} plainMode={plainMode} />}
 
       {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
@@ -1192,15 +1189,15 @@ export const TestResultPDFContent = ({
       {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
 
       {/* <PageNumber /> */}
-      {/* </Page> */}
-    </>
+      </Page>
+    
   );
 };
 
 export const TestResultPDF = (props) => (
   <Document>
-    <Page style={styles.page} wrap>
+    {/* <Page style={styles.page} wrap> */}
       <TestResultPDFContent {...props} />
-    </Page>
+    {/* </Page> */}
   </Document>
 );

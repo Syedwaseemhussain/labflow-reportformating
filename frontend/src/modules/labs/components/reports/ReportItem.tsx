@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { getStatusColor } from "../../utils/reportStatus";
+import { PaymentStatusBadge } from "./PaymentStatusBadge";
 
 interface Report {
   _id: string;
@@ -48,54 +50,6 @@ interface ReportItemProps {
   index: number;
   getStatusColor: (status?: string) => string;
 }
-
-// ✅ Payment Status Badge Component
-const PaymentStatusBadge = ({ paymentStatus, paidAmount, totalAmount }: {
-  paymentStatus?: string;
-  paidAmount?: number;
-  totalAmount?: number;
-}) => {
-  if (!paymentStatus || paymentStatus === 'paid') {
-    return null; // Paid hai to kuch nahi show karenge
-  }
-
-  const getPaymentConfig = (status: string) => {
-
-    const normalizedStatus = status?.toLowerCase().trim();
-
-    switch (status?.toLowerCase()) {
-      case 'unpaid':
-        return {
-          color: 'bg-red-100 text-red-800 border-red-200',
-          icon: AlertCircle,
-          label: 'Unpaid'
-        };
-      case 'partially paid':
-        return {
-          color: 'bg-amber-100 text-amber-800 border-amber-200',
-          icon: AlertCircle,
-          label: `Partial paid`
-        };
-      default:
-        return {
-          color: 'bg-gray-100 text-gray-800 border-gray-200',
-          icon: AlertCircle,
-          label: status || 'Unknown'
-        };
-    }
-  };
-
-  const config = getPaymentConfig(paymentStatus);
-
-  return (
-    <Badge className={`text-xs ${config.color} font-medium border`}>
-      <div className="flex items-center gap-1">
-        <config.icon className="h-3 w-3" />
-        <span className="capitalize">{config.label}</span>
-      </div>
-    </Badge>
-  );
-};
 
 export const ReportItem: React.FC<ReportItemProps> = ({
   report,

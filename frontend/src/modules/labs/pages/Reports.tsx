@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { ReportItem } from "@labs/components/reports/ReportItem";
+import PatientReportGroup from "@labs/components/reports/PatientReportGroup";
 import { useReportActions } from "@labs/hooks/useReportActions";
 import { PrintModeDialog } from "@labs/components/PrintModeDialog";
 import Pagination from "@/components/Pagination";
@@ -18,6 +19,8 @@ import dayjs from "dayjs";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { useLocation } from "react-router-dom";
 import { BulkActionsBar } from "../components/reports/BulkActionsBar";
+import { getStatusIcon, getStatusColor } from "../utils/reportStatus";
+import PatientGroupReportRow from "../components/reports/PatientGroupReportRow";
 
 interface Report {
   _id: string;
@@ -42,30 +45,6 @@ interface GroupedReports {
   reports: Report[];
   isExpanded: boolean;
 }
-
-const getStatusColor = (status?: string): string => {
-  if (!status) return "bg-gray-100 text-gray-800 border-gray-200";
-
-  const map: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-800 border-yellow-200",
-    "in-progress": "bg-blue-100 text-blue-800 border-blue-200",
-    completed: "bg-green-100 text-green-800 border-green-200",
-    approved: "bg-purple-100 text-purple-800 border-purple-200",
-  };
-
-  return map[status.toLowerCase()] || "bg-gray-100 text-gray-800 border-gray-200";
-};
-
-// Get status icon
-const getStatusIcon = (status?: string) => {
-  switch (status?.toLowerCase()) {
-    case "pending": return <Clock className="h-4 w-4" />;
-    case "in-progress": return <AlertCircle className="h-4 w-4" />;
-    case "completed": return <CheckCircle className="h-4 w-4" />;
-    case "approved": return <CheckCircle className="h-4 w-4" />;
-    default: return <FileText className="h-4 w-4" />;
-  }
-};
 
 // Group reports by patient and date
 const groupReportsByPatientAndDate = (reports: Report[]): GroupedReports[] => {
@@ -109,6 +88,8 @@ export default function Reports() {
   const [isLoading, setIsLoading] = useState(true);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [bulkPrintIds, setBulkPrintIds] = useState<string[] | null>(null);
+  const [showBulkBar, setShowBulkBar] = useState(false);
   const [selectedGroupForAction, setSelectedGroupForAction] = useState<GroupedReports | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -232,31 +213,10 @@ export default function Reports() {
     setPage(1);
   }, [currentTab, searchQuery, startDate, endDate]);
 
-  // Direct print without blob opening
-  // const handlePrintClick = async (report: Report) => {
-  //   const actionId = `print-${report._id}`;
-  //   setProcessingActions(prev => new Set(prev).add(actionId));
+  useEffect(() => {
+    setShowBulkBar(selectedReports.length > 0);
+  }, [selectedReports]);
 
-  //   try {
-  //     await handleReportAction("print", report, "single");
-  //     toast({
-  //       title: "Print initiated",
-  //       description: "Report sent to printer successfully"
-  //     });
-  //   } catch (error) {
-  //     toast({
-  //       title: "Print failed",
-  //       description: "Could not print the report",
-  //       variant: "destructive"
-  //     });
-  //   } finally {
-  //     setProcessingActions(prev => {
-  //       const newSet = new Set(prev);
-  //       newSet.delete(actionId);
-  //       return newSet;
-  //     });
-  //   }
-  // };
 
   // For bulk/group prints, show dialog
   const handleBulkPrintClick = (reports: Report[]) => {
@@ -271,43 +231,26 @@ export default function Reports() {
   };
 
   const handlePrintModeSelect = async (mode: string) => {
-    if (selectedReport) {
-      await handleReportAction("print", selectedReport, mode);
-    } else if (selectedGroupForAction) {
-      const processingToast = toast({
-        title: `Printing ${selectedGroupForAction.reports.length} reports`,
-        description: "Please wait while we prepare your documents."
-      });
-
-      try {
-        await Promise.all(
-          selectedGroupForAction.reports.map(async (report, index) => {
-            if (index > 0) {
-              await new Promise(resolve => setTimeout(resolve, 300));
-            }
-            await handleReportAction("print", report, mode);
-          })
-        );
-
-        processingToast.dismiss();
-        toast({
-          title: "Print Complete",
-          description: `Successfully printed ${selectedGroupForAction.reports.length} reports.`
-        });
-      } catch (error) {
-        processingToast.dismiss();
-        toast({
-          title: "Print Failed",
-          description: "Some reports could not be printed.",
-          variant: "destructive"
-        });
+    try {
+      // ✅ SINGLE
+      if (selectedReport) {
+        await handleReportAction("print", selectedReport, mode);
       }
-    }
 
-    setPrintDialogOpen(false);
-    setSelectedReport(null);
-    setSelectedGroupForAction(null);
+      // ✅ BULK (ONE PDF)
+      if (bulkPrintIds && bulkPrintIds.length > 0) {
+        await handleBulkPrint(bulkPrintIds, mode);
+      }
+    } finally {
+      setPrintDialogOpen(false);
+      //setSelectedReport(null);
+      setBulkPrintIds(null);
+      setSelectedReports([]);   // ✅ clear selection
+      setShowBulkBar(false);
+    }
   };
+
+
 
   const handleActionWithPrintDialog = (action: string, report: Report) => {
     if (action === "print") {
@@ -425,8 +368,12 @@ export default function Reports() {
     if (group.reports.length === 0) return;
 
     const actionId = `group-${action}-${group.patientId}`;
-    setProcessingActions(prev => new Set(prev).add(actionId));
-
+    setProcessingActions(prev => {
+      const next = new Set(prev);
+      next.add(actionId);
+      return next;
+    });
+    
     // ✅ PRINT: Use new handleBulkPrint
     if (action === "print") {
       const reportIds = group.reports.map(r => r._id);
@@ -522,12 +469,16 @@ export default function Reports() {
 
       // ✅ PRINT: Use new handleBulkPrint
       if (action === "print") {
-        await handleBulkPrint(reportIds);
+        setShowBulkBar(true);
+        setBulkPrintIds(reportIds);
+        setPrintDialogOpen(true);
         return;
       }
 
+
       // ✅ DOWNLOAD: Use handleBulkDownload (NEW)
       if (action === "download") {
+        setShowBulkBar(true);
         await handleBulkDownload(reportIds);
         return;
       }
@@ -606,277 +557,6 @@ export default function Reports() {
     }
   ];
 
-  // Group Item Component
-  const GroupItem = ({ group }: { group: GroupedReports }) => {
-    const groupKey = `${group.patientId}-${group.date}`;
-    const isExpanded = expandedGroups.has(groupKey);
-    const referenceId = group.reports[0]?.referenceId;
-    const groupReportIds = group.reports.map(r => r._id);
-    const allSelected = groupReportIds.every(id => selectedReports.includes(id));
-    const someSelected = groupReportIds.some(id => selectedReports.includes(id));
-    const isProcessing = processingActions.has(`group-print-${group.patientId}`) ||
-      processingActions.has(`group-download-${group.patientId}`) ||
-      processingActions.has(`group-share-${group.patientId}`);
-
-    // ✅ FIXED: Group level payment status check
-    const allUnpaidInGroup = group.reports.every(report =>
-      report.paymentStatus && (report.paymentStatus === 'unpaid' || report.paymentStatus === 'Unpaid in Group')
-    );
-
-    const hasPartialPayments = group.reports.some(report =>
-      report.paymentStatus && (report.paymentStatus === 'partial' || report.paymentStatus === 'Partially Paid')
-    );
-
-    const hasUnpaidReports = group.reports.some(report =>
-      report.paymentStatus && (report.paymentStatus === 'unpaid' || report.paymentStatus === 'Unpaid in Group')
-    );
-
-    // ✅ FIXED: Correct variable name
-    const partialPaymentsInGroup = group.reports.filter(report =>
-      report.paymentStatus && (report.paymentStatus === 'partial' || report.paymentStatus === 'Partially Paid')
-    );
-
-    return (
-      <div className="border-b border-gray-200 dark:border-gray-700 transition-all duration-200 hover:bg-gray-50/50 dark:hover:bg-gray-800/50">
-        {/* Enhanced Group Header */}
-        <div className="flex items-center gap-4 p-4 bg-gradient-to-r from-gray-50 to-gray-100/50 dark:from-gray-800/50 dark:to-gray-800/30">
-          <Checkbox
-            checked={allSelected}
-            ref={(el) => {
-              if (el) {
-                el.indeterminate = someSelected && !allSelected;
-              }
-            }}
-            onCheckedChange={() => toggleGroupSelection(group)}
-            className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 transition-colors"
-          />
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => toggleGroupExpansion(groupKey)}
-            className="h-8 w-8 p-0 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 hover:scale-105"
-          >
-            <div className={`transition-transform duration-200 ${isExpanded ? 'rotate-0' : '-rotate-90'}`}>
-              <ChevronDown className="h-4 w-4" />
-            </div>
-          </Button>
-
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="flex items-center justify-center w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-              <Users className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mb-2">
-                <span className="font-semibold text-gray-900 dark:text-gray-100 truncate text-base">
-                  {group.patientName}
-                </span>
-
-                {/* ✅ FIXED: GROUP LEVEL PAYMENT STATUS */}
-                <div className="flex items-center gap-2">
-                  {/* Sirf tabhi show karein jab sare reports unpaid hon */}
-                  {allUnpaidInGroup && (
-                    <Badge className="bg-red-100 text-red-800 border-red-200 text-xs">
-                      <AlertCircle className="h-3 w-3 mr-1" />
-                      Unpaid in Group
-                    </Badge>
-                  )}
-
-                  {/* Partial payments ke liye alag badge */}
-                  {hasPartialPayments && !allUnpaidInGroup && (
-                    <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-xs">
-                      <AlertCircle className="h-3 w-3 mr-1" />
-                      Partial Payments
-                    </Badge>
-                  )}
-                </div>
-
-                {/* ✅ REFERENCE ID ADD KAREIN */}
-                {referenceId && (
-                  <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded-md font-mono text-xs border border-purple-200 dark:border-purple-700">
-                    Ref: {referenceId}
-                  </span>
-                )}
-
-                <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-gray-400">
-                  <span className="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded-md font-mono text-xs">
-                    ID: {group.patientId}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    <span>{dayjs(group.date).format('DD MMM YYYY')}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 flex-wrap">
-                <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                  {group.reports.length} {group.reports.length === 1 ? 'Report' : 'Reports'}
-                </Badge>
-
-                <div className="flex gap-2">
-                  {Array.from(new Set(group.reports.map(r => r.status))).map(status => (
-                    <Badge key={status} className={`text-xs ${getStatusColor(status)} font-medium`}>
-                      <div className="flex items-center gap-1">
-                        {getStatusIcon(status)}
-                        <span className="capitalize">{status.replace('-', ' ')}</span>
-                      </div>
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Group action buttons */}
-            <div className="flex gap-1">
-              <IfHasPermission permission="print_report">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleGroupAction("print", group);
-                  }}
-                  disabled={isProcessing}
-                  className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50"
-                  title={`Print all ${group.reports.length} reports for ${group.patientName}`}
-                >
-                  <Printer className="h-4 w-4" />
-                </Button>
-              </IfHasPermission>
-
-              <IfHasPermission permission="download_report">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleGroupAction("download", group);
-                  }}
-                  disabled={isProcessing}
-                  className="h-8 w-8 p-0 text-green-600 hover:bg-green-50"
-                  title={`Download all ${group.reports.length} reports for ${group.patientName}`}
-                >
-                  <ArrowDownToLine className="h-4 w-4" />
-                </Button>
-              </IfHasPermission>
-
-              <IfHasPermission permission="share_report">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const reportIds = group.reports.map(r => r._id);
-                    handleBulkShare(reportIds, "share");
-                  }}
-                  disabled={isProcessing}
-                  className="h-8 w-8 p-0 text-purple-600 hover:bg-purple-50"
-                  title={`Share all ${group.reports.length} reports for ${group.patientName}`}
-                >
-                  <Share className="h-4 w-4" />
-                </Button>
-              </IfHasPermission>
-            </div>
-          </div>
-        </div>
-
-        {/* Enhanced Group Content */}
-        {isExpanded && (
-          <div className="bg-white dark:bg-gray-900 animate-in slide-in-from-top-2 duration-200">
-            {group.reports.map((report, index) => (
-              <div key={report._id} className="border-t border-gray-100 dark:border-gray-700">
-                <div className="flex items-center gap-4 p-3 pl-16 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-150">
-                  <Checkbox
-                    checked={selectedReports.includes(report._id)}
-                    onCheckedChange={() => toggleReportSelection(report._id)}
-                    className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
-                  />
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">
-                        {report.patientTest?.test?.testName || 'Unknown Test'}
-                      </span>
-
-                      {/* ✅ INDIVIDUAL REPORT PAYMENT STATUS */}
-                      <PaymentStatusBadge
-                        paymentStatus={report.paymentStatus}
-                        paidAmount={report.paidAmount}
-                        totalAmount={report.totalAmount}
-                      />
-
-                      <Badge variant="outline" className="text-xs w-fit">
-                        {report.patientTest?.test?.testType || 'Unknown Type'}
-                      </Badge>
-                    </div>
-
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <Badge className={`text-xs ${getStatusColor(report.status)} font-medium`}>
-                        <div className="flex items-center gap-1">
-                          {getStatusIcon(report.status)}
-                          <span className="capitalize">{report.status.replace('-', ' ')}</span>
-                        </div>
-                      </Badge>
-
-                      <span className="text-xs text-gray-600 dark:text-gray-400">
-                        Reported by: {report.reportedBy?.name || 'Lab Tech'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Individual Report Actions */}
-                  <div className="flex gap-1">
-                    <IfHasPermission permission="print_report">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedReport(report);
-                          setPrintDialogOpen(true);
-                        }}
-
-                        disabled={processingActions.has(`print-${report._id}`)}
-                        className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50 transition-all hover:scale-105"
-                        title="Print this report"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                      </Button>
-                    </IfHasPermission>
-
-                    <IfHasPermission permission="download_report">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleReportAction("download", report)}
-                        className="h-8 w-8 p-0 text-green-600 hover:bg-green-50 transition-all hover:scale-105"
-                        title="Download this report"
-                      >
-                        <ArrowDownToLine className="h-3.5 w-3.5" />
-                      </Button>
-                    </IfHasPermission>
-
-                    <IfHasPermission permission="view_reports">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleReportAction("view", report)}
-                        className="h-8 w-8 p-0 text-gray-600 hover:bg-gray-50 transition-all hover:scale-105"
-                        title="View this report"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                    </IfHasPermission>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
 
   // Enhanced Flat List View
   const FlatListView = () => (
@@ -900,28 +580,80 @@ export default function Reports() {
   // Enhanced Grouped View
   const GroupedListView = () => (
     <div className="space-y-4">
-      {groupedReports.map((group) => (
-        <div key={`${group.patientId}-${group.date}`} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow">
-          <GroupItem group={group} />
-        </div>
-      ))}
+      {groupedReports.map((group) => {
+        const groupKey = `${group.patientId}-${group.date}`;
+        const groupReportIds = group.reports.map(r => r._id);
+
+        const allSelected = groupReportIds.every(id =>
+          selectedReports.includes(id)
+        );
+        const someSelected = groupReportIds.some(id =>
+          selectedReports.includes(id)
+        );
+
+        return (
+          <div
+            key={groupKey}
+            className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
+          >
+            {/* ✅ GROUP HEADER — ALAG FILE */}
+            <PatientReportGroup
+              group={group}
+              isExpanded={expandedGroups.has(groupKey)}
+              allSelected={allSelected}
+              someSelected={someSelected}
+              onToggleExpand={() => toggleGroupExpansion(groupKey)}
+              onToggleSelect={() => toggleGroupSelection(group)}
+              onPrint={() => {
+                setBulkPrintIds(group.reports.map(r => r._id));
+                setSelectedReport(null);
+                setPrintDialogOpen(true);
+              }}
+              onDownload={() => handleGroupAction("download", group)}
+              onShare={() => handleGroupAction("share", group)}
+            />
+
+            {/* ✅ GROUP CONTENT — SAME LOGIC, SAME UI */}
+            {expandedGroups.has(groupKey) && (
+              <div className="bg-white dark:bg-gray-900">
+                {group.reports.map((report, index) => (
+                  <PatientGroupReportRow
+                    key={report._id}
+                    report={report}
+                    isSelected={selectedReports.includes(report._id)}
+                    onToggleSelection={toggleReportSelection}
+                    onAction={handleActionWithPrintDialog}
+                  />
+                ))}
+
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
+
   return (
     <IfHasPermission permission="view_reports">
       <div className="min-h-screen">
         {/* ✅ YEH 3 LINES ADD KAREIN: */}
-        {selectedReports.length > 0 && (
+        {(showBulkBar || isActionLoading) && (
           <BulkActionsBar
             selectedCount={selectedReports.length}
             totalCount={totalCount}
-            onDownload={() => handleBulkDownload(selectedReports)}
-            onPrint={() => handleBulkPrint(selectedReports)}
+            onDownload={() => handleBulkDownload([...selectedReports])}
+            onPrint={() => {
+              setShowBulkBar(true);
+              setBulkPrintIds([...selectedReports]);
+              setPrintDialogOpen(true);
+            }}
             isLoading={isActionLoading}
             progress={actionProgress}
             currentStage={actionStage}
           />
         )}
+
         <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-blue-950/30">
           <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
             {/* Enhanced Header */}
@@ -1026,7 +758,10 @@ export default function Reports() {
                     <IfHasPermission permission="print_report">
                       <Button
                         variant="outline"
-                        onClick={getBulkActionHandler("print")}
+                        onClick={() => {
+                          setShowBulkBar(true);
+                          getBulkActionHandler("print")();
+                        }}
                         disabled={selectedReports.length === 0 || isActionLoading} // ✅ Add loading check
                         className="bg-white hover:bg-gray-50 border-gray-300 shadow-sm transition-all hover:scale-105"
                       >
