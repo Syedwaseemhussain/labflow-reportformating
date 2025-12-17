@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
@@ -6,6 +6,8 @@ import { GlobalTest, GlobalTestDocument } from '@modules/laboratories/global-tes
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
 import { QueryLabTestDto } from './dto/query-lab-test.dto';
+import { CreateHealthPackageDto } from './dto/create-health-package.dto';
+import { HealthPackage, HealthPackageDocument } from './schemas/health-package.schema';
 
 
 
@@ -58,6 +60,7 @@ export class LabTestService {
   constructor(
     @InjectModel(LabTest.name) private labTestModel: Model<LabTestDocument>,
     @InjectModel(GlobalTest.name) private globalTestModel: Model<GlobalTestDocument>,
+    @InjectModel(HealthPackage.name) private healthPackageModel: Model<HealthPackageDocument>,
   ) { }
 
   async getLabTestsWithPagination(labId: string, queryDto: QueryLabTestDto) {
@@ -224,7 +227,7 @@ export class LabTestService {
     }
 
     // 🔹 2. Nil / Trace / Plus grading
-    if (name.includes("protein") || name.includes("glucose") || name.includes("bile")|| name.includes("ketones")|| name.includes("bilirubin")|| name.includes("nitrite")) {
+    if (name.includes("protein") || name.includes("glucose") || name.includes("bile") || name.includes("ketones") || name.includes("bilirubin") || name.includes("nitrite")) {
       return {
         inputType: "dropdown",
         options: ["Nil", "Trace", "+", "++", "+++", "++++", "Numerous"]
@@ -593,5 +596,274 @@ export class LabTestService {
       }))
       .sort((a, b) => b.total - a.total);
   }
+
+
+  //-------------------- Health Packages-----------------------------------
+
+  async createHealthPackage(
+    createDto: CreateHealthPackageDto,
+    labId: string,
+    userId: string,
+  ): Promise<HealthPackageDocument> {
+    //console.log('Service reached!');
+    // ✅ Convert IDs early
+    const labObjectId = new Types.ObjectId(labId);
+    const userObjectId = new Types.ObjectId(userId);
+
+    // 1️⃣ Validate & convert test IDs
+    const testObjectIds = createDto.testIds.map(id => {
+      if (!Types.ObjectId.isValid(id)) {
+        throw new BadRequestException(`Invalid test ID: ${id}`);
+      }
+      return new Types.ObjectId(id);
+    });
+
+    // ✅ Check if test array is empty
+    if (testObjectIds.length === 0) {
+      throw new BadRequestException('At least one test is required');
+    }
+
+    // 2️⃣ Fetch tests
+    const tests = await this.labTestModel.find({
+      _id: { $in: testObjectIds },
+      labId: labObjectId,
+      isActive: true,
+    })
+      .select('price testName testCategory _id')
+      .lean();
+
+    if (tests.length !== testObjectIds.length) {
+      const foundIds = tests.map(t => t._id.toString());
+      const missingIds = createDto.testIds.filter(id => !foundIds.includes(id));
+
+      throw new BadRequestException(
+        `Some tests not found or inactive: ${missingIds.join(', ')}`,
+      );
+    }
+
+    // ✅ Validate package name uniqueness (Optional but recommended)
+    const existingPackage = await this.healthPackageModel.findOne({
+      name: createDto.name.trim(),
+      labId: labObjectId,
+    });
+
+    if (existingPackage) {
+      throw new BadRequestException(
+        `A package with name "${createDto.name}" already exists`,
+      );
+    }
+
+    // 3️⃣ Calculate prices
+    const totalPrice = tests.reduce((sum, t) => sum + (t.price || 0), 0);
+
+    this.validateDiscount(
+      createDto.discountType,
+      createDto.discountValue,
+      totalPrice,
+    );
+
+    let finalPrice =
+      createDto.discountType === 'percent'
+        ? totalPrice - (totalPrice * createDto.discountValue) / 100
+        : totalPrice - createDto.discountValue;
+
+    finalPrice = Math.max(finalPrice, 0);
+
+    // 4️⃣ Calculate savings
+    const savingsAmount = totalPrice - finalPrice;
+    const savingsPercentage =
+      totalPrice > 0 ? Math.round((savingsAmount / totalPrice) * 100) : 0;
+
+    // 5️⃣ Create and save
+    const healthPackage = await this.healthPackageModel.create({
+      name: createDto.name.trim(),
+      description: createDto.description?.trim(),
+      testIds: testObjectIds,
+      discountType: createDto.discountType,
+      discountValue: createDto.discountValue,
+      totalPrice,
+      finalPrice,
+      isActive: createDto.isActive ?? true,
+      labId: labObjectId,
+      createdBy: userObjectId,
+    });
+
+    //console.log('Database insert successful:', healthPackage._id);
+
+    return healthPackage;
+
+    // // ✅ Optional: Populate test details before returning
+    // const populated = await this.healthPackageModel
+    //   .findById(healthPackage._id)
+    //   .populate('testIds', 'testName price testCategory')
+    //   .lean();
+
+    // console.log('populated:', populated);
+
+    // if (!populated) {
+    //   throw new InternalServerErrorException('Health package not found after creation');
+    // }
+
+    // return populated;
+
+  }
+
+  // Helper method for discount validation
+  private validateDiscount(
+    discountType: 'percent' | 'flat',
+    discountValue: number,
+    totalPrice: number,
+  ): void {
+    if (discountType === 'percent') {
+      if (discountValue > 100) {
+        throw new BadRequestException('Discount percentage cannot exceed 100%');
+      }
+      if (discountValue < 0) {
+        throw new BadRequestException('Discount percentage cannot be negative');
+      }
+    } else {
+      if (discountValue > totalPrice) {
+        throw new BadRequestException(
+          `Flat discount (₹${discountValue}) cannot exceed total price (₹${totalPrice})`
+        );
+      }
+      if (discountValue < 0) {
+        throw new BadRequestException('Flat discount cannot be negative');
+      }
+    }
+  }
+
+  //----Update healthpack
+  async updateHealthPackage(
+    id: string,
+    updateDto: CreateHealthPackageDto,
+    labId: string,
+    userId: string,
+  ) {
+    const labObjectId = new Types.ObjectId(labId);
+
+    const pkg = await this.healthPackageModel.findOne({
+      _id: new Types.ObjectId(id),
+      labId: labObjectId,
+    });
+
+    if (!pkg) {
+      throw new NotFoundException('Health package not found');
+    }
+
+    // 1️⃣ Validate test IDs
+    const testObjectIds = updateDto.testIds.map(id => {
+      if (!Types.ObjectId.isValid(id)) {
+        throw new BadRequestException(`Invalid test ID: ${id}`);
+      }
+      return new Types.ObjectId(id);
+    });
+
+    if (testObjectIds.length === 0) {
+      throw new BadRequestException('At least one test is required');
+    }
+
+    // 2️⃣ Fetch tests
+    const tests = await this.labTestModel.find({
+      _id: { $in: testObjectIds },
+      labId: labObjectId,
+      isActive: true,
+    }).lean();
+
+    if (tests.length !== testObjectIds.length) {
+      throw new BadRequestException(
+        'Some tests not found or inactive',
+      );
+    }
+
+    // 3️⃣ Recalculate prices
+    const totalPrice = tests.reduce((s, t) => s + (t.price || 0), 0);
+
+    this.validateDiscount(
+      updateDto.discountType,
+      updateDto.discountValue,
+      totalPrice,
+    );
+
+    const finalPrice =
+      updateDto.discountType === 'percent'
+        ? totalPrice - (totalPrice * updateDto.discountValue) / 100
+        : totalPrice - updateDto.discountValue;
+
+    const safeFinalPrice = Math.max(finalPrice, 0);
+
+    // //const savingsAmount = totalPrice - safeFinalPrice;
+    // const savingsPercentage =
+    //   totalPrice > 0
+    //     ? Math.round((savingsAmount / totalPrice) * 100)
+    //     : 0;
+
+    // 4️⃣ Update document
+    pkg.name = updateDto.name.trim();
+    pkg.description = updateDto.description?.trim();
+    pkg.testIds = testObjectIds;
+    pkg.discountType = updateDto.discountType;
+    pkg.discountValue = updateDto.discountValue;
+    pkg.totalPrice = totalPrice;
+    pkg.finalPrice = safeFinalPrice;
+    pkg.isActive = updateDto.isActive ?? true;
+
+    await pkg.save();
+    return pkg;
+  }
+
+
+
+  // get healttpack
+
+  async getHealthPackages(labId: string) {
+    return this.healthPackageModel
+      .find({
+        labId: new Types.ObjectId(labId), // ✅ FIX
+        //isActive: true,
+      })
+      .populate('testIds', 'testName price testCategory')
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  //--- Toggle Health Package Status----
+  async HealthPackageStatus(id: string, isActive: boolean) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid health package id');
+    }
+
+    const pkg = await this.healthPackageModel.findByIdAndUpdate(
+      id,
+      { isActive },
+      { new: true }
+    );
+
+    if (!pkg) {
+      throw new NotFoundException('Health package not found');
+    }
+
+    return pkg;
+  }
+
+  //--- Delete Health Package
+  async deletePackage(id: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid health package id');
+    }
+
+    const pkg = await this.healthPackageModel.findByIdAndUpdate(
+      id,
+      { isDeleted: true },
+      { new: true }
+    );
+
+    if (!pkg) {
+      throw new NotFoundException('Health package not found');
+    }
+
+    return { success: true };
+  }
+
 
 }

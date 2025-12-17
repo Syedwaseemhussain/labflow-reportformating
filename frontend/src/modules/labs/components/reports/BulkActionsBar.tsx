@@ -18,21 +18,27 @@ export function BulkActionsBar({
     onPrint,
     isLoading,
     progress,
-    currentStage
+    currentStage,
 }: BulkActionsBarProps) {
     return (
         <>
-            {/* ✅ FIXED ACTION BAR (ALWAYS VISIBLE) */}
-            <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t shadow-lg">
+            {/* FIXED ACTION BAR */}
+            <div
+                className="
+          fixed bottom-0 left-0 right-0 z-40
+          bg-card
+          border-t border-border
+          shadow-lg
+        "
+            >
                 <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-
                     <div className="flex flex-col">
-                        <span className="font-semibold text-sm">
+                        <span className="font-semibold text-sm text-foreground">
                             {selectedCount} report{selectedCount > 1 ? "s" : ""} selected
                         </span>
 
                         {isLoading && (
-                            <span className="text-xs text-gray-500">
+                            <span className="text-xs text-muted-foreground">
                                 {currentStage || "Processing…"} ({Math.round(progress)}%)
                             </span>
                         )}
@@ -44,6 +50,7 @@ export function BulkActionsBar({
                             variant="outline"
                             onClick={onPrint}
                             disabled={isLoading}
+                            className="hover:bg-muted"
                         >
                             <Printer className="h-4 w-4 mr-1" />
                             Print
@@ -62,18 +69,42 @@ export function BulkActionsBar({
             </div>
 
             {/* Spacer so content is not hidden */}
-            <div className="h-20"></div>
+            <div className="h-20" />
 
-            {/* ✅ EXISTING FULLSCREEN LOADER */}
+            {/* FULLSCREEN LOADER */}
             {isLoading && (
-                <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 backdrop-blur-sm">
-                    <div className="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md">
+                <div className="
+          fixed inset-0 z-50
+          bg-black/60 dark:bg-black/70
+          backdrop-blur-sm
+          flex items-center justify-center
+        ">
+                    <div className="
+            bg-card
+            p-8 rounded-2xl
+            shadow-2xl
+            w-full max-w-md
+            border border-border
+          ">
                         <div className="flex flex-col items-center">
-                            <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-6" />
-                            <h3 className="text-xl font-bold mb-2">Processing Reports</h3>
-                            <p className="text-gray-600 mb-6 text-center">
+                            <div className="
+                w-16 h-16
+                border-4
+                border-primary/30
+                border-t-primary
+                rounded-full
+                animate-spin
+                mb-6
+              " />
+
+                            <h3 className="text-xl font-bold mb-2 text-foreground">
+                                Processing Reports
+                            </h3>
+
+                            <p className="text-muted-foreground mb-6 text-center">
                                 {currentStage || "Preparing your documents..."}
                             </p>
+
                             <Progress value={progress} className="h-3 w-full" />
                         </div>
                     </div>
@@ -82,3 +113,4 @@ export function BulkActionsBar({
         </>
     );
 }
+

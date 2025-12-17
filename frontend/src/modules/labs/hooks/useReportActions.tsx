@@ -103,8 +103,8 @@ export function useReportActions() {
     const map: Record<Action, string> = {
       download: "download_report",
       share: "share_report",
-      print: "generate_report",
-      view: "generate_report",
+      print: "print_report",
+      view: "view_reports",
     };
 
     try {

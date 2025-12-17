@@ -60,8 +60,9 @@ export class LabTest {
     default: []
   })
   parameters: Array<{
-    name: string;
-    unit?: string;
+    name: { type: String, required: true },
+    unit: { type: String, required: true },
+    
     normalRange?: string;
     valueType: ValueType;
   }>;

@@ -2,17 +2,32 @@ import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MyLabTests from "@labs/components/lab-tests/MyLabTests";
 import GlobalTests from "@labs/components/lab-tests/GlobalTests";
-import { Loader2, FlaskConical, Globe2 } from "lucide-react";
+import { Loader2, FlaskConical, Globe2, PlusCircle } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils"; // helper to combine classes conditionally
 import { useLocation } from "react-router-dom";
+import CustomHealthPackageDialog from "../components/health-packages/custom-health-package";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
+
+
+interface LabTestLite {
+  _id: string;
+  testName: string;
+  price: number;
+}
 
 export default function TestCreation() {
   const location = useLocation();
-  const [activeTab, setActiveTab] = useState<"lab" | "global">("lab");
+  const [activeTab, setActiveTab] = useState<"lab" | "global" | "healthpack">("lab");
   const [loading, setLoading] = useState(true);
+  const [labTests, setLabTests] = useState<LabTestLite[]>([]);
+  const navigate = useNavigate();
+
+
+
 
   useEffect(() => {
     const hash = location.hash.replace('#', '');
@@ -48,53 +63,70 @@ export default function TestCreation() {
       <TooltipProvider delayDuration={150}>
         <Tabs
           value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "lab" | "global")}
+          onValueChange={(val) => setActiveTab(val as "lab" | "global" | "healthpack")}
           className="w-full"
         >
-          <TabsList className="mb-4 grid grid-cols-2 max-w-md bg-muted/30 p-1 rounded-lg">
-            {/* My Lab Tests */}
+          <div className="flex items-center justify-between mb-4">
+            <TabsList className="mb-4 grid grid-cols-3 max-w-md bg-muted/30 p-1 rounded-lg">
+              {/* My Lab Tests */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <TabsTrigger
+                    value="lab"
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-4 py-2 transition-all",
+                      activeTab === "lab"
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    )}
+                  >
+                    <FlaskConical className="h-4 w-4" />
+                    My Lab Tests
+                  </TabsTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs max-w-[200px] text-center">
+                  Manage and edit tests created by your own lab.
+                </TooltipContent>
+              </Tooltip>
+
+              {/* Global Tests */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <TabsTrigger
+                    value="global"
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-4 py-2 transition-all",
+                      activeTab === "global"
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    )}
+                  >
+                    <Globe2 className="h-4 w-4" />
+                    LabFlow Test Library
+                  </TabsTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs max-w-[200px] text-center">
+                  Explore the global LabFlow test library and import tests to your lab.
+                </TooltipContent>
+              </Tooltip>
+            </TabsList>
+
+            {/* Custom Health Packages */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <TabsTrigger
-                  value="lab"
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-4 py-2 transition-all",
-                    activeTab === "lab"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                  )}
-                >
-                  <FlaskConical className="h-4 w-4" />
-                  My Lab Tests
-                </TabsTrigger>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs max-w-[200px] text-center">
-                Manage and edit tests created by your own lab.
-              </TooltipContent>
-            </Tooltip>
+                <Button
+                  variant="default"
+                  className="shadow-sm"
+                  onClick={() => navigate("/health-packages")}
 
-            {/* Global Tests */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <TabsTrigger
-                  value="global"
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-4 py-2 transition-all",
-                    activeTab === "global"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                  )}
                 >
-                  <Globe2 className="h-4 w-4" />
-                  LabFlow Test Library
-                </TabsTrigger>
+                  <PlusCircle className="h-4 w-4 mr-1" />
+                  Custom Health Pack
+                </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs max-w-[200px] text-center">
-                Explore the global LabFlow test library and import tests to your lab.
-              </TooltipContent>
+              <TooltipContent>Create health package for your lab</TooltipContent>
             </Tooltip>
-          </TabsList>
-
+          </div>
           {/* Content */}
           <TabsContent value="lab">
             {activeTab === "lab" && loading ? (
@@ -103,7 +135,7 @@ export default function TestCreation() {
                 Loading lab tests...
               </div>
             ) : (
-              <MyLabTests />
+              <MyLabTests onTestsLoaded={setLabTests} />
             )}
           </TabsContent>
 
@@ -119,6 +151,10 @@ export default function TestCreation() {
           </TabsContent>
         </Tabs>
       </TooltipProvider>
+
+
+
+
     </div>
   );
 }

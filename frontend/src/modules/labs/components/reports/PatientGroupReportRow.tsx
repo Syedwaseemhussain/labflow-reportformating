@@ -41,8 +41,12 @@ export default function PatientGroupReportRow({
     onAction,
 }: Props) {
     return (
-        <div className="flex items-center gap-4 p-3 pl-16 border-t border-gray-100 hover:bg-muted/40 transition-colors">
-
+        <div className="
+      flex items-center gap-4 p-3 pl-16
+      border-t border-border
+      hover:bg-muted/40
+      transition-colors
+    ">
             {/* Selection */}
             <Checkbox
                 checked={isSelected}
@@ -51,20 +55,18 @@ export default function PatientGroupReportRow({
 
             {/* Test Info */}
             <div className="flex-1 min-w-0">
-                <div className="font-medium text-m text-gray-900 truncate">
+                <div className="font-medium text-sm text-foreground truncate">
                     {report.patientTest?.test?.testName || "Unknown Test"}
                 </div>
 
                 <div className="flex flex-wrap gap-2 mt-1 items-center">
 
-                    {/* Individual Payment Status */}
                     <PaymentStatusBadge
                         paymentStatus={report.paymentStatus}
                         paidAmount={report.paidAmount}
                         totalAmount={report.totalAmount}
                     />
 
-                    {/* Report Status */}
                     <Badge
                         className={`text-xs flex gap-1 capitalize ${getStatusColor(
                             report.status
@@ -74,15 +76,12 @@ export default function PatientGroupReportRow({
                         {report.status.replace("-", " ")}
                     </Badge>
 
-                    {/* Test Type */}
                     {report.patientTest?.test?.testType && (
                         <Badge variant="outline" className="text-xs">
                             {report.patientTest.test.testType}
                         </Badge>
                     )}
 
-
-                    {/* ✅ Reported by (subtle) */}
                     <div className="text-xs text-muted-foreground mt-1">
                         Reported by: {report.reportedBy?.name || "Lab Tech"}
                     </div>
@@ -96,7 +95,13 @@ export default function PatientGroupReportRow({
                         size="icon"
                         variant="ghost"
                         onClick={() => onAction("print", report)}
-                        className="h-8 w-8 text-blue-600 hover:bg-blue-50"
+                        className="
+              h-8 w-8
+              text-primary
+              hover:bg-muted
+              dark:hover:bg-muted/60
+            "
+                        title="Print report"
                     >
                         <Printer className="h-3.5 w-3.5" />
                     </Button>
@@ -107,7 +112,13 @@ export default function PatientGroupReportRow({
                         size="icon"
                         variant="ghost"
                         onClick={() => onAction("download", report)}
-                        className="h-8 w-8 text-green-600 hover:bg-green-50"
+                        className="
+              h-8 w-8
+              text-emerald-600 dark:text-emerald-400
+              hover:bg-muted
+              dark:hover:bg-muted/60
+            "
+                        title="Download report"
                     >
                         <ArrowDownToLine className="h-3.5 w-3.5" />
                     </Button>
@@ -118,7 +129,14 @@ export default function PatientGroupReportRow({
                         size="icon"
                         variant="ghost"
                         onClick={() => onAction("view", report)}
-                        className="h-8 w-8 text-gray-600 hover:bg-gray-50"
+                        className="
+              h-8 w-8
+              text-muted-foreground
+              hover:text-foreground
+              hover:bg-muted
+              dark:hover:bg-muted/60
+            "
+                        title="View report"
                     >
                         <Eye className="h-3.5 w-3.5" />
                     </Button>
@@ -127,3 +145,4 @@ export default function PatientGroupReportRow({
         </div>
     );
 }
+

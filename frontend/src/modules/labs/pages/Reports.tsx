@@ -373,7 +373,7 @@ export default function Reports() {
       next.add(actionId);
       return next;
     });
-    
+
     // ✅ PRINT: Use new handleBulkPrint
     if (action === "print") {
       const reportIds = group.reports.map(r => r._id);
@@ -522,42 +522,40 @@ export default function Reports() {
     {
       label: "Total",
       value: totalCount,
-      bgColor: "bg-blue-50",
-      textColor: "text-blue-800",
-      labelColor: "text-blue-600",
-      iconBg: "bg-blue-100",
-      icon: FileText
+      bgColor: "bg-blue-50 dark:bg-blue-900/20",
+      textColor: "text-blue-800 dark:text-blue-100",
+      labelColor: "text-blue-600 dark:text-blue-300",
+      iconBg: "bg-blue-100 dark:bg-blue-800/40",
+      icon: FileText,
     },
     {
       label: "In-Progress",
       value: statusCounts["in-progress"] || 0,
-      bgColor: "bg-yellow-50",
-      textColor: "text-yellow-800",
-      labelColor: "text-yellow-600",
-      iconBg: "bg-yellow-100",
-      icon: Clock
+      bgColor: "bg-yellow-50 dark:bg-yellow-900/20",
+      textColor: "text-yellow-800 dark:text-yellow-100",
+      labelColor: "text-yellow-600 dark:text-yellow-300",
+      iconBg: "bg-yellow-100 dark:bg-yellow-800/40",
+      icon: Clock,
     },
     {
       label: "Completed",
       value: statusCounts.completed || 0,
-      bgColor: "bg-green-50",
-      textColor: "text-green-800",
-      labelColor: "text-green-600",
-      iconBg: "bg-green-100",
-      icon: CheckCircle
+      bgColor: "bg-green-50 dark:bg-green-900/20",
+      textColor: "text-green-800 dark:text-green-100",
+      labelColor: "text-green-600 dark:text-green-300",
+      iconBg: "bg-green-100 dark:bg-green-800/40",
+      icon: CheckCircle,
     },
     {
       label: "Approved",
       value: statusCounts.approved || 0,
-      bgColor: "bg-purple-50",
-      textColor: "text-purple-800",
-      labelColor: "text-purple-600",
-      iconBg: "bg-purple-100",
-      icon: CheckCircle
-    }
+      bgColor: "bg-purple-50 dark:bg-purple-900/20",
+      textColor: "text-purple-800 dark:text-purple-100",
+      labelColor: "text-purple-600 dark:text-purple-300",
+      iconBg: "bg-purple-100 dark:bg-purple-800/40",
+      icon: CheckCircle,
+    },
   ];
-
-
   // Enhanced Flat List View
   const FlatListView = () => (
     <div className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -720,25 +718,27 @@ export default function Reports() {
             </div>
 
             {/* Enhanced Action Bar */}
-            <Card className="mb-6 shadow-sm border-gray-200 dark:border-gray-700">
+            <Card className="mb-6 shadow-sm border border-border bg-card">
               <CardContent className="p-4">
                 <div className="flex flex-col lg:flex-row gap-4">
+
                   {/* View Toggle */}
-                  <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                  <div className="flex items-center gap-2 bg-muted rounded-lg p-1">
                     <Button
                       variant={viewMode === "flat" ? "default" : "ghost"}
                       size="sm"
                       onClick={() => setViewMode("flat")}
-                      className="h-9 px-4 transition-all"
+                      className="h-9 px-4"
                     >
                       <List className="h-4 w-4 mr-2" />
                       List View
                     </Button>
+
                     <Button
                       variant={viewMode === "grouped" ? "default" : "ghost"}
                       size="sm"
                       onClick={() => setViewMode("grouped")}
-                      className="h-9 px-4 transition-all"
+                      className="h-9 px-4"
                     >
                       <Grid className="h-4 w-4 mr-2" />
                       Patient Groups
@@ -748,7 +748,7 @@ export default function Reports() {
                   <div className="flex-1" />
 
                   {/* Action Buttons */}
-                  <div className="flex gap-3">
+                  <div className="flex gap-3 items-center">
                     {selectedReports.length > 0 && (
                       <Badge variant="secondary" className="px-3 py-1">
                         {selectedReports.length} selected
@@ -762,8 +762,12 @@ export default function Reports() {
                           setShowBulkBar(true);
                           getBulkActionHandler("print")();
                         }}
-                        disabled={selectedReports.length === 0 || isActionLoading} // ✅ Add loading check
-                        className="bg-white hover:bg-gray-50 border-gray-300 shadow-sm transition-all hover:scale-105"
+                        disabled={selectedReports.length === 0 || isActionLoading}
+                        className="
+              hover:bg-muted
+              border-border
+              transition-colors
+            "
                       >
                         <Printer className="mr-2 h-4 w-4" />
                         Print Selected
@@ -774,7 +778,9 @@ export default function Reports() {
                       <Button
                         onClick={getBulkActionHandler("download")}
                         disabled={selectedReports.length === 0}
-                        className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-sm transition-all hover:scale-105"
+                        className="
+              transition-colors
+            "
                       >
                         <ArrowDownToLine className="mr-2 h-4 w-4" />
                         Download Selected
@@ -784,6 +790,7 @@ export default function Reports() {
                 </div>
               </CardContent>
             </Card>
+
 
             {/* Enhanced Tabs */}
             <Tabs

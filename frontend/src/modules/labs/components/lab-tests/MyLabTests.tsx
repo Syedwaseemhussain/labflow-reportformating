@@ -50,6 +50,8 @@ import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import Pagination from "@/components/Pagination";
 import TestTypeDistribution from "./TestTypeDistribution";
 
+
+
 // ✅ Debounce hook
 function useDebounce<T>(value: T, delay: number) {
   const [debounced, setDebounced] = useState(value);
@@ -77,8 +79,12 @@ interface Test {
   }[];
 }
 
+interface Props {
+  onTestsLoaded?: (tests: Test[]) => void;
+}
+
 // 🔹 Stats + Table merged
-export default function MyLabTests() {
+export default function MyLabTests({ onTestsLoaded }: Props) {
   const { token } = useAuth();
   const { toast } = useToast();
   const { formatCurrency } = useLabFormat();
@@ -104,18 +110,28 @@ export default function MyLabTests() {
   const fetchTests = useCallback(async () => {
     try {
       const res = await apiClient.get("/lab-tests", {
-        params: { 
-          page, 
+        params: {
+          page,
           limit: pageSize,  // ✅ LIMIT PARAMETER ADD KAREIN
-          search: debouncedSearch 
+          search: debouncedSearch
         },
         headers: { Authorization: `Bearer ${token}` },
       });
-      
+
       // ✅ PROPERLY SET DATA AUR TOTAL
-      setTests(res.data?.data || []);
+      const data = res.data?.data || [];
+      setTests(data);
       setTotal(res.data?.pagination?.total || res.data?.total || 0);
-      
+
+      onTestsLoaded?.(
+        data.filter(t => t.isActive).map(t => ({
+          _id: t._id,
+          testName: t.testName,
+          price: t.price,
+        }))
+      );
+
+
     } catch (err: any) {
       console.error(err);
       toast({ title: "Failed to fetch lab tests.", variant: "destructive" });

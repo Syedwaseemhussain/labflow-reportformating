@@ -16,6 +16,7 @@ import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
 import { QueryLabTestDto } from './dto/query-lab-test.dto';
 import { ImportGlobalTestDto } from './dto/import-global-test.dto';
+import { CreateHealthPackageDto } from './dto/create-health-package.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
@@ -97,14 +98,64 @@ export class LabTestController {
     return this.labTestService.getTestStatsByCategory(req.user.labId);
   }
 
-
-
   @Get()
   async getAllLabTests(@Req() req, @Query() query: QueryLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.getLabTestsWithPagination(labId, query);
   }
 
+  //------------------- Health Packages------------
+
+  @Post('health-packages')
+  async createhealthpackage(
+    @Req() req,
+    @Body() body: CreateHealthPackageDto,
+  ) {
+    return this.labTestService.createHealthPackage(
+      body,
+      req.user.labId,
+      req.user._id,
+    );
+  }
+
+  @Patch('health-packages/:id')
+  async updatehealthpackage(
+    @Param('id') id: string,
+    @Body() dto: CreateHealthPackageDto,
+    @Req() req,
+  ) {
+    return this.labTestService.updateHealthPackage(
+      id,
+      dto,
+      req.user.labId,
+      req.user._id,
+    );
+  }
+
+
+  @Get('health-packages')
+  async getHealthPackages(@Req() req) {
+    const labId = req.user.labId;
+    return this.labTestService.getHealthPackages(labId);
+  }
+
+  @Patch('health-packages/:id/status')
+  async toggleStatus(
+    @Param('id') id: string,
+    @Body('isActive') isActive: boolean,
+  ) {
+    return this.labTestService.HealthPackageStatus(id, isActive);
+  }
+
+  @Delete('health-packages/:id')
+  async deletePackage(@Param('id') id: string) {
+    return this.labTestService.deletePackage(id);
+  }
+
+
+
+
+  // --------------Active tests----------------
   @Get("active-tests")
   async getAllLabTestsForOptions(@Req() req) {
     const labId = req.user.labId;
@@ -112,7 +163,7 @@ export class LabTestController {
   }
 
 
-
+  //------------ Add test---------------
   @Post()
   async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
     const labId = req.user.labId;
@@ -136,6 +187,9 @@ export class LabTestController {
     const labId = req.user.labId;
     return this.labTestService.getLabTestById(id, labId);
   }
+
+
+
 
 
 }

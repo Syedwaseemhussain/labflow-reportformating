@@ -125,7 +125,7 @@ export class RolesService {
     view_tests_catalog: ['add_test', 'edit_test', 'delete_test', 'toggle_test_status'],
     view_sample_collections: ['collect_samples'],
     view_tests_results: ['process_test', 'complete_test', 'write_report'],
-    view_reports: ['share_report', 'download_report'],
+    view_reports: ['share_report', 'download_report', 'print_report'],
     view_finance: ['edit_invoice', 'check_transactions', 'manage_pricing'],
     view_inventory: [
       'check_lab_items', 'add_item', 'edit_item', 'delete_item',
