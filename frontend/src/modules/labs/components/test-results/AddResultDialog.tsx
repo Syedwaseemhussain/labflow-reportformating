@@ -82,7 +82,7 @@ export function AddResultDialog({
   const currentMode = test?.id ? submissionMode[test.id] || "print" : "print";
 
   const isRadiology = test?.testType?.toLowerCase() === "radiology";
-  
+
 
 
   useEffect(() => {
@@ -353,7 +353,28 @@ export function AddResultDialog({
 
     setIsSaving(true);
 
-    const cleanParameters = parameters.map(({ classification, ...param }) => param);
+    const cleanParameters = parameters.map((param) => {
+      let valueType = "text"; // default
+
+      if (param.classification?.inputType === "number") {
+        valueType = "number";
+      } else if (param.classification?.inputType === "dropdown") {
+        valueType = "text"; // dropdown ko text ke taur par treat karo
+      } else if (param.valueType === "number") {
+        valueType = "number";
+      } else {
+        valueType = "text"; // default to text
+      }
+
+      return {
+        name: param.name,
+        value: param.value,
+        unit: param.unit,
+        normalRange: param.normalRange,
+        remarks: param.remarks,
+        valueType: valueType, // ✅ Fixed valueType
+      };
+    });
     try {
       const payload = {
         test: test?.labTestId,
