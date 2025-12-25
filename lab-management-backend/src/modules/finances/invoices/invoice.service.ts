@@ -12,6 +12,7 @@ import { User, UserDocument } from '@/modules/user-management/users/schemas/user
 import { Patient, PatientDocument } from '@/modules/patients/schemas/patient.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
+import { HealthPackage, HealthPackageDocument, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 dayjs.extend(utc);
@@ -39,6 +40,9 @@ export class InvoiceService {
 
     @InjectModel(LabSettings.name)
     private labSettingsModel: Model<LabSettings>,
+
+    @InjectModel(HealthPackage.name)
+    private healthPackageModel: Model<HealthPackageDocument>,
 
     private readonly patientAccessService: PatientAccessService,
 
@@ -294,7 +298,6 @@ export class InvoiceService {
       throw error;
     }
   }
-
 
   //--------------------------------------Update Invoice----------------------------
 
@@ -751,7 +754,7 @@ export class InvoiceService {
       invoice.paymentMethod = paymentMethod;
       invoice.bankName = bankName || undefined;
       await invoice.save();
-      
+
       return invoice;
     } catch (err) {
       console.error("❌ Failed to update invoice:", err);

@@ -54,6 +54,7 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
         return (
             <Input
                 type="text"
+                data-value-input
                 value={param.value ?? ""}
                 onChange={(e) => {
                     const capitalized = autoCapitalize(e.target.value);
@@ -84,7 +85,10 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
                         value={param.value || ""}
                         onValueChange={handleSelectChange}
                     >
-                        <SelectTrigger className="flex-1">
+                        <SelectTrigger
+                            className="flex-1"
+                            data-value-input
+                        >
                             <SelectValue placeholder={`Select ${param.name || "value"}`} />
                         </SelectTrigger>
                         <SelectContent>
@@ -100,6 +104,7 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
                     </Select>
                 ) : (
                     <Input
+                        data-value-input
                         value={param.value || ""}
                         onChange={(e) => {
                             const capitalized = autoCapitalize(e.target.value);
@@ -123,6 +128,7 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
         return (
             <Input
                 type="text"   // IMPORTANT: allow ranges like 1-2, <5, >10
+                data-value-input
                 value={param.value ?? ""}
                 onChange={(e) => {
                     const val = e.target.value;
@@ -161,6 +167,7 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
     return (
         <Input
             type="text"
+            data-value-input
             value={param.value ?? ""}
             onChange={(e) => {
                 const capitalized = autoCapitalize(e.target.value);

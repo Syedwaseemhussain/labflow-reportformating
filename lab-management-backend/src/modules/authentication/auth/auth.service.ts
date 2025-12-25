@@ -65,7 +65,7 @@ export class AuthService {
       });
     }
     // ✅ User status verification check
-    if (user.status !== 'active') {
+    if (user.status?.toLowerCase() !== 'active') {
       throw new UnauthorizedException('User account is inactive');
     }
 

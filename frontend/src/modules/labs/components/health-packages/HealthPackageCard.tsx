@@ -30,7 +30,7 @@ type Props = {
     data: HealthPackage;
     onView?: (pkg: HealthPackage) => void;
     onEdit?: (pkg: HealthPackage) => void;
-    onDuplicate?: (pkg: HealthPackage) => void;
+    //onDuplicate?: (pkg: HealthPackage) => void;
     onToggleActive?: (pkg: HealthPackage) => void;
     onDelete?: (pkg: HealthPackage) => void;
 };
@@ -39,7 +39,7 @@ export default function HealthPackageCard({
     data,
     onView,
     onEdit,
-    onDuplicate,
+   // onDuplicate,
     onToggleActive,
     onDelete,
 }: Props) {
@@ -180,9 +180,9 @@ export default function HealthPackageCard({
                                 Edit
                             </DropdownMenuItem>
 
-                            <DropdownMenuItem onClick={() => onDuplicate?.(data)}>
+                            {/* <DropdownMenuItem onClick={() => onDuplicate?.(data)}>
                                 Duplicate
-                            </DropdownMenuItem>
+                            </DropdownMenuItem> */}
 
                             <DropdownMenuSeparator />
 

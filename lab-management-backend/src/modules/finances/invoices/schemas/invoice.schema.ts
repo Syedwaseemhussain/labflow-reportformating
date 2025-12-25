@@ -11,10 +11,29 @@ export class Invoice {
   @Prop({ required: true })
   referenceId: string;
 
-
   @Prop({ type: Types.ObjectId, ref: 'Patient', required: true })
   patientId: Types.ObjectId;
 
+  // 🔴 MODE: Either individual tests OR a package
+  @Prop({
+    type: String,
+    enum: ['tests', 'package'],
+    required: true,
+    default: 'tests'
+  })
+  invoiceMode: 'tests' | 'package';
+
+  // ---------- PACKAGE INVOICE ----------
+  @Prop({ type: Types.ObjectId, ref: 'HealthPackage' })
+  packageId?: Types.ObjectId;
+
+  @Prop({ type: String })
+  packageName?: string;
+
+  @Prop()
+  packagePrice?: number;
+
+  // ---------- INDIVIDUAL TESTS ----------
   @Prop({ type: [Types.ObjectId], ref: 'PatientTest', default: [] })
   testIds: Types.ObjectId[];
 

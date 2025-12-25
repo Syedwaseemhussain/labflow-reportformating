@@ -83,7 +83,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
 
     return null;
   }, []);
-  
+
 
   const generateInvoice = useCallback(async (
     patientId: string,
@@ -95,7 +95,12 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     paidAmount: number,
     totalAmount: number,
     selectedDoctorId?: string,
-    referredByName?: string
+    referredByName?: string,
+    packageMeta?: {
+      packageId: string;
+      packageName: string;
+      packagePrice: number;
+    }
   ) => {
     const validationError = validateInvoiceData(selectedTests, status, paidAmount, totalAmount);
     if (validationError) {
@@ -112,7 +117,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
 
     try {
       const testPayloads = selectedTests
-        .filter((test) => test._id && test.price)
+        .filter((test) => test._id)
         .map((test) => ({
           test: test._id,
           testName: test.name,
@@ -123,7 +128,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
         }));
 
       let response;
-      const endpoint = generatedInvoice && generatedInvoice._id 
+      const endpoint = generatedInvoice && generatedInvoice._id
         ? `/invoices/${generatedInvoice._id}`
         : "/invoices/create";
 
@@ -140,6 +145,10 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
           bankName: status === "Paid" || status === "Partially Paid" ? bankName : undefined,
           paidAmount: status === "Paid" ? totalAmount : status === "Partially Paid" ? Number(paidAmount) : 0,
           totalAmount,
+              // ✅ PACKAGE SUPPORT
+          packageId: packageMeta?.packageId,
+          packageName: packageMeta?.packageName,
+          packagePrice: packageMeta?.packagePrice,
         },
         {
           headers: { Authorization: `Bearer ${token}` },
@@ -148,9 +157,9 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
 
       const { invoice, accessPin } = response.data;
       const completeInvoice = { ...invoice, accessPin };
-      
+
       setGeneratedInvoice(completeInvoice);
-      
+
       toast({
         title: generatedInvoice ? "Invoice Updated" : "Invoice Created",
         description: `Invoice #: ${invoice.invoiceNumber}`,
@@ -160,7 +169,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
       return completeInvoice;
     } catch (error: any) {
       const errorMsg = error.response?.data?.message || error.message || "Invoice generation failed";
-      
+
       if (errorMsg.includes("E11000 duplicate key error") || errorMsg.includes("already assigned")) {
         toast({
           title: "Duplicate Test Detected",
@@ -174,7 +183,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
           variant: "destructive",
         });
       }
-      
+
       onError?.(error);
       throw error;
     } finally {

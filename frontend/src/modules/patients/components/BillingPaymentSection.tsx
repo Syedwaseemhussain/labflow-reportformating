@@ -78,7 +78,7 @@ export default function BillingPaymentSection({
                                     type="number"
                                     min="1"
                                     placeholder="Enter amount"
-                                    value={paidAmount === 0 ? "" : paidAmount}
+                                    //value={paidAmount === 0 ? "" : paidAmount}
                                     onChange={e => setPaidAmount(Number(e.target.value))}
                                     className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                                 />
@@ -104,7 +104,7 @@ export default function BillingPaymentSection({
                                 ) : (
                                     <select
                                         className="w-full border px-3 py-2 rounded-md dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-                                        value={paymentMethod}
+                                        value={paymentMethod ?? ""}
                                         onChange={e => {
                                             const val = e.target.value;
                                             setPaymentMethod(val);
@@ -135,7 +135,7 @@ export default function BillingPaymentSection({
                                         ) : (
                                             <select
                                                 className="w-full border px-3 py-2 rounded-md dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-                                                value={bankName}
+                                                value={bankName ?? ""}
                                                 onChange={e => {
                                                     const selectedBank = e.target.value;
                                                     setBankName(selectedBank);
@@ -178,7 +178,7 @@ export default function BillingPaymentSection({
                                     const val = Number(e.target.value);
                                     if (val > 100) setDiscount(100);
                                     else if (val < 0) setDiscount(0);
-                                    else setDiscount(e.target.value === "" ? undefined : val);
+                                    setDiscount(val);
                                 }}
                                 onWheel={(e) => e.currentTarget.blur()}
                                 className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
@@ -190,7 +190,7 @@ export default function BillingPaymentSection({
                             <Label className="text-sm font-medium block mb-1 dark:text-white">Referral Doctor</Label>
                             <Input
                                 placeholder="Search or type doctor name"
-                                value={searchDoctor}
+                                value={searchDoctor ?? ""}
                                 onChange={e => {
                                     setSearchDoctor(e.target.value);
                                     setShowSuggestions(true);

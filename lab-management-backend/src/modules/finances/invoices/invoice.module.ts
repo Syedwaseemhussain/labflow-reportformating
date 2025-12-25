@@ -23,6 +23,7 @@ import { BankCardService } from './bank-card/bank-card.service'; // ❌ previous
 
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
+import { HealthPackage, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-setti
       { name: Doctor.name, schema: DoctorSchema },
       { name: Patient.name, schema: PatientSchema },
       {name: LabSettings.name, schema: LabSettingsSchema},
+      {name: HealthPackage.name, schema: HealthPackageSchema},
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),
      PatientAccessModule,

@@ -221,17 +221,54 @@ export class LabTestService {
     //   };
     // }
 
-    // 🔹 1. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
-    if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
-      return { inputType: "number" };
-    }
-
-    // 🔹 2. Nil / Trace / Plus grading
-    if (name.includes("protein") || name.includes("glucose") || name.includes("bile") || name.includes("ketones") || name.includes("bilirubin") || name.includes("nitrite")) {
+    // 🔹 1. Nil / Trace / Plus grading
+    if (
+      testCategory?.toLowerCase() === "urinalysis" &&
+      (
+        name.includes("protein") ||
+        name.includes("glucose") ||
+        name.includes("bile") ||
+        name.includes("ketones") ||
+        name.includes("bilirubin") ||
+        name.includes("leukocyte") ||
+        name.includes("nitrite") ||
+        name.includes("blood")
+      )
+    ) {
       return {
         inputType: "dropdown",
         options: ["Nil", "Trace", "+", "++", "+++", "++++", "Numerous"]
       };
+    }
+
+    // 🔹 1.1 Gravity Ranges
+    if (
+      testCategory?.toLowerCase() === "urinalysis" &&
+      (
+        name.includes("gravity") ||
+        name.includes("specific gravity")
+      )
+    ) {
+      return {
+        inputType: "dropdown",
+        options: ["1.005", "1.010", "1.015", "1.020", "1.025", "1.030"]
+      };
+    }
+
+    //🔹 1.2 pH Ranges
+    if (
+      testCategory?.toLowerCase() === "urinalysis" &&
+      name.includes("ph")
+    ) {
+      return {
+        inputType: "dropdown",
+        options: ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0"]
+      };
+    }
+
+    // 🔹 2. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
+    if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
+      return { inputType: "number" };
     }
 
     // 🔹 3. Positive/Negative

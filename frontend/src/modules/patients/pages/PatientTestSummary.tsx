@@ -7,12 +7,15 @@ import { useTestOptions } from "@labs/hooks/useTestOptions";
 import InvoiceDialog from "@finances/components/InvoiceDialog";
 import { useToast } from "@/components/ui/use-toast";
 import { calculateAge } from "@/lib/utils";
-import { X, Search } from "lucide-react";
+import { X, Search, Package2 } from "lucide-react";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useBankCards } from "@finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
 import { useInvoiceGeneration } from "@patients/hooks/useInvoiceGeneration";
 import BillingPaymentSection from "@patients/components/BillingPaymentSection";
+import { apiClient } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 // --- Age helpers ---
 function normalizeDob(dob: any): Date | undefined {
@@ -48,6 +51,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   setGeneratedInvoice, showInvoice, setShowInvoice,
   setStep, setRegisteredPatient, setIsAddDialogOpen,
 }) => {
+  const { user } = useAuth();
+  const labId = user?._id;
   const { toast } = useToast();
   const { testTypes, testNames } = useTestOptions();
   const { cards } = useBankCards();
@@ -80,13 +85,91 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
+  // test + healthpack (selection mode)
+  type SelectionMode = "tests" | "packages";
+
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>("tests");
+
+  // package list + selected package
+  const [packages, setPackages] = useState<any[]>([]);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>("");
+  const [appliedPackage, setAppliedPackage] = useState<any | null>(null);
+
   // --- Amounts ---
   const subtotal = useMemo(() => selectedTests.reduce((sum, t) => sum + (t.price || 0), 0), [selectedTests]);
   const discountAmount = useMemo(() => subtotal * (discount / 100), [subtotal, discount]);
-  const totalAmount = useMemo(() => subtotal - discountAmount, [subtotal, discountAmount]);
+  const totalAmount = useMemo(() => {
+    if (selectionMode === "packages" && appliedPackage) {
+      return Number(appliedPackage.finalPrice || 0);
+    }
+    return subtotal - discountAmount;
+  }, [selectionMode, appliedPackage, subtotal, discountAmount]);
 
   // refs store karne ke liye
   const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+
+  const filteredPackageOptions = useMemo(() => {
+    if (!testSearchQuery) return packages;
+
+    const q = testSearchQuery.toLowerCase();
+
+    return packages.filter(pkg =>
+      (pkg.name || "").toLowerCase().includes(q)
+    );
+  }, [packages, testSearchQuery]);
+
+
+  //----- fetch health packages------
+
+  useEffect(() => {
+    const fetchPackages = async () => {
+      if (!labId) return;
+      setPackagesLoading(true);
+      try {
+        const res = await apiClient.get(`/lab-tests/health-packages`);
+        console.log(res.data);
+        setPackages(res.data || []);
+      } catch (e) {
+        console.error(e);
+        toast({ title: "Failed to load health packages", variant: "destructive" });
+      } finally {
+        setPackagesLoading(false);
+      }
+    };
+
+    fetchPackages();
+  }, [labId, toast]);
+
+  const handleApplyPackage = (pkg: any) => {
+    setAppliedPackage(pkg);
+    setSelectedPackageId(pkg._id);
+
+    setSelectedTests([]);
+
+    const pkgTests = (pkg.testIds || []).map((t: any) => ({
+      type: t.testCategory || "Package",
+      name: t.testName,
+      price: t.price || 0,
+      timeRequired: "N/A",
+      _id: t._id,
+      isFromPackage: true,
+    }));
+
+    setSelectedTests(pkgTests);
+    setDiscount(0);
+    setTestSearchQuery("");
+    setHighlightedIndex(-1);
+
+  };
+
+  const handleClearPackage = () => {
+    setAppliedPackage(null);
+    setSelectedPackageId("");
+    setSelectedTests([]);
+    setDiscount(0);
+  };
 
   // ✅ Auto apply default discount based on patient type
   useEffect(() => {
@@ -149,6 +232,11 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       );
   }, [testSearchQuery, filteredTests, selectedTests]);
 
+  const invoiceTests = useMemo(() => {
+    return selectedTests;
+  }, [selectedTests]);
+
+
 
   const filteredDoctors = useMemo(() =>
     doctors.filter(doctor => doctor.doctorName.toLowerCase().includes(searchDoctor.toLowerCase())),
@@ -187,18 +275,31 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       toast({ title: "Patient Required", variant: "destructive" });
       return;
     }
+
     try {
       await generateInvoice(
         patient._id,
-        selectedTests.filter(t => t._id),
-        discount,
-        status,
-        paymentMethod,
-        bankName,
-        paidAmount,
-        totalAmount,
-        selectedDoctorId,
-        searchDoctor
+
+        invoiceTests.filter(t => t._id),
+
+        selectionMode === "packages" ? 0 : discount,
+
+        status || "Unpaid",              // ✅ DEFAULT
+        paymentMethod || "Cash",         // ✅ DEFAULT
+        bankName || "",                  // ✅ SAFE
+        paidAmount || 0,                 // ✅ SAFE
+        totalAmount || 0,                // ✅ SAFE
+
+        selectedDoctorId || undefined,
+        searchDoctor || "",
+
+        selectionMode === "packages" && appliedPackage
+          ? {
+            packageId: appliedPackage._id,
+            packageName: appliedPackage.name,
+            packagePrice: appliedPackage.finalPrice,
+          }
+          : undefined
       );
     } catch (error) {
       console.error("Invoice registration failed:", error);
@@ -250,11 +351,40 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           <CardTitle className="dark:text-white">Assign Tests</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex gap-2 mb-3">
+            <Button
+              type="button"
+              variant={selectionMode === "tests" ? "default" : "outline"}
+              onClick={() => {
+                setSelectionMode("tests");
+                handleClearPackage();
+              }}
+            >
+              Lab Tests
+            </Button>
+
+            {/* <Button
+              type="button"
+              variant={selectionMode === "packages" ? "default" : "outline"}
+              onClick={() => {
+                setSelectionMode("packages");
+                setTestSearchQuery("");
+                setHighlightedIndex(0);
+              }}
+            >
+              <Package2 /> Health Packages
+            </Button> */}
+          </div>
+
           {/* Global Search Bar */}
           <div className="relative">
             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground dark:text-gray-400" />
             <Input
-              placeholder="Search and use Enter/Arrow keys to add test..."
+              placeholder={
+                selectionMode === "tests"
+                  ? "Search lab tests..."
+                  : "Search health packages..."
+              }
               className="pl-8 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               value={testSearchQuery}
               onChange={(e) => {
@@ -272,43 +402,91 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                   setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
                 } else if (e.key === "Enter") {
                   e.preventDefault();
-                  if (highlightedIndex >= 0) {
-                    handleQuickAddTest(filteredTestOptions[highlightedIndex]);
+
+                  if (selectionMode === "tests") {
+                    const test = filteredTestOptions[highlightedIndex];
+                    if (test) handleQuickAddTest(test);
+                  }
+
+                  if (selectionMode === "packages") {
+                    const pkg = filteredPackageOptions[highlightedIndex];
+                    if (pkg) handleApplyPackage(pkg);
                   }
                 }
               }}
             />
 
             {/* Suggestions dropdown */}
-            {testSearchQuery && filteredTestOptions.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                {filteredTestOptions.map((testItem, idx) => (
-                  <div
-                    key={testItem._id}
-                    ref={(el) => (optionRefs.current[idx] = el)}
-                    className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
-                      ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
-                      : "hover:bg-gray-100 dark:hover:bg-gray-600"
-                      }`}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => handleQuickAddTest(testItem)}
-                  >
-                    <p className="font-medium dark:text-white">{testItem.testName}</p>
-                    <p className="text-xs text-muted-foreground dark:text-gray-400">
-                      {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
+            {selectionMode === "tests" &&
+              testSearchQuery &&
+              filteredTestOptions.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {filteredTestOptions.map((testItem, idx) => (
+                    <div
+                      key={testItem._id}
+                      ref={(el) => (optionRefs.current[idx] = el)}
+                      className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
+                        ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
+                        : "hover:bg-gray-100 dark:hover:bg-gray-600"
+                        }`}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      onClick={() => handleQuickAddTest(testItem)}
+                    >
+                      <p className="font-medium dark:text-white">{testItem.testName}</p>
+                      <p className="text-xs text-muted-foreground dark:text-gray-400">
+                        {testItem.type} • Rs. {testItem.price} • {testItem.timeRequired}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            {/* ---- Health Packages---- */}
+            {selectionMode === "packages" &&
+              testSearchQuery &&
+              filteredPackageOptions.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                  {filteredPackageOptions.map((pkg, idx) => (
+                    <div
+                      key={pkg._id}
+                      className="px-3 py-2 cursor-pointer rounded-sm hover:bg-gray-100 dark:hover:bg-gray-600"
+                      onClick={() => handleApplyPackage(pkg)}
+                    >
+                      <p className="font-medium dark:text-white">{pkg.name}</p>
+                      <p className="text-xs text-muted-foreground dark:text-gray-400">
+                        {(pkg.testIds?.length || 0)} tests • Rs. {pkg.finalPrice}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
 
             {/* No results */}
-            {testSearchQuery && filteredTestOptions.length === 0 && (
-              <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg p-2 text-sm text-muted-foreground dark:text-gray-400">
-                No tests found
-              </div>
-            )}
+            {selectionMode === "tests" &&
+              testSearchQuery &&
+              filteredTestOptions.length === 0 && (
+                <div className="absolute z-10 mt-1 w-full bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg p-2 text-sm text-muted-foreground dark:text-gray-400">
+                  No tests found
+                </div>
+              )}
+
           </div>
+
+          {selectionMode === "packages" && appliedPackage && (
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="text-lg font-bold text-gray-900 dark:text-white">
+                {appliedPackage.name}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClearPackage}
+              >
+                Remove Package
+              </Button>
+            </div>
+          )}
 
           {/* Selected Tests */}
           {selectedTests.map((test, index) => (
@@ -320,15 +498,17 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                     {test.type} • Rs. {test.price} • {test.timeRequired}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => handleRemoveTest(index)}
-                  className="dark:text-gray-400 dark:hover:text-white"
-                >
-                  <X className="w-4 h-4 text-destructive dark:text-red-400" />
-                </Button>
+                {!(selectionMode === "packages" && appliedPackage) && (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => handleRemoveTest(index)}
+                    className="dark:text-gray-400 dark:hover:text-white"
+                  >
+                    <X className="w-4 h-4 text-destructive dark:text-red-400" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -357,6 +537,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           setBankName={setBankName}
           discount={discount}
           setDiscount={setDiscount}
+          disableDiscount={selectionMode === "packages"}
           referralDoctor={selectedDoctorId}
           setReferralDoctor={setSelectedDoctorId}
           searchDoctor={searchDoctor}
@@ -393,11 +574,18 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         onClose={handleFullClose}
         onSuccess={handleFullClose}
         patient={normalizedPatient}
-        tests={selectedTests.filter(t => t._id)}
-        discount={discount}
-        totalAmount={totalAmount}
+        tests={invoiceTests.filter(t => t._id)}
+        discount={selectionMode === "packages" ? 0 : discount}
         invoice={generatedInvoice}
         onBackToEdit={() => setShowInvoice(false)}
+        appliedPackage={appliedPackage}
+        selectionMode={selectionMode}
+        totalAmount={
+          selectionMode === "packages"
+            ? appliedPackage?.finalPrice || 0
+            : totalAmount
+        }
+
       />
     </div>
   );

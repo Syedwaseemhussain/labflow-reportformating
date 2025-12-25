@@ -18,11 +18,19 @@ export class InvoiceController {
   @Post('create')
   @UseGuards(JwtAuthGuard)
   async createInvoice(@Body() body: any, @Req() req) {
-    const { patientId, tests, visitDate } = body;
+    const { patientId, tests, visitDate, invoiceMode, packageId, } = body;
     const user = req.user;
 
     if (!patientId || !tests?.length) {
       throw new BadRequestException('Patient and tests are required.');
+    }
+
+    if (invoiceMode === 'tests' && !tests?.length) {
+      throw new BadRequestException('Tests are required for tests invoice.');
+    }
+
+    if (invoiceMode === 'package' && !packageId) {
+      throw new BadRequestException('Package ID is required for package invoice.');
     }
 
     return this.invoiceService.createInvoice({

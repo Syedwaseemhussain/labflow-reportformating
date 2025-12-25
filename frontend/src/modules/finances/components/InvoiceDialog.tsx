@@ -65,6 +65,9 @@ interface InvoiceDialogProps {
   invoice?: any;
   showCloseConfirm?: boolean;
   closeConfirmMessage?: string;
+  appliedPackage?: any | null;
+  selectionMode?: "tests" | "packages";
+
 }
 
 // ✅ COMPLETE FIXED PDF STYLES - ALL LAYOUTS WORKING
@@ -203,13 +206,12 @@ const styles = StyleSheet.create({
   },
 });
 
-// ✅ COMPLETE FIXED InvoicePDF Component - ALL LAYOUTS WORKING
+// ✅ COMPLETE FIXED InvoicePDF Component
+
 const InvoicePDF = ({
   patient,
   accessPin,
   tests,
-  discount,
-  totalAmount,
   invoice,
   formatCurrency,
   formatDate,
@@ -224,22 +226,34 @@ const InvoicePDF = ({
   logoBase64?: string | null;
   branding?: any;
 }) => {
-  const total = tests.filter(t =>
-    (t.status || "").toLowerCase().trim() !== "cancelled"
-  ).reduce((sum, t) => sum + (t.price || 0), 0);
-
+  // ✅ FIX 1: Properly calculate all amounts
   const validTests = tests.filter(
     t => (t.status || "").toLowerCase().trim() !== "cancelled"
   );
+
+  const isPackageInvoice = Boolean(invoice?.packageName);
+
+  const resolvedPackagePrice = Number(invoice?.totalAmount || 0);
+
+  const subtotal = isPackageInvoice
+    ? resolvedPackagePrice
+    : validTests.reduce((sum, t) => sum + (t.price || 0), 0);
+
+  const totalAmount = subtotal;
+
   const paid = invoice?.paidAmount || 0;
-  const due = Math.max((invoice?.totalAmount || 0) - paid, 0);
+  const due = Math.max(totalAmount - paid, 0);
 
   const API_BASE_URL = "http://localhost:8080";
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
   const qrString = `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`;
   const qrImageBase64 = generateQRCodeBase64(qrString);
+  console.log("packageName:", invoice?.packageName);
+  console.log("packageId:", invoice?.packageId);
+  console.log("any isFromPackage:", validTests.some(t => t.isFromPackage));
+  console.log("invoice.packagePrice:", invoice?.packagePrice);
+  console.log("invoice.totalAmount:", invoice?.totalAmount);
 
-  // ✅ Tests capacity
   const getTestsPerPage = () => {
     switch (layout) {
       case "A4Half": return 15;
@@ -279,16 +293,14 @@ const InvoicePDF = ({
     }
   };
 
-  // ✅ A4 HALF CONTENT - WORKING
+  // ✅ A4 HALF CONTENT - FIXED
   const renderA4HalfContent = (testsToRender: any[], copyType?: "patient" | "lab", pageIndex?: number) => (
     <View style={styles.a4HalfPageContainer}>
-      {/* Copy Label */}
       <Text style={[styles.copyLabel, { fontSize: 10, marginBottom: 6 }]}>
         {copyType === "patient" ? "PATIENT COPY" : "LAB COPY"}
         {testsChunks.length > 1 && ` - Page ${(pageIndex || 0) + 1} of ${testsChunks.length}`}
       </Text>
 
-      {/* Main Content */}
       <View style={styles.a4HalfContent}>
         <Header
           data={{
@@ -330,14 +342,19 @@ const InvoicePDF = ({
         {/* Tests Table */}
         <View style={styles.section}>
           <Text style={{ fontSize: 10, fontWeight: "bold", marginBottom: 4 }}>
-            Tests Conducted ({testsToRender.length})
+            {isPackageInvoice
+              ? `Health Package: ${invoice.packageName}`
+              : `Tests Conducted (${testsToRender.length})`}
           </Text>
 
           <View style={[styles.tableHeader, { paddingBottom: 3, marginBottom: 3 }]}>
             <Text style={{ flex: 0.5, fontWeight: 700, fontSize: 8 }}>#</Text>
             <Text style={{ flex: 5, fontWeight: 700, fontSize: 8 }}>Test Name</Text>
+            {/* ✅ FIX: Show amount column for both, but hide for lab copy */}
             {copyType !== "lab" && (
-              <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: 8 }}>Amount</Text>
+              <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: 8 }}>
+                Amount
+              </Text>
             )}
           </View>
 
@@ -347,35 +364,39 @@ const InvoicePDF = ({
               <Text style={{ flex: 5, fontSize: 8 }}>{test.name}</Text>
               {copyType !== "lab" && (
                 <Text style={{ flex: 1.5, textAlign: "right", fontSize: 8 }}>
-                  {formatCurrency(test.price)}
+                  {/* ✅ FIX: Show "-" for package tests, price for individual */}
+                  {isPackageInvoice || test.isFromPackage ? "-" : formatCurrency(test.price)}
                 </Text>
               )}
             </View>
           ))}
         </View>
 
-        {/* Amount Section - last page only */}
+        {/* ✅ FIX: Amount Section - Show for ALL invoices on last page */}
         {pageIndex === testsChunks.length - 1 && copyType !== "lab" && (
           <View style={[styles.section, { marginTop: 10 }]}>
+            {/* Subtotal/Package Price */}
             <View style={[styles.row, { marginBottom: 3 }]}>
-              <Text style={{ fontWeight: 700, fontSize: 9 }}>Subtotal:</Text>
-              <Text style={{ fontSize: 9 }}>{formatCurrency(total)}</Text>
+              <Text style={{ fontWeight: 700, fontSize: 9 }}>
+                {isPackageInvoice ? "Package Price:" : "Subtotal:"}
+              </Text>
+              <Text style={{ fontSize: 9 }}>{formatCurrency(subtotal)}</Text>
             </View>
-            {invoice?.discount > 0 && (
-              <View style={[styles.row, { marginBottom: 3 }]}>
-                <Text style={{ fontWeight: 700, fontSize: 9 }}>Discount:</Text>
-                <Text style={{ fontSize: 9 }}>
-                  {invoice.discount}% ({formatCurrency(total - (total * (invoice?.discount || 0) / 100))})
-                </Text>
+
+            {/* Discount - only for non-package */}
+            {!isPackageInvoice && invoice?.discount > 0 && (
+              <View style={styles.row}>
+                <Text style={{ fontSize: 9 }}>Discount:</Text>
+                <Text style={{ fontSize: 9 }}>{invoice.discount}%</Text>
               </View>
             )}
 
+            {/* Total Amount Box */}
             <View style={[styles.amountBox, { padding: 6 }]}>
               <View style={[styles.row, { marginBottom: 3 }]}>
                 <Text style={[styles.bold, { fontSize: 10 }]}>Total Amount:</Text>
                 <Text style={[styles.bold, { fontSize: 10 }]}>
-                  {formatCurrency(total - (total * (invoice?.discount || 0) / 100))
-                  }
+                  {formatCurrency(totalAmount)}
                 </Text>
               </View>
 
@@ -403,7 +424,6 @@ const InvoicePDF = ({
             <Text style={{ fontSize: 9, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
               Online Report Access
             </Text>
-
             <View style={{
               flexDirection: "row",
               alignItems: "center",
@@ -421,13 +441,9 @@ const InvoicePDF = ({
                   borderRadius: 2,
                   marginRight: 6
                 }}>
-                  <Image
-                    src={qrImageBase64}
-                    style={{ width: 50, height: 50 }}
-                  />
+                  <Image src={qrImageBase64} style={{ width: 50, height: 50 }} />
                 </View>
               )}
-
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 7, marginBottom: 1, fontWeight: 700 }}>Login Credentials:</Text>
                 <Text style={{ fontSize: 7, marginBottom: 1 }}>URL: {baseUrl}/patient-login</Text>
@@ -444,7 +460,6 @@ const InvoicePDF = ({
         </View>
       </View>
 
-      {/* Footer */}
       <View style={styles.a4HalfFooter}>
         <Footer
           data={{ ...branding, isInvoice: true }}
@@ -458,16 +473,14 @@ const InvoicePDF = ({
     </View>
   );
 
-  // ✅ COMPLETE REGULAR LAYOUT CONTENT (A4, A5) - NOW WORKING
+  // ✅ REGULAR LAYOUT CONTENT (A4, A5) - FIXED
   const renderRegularContent = (testsToRender: any[], copyType?: "patient" | "lab", pageIndex?: number) => {
     const isA5 = layout === "A5";
     const isReceipt = layout === "receipt";
 
     return (
       <View style={styles.regularPageContainer}>
-        {/* Main Content */}
         <View style={styles.regularContent}>
-          {/* Header */}
           <Header
             data={{
               ...branding,
@@ -483,11 +496,8 @@ const InvoicePDF = ({
             compact={isA5 || isReceipt}
           />
 
-          {/* Watermark */}
           {invoice?.paymentStatus !== "Paid" && (
-            <Text style={[styles.watermark, {
-              fontSize: isA5 ? 28 : 42,
-            }]}>
+            <Text style={[styles.watermark, { fontSize: isA5 ? 28 : 42 }]}>
               {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
             </Text>
           )}
@@ -501,10 +511,7 @@ const InvoicePDF = ({
             }]}>
               Client Information
             </Text>
-            <View style={{
-              flexDirection: "row",
-              flexWrap: "wrap"
-            }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
               {[
                 ["Patient ID", patient.patientId],
                 ["Name", patient.fullName],
@@ -528,29 +535,22 @@ const InvoicePDF = ({
 
           {/* Tests Table */}
           <View style={styles.section}>
-            <Text style={[
-              styles.header,
-              {
-                textAlign: "left",
-                fontSize: isA5 ? 12 : 14,
-                marginBottom: 6
+            <Text style={[styles.header, {
+              textAlign: "left",
+              fontSize: isA5 ? 12 : 14,
+              marginBottom: 6
+            }]}>
+              {/* ✅ FIX: Conditional title */}
+              {isPackageInvoice
+                ? `Health Package: ${invoice.packageName} (${testsToRender.length} tests)`
+                : `Tests Conducted (${testsToRender.length})`
               }
-            ]}>
-              Tests Conducted ({testsToRender.length})
             </Text>
 
-            {/* Table Header */}
             <View style={styles.tableHeader}>
-              <Text style={{
-                flex: 0.5,
-                fontWeight: 700,
-                fontSize: isA5 ? 9 : 10
-              }}>#</Text>
-              <Text style={{
-                flex: 5,
-                fontWeight: 700,
-                fontSize: isA5 ? 9 : 10
-              }}>Test Name</Text>
+              <Text style={{ flex: 0.5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>#</Text>
+              <Text style={{ flex: 5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Test Name</Text>
+              {/* ✅ FIX: Show amount column for both */}
               {copyType !== "lab" && (
                 <Text style={{
                   flex: 1.5,
@@ -561,46 +561,40 @@ const InvoicePDF = ({
               )}
             </View>
 
-            {/* Table Rows */}
             {testsToRender.map((test, i) => (
-              <View key={i} style={[
-                styles.tableRow,
-                { marginBottom: 3 }
-              ]}>
-                <Text style={{
-                  flex: 0.5,
-                  fontSize: isA5 ? 9 : 10
-                }}>{i + 1}</Text>
-                <Text style={{
-                  flex: 5,
-                  fontSize: isA5 ? 9 : 10
-                }}>{test.name}</Text>
+              <View key={i} style={[styles.tableRow, { marginBottom: 3 }]}>
+                <Text style={{ flex: 0.5, fontSize: isA5 ? 9 : 10 }}>{i + 1}</Text>
+                <Text style={{ flex: 5, fontSize: isA5 ? 9 : 10 }}>{test.name}</Text>
                 {copyType !== "lab" && (
                   <Text style={{
                     flex: 1.5,
                     textAlign: "right",
                     fontSize: isA5 ? 9 : 10
                   }}>
-                    {formatCurrency(test.price)}
+                    {/* ✅ FIX: Conditional pricing */}
+                    {isPackageInvoice || test.isFromPackage ? "-" : formatCurrency(test.price)}
                   </Text>
                 )}
               </View>
             ))}
           </View>
 
-          {/* Amount Section - last page only */}
+          {/* ✅ FIX: Amount Section - Show for ALL invoices */}
           {pageIndex === testsChunks.length - 1 && copyType !== "lab" && (
             <View style={[styles.section, { marginTop: 10 }]}>
               <View style={[styles.row, { marginBottom: 4 }]}>
-                <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>Subtotal:</Text>
-                <Text style={{ fontSize: isA5 ? 10 : 11 }}>{formatCurrency(total)}</Text>
+                <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>
+                  {isPackageInvoice ? "Package Price:" : "Subtotal:"}
+                </Text>
+                <Text style={{ fontSize: isA5 ? 10 : 11 }}>
+                  {formatCurrency(subtotal)}
+                </Text>
               </View>
-              {invoice?.discount > 0 && (
+
+              {!isPackageInvoice && invoice?.discount > 0 && (
                 <View style={[styles.row, { marginBottom: 4 }]}>
                   <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>Discount:</Text>
-                  <Text style={{ fontSize: isA5 ? 10 : 11 }}>
-                    {invoice.discount}% ({formatCurrency(total * invoice.discount / 100)})
-                  </Text>
+                  <Text style={{ fontSize: isA5 ? 10 : 11 }}>{invoice.discount}%</Text>
                 </View>
               )}
 
@@ -608,7 +602,7 @@ const InvoicePDF = ({
                 <View style={[styles.row, { marginBottom: 4 }]}>
                   <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>Total Amount:</Text>
                   <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>
-                    {formatCurrency(total - (total * (invoice?.discount || 0) / 100))}
+                    {formatCurrency(totalAmount)}
                   </Text>
                 </View>
 
@@ -637,7 +631,7 @@ const InvoicePDF = ({
             </View>
           )}
 
-          {/* QR Code - last page only */}
+          {/* QR Code */}
           {pageIndex === testsChunks.length - 1 && copyType === "patient" && (
             <View style={[styles.section, { marginTop: 12 }]}>
               <Text style={{
@@ -648,7 +642,6 @@ const InvoicePDF = ({
               }}>
                 Online Report Access
               </Text>
-
               <View style={{
                 flexDirection: "row",
                 alignItems: "flex-start",
@@ -672,13 +665,8 @@ const InvoicePDF = ({
                     />
                   </View>
                 )}
-
                 <View style={{ flex: 1 }}>
-                  <Text style={{
-                    fontSize: isA5 ? 8 : 9,
-                    marginBottom: 2,
-                    fontWeight: 700
-                  }}>
+                  <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 2, fontWeight: 700 }}>
                     Login Credentials:
                   </Text>
                   <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>
@@ -687,9 +675,7 @@ const InvoicePDF = ({
                   <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>
                     Login ID: {patient.patientId}
                   </Text>
-                  <Text style={{ fontSize: isA5 ? 8 : 9 }}>
-                    Password: {accessPin}
-                  </Text>
+                  <Text style={{ fontSize: isA5 ? 8 : 9 }}>Password: {accessPin}</Text>
                   <Text style={{ fontSize: isA5 ? 7 : 8, marginTop: 3, fontStyle: "italic" }}>
                     Scan QR or visit URL
                   </Text>
@@ -702,15 +688,11 @@ const InvoicePDF = ({
           <View style={{ alignItems: "flex-end", marginTop: 10 }}>
             <Image
               src={NurrixLogoBase64}
-              style={{
-                width: isA5 ? 35 : 45,
-                height: isA5 ? 35 : 45
-              }}
+              style={{ width: isA5 ? 35 : 45, height: isA5 ? 35 : 45 }}
             />
           </View>
         </View>
 
-        {/* Footer */}
         <View style={styles.regularFooter}>
           <Footer
             data={{ ...branding, isInvoice: true }}
@@ -746,7 +728,6 @@ const InvoicePDF = ({
           </Page>
         ))
       ) : (
-        // ✅ FIXED: A4 & A5 now properly render
         testsChunks.map((chunk, pageIndex) => (
           <Page
             key={pageIndex}
@@ -770,7 +751,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   tests,
   invoice = null,
   showCloseConfirm = true,
-  closeConfirmMessage = "Invoice hasn't been printed yet."
+  closeConfirmMessage = "Invoice hasn't been printed yet.",
+  appliedPackage = null,
+  selectionMode = "tests",
 }) => {
   const { branding } = useLabBranding();
   const { formatCurrency, formatDate } = useLabFormat();
@@ -784,6 +767,21 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
   const [fontsRegistered, setFontsRegistered] = useState(false);
+
+  const calculateDisplaySubtotal = () => {
+    // Priority 1: Invoice has package info
+    if (invoice?.packageName || invoice?.packagePrice) {
+      return invoice.packagePrice || invoice.totalAmount;
+    }
+
+    // Priority 2: Package applied but invoice not generated yet
+    if (selectionMode === "packages" && appliedPackage) {
+      return appliedPackage.finalPrice || 0;
+    }
+
+    // Priority 3: Sum of active test prices
+    return activeTests.reduce((sum, t) => sum + (t.price || 0), 0);
+  };
 
   const isValidContactNumber = (contact: string): boolean => {
     if (!contact || contact.trim() === '') return false;
@@ -1034,7 +1032,18 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
           {/* Compact Tests Table - DARK THEME FIXED */}
           <div className="mb-4">
-            <h3 className="text-sm font-semibold mb-2 dark:text-white">Tests Conducted ({tests.length})</h3>
+            {invoice?.packageName && (
+              <div className="mb-2 p-2 rounded-md bg-purple-50 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200">
+                <span className="font-semibold">Health Package:</span>{" "}
+                {invoice.packageName}
+              </div>
+            )}
+            <h3 className="text-sm font-semibold mb-2 dark:text-white">
+              {invoice?.packageName
+                ? `Included Tests (${tests.length})`
+                : `Tests Conducted (${tests.length})`
+              }
+            </h3>
             <div className="border rounded-lg overflow-hidden dark:border-gray-600">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-gray-800">
@@ -1063,7 +1072,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                           (test.status === "cancelled" ? "line-through text-red-500" : "")
                         }
                       >
-                        {formatCurrency(test.price)}
+                        {test.isFromPackage ? "-" : formatCurrency(test.price)}
+
                       </td>
 
                     </tr>
@@ -1077,16 +1087,22 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-800">
             <div className="flex justify-between dark:text-white">
               <span>Subtotal:</span>
-              <span>{formatCurrency(activeTests.reduce((sum, t) => sum + (t.price || 0), 0))}</span>
+              <span className="text-blue-600 dark:text-blue-400">
+                {formatCurrency(calculateDisplaySubtotal())}
+              </span>
             </div>
+
             <div className="flex justify-between dark:text-white">
               <span>Discount:</span>
-              <span>{invoice?.discount ?? 0}%</span>
+              <span>
+                {invoice?.packageName ? "Included in Package" : `${invoice?.discount ?? 0}%`}
+              </span>
             </div>
+
             <div className="flex justify-between font-semibold text-base border-t pt-2 dark:border-gray-600">
               <span className="dark:text-white">Total Amount:</span>
               <span className="text-blue-600 dark:text-blue-400">
-                {formatCurrency(invoice?.totalAmount ?? activeTests.reduce((sum, t) => sum + (t.price || 0), 0))}
+                {formatCurrency(calculateDisplaySubtotal())}
               </span>
 
             </div>
