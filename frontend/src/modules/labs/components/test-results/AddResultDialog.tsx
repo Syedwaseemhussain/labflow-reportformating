@@ -24,6 +24,7 @@ interface TestResult {
   testType?: string;
   patientGender?: "male" | "female";
   patientId?: string;
+  patientNo: string;
 }
 
 interface ParameterEntry {
@@ -477,6 +478,7 @@ export function AddResultDialog({
           <div className="space-y-6 py-2">
             <div>
               <p className="text-sm font-medium">Patient: {test.patientName}</p>
+              <p className="text-sm font-medium">Patient Id: {test.patientNo}</p>
               <p className="text-sm text-muted-foreground">Test: {test.testName}</p>
             </div>
 
@@ -643,6 +645,7 @@ export function AddResultDialog({
             {test && (
               <div className="space-y-1">
                 <p className="text-sm font-medium">Patient: {test.patientName}</p>
+                <p className="text-sm font-medium">Patient Id: {test.patientNo}</p>
                 <p className="text-sm text-muted-foreground">Test: {test.testName}</p>
               </div>
             )}

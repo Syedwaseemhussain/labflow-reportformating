@@ -143,7 +143,7 @@ export default function TestsDisplay() {
   const [tests, setTests] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  
+
 
 
   // ✅ AUTO-FILTER FROM URL PARAMETERS
@@ -228,7 +228,7 @@ export default function TestsDisplay() {
   const mappedTests = useMemo<TestRecord[]>(() => {
     if (!Array.isArray(tests)) return [];
 
-  //  console.log("🔍 Backend tests data:", tests);
+    //  console.log("🔍 Backend tests data:", tests);
 
     return tests
       .map((test: any): TestRecord => {
@@ -249,7 +249,7 @@ export default function TestsDisplay() {
           collectionDate: test.collectionDate ?? null,
           collectionTime: test.collectionTime ?? "",
           referenceId: test.referenceId || null,
-          
+
         };
       })
       .filter((t) => t._id)
@@ -322,7 +322,8 @@ export default function TestsDisplay() {
   const renderActions = (t: TestRecord) => {
     switch (t.status) {
       case "pending":
-        const isDisabled = sampleCollectionEnabled && !t.sampleNumber; // agar sample collect nahi hua
+        const isPathology = t.testType?.toLowerCase() === "pathology";
+        const isDisabled = sampleCollectionEnabled && isPathology && !t.sampleNumber; // agar sample collect nahi hua
         return (
           <IfHasPermission permission="process_test">
             <Button
@@ -634,6 +635,7 @@ export default function TestsDisplay() {
                           {groupBy === "patient" ? (
                             <div>
                               <div className="font-medium">{first.patientName}</div>
+                              
                               <div className="text-xs text-muted-foreground">
                                 {first.patientId}
                               </div>
@@ -675,7 +677,7 @@ export default function TestsDisplay() {
                                   </Button>
                                 </div>
                               )}
-                              {sampleCollectionEnabled && (
+                              {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
                                 <div className="mt-1">
                                   <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
                                     Sample: {first.sampleNumber || "Not Collected"}
@@ -685,13 +687,16 @@ export default function TestsDisplay() {
                             </div>
                           ) : (
                             <div>
-                              {sampleCollectionEnabled && (
+                              {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
                                 <div className="font-medium">
                                   {first.sampleNumber || "Not Collected"}
                                 </div>
                               )}
                               <div className="text-xs text-muted-foreground">
                                 Patient: {first.patientName}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Patient Id: {first.patientId}
                               </div>
                               {/* ✅ REFERENCE ID ADD KAREIN */}
                               {first.referenceId && (
@@ -815,7 +820,7 @@ export default function TestsDisplay() {
                               </div>
                             ) : (
                               <div>
-                                {sampleCollectionEnabled && (
+                                {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
                                   <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
                                 )}
                                 <div className="text-xs text-muted-foreground">{group.length} tests</div>
@@ -873,12 +878,12 @@ export default function TestsDisplay() {
                                     {/* Test Name */}
                                     <div className="min-w-[200px] max-w-[250px]">
                                       <div className="font-semibold text-gray-900 text-sm truncate dark:text-white">
-                                        {t.name}
+                                        {t.name} 
                                       </div>
                                     </div>
 
                                     {/* Sample Info */}
-                                    {sampleCollectionEnabled && (
+                                    {sampleCollectionEnabled && t.testType?.toLowerCase() === "pathology" && (
                                       <div className="flex items-center gap-1 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded border border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700">                                        <TestTube2 className="h-3 w-3 flex-shrink-0" />
                                         <span className="font-medium whitespace-nowrap">
                                           {t.sampleNumber || "No Sample"}
@@ -979,6 +984,7 @@ export default function TestsDisplay() {
                 labTestId: selectedTest.testId,
                 patient: selectedTest.patient,
                 patientId: selectedTest.patient,
+                patientNo:selectedTest.patientId,
                 patientName: selectedTest.patientName,
                 testName: selectedTest.name,
                 visitDate: selectedTest.visitDate,
@@ -994,6 +1000,7 @@ export default function TestsDisplay() {
             if (!o) setSelectedTest(null);
           }}
           onSave={handleSaveResult}
+          updateStatus={updateTestStatus}
         />
         {mappedTests.length > 0 && (
           <Pagination

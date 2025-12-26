@@ -105,6 +105,7 @@ export default function Reports() {
     return (saved as ViewMode) || "flat";
   });
   const { toast } = useToast();
+
   const {
     handleReportAction,
     handleBulkPrint,
@@ -114,6 +115,15 @@ export default function Reports() {
     progress: actionProgress,
     currentStage: actionStage
   } = useReportActions();
+
+  const readySelectedReports = useMemo(() => {
+    return reports.filter(
+      r =>
+        selectedReports.includes(r._id) &&
+        (r.status === "completed" || r.status === "approved")
+    );
+  }, [reports, selectedReports]);
+
 
   //for view 
   useEffect(() => {
@@ -249,8 +259,6 @@ export default function Reports() {
       setShowBulkBar(false);
     }
   };
-
-
 
   const handleActionWithPrintDialog = (action: string, report: Report) => {
     if (action === "print") {
@@ -458,8 +466,8 @@ export default function Reports() {
         return;
       }
 
-      const selectedReportsData = reports.filter(r => selectedReports.includes(r._id));
-      const reportIds = selectedReportsData.map(r => r._id);
+      const selectedReportsData = readySelectedReports;
+      const reportIds = readySelectedReports.map(r => r._id);
 
       // ✅ Share ke liye handleBulkAction use karo
       if (action === "share") {
@@ -588,6 +596,9 @@ export default function Reports() {
         const someSelected = groupReportIds.some(id =>
           selectedReports.includes(id)
         );
+        const readyGroupReports = group.reports.filter(
+          r => r.status === "completed" || r.status === "approved"
+        );
 
         return (
           <div
@@ -602,13 +613,29 @@ export default function Reports() {
               someSelected={someSelected}
               onToggleExpand={() => toggleGroupExpansion(groupKey)}
               onToggleSelect={() => toggleGroupSelection(group)}
-              onPrint={() => {
-                setBulkPrintIds(group.reports.map(r => r._id));
-                setSelectedReport(null);
-                setPrintDialogOpen(true);
-              }}
-              onDownload={() => handleGroupAction("download", group)}
-              onShare={() => handleGroupAction("share", group)}
+              onPrint={
+                readyGroupReports.length > 0
+                  ? () => {
+                    setBulkPrintIds(readyGroupReports.map(r => r._id));
+                    setSelectedReport(null);
+                    setPrintDialogOpen(true);
+                  }
+                  : undefined
+              }
+              onDownload={
+                readyGroupReports.length > 0
+                  ? () => {
+                    handleGroupAction("download", group)
+                  }
+                  : undefined
+              }
+              onShare={
+                readyGroupReports.length > 0
+                  ? () => {
+                    handleGroupAction("share", group)
+                  }
+                  : undefined
+              }
             />
 
             {/* ✅ GROUP CONTENT — SAME LOGIC, SAME UI */}
@@ -636,14 +663,15 @@ export default function Reports() {
     <IfHasPermission permission="view_reports">
       <div className="min-h-screen">
         {/* ✅ YEH 3 LINES ADD KAREIN: */}
-        {(showBulkBar || isActionLoading) && (
+        {(readySelectedReports.length > 0 || isActionLoading) && (
           <BulkActionsBar
-            selectedCount={selectedReports.length}
+            selectedCount={readySelectedReports.length}
             totalCount={totalCount}
-            onDownload={() => handleBulkDownload([...selectedReports])}
+            onDownload={() =>
+              handleBulkDownload(readySelectedReports.map(r => r._id))
+            }
             onPrint={() => {
-              setShowBulkBar(true);
-              setBulkPrintIds([...selectedReports]);
+              setBulkPrintIds(readySelectedReports.map(r => r._id));
               setPrintDialogOpen(true);
             }}
             isLoading={isActionLoading}
@@ -652,7 +680,6 @@ export default function Reports() {
           />
         )}
 
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-blue-950/30">
           <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
             {/* Enhanced Header */}
             <div className="mb-8 pb-6 border-b border-gray-200 dark:border-gray-700">
@@ -662,7 +689,7 @@ export default function Reports() {
                     <div className="p-2 bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg">
                       <FileText className="h-6 w-6 text-white" />
                     </div>
-                    <h1 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
+                    <h1 className="text-2xl lg:text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
                       Reports Management
                     </h1>
                   </div>
@@ -762,7 +789,7 @@ export default function Reports() {
                           setShowBulkBar(true);
                           getBulkActionHandler("print")();
                         }}
-                        disabled={selectedReports.length === 0 || isActionLoading}
+                        disabled={readySelectedReports.length === 0 || isActionLoading}
                         className="
               hover:bg-muted
               border-border
@@ -777,7 +804,7 @@ export default function Reports() {
                     <IfHasPermission permission="download_report">
                       <Button
                         onClick={getBulkActionHandler("download")}
-                        disabled={selectedReports.length === 0}
+                        disabled={readySelectedReports.length === 0}
                         className="
               transition-colors
             "
@@ -948,7 +975,6 @@ export default function Reports() {
             </div>
           </div>
         </div>
-      </div>
     </IfHasPermission>
   );
 }

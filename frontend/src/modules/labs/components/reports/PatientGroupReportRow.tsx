@@ -40,6 +40,9 @@ export default function PatientGroupReportRow({
     onToggleSelection,
     onAction,
 }: Props) {
+    const isReady =
+        report.status === "completed" || report.status === "approved";
+
     return (
         <div className="
       flex items-center gap-4 p-3 pl-16
@@ -94,7 +97,7 @@ export default function PatientGroupReportRow({
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => onAction("print", report)}
+                        onClick={() => isReady && onAction("print", report)}
                         className="
               h-8 w-8
               text-primary
@@ -102,16 +105,19 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="Print report"
+                        disabled={!isReady}
                     >
                         <Printer className="h-3.5 w-3.5" />
                     </Button>
+
                 </IfHasPermission>
 
                 <IfHasPermission permission="download_report">
+
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => onAction("download", report)}
+                        onClick={() => isReady && onAction("download", report)}
                         className="
               h-8 w-8
               text-emerald-600 dark:text-emerald-400
@@ -119,16 +125,19 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="Download report"
+                        disabled={!isReady}
                     >
                         <ArrowDownToLine className="h-3.5 w-3.5" />
                     </Button>
+
                 </IfHasPermission>
 
                 <IfHasPermission permission="view_reports">
+
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => onAction("view", report)}
+                        onClick={() => isReady && onAction("view", report)}
                         className="
               h-8 w-8
               text-muted-foreground
@@ -137,9 +146,11 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="View report"
+                        disabled={!isReady}
                     >
                         <Eye className="h-3.5 w-3.5" />
                     </Button>
+
                 </IfHasPermission>
             </div>
         </div>

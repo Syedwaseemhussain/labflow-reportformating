@@ -2,21 +2,19 @@ import React, { useMemo, useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useTestOptions } from "@labs/hooks/useTestOptions";
-import InvoiceDialog from "@finances/components/InvoiceDialog";
+import { useTestOptions } from "@/modules/labs/hooks/useTestOptions";
+import InvoiceDialog from "@/modules/finances/components/InvoiceDialog";
 import { useToast } from "@/components/ui/use-toast";
 import { calculateAge } from "@/lib/utils";
 import { X, Search, Package2 } from "lucide-react";
-import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
-import { useBankCards } from "@finances/hooks/useBankCards";
+import { usePaymentMethods } from "@/modules/finances/hooks/usePaymentMethods";
+import { useBankCards } from "@/modules/finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
-import { useInvoiceGeneration } from "@patients/hooks/useInvoiceGeneration";
-import BillingPaymentSection from "@patients/components/BillingPaymentSection";
+import { useInvoiceGeneration } from "@/modules/patients/hooks/useInvoiceGeneration";
+import BillingPaymentSection from "@/modules/patients/components/BillingPaymentSection";
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
-
-
+import { calculateInvoiceAmounts } from "@/modules/finances/hooks/invoiceCalculations";
 // --- Age helpers ---
 function normalizeDob(dob: any): Date | undefined {
   if (!dob) return undefined;
@@ -24,6 +22,7 @@ function normalizeDob(dob: any): Date | undefined {
   if (dob && typeof dob === "object" && "$date" in dob) return new Date(dob.$date);
   return undefined;
 }
+
 function computeAgeLabel(dobLike?: any, birthYear?: number): string {
   const dob = normalizeDob(dobLike);
   if (dob) return calculateAge(dob);
@@ -47,9 +46,15 @@ interface PatientTestSummaryProps {
 }
 
 const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
-  patient, onSuccess, generatedInvoice,
-  setGeneratedInvoice, showInvoice, setShowInvoice,
-  setStep, setRegisteredPatient, setIsAddDialogOpen,
+  patient,
+  onSuccess,
+  generatedInvoice,
+  setGeneratedInvoice,
+  showInvoice,
+  setShowInvoice,
+  setStep,
+  setRegisteredPatient,
+  setIsAddDialogOpen,
 }) => {
   const { user } = useAuth();
   const labId = user?._id;
@@ -96,19 +101,19 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const [selectedPackageId, setSelectedPackageId] = useState<string>("");
   const [appliedPackage, setAppliedPackage] = useState<any | null>(null);
 
-  // --- Amounts ---
-  const subtotal = useMemo(() => selectedTests.reduce((sum, t) => sum + (t.price || 0), 0), [selectedTests]);
-  const discountAmount = useMemo(() => subtotal * (discount / 100), [subtotal, discount]);
-  const totalAmount = useMemo(() => {
-    if (selectionMode === "packages" && appliedPackage) {
-      return Number(appliedPackage.finalPrice || 0);
-    }
-    return subtotal - discountAmount;
-  }, [selectionMode, appliedPackage, subtotal, discountAmount]);
-
   // refs store karne ke liye
   const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  // ✅ FIX: Use calculateInvoiceAmounts for consistent pricing
+  const pricing = useMemo(() => {
+    return calculateInvoiceAmounts({
+      tests: selectedTests,
+      discount: selectionMode === "packages" ? 0 : discount,
+      invoice: generatedInvoice,
+      appliedPackage,
+      selectionMode,
+    });
+  }, [selectedTests, discount, generatedInvoice, appliedPackage, selectionMode]);
 
   const filteredPackageOptions = useMemo(() => {
     if (!testSearchQuery) return packages;
@@ -120,9 +125,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     );
   }, [packages, testSearchQuery]);
 
-
   //----- fetch health packages------
-
   useEffect(() => {
     const fetchPackages = async () => {
       if (!labId) return;
@@ -151,17 +154,16 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     const pkgTests = (pkg.testIds || []).map((t: any) => ({
       type: t.testCategory || "Package",
       name: t.testName,
-      price: t.price || 0,
+      price: 0,
+      isFromPackage: true,
       timeRequired: "N/A",
       _id: t._id,
-      isFromPackage: true,
     }));
 
     setSelectedTests(pkgTests);
     setDiscount(0);
     setTestSearchQuery("");
     setHighlightedIndex(-1);
-
   };
 
   const handleClearPackage = () => {
@@ -182,7 +184,6 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     }
   }, [patient]);
 
-
   useEffect(() => {
     if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
       optionRefs.current[highlightedIndex]?.scrollIntoView({
@@ -193,9 +194,16 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   }, [highlightedIndex]);
 
   useEffect(() => {
-    if (status === "Paid") setPaidAmount(totalAmount);
-    else if (status === "Unpaid") setPaidAmount(0);
-  }, [status, totalAmount]);
+    if (status === "Paid") {
+      setPaidAmount(pricing.total);
+    } else if (status === "Unpaid") {
+      setPaidAmount(0);
+    }
+      else if (status === "Partially Paid") {
+      // Cap at total, but don't force change
+      setPaidAmount(prev => Math.min(prev, pricing.total));
+    }
+  }, [status, pricing.total]);
 
   // Build searchable test list
   useEffect(() => {
@@ -228,15 +236,13 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         (test.displayName.toLowerCase().includes(query) ||
           test.testName.toLowerCase().includes(query) ||
           test.type.toLowerCase().includes(query)) &&
-        !selectedTests.some(sel => sel._id === test._id)   // ✅ exclude already selected
+        !selectedTests.some(sel => sel._id === test._id)
       );
   }, [testSearchQuery, filteredTests, selectedTests]);
 
   const invoiceTests = useMemo(() => {
     return selectedTests;
   }, [selectedTests]);
-
-
 
   const filteredDoctors = useMemo(() =>
     doctors.filter(doctor => doctor.doctorName.toLowerCase().includes(searchDoctor.toLowerCase())),
@@ -279,16 +285,13 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     try {
       await generateInvoice(
         patient._id,
-
         invoiceTests.filter(t => t._id),
-
         selectionMode === "packages" ? 0 : discount,
-
-        status || "Unpaid",              // ✅ DEFAULT
-        paymentMethod || "Cash",         // ✅ DEFAULT
-        bankName || "",                  // ✅ SAFE
-        paidAmount || 0,                 // ✅ SAFE
-        totalAmount || 0,                // ✅ SAFE
+        status || "Unpaid",
+        paymentMethod || "Cash",
+        bankName || "",
+        paidAmount || 0,
+        pricing.total || 0, // ✅ Use pricing.total instead of totalAmount
 
         selectedDoctorId || undefined,
         searchDoctor || "",
@@ -352,7 +355,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex gap-2 mb-3">
-            <Button
+            {/* <Button
               type="button"
               variant={selectionMode === "tests" ? "default" : "outline"}
               onClick={() => {
@@ -363,7 +366,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
               Lab Tests
             </Button>
 
-            {/* <Button
+            <Button
               type="button"
               variant={selectionMode === "packages" ? "default" : "outline"}
               onClick={() => {
@@ -372,7 +375,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                 setHighlightedIndex(0);
               }}
             >
-              <Package2 /> Health Packages
+              <Package2 className="w-4 h-4 mr-2" /> Health Packages
             </Button> */}
           </div>
 
@@ -449,7 +452,12 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                   {filteredPackageOptions.map((pkg, idx) => (
                     <div
                       key={pkg._id}
-                      className="px-3 py-2 cursor-pointer rounded-sm hover:bg-gray-100 dark:hover:bg-gray-600"
+                      ref={(el) => (optionRefs.current[idx] = el)}
+                      className={`px-3 py-2 cursor-pointer rounded-sm ${idx === highlightedIndex
+                        ? "bg-blue-100 dark:bg-gray-600 text-accent-foreground"
+                        : "hover:bg-gray-100 dark:hover:bg-gray-600"
+                        }`}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => handleApplyPackage(pkg)}
                     >
                       <p className="font-medium dark:text-white">{pkg.name}</p>
@@ -469,7 +477,6 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
                   No tests found
                 </div>
               )}
-
           </div>
 
           {selectionMode === "packages" && appliedPackage && (
@@ -518,10 +525,10 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           )}
         </CardContent>
 
-        {/* Totals */}
+        {/* ✅ FIX: Use pricing object instead of manual calculation */}
         <div className="flex pt-6 pb-3">
           <div className="ml-auto text-2xl font-extrabold text-sky-700 dark:text-blue-400">
-            Total Payable: <span className="text-primary dark:text-blue-300">Rs. {totalAmount.toFixed(2)}</span>
+            Total Payable: <span className="text-primary dark:text-blue-300">Rs. {pricing.total.toFixed(2)}</span>
           </div>
         </div>
 
@@ -568,24 +575,17 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
         </div>
       </Card>
 
-      {/* Invoice Preview */}
+      {/* ✅ FIX: Pass correct props to InvoiceDialog */}
       <InvoiceDialog
         open={showInvoice}
         onClose={handleFullClose}
         onSuccess={handleFullClose}
         patient={normalizedPatient}
         tests={invoiceTests.filter(t => t._id)}
-        discount={selectionMode === "packages" ? 0 : discount}
         invoice={generatedInvoice}
         onBackToEdit={() => setShowInvoice(false)}
         appliedPackage={appliedPackage}
         selectionMode={selectionMode}
-        totalAmount={
-          selectionMode === "packages"
-            ? appliedPackage?.finalPrice || 0
-            : totalAmount
-        }
-
       />
     </div>
   );

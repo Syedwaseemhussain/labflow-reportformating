@@ -74,6 +74,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
 
   const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
   const commonDropdownItemClass = "flex items-center gap-2 cursor-pointer";
+  const isReady =
+    report.status === "completed" || report.status === "approved";
+
 
   const actionButtons = (
     <>
@@ -82,9 +85,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           variant="ghost"
           size="icon"
           className={commonButtonClass}
-          onClick={() => onAction("view", report)}
+          onClick={() => isReady && onAction("view", report)}
           title="View Report"
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Eye className="h-4 w-4" />
         </Button>
@@ -95,9 +98,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           variant="ghost"
           size="icon"
           className={commonButtonClass}
-          onClick={() => onAction("download", report)}
+          onClick={() => isReady && onAction("download", report)}
           title="Download Report"
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <ArrowDownToLine className="h-4 w-4" />
         </Button>
@@ -108,9 +111,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           variant="ghost"
           size="icon"
           className={commonButtonClass}
-          onClick={() => onAction("print", report)}
+          onClick={() => isReady && onAction("print", report)}
           title="Print Report"
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Printer className="h-4 w-4" />
         </Button>
@@ -121,9 +124,9 @@ export const ReportItem: React.FC<ReportItemProps> = ({
           variant="ghost"
           size="icon"
           className={commonButtonClass}
-          onClick={() => onAction("share", report)}
+          onClick={() => isReady && onAction("share", report)}
           title="Share Report"
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Share2 className="h-4 w-4" />
         </Button>
@@ -149,28 +152,28 @@ export const ReportItem: React.FC<ReportItemProps> = ({
         <DropdownMenuItem
           className={commonDropdownItemClass}
           onClick={() => onAction("view", report)}
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Eye className="h-4 w-4" /> View
         </DropdownMenuItem>
         <DropdownMenuItem
           className={commonDropdownItemClass}
           onClick={() => onAction("download", report)}
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <ArrowDownToLine className="h-4 w-4" /> Download
         </DropdownMenuItem>
         <DropdownMenuItem
           className={commonDropdownItemClass}
           onClick={() => onAction("print", report)}
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Printer className="h-4 w-4" /> Print
         </DropdownMenuItem>
         <DropdownMenuItem
           className={commonDropdownItemClass}
           onClick={() => onAction("share", report)}
-          disabled={report.status === "pending"}
+          disabled={!isReady}
         >
           <Share2 className="h-4 w-4" /> Share
         </DropdownMenuItem>
