@@ -42,6 +42,19 @@ export class LabTestController {
     return this.labTestService.importSingleGlobalTest(globalTestId, labId);
   }
 
+  @Post('import-global/bulk')
+  async importBulkGlobalTests(
+    @Body() body: { globalTestIds: string[] },
+    @Req() req
+  ) {
+    const labId = req.user.labId;
+    return this.labTestService.importBulkGlobalTests(
+      body.globalTestIds,
+      labId
+    );
+  }
+
+
   @Get('imported-global-ids')
   async getImportedGlobalTestIds(@Req() req) {
     const labId = req.user.labId;

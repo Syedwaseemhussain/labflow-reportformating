@@ -134,7 +134,7 @@ const testNameMap: Record<string, Record<string, string[]>> = {
     Doppler: ["Carotid Doppler", "DVT Screening"],
     Fluoroscopy: ["Barium Meal", "HSG"],
     ECHO: ["2D Echo", "Stress Echo"],
-    ECG : ["ECG"],
+    ECG: ["ECG"],
   },
 };
 
@@ -470,7 +470,15 @@ export function AddEditTestDialog({
     <Dialog open={open} onOpenChange={isOpen => {
       onOpenChange(isOpen);
       if (!isOpen) {
-        form.reset();
+        form.reset({
+          testType: "",
+          testCategory: "",
+          testName: "",
+          price: NaN,
+          timeRequired: "",
+          instructions: "",
+          isActive: true,
+        });
         setAliases([]);
         setParameters([]);
         setSampleItems([]);
@@ -566,7 +574,7 @@ export function AddEditTestDialog({
                   onChange={(_, value) => setAliases(value as string[])}
                   renderInput={params => (
                     <TextField {...params} placeholder="Add or select aliases" variant="outlined"
-                     />
+                    />
                   )}
                 />
                 </div>

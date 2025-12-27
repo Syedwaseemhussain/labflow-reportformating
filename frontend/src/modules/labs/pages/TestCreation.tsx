@@ -67,7 +67,7 @@ export default function TestCreation() {
           className="w-full"
         >
           <div className="flex items-center justify-between mb-4">
-            <TabsList className="mb-4 grid grid-cols-3 max-w-md bg-muted/30 p-1 rounded-lg">
+            <TabsList className="mb-4 grid grid-cols-2 max-w-md bg-muted/30 p-1 rounded-lg">
               {/* My Lab Tests */}
               <Tooltip>
                 <TooltipTrigger asChild>

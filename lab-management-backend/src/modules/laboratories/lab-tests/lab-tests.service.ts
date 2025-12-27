@@ -466,6 +466,7 @@ export class LabTestService {
     );
   }
 
+  //----------------Import Global Test--------------------------
   async importSingleGlobalTest(globalTestId: string, labId: string) {
     const existing = await this.labTestModel.findOne({
       labId: new Types.ObjectId(labId),
@@ -511,6 +512,63 @@ export class LabTestService {
     await newLabTest.save();
     return { message: "Test imported successfully!" };
   }
+
+  async importBulkGlobalTests(
+    globalTestIds: string[],
+    labId: string
+  ): Promise<{
+    imported: string[];
+    skipped: string[];
+    failed: { globalTestId: string; reason: string }[];
+  }> {
+
+    const results = {
+      imported: [] as string[],
+      skipped: [] as string[],
+      failed: [] as { globalTestId: string; reason: string }[],
+    };
+
+    const batchSize = 10;
+
+    for (let i = 0; i < globalTestIds.length; i += batchSize) {
+      const batch = globalTestIds.slice(i, i + batchSize);
+
+      const batchResults = await Promise.all(
+        batch.map(async (globalTestId) => {
+          try {
+            await this.importSingleGlobalTest(globalTestId, labId);
+            return { status: 'imported' as const, id: globalTestId };
+          } catch (err) {
+            if (err instanceof BadRequestException) {
+              return { status: 'skipped' as const, id: globalTestId };
+            }
+            return {
+              status: 'failed' as const,
+              id: globalTestId,
+              reason: err?.message || 'Unknown error',
+            };
+          }
+        })
+      );
+
+      for (const r of batchResults) {
+        if (r.status === 'imported') {
+          results.imported.push(r.id);
+        } else if (r.status === 'skipped') {
+          results.skipped.push(r.id);
+        } else {
+          results.failed.push({
+            globalTestId: r.id,
+            reason: r.reason!,
+          });
+        }
+      }
+    }
+
+    return results;
+  }
+//---------------------------------------------------------------
+
 
   // ✅ Helper function to parse normalRange string into structured data
   // In lab-tests.service.ts, enhance the parseNormalRange method
