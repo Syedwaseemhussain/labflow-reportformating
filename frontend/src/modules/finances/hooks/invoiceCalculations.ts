@@ -19,7 +19,9 @@ export interface InvoicePackage {
 
 export interface InvoiceCalculationInput {
     tests: InvoiceTest[];
-    discount?: number;                 // percentage
+    discountType?: "percentage" | "fixed";
+    discount?: number;        // percentage
+    fixedDiscount?: number;   // fixed amount
     invoice?: any;                     // saved invoice (edit mode)
     appliedPackage?: InvoicePackage | null;
     selectionMode: "tests" | "packages";
@@ -41,7 +43,9 @@ export function calculateInvoiceAmounts(
 ): InvoiceCalculationResult {
     const {
         tests,
+        discountType = "percentage",
         discount = 0,
+        fixedDiscount = 0,
         invoice,
         appliedPackage,
         selectionMode,
@@ -84,9 +88,17 @@ export function calculateInvoiceAmounts(
     /* ----------------------------------
        4️⃣ Discount (ONLY for tests)
     ---------------------------------- */
-    const discountAmount = isPackage
-        ? 0
-        : subtotal * (Number(discount) / 100);
+    let discountAmount = 0;
+
+    if (!isPackage) {
+        if (discountType === "percentage" && Number(discount) > 0) {
+            discountAmount = subtotal * (Number(discount) / 100);
+        }
+
+        if (discountType === "fixed" && Number(fixedDiscount) > 0) {
+            discountAmount = Math.min(Number(fixedDiscount), subtotal);
+        }
+    }
 
     /* ----------------------------------
        5️⃣ Final total

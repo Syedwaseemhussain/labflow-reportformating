@@ -49,7 +49,9 @@ export default function PatientAndTestDialog({
         paidAmount: 0,
         paymentMethod: "",
         bankName: "",
-        discount: 0,
+        discountType: "percentage",
+        discount: 0,                   // % discount
+        fixedDiscount: 0,
         referralDoctor: "",
         searchDoctor: "",
         showSuggestions: false,
@@ -101,10 +103,28 @@ export default function PatientAndTestDialog({
         [doctors, searchDoctor]
     );
 
-    const subtotal = selectedTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0);
-    const discountValue = Number(billing?.discount || 0);
-    const discountAmount = subtotal * (discountValue / 100);
-    const totalPrice = subtotal - discountAmount;
+    /* ------- Discount Calculatiosn--------------*/
+
+    const subtotal = selectedTests.reduce(
+        (sum, t) => sum + (Number(t.price) || 0),
+        0
+    );
+
+    let discountAmount = 0;
+
+    if (billing.discountType === "percentage") {
+        discountAmount = subtotal * (Number(billing.discount || 0) / 100);
+    }
+
+    if (billing.discountType === "fixed") {
+        discountAmount = Math.min(
+            Number(billing.fixedDiscount || 0),
+            subtotal
+        );
+    }
+
+    const totalPrice = Math.max(subtotal - discountAmount, 0);
+
 
     /** ---------------------- Utility Functions ---------------------- */
     const addTest = (test: any) => {
@@ -184,7 +204,7 @@ export default function PatientAndTestDialog({
         }
     }, [highlightedIndex]);
 
-    
+
 
     const handleBillingFieldChange = (field: string, value: any) => {
         setBilling((prev) => ({
@@ -310,7 +330,9 @@ export default function PatientAndTestDialog({
                 })),
                 invoice: {
                     ...billing,
-                    discount: discountValue,
+                    discountType: billing.discountType,
+                    discount: billing.discountType === "percentage" ? billing.discount : 0,
+                    fixedDiscount: billing.discountType === "fixed" ? billing.fixedDiscount : 0,
                     totalAmount: totalPrice,
                     createdBy: user?._id || user?.id,
                     visitDate: new Date(),
@@ -694,8 +716,17 @@ export default function PatientAndTestDialog({
                                             setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
                                             bankName={billing.bankName}
                                             setBankName={(val) => handleBillingFieldChange("bankName", val)}
+                                            discountType={billing.discountType}
+                                            setDiscountType={(val) =>
+                                                handleBillingFieldChange("discountType", val)
+                                            }
                                             discount={billing.discount}
                                             setDiscount={(val) => handleBillingFieldChange("discount", val)}
+                                            fixedDiscount={billing.fixedDiscount}
+                                            setFixedDiscount={(val) =>
+                                                handleBillingFieldChange("fixedDiscount", val)
+                                            }
+                                            subtotal={subtotal} 
                                             referralDoctor={selectedDoctorId}
                                             setReferralDoctor={(val) => {
                                                 setSelectedDoctorId(val);
@@ -791,7 +822,9 @@ export default function PatientAndTestDialog({
                             paidAmount: 0,
                             paymentMethod: "",
                             bankName: "",
+                            discountType: "percentage",
                             discount: 0,
+                            fixedDiscount: 0,
                             referralDoctor: "",
                             searchDoctor: "",
                             showSuggestions: false,

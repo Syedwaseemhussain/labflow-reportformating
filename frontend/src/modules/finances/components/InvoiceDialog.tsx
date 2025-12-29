@@ -173,7 +173,9 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     invoice,
     appliedPackage,
     selectionMode,
-    discount: invoice?.discount,
+    discountType: invoice?.discountType || "percentage",
+    discount: invoice?.discount || 0,
+    fixedDiscount: invoice?.fixedDiscount || 0,
   });
 
 
@@ -424,7 +426,12 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <div className="flex justify-between dark:text-white">
               <span>Discount:</span>
               <span>
-                {invoice?.packageName ? "Included in Package" : `${invoice?.discount ?? 0}%`}
+                {invoice?.packageName
+                  ? "Included in Package"
+                  : invoice?.discountType === "fixed"
+                    ? `Rs. ${invoice?.fixedDiscount || 0}`  // ✅ Show fixed amount
+                    : `${invoice?.discount ?? 0}%`          // ✅ Show percentage
+                }
               </span>
             </div>
 

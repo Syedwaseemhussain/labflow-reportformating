@@ -13,6 +13,8 @@ export default function BillingPaymentSection({
     paymentMethod, setPaymentMethod,
     bankName, setBankName,
     discount, setDiscount,
+    discountType, setDiscountType,
+    fixedDiscount, setFixedDiscount,
     referralDoctor, setReferralDoctor,
     doctors = [],
     methods = [],
@@ -24,8 +26,23 @@ export default function BillingPaymentSection({
     searchDoctor, setSearchDoctor,
     showSuggestions, setShowSuggestions,
     filteredDoctors = [],
+    subtotal = 0,
     ...rest
 }) {
+
+    const maxFixedDiscount = subtotal || 0;
+
+    // Handle bank discount selection
+    const handleBankChange = (selectedBank) => {
+        setBankName(selectedBank);
+        const matched = cards.find(
+            (c) => c.bankName === selectedBank && c.isActive
+        );
+        if (matched?.discountPercentage) {
+            setDiscount(matched.discountPercentage);
+            setDiscountType("percentage"); // Bank discounts are always percentage
+        }
+    };
     return (
         <Card className="w-full shadow-none border-none bg-transparent p-0 dark:bg-transparent">
             <CardHeader className="px-0 pt-0 pb-2">
@@ -167,22 +184,94 @@ export default function BillingPaymentSection({
                     <div className="flex flex-col gap-6 justify-between h-full">
                         {/* Discount */}
                         <div>
-                            <Label className="block mb-1 font-medium dark:text-white">Discount %</Label>
-                            <Input
-                                type="number"
-                                min="0"
-                                max="100"
-                                placeholder="Discount"
-                                value={discount === 0 ? "" : discount}
-                                onChange={(e) => {
-                                    const val = Number(e.target.value);
-                                    if (val > 100) setDiscount(100);
-                                    else if (val < 0) setDiscount(0);
-                                    setDiscount(val);
-                                }}
-                                onWheel={(e) => e.currentTarget.blur()}
-                                className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-                            />
+                            <Label className="block mb-2 font-medium dark:text-white">Discount</Label>
+
+                            {/* Radio buttons for discount type */}
+                            <div className="flex items-center space-x-4 mb-3">
+                                <div className="flex items-center space-x-2">
+                                    <input
+                                        type="radio"
+                                        id="discount-percentage"
+                                        name="discountType"
+                                        value="percentage"
+                                        checked={discountType === "percentage"}
+                                        onChange={(e) => setDiscountType(e.target.value)}
+                                        className="h-4 w-4"
+                                    />
+                                    <Label htmlFor="discount-percentage" className="text-sm dark:text-white">
+                                        Discount %
+                                    </Label>
+                                </div>
+
+                                <div className="flex items-center space-x-2">
+                                    <input
+                                        type="radio"
+                                        id="discount-fixed"
+                                        name="discountType"
+                                        value="fixed"
+                                        checked={discountType === "fixed"}
+                                        onChange={(e) => setDiscountType(e.target.value)}
+                                        className="h-4 w-4"
+                                    />
+                                    <Label htmlFor="discount-fixed" className="text-sm dark:text-white">
+                                        Fixed Discount
+                                    </Label>
+                                </div>
+                            </div>
+
+                            {/* Percentage Discount Input */}
+                            {discountType === "percentage" && (
+                                <Input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    placeholder="Discount %"
+                                    value={discount === 0 ? "" : discount}
+                                    onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        if (val > 100) setDiscount(100);
+                                        else if (val < 0) setDiscount(0);
+                                        else setDiscount(val);
+                                    }}
+                                    onWheel={(e) => e.currentTarget.blur()}
+                                    className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                                />
+                            )}
+
+                            {/* Fixed Discount Input */}
+                            {discountType === "fixed" && (
+                                <div className="space-y-1">
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        max={maxFixedDiscount}
+                                        placeholder={`Fixed discount Amount`}
+                                        value={fixedDiscount || ""}
+                                        onChange={(e) => {
+                                            const raw = e.target.value;
+
+                                            if (raw === "") {
+                                                setFixedDiscount(0);
+                                                return;
+                                            }
+
+                                            if (!/^\d*$/.test(raw)) return;
+                                            
+                                            let val = Number(raw);
+                                            if (val > maxFixedDiscount) val = maxFixedDiscount;
+                                            if (val < 0) val = 0;
+                                            setFixedDiscount(val);
+                                        }}
+                                        onWheel={(e) => e.currentTarget.blur()}
+                                        className="dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                                    />
+                                    {maxFixedDiscount > 0 && (
+                                        <p className="text-xs text-muted-foreground dark:text-gray-400">
+                                            Maximum allowed: Rs. {maxFixedDiscount.toLocaleString()}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         {/* Referral Doctor */}

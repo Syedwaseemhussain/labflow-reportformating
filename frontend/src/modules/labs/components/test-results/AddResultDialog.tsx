@@ -125,7 +125,7 @@ export function AddResultDialog({
 
               return {
                 name: param.name || `Param ${i + 1}`,
-                value: saved?.value ? normalizeValue(saved.value) : "",
+                value: saved?.value || "",
                 unit: saved?.unit || param.unit || "",
                 normalRange: saved?.normalRange || param.normalRange || param.ranges?.[gender] || "",
                 valueType: valueType,
@@ -213,35 +213,36 @@ export function AddResultDialog({
     field: keyof ParameterEntry,
     value: string
   ) => {
-    const updated = [...parameters];
-    const param = updated[index];
+    setParameters(prev =>
+      prev.map((param, i) => {
+        if (i !== index) return param;
 
-    if (field === "value") {
-      if (param.classification?.inputType === "dropdown") {
-        param.value = value;
-      } else if (param.valueType === "number") {
-        // Allow number, ranges (1-2), and operators (<5, >10)
-        if (
-          value === "" ||
-          /^-?\d*\.?\d*$/.test(value) ||                      // pure number
-          /^\d*\.?\d*\s*-\s*\d*\.?\d*$/.test(value) ||        // range
-          /^[<>]\s*\d*\.?\d*$/.test(value)                    // <5 or >10
-        ) {
-          param.value = value;
+        switch (field) {
+          case "value":
+            if (param.classification?.inputType === "dropdown") {
+              return { ...param, value };
+            }
+            if(param.classification?.inputType === "number") {
+              const isValidNumber =
+                value === "" ||
+                /^-?\d*\.?\d*$/.test(value) ||
+                /^\d*\.?\d*\s*-\s*\d*\.?\d*$/.test(value) ||
+                /^[<>]\s*\d*\.?\d*$/.test(value);
+              return isValidNumber ? { ...param, value } : param;
+            }
+            return { ...param, value };
+
+          case "unit":
+            return { ...param, unit: value.replace(/[^\w/%]/gi, "") };
+
+          case "normalRange":
+            return { ...param, normalRange: value.replace(/[^0-9A-Za-z\-.\s/<>]/g, "") };
+
+          default:
+            return { ...param, [field]: value };
         }
-      } else {
-        param.value = value;
-      }
-    } else if (field === "unit") {
-      param.unit = value.replace(/[^\w/%]/gi, "");
-    } else if (field === "normalRange") {
-      param.normalRange = value.replace(/[^0-9A-Za-z\-.\s/<>]/g, "");
-    } else {
-      (param as any)[field] = value;
-    }
-
-    updated[index] = param;
-    setParameters(updated);
+      })
+    );
   };
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent) => {

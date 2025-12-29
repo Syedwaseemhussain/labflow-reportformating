@@ -234,12 +234,24 @@ const DailyTests: React.FC = () => {
         const subtotal = activeTests.reduce((sum, test) => sum + (test.price || 0), 0);
 
         // ✅ Step 3: Get discount from patient info (SIMPLE)
-        const discountPercent = patient.patientInfo?.discount || 0;
+        const discountType = patient.patientInfo?.discountType || "percentage";
+        const discount = patient.patientInfo?.discount || 0;
+        const fixedDiscount = patient.patientInfo?.fixedDiscount || 0;
+
 
         // ✅ Step 4: Calculate total
-        const totalAfterDiscount = discountPercent > 0
-            ? subtotal - (subtotal * discountPercent / 100)
-            : subtotal;
+        let discountAmount = 0;
+
+        if (discountType === "percentage") {
+            discountAmount = Math.round(subtotal * (discount / 100));
+        } else if (discountType === "fixed") {
+            discountAmount = fixedDiscount;
+        }
+        // ✅ clamp so discount never exceeds subtotal
+        discountAmount = Math.min(discountAmount, subtotal);
+
+        const totalAfterDiscount = Math.max(subtotal - discountAmount, 0);
+
 
         // ✅ Step 5: Prepare InvoiceData (SIMPLE)
         const invoiceData = {
@@ -257,7 +269,10 @@ const DailyTests: React.FC = () => {
                 invoiceNumber: patient.patientInfo?.invoiceNumber || "N/A",
                 referenceId: patient.referenceId || "N/A",
                 subtotal: subtotal,
-                discount: discountPercent || 0,
+                discountType,
+                discount,               // % OR 0
+                fixedDiscount,          // fixed OR 0
+                discountAmount,
                 totalAmount: totalAfterDiscount,
                 paidAmount: patient.patientInfo?.paidAmount || 0,
                 paymentStatus: getFormattedStatus(patient.paymentStatus),
@@ -307,7 +322,7 @@ const DailyTests: React.FC = () => {
                     },
                 }),
             ]);
-           
+
             // No tests -> clear table + summary and exit
             if (!testsRes.data.data || testsRes.data.data.length === 0) {
                 setTests([]);
@@ -340,7 +355,9 @@ const DailyTests: React.FC = () => {
                         paidAmount: invoice.paidAmount || 0,
                         subtotal: invoice.subtotal || 0,
                         totalAmount: invoice.totalAmount || 0,
-                        discountPercent: invoice.discount || 0,
+                        discountType: invoice.discountType || "percentage",
+                        discountPercent: invoice.discount || 0,              // ✅ %
+                        fixedDiscount: invoice.fixedDiscount || 0,           // ✅ FIXED
                         invoiceNumber: invoice.invoiceNumber ?? null,
                         referenceId: invoice.referenceId ?? null,
                     };
@@ -398,7 +415,9 @@ const DailyTests: React.FC = () => {
                             paidAmount: inv?.paidAmount || 0,
                             subtotal: inv?.subtotal || 0,
                             totalAmount: inv?.totalAmount || 0,
+                            discountType: inv?.discountType || "percentage",
                             discount: inv?.discountPercent || 0,
+                            fixedDiscount: inv?.fixedDiscount || 0,
                             paymentStatus: inv?.status || "unpaid",
                         },
                     };
@@ -409,7 +428,7 @@ const DailyTests: React.FC = () => {
                     name: test.testName || test.test?.testName || "Unknown Test",
                     status: test.status || "pending",
                     category: test.test?.testCategory || test.testType || "General",
-                    price: test.price ?? 0, 
+                    price: test.price ?? 0,
                     paymentStatus: patientGroups[patientId].paymentStatus,
                     createdAt: test.createdAt,
                     assignedBy: test.assignedBy || null,

@@ -120,7 +120,9 @@ export class InvoiceService {
     paymentMethod,
     bankName,
     paidAmount,
+    discountType,
     discount,
+    fixedDiscount,
   }: {
     patientId: string;
     tests: { test: string; testName: string; price: number; referredDoctorId?: string; referredByName?: string; }[];
@@ -130,7 +132,10 @@ export class InvoiceService {
     paymentMethod?: string;
     bankName?: string;
     paidAmount?: number;
-    discount?: number;
+    discountType?: 'percentage' | 'fixed';
+    discount?: number;        // percentage
+    fixedDiscount?: number;   // fixed Rs
+
   }) {
     if (!tests?.length) {
       throw new BadRequestException("No tests provided");
@@ -184,11 +189,30 @@ export class InvoiceService {
       // ✅ STEP 4: Calculate totals
       const testIds = insertedTests.map((t) => t._id);
       const subtotal = insertedTests.reduce((sum, t) => sum + t.price, 0);
-      const discountAmount =
-        typeof discount === "number" && discount > 0
-          ? Math.round(subtotal * (discount / 100))
-          : 0;
-      const totalAmount = subtotal - discountAmount;
+      const finalDiscountType = discountType || 'percentage';
+      const pct = Number(discount || 0);
+      const fixed = Number(fixedDiscount || 0);
+
+      let discountAmount = 0;
+      let finalDiscount = 0;
+      let finalFixedDiscount = 0;
+
+      if (finalDiscountType === 'percentage') {
+        const safePct = Math.min(Math.max(pct, 0), 100);
+        discountAmount = Math.round(subtotal * (safePct / 100));
+        finalDiscount = safePct;
+        finalFixedDiscount = 0;
+      }
+
+      if (finalDiscountType === 'fixed') {
+        const safeFixed = Math.min(Math.max(fixed, 0), subtotal);
+        discountAmount = safeFixed;
+        finalDiscount = 0;
+        finalFixedDiscount = safeFixed;
+      }
+
+      const totalAmount = Math.max(subtotal - discountAmount, 0);
+
 
       // ✅ STEP 5: Payment status logic
       let status: "Unpaid" | "Partially Paid" | "Paid" = "Unpaid";
@@ -213,7 +237,10 @@ export class InvoiceService {
         testIds: testIds.map((tid) => new Types.ObjectId(tid)),
         visitDate: finalVisitDate,
         subtotal,
-        discount: discount || 0,
+        discountType: finalDiscountType,
+        discount: finalDiscount,             // % OR 0
+        fixedDiscount: finalFixedDiscount,   // fixed OR 0
+        discountAmount,                      // ✅
         totalAmount,
         paidAmount: finalPaidAmount,
         createdBy: new Types.ObjectId(user._id),
@@ -307,7 +334,9 @@ export class InvoiceService {
     data: {
       patientId: string;
       tests: { test: string; testName: string; price: number; referredDoctorId?: string, referredByName?: string; }[];
+      discountType?: 'percentage' | 'fixed';
       discount?: number;
+      fixedDiscount?: number;
       paymentStatus?: string;
       paymentMethod?: string;
       bankName?: string;
@@ -575,9 +604,30 @@ export class InvoiceService {
       });
 
       const subtotal = currentPatientTests.reduce((sum, t) => sum + (t.price || 0), 0);
-      const discount = typeof data.discount === 'number' && data.discount > 0 ? data.discount : 0;
-      const discountAmount = Math.round(subtotal * (discount / 100));
-      const totalAmount = subtotal - discountAmount;
+      const finalDiscountType = data.discountType || 'percentage';
+      const pct = Number(data.discount || 0);
+      const fixed = Number(data.fixedDiscount || 0);
+
+      let discountAmount = 0;
+      let finalDiscount = 0;
+      let finalFixedDiscount = 0;
+
+      if (finalDiscountType === 'percentage') {
+        const safePct = Math.min(Math.max(pct, 0), 100);
+        discountAmount = Math.round(subtotal * (safePct / 100));
+        finalDiscount = safePct;
+        finalFixedDiscount = 0;
+      }
+
+      if (finalDiscountType === 'fixed') {
+        const safeFixed = Math.min(Math.max(fixed, 0), subtotal);
+        discountAmount = safeFixed;
+        finalDiscount = 0;
+        finalFixedDiscount = safeFixed;
+      }
+
+      const totalAmount = Math.max(subtotal - discountAmount, 0);
+
 
       // ✅ STEP 7: Payment & status logic
       let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
@@ -599,8 +649,12 @@ export class InvoiceService {
       // ✅ STEP 8: Update invoice
       invoice.testIds = syncedTestIds;
       invoice.subtotal = subtotal;
-      invoice.discount = discount;
+      invoice.discountType = finalDiscountType;
+      invoice.discount = finalDiscount;           // % OR 0
+      invoice.fixedDiscount = finalFixedDiscount; // fixed OR 0
+      invoice.discountAmount = discountAmount;    // ✅
       invoice.totalAmount = totalAmount;
+
       invoice.paidAmount = finalPaidAmount;
       invoice.paymentStatus = status;
       invoice.paymentMethod = data.paymentMethod;

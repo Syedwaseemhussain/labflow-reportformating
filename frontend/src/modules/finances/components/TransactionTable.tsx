@@ -21,7 +21,10 @@ const formatDate = (date: string) => {
 
 type Txn = {
   testIds: any;
-  discount: number;
+  discountType?: "percentage" | "fixed";
+  discount?: number;        // percentage
+  fixedDiscount?: number;   // fixed amount
+  discountAmount?: number;
   subtotal: any;
   _id: string;
   invoiceNumber?: string;
@@ -126,13 +129,13 @@ export const TransactionTable = ({
       }
 
       // ✅ Calculate subtotal excluding cancelled tests
-      const validTestsTotal = testArray
-        .filter(t => (t.status || "").toLowerCase().trim() !== "cancelled")
-        .reduce((sum, t) => sum + (t.price || 0), 0);
+      // const validTestsTotal = testArray
+      //   .filter(t => (t.status || "").toLowerCase().trim() !== "cancelled")
+      //   .reduce((sum, t) => sum + (t.price || 0), 0);
 
-      const discountAmount = (validTestsTotal * (inv.discount || 0)) / 100;
+      // const discountAmount = (validTestsTotal * (inv.discount || 0)) / 100;
 
-      const finalTotal = validTestsTotal - discountAmount;
+      // const finalTotal = validTestsTotal - discountAmount;
 
 
 
@@ -155,9 +158,12 @@ export const TransactionTable = ({
           invoiceNumber: inv.invoiceNumber || "N/A",
           referenceId: inv.referenceId || "N/A",
           createdAt: inv.createdAt,
-          subtotal: validTestsTotal || 0,
+          subtotal: inv.subtotal || 0,
+          discountType: inv.discountType || "percentage",
           discount: inv.discount || 0,
-          totalAmount: finalTotal,
+          fixedDiscount: inv.fixedDiscount || 0,
+          discountAmount: inv.discountAmount || 0,
+          totalAmount: inv.totalAmount || 0,
           paidAmount: inv.paidAmount || 0,
           paymentStatus: inv.paymentStatus || "Unpaid",
           paymentMethod: inv.paymentMethod || "N/A",
@@ -278,13 +284,20 @@ export const TransactionTable = ({
                               </div>
                             )}
 
-                            {!!inv._discountAmount && inv._discountAmount > 0 && (
-                              <div className="mt-1">
-                                <Badge variant="outline" className="text-xs">
-                                  Discount: {inv._discountAmount}%
-                                </Badge>
-                              </div>
-                            )}
+                            {(
+                              (inv.discountType === "fixed" && (inv.fixedDiscount ?? 0) > 0) ||
+                              (inv.discountType === "percentage" && (inv.discount ?? 0) > 0)
+                            ) && (
+                                <div className="mt-1">
+                                  <Badge variant="outline" className="text-xs">
+                                    {inv.discountType === "fixed"
+                                      ? `Discount: Rs. ${formatCurrency(inv.discountAmount)}`
+                                      : `Discount: ${inv.discount}%`
+                                    }
+                                  </Badge>
+                                </div>
+                              )}
+
 
                             {isPartial && (
                               <div className="mt-1 flex gap-1">

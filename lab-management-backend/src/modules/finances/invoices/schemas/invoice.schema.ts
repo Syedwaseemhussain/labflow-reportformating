@@ -43,8 +43,21 @@ export class Invoice {
   @Prop({ type: Number, default: 0, required: true })
   subtotal: number; // Before discount, sum of all tests
 
-  @Prop({ type: Number, default: 0 }) // percentage (0-100)
-  discount: number; // Discount percentage applied
+  @Prop({
+    type: String,
+    enum: ['percentage', 'fixed'],
+    default: 'percentage'
+  })
+  discountType: 'percentage' | 'fixed';
+
+  @Prop({ type: Number, default: 0 }) // percentage value
+  discount: number;
+
+  @Prop({ type: Number, default: 0 }) // fixed Rs amount
+  fixedDiscount: number;
+
+  @Prop({ type: Number, default: 0 }) // calculated discount
+  discountAmount: number;
 
   @Prop({ required: true })
   totalAmount: number;

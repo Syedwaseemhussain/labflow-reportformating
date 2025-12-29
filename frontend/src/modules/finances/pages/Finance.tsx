@@ -190,6 +190,7 @@ export default function Finance() {
 
     let rows: any[] = [];
 
+    // Invoices - Paid
     if (includePaid) {
       rows.push(...paidInvoices.map(inv => ({
         invoiceId: inv.referenceId,
@@ -197,8 +198,13 @@ export default function Finance() {
         amount: inv.totalAmount,
         paid: inv.paidAmount,
         pending: inv.totalAmount - inv.paidAmount,
-        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
+        discountType: inv.discountType || "percentage",
+        discount: inv.discount || 0,
+        fixedDiscount: inv.fixedDiscount || 0,
+        discountAmount: inv.discountAmount || 0,
         date: formatDate(inv.createdAt),
+        type: 'Invoice',
+        category: '-'
       })));
     }
 
@@ -209,8 +215,13 @@ export default function Finance() {
         amount: inv.totalAmount,
         paid: inv.paidAmount,
         pending: inv.totalAmount - inv.paidAmount,
-        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
+        discountType: inv.discountType || "percentage",
+        discount: inv.discount || 0,
+        fixedDiscount: inv.fixedDiscount || 0,
+        discountAmount: inv.discountAmount || 0,
         date: formatDate(inv.createdAt),
+        type: 'Invoice',
+        category: '-'
       })));
     }
 
@@ -221,18 +232,39 @@ export default function Finance() {
         amount: inv.totalAmount,
         paid: inv.paidAmount,
         pending: inv.totalAmount - inv.paidAmount,
-        discount: inv.discount ?? inv.discountPercent ?? inv.discountTotal ?? null,
-        date: formatDate(inv.createdAt),
+        discountType: inv.discountType || "percentage",
+        discount: inv.discount || 0,
+        fixedDiscount: inv.fixedDiscount || 0,
+        discountAmount: inv.discountAmount || 0, date: formatDate(inv.createdAt),
+        type: 'Invoice',
+        category: '-'
       })));
     }
 
     if (includeExpenses) {
       rows.push(...expenses.map(e => ({
-        title: e.title,
-        category: e.category,
-        expenseAmount: e.amount,
+        // Invoice ke similar columns (common fields)
+        invoiceId: e.expenseNumber,
+        patient: e.title, // Expense title patient ki jagah
+        amount: e.amount,
+        paid: e.amount, // Expenses usually fully "paid" hote hain
+        pending: 0,
+        discount: null,
         date: formatDate(e.date),
+        type: 'Expense',
+        category: e.category || 'General'
       })));
+    }
+
+    // ✅ Columns ko handle karo based on data type
+    const allColumns = [...columns];
+
+    // Agar expenses include hain, toh extra columns add karo
+    if (includeExpenses) {
+      // Extra expense-specific columns
+      if (!allColumns.includes('category')) {
+        allColumns.push('category');
+      }
     }
 
     if (rows.length === 0) {
@@ -245,9 +277,9 @@ export default function Finance() {
     }
 
     if (format === "excel") {
-      exportFinanceToExcel(rows, columns, startDate, endDate, "FINANCE");
+      exportFinanceToExcel(rows, allColumns, startDate, endDate, "FINANCE");
     } else {
-      exportFinanceToPDF(rows, columns, startDate, endDate, "FINANCE", incomeColumns);
+      exportFinanceToPDF(rows, allColumns, startDate, endDate, "FINANCE", incomeColumns);
     }
   };
 
@@ -306,12 +338,11 @@ export default function Finance() {
             <TooltipProvider key={index}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Card className={`relative overflow-hidden border-l-4 hover:shadow-xl transition-all duration-300 cursor-pointer group dark:bg-gray-800 dark:border-gray-700 ${
-                    card.color === "green" ? "border-l-green-500 hover:border-l-green-600" :
+                  <Card className={`relative overflow-hidden border-l-4 hover:shadow-xl transition-all duration-300 cursor-pointer group dark:bg-gray-800 dark:border-gray-700 ${card.color === "green" ? "border-l-green-500 hover:border-l-green-600" :
                     card.color === "amber" ? "border-l-amber-500 hover:border-l-amber-600" :
-                    card.color === "red" ? "border-l-red-500 hover:border-l-red-600" :
-                    "border-l-blue-500 hover:border-l-blue-600"
-                  }`}>
+                      card.color === "red" ? "border-l-red-500 hover:border-l-red-600" :
+                        "border-l-blue-500 hover:border-l-blue-600"
+                    }`}>
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex-1">
@@ -321,21 +352,19 @@ export default function Finance() {
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-500">{card.subtitle}</p>
                         </div>
-                        <div className={`p-2 rounded-lg transition-colors ${
-                          card.color === "green" ? "bg-green-100 dark:bg-green-900/30 group-hover:bg-green-200 dark:group-hover:bg-green-900/50" :
+                        <div className={`p-2 rounded-lg transition-colors ${card.color === "green" ? "bg-green-100 dark:bg-green-900/30 group-hover:bg-green-200 dark:group-hover:bg-green-900/50" :
                           card.color === "amber" ? "bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 dark:group-hover:bg-amber-900/50" :
-                          card.color === "red" ? "bg-red-100 dark:bg-red-900/30 group-hover:bg-red-200 dark:group-hover:bg-red-900/50" :
-                          "bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-900/50"
-                        }`}>
-                          <card.icon className={`h-5 w-5 ${
-                            card.color === "green" ? "text-green-600 dark:text-green-400" :
+                            card.color === "red" ? "bg-red-100 dark:bg-red-900/30 group-hover:bg-red-200 dark:group-hover:bg-red-900/50" :
+                              "bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 dark:group-hover:bg-blue-900/50"
+                          }`}>
+                          <card.icon className={`h-5 w-5 ${card.color === "green" ? "text-green-600 dark:text-green-400" :
                             card.color === "amber" ? "text-amber-600 dark:text-amber-400" :
-                            card.color === "red" ? "text-red-600 dark:text-red-400" :
-                            "text-blue-600 dark:text-blue-400"
-                          }`} />
+                              card.color === "red" ? "text-red-600 dark:text-red-400" :
+                                "text-blue-600 dark:text-blue-400"
+                            }`} />
                         </div>
                       </div>
-                      
+
                       <div className="space-y-3">
                         <div className="flex items-baseline gap-2">
                           <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -348,7 +377,7 @@ export default function Finance() {
                             <ArrowDownRight className="h-4 w-4 text-red-500" />
                           )}
                         </div>
-                        
+
                         <div className="flex items-center justify-between text-xs pt-2 border-t dark:border-gray-700">
                           <span className="text-gray-600 dark:text-gray-400">{card.details[0].label}</span>
                           <span className="font-semibold dark:text-gray-300">{card.details[0].value}</span>
@@ -383,7 +412,7 @@ export default function Finance() {
             </CardContent>
           </Card>
 
-          
+
 
           <Card className="dark:bg-gray-800 dark:border-gray-700">
             <CardContent className="p-4">

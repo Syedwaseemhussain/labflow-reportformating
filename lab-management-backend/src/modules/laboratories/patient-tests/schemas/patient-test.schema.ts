@@ -23,7 +23,6 @@ export class PatientTest {
   @Prop({ required: true })
   visitDate: Date;
 
-
   @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'User' })
   assignedBy: Types.ObjectId; // Reference to Admin or Technician
 

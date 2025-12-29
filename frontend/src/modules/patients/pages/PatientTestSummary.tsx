@@ -76,6 +76,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   // --- State ---
   const [selectedTests, setSelectedTests] = useState<any[]>([]);
   const [discount, setDiscount] = useState(0);
+  const [discountType, setDiscountType] = useState<"percentage" | "fixed">("percentage");
+  const [fixedDiscount, setFixedDiscount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [bankName, setBankName] = useState("");
   const [status, setStatus] = useState("");
@@ -108,12 +110,16 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const pricing = useMemo(() => {
     return calculateInvoiceAmounts({
       tests: selectedTests,
-      discount: selectionMode === "packages" ? 0 : discount,
+      discountType,
+      discount,
+      fixedDiscount,
       invoice: generatedInvoice,
       appliedPackage,
       selectionMode,
     });
-  }, [selectedTests, discount, generatedInvoice, appliedPackage, selectionMode]);
+  },
+    [selectedTests, discountType, discount, fixedDiscount, generatedInvoice, appliedPackage, selectionMode,]
+  );
 
   const filteredPackageOptions = useMemo(() => {
     if (!testSearchQuery) return packages;
@@ -199,7 +205,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     } else if (status === "Unpaid") {
       setPaidAmount(0);
     }
-      else if (status === "Partially Paid") {
+    else if (status === "Partially Paid") {
       // Cap at total, but don't force change
       setPaidAmount(prev => Math.min(prev, pricing.total));
     }
@@ -283,27 +289,33 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     }
 
     try {
-      await generateInvoice(
-        patient._id,
-        invoiceTests.filter(t => t._id),
-        selectionMode === "packages" ? 0 : discount,
-        status || "Unpaid",
-        paymentMethod || "Cash",
-        bankName || "",
-        paidAmount || 0,
-        pricing.total || 0, // ✅ Use pricing.total instead of totalAmount
+      await generateInvoice({
+        patientId: patient._id,
+        tests: invoiceTests.filter(t => t._id),
 
-        selectedDoctorId || undefined,
-        searchDoctor || "",
+        discountType,
+        discount: discountType === "percentage" ? discount : 0,
+        fixedDiscount: discountType === "fixed" ? fixedDiscount : 0,
 
-        selectionMode === "packages" && appliedPackage
-          ? {
-            packageId: appliedPackage._id,
-            packageName: appliedPackage.name,
-            packagePrice: appliedPackage.finalPrice,
-          }
-          : undefined
-      );
+        paymentStatus: status || "Unpaid",
+        paymentMethod: paymentMethod || "Cash",
+        bankName: bankName || "",
+        paidAmount: paidAmount || 0,
+        totalAmount: pricing.total,
+
+        selectedDoctorId: selectedDoctorId || undefined,
+        referredByName: searchDoctor || "",
+
+        packageMeta:
+          selectionMode === "packages" && appliedPackage
+            ? {
+              packageId: appliedPackage._id,
+              packageName: appliedPackage.name,
+              packagePrice: appliedPackage.finalPrice,
+            }
+            : undefined,
+      });
+
     } catch (error) {
       console.error("Invoice registration failed:", error);
     }
@@ -544,6 +556,11 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           setBankName={setBankName}
           discount={discount}
           setDiscount={setDiscount}
+          subtotal={pricing.subtotal}
+          discountType={discountType}
+          setDiscountType={setDiscountType}
+          fixedDiscount={fixedDiscount}
+          setFixedDiscount={setFixedDiscount}
           disableDiscount={selectionMode === "packages"}
           referralDoctor={selectedDoctorId}
           setReferralDoctor={setSelectedDoctorId}

@@ -806,9 +806,30 @@ export class PatientService {
   //-----------------Create Invoice-----------
   private async createInvoice(invoiceData, tests, patient, labId, invoiceNumber, referenceId, rollbackOps) {
     const subtotal = tests.reduce((sum, t) => sum + t.price, 0);
+
+    const discountType = invoiceData?.discountType || 'percentage';
     const discount = Number(invoiceData?.discount || 0);
-    const discountAmount = Math.round(subtotal * (discount / 100));
-    const totalAmount = subtotal - discountAmount;
+    const fixedDiscount = Number(invoiceData?.fixedDiscount || 0);
+
+    let discountAmount = 0;
+    let finalDiscount = 0;
+    let finalFixedDiscount = 0;
+
+    if (discountType === 'percentage') {
+      const pct = Math.min(Math.max(discount, 0), 100);
+      discountAmount = Math.round(subtotal * (pct / 100));
+      finalDiscount = pct;
+      finalFixedDiscount = 0;
+    }
+
+    if (discountType === 'fixed') {
+      const fixed = Math.min(Math.max(fixedDiscount, 0), subtotal);
+      discountAmount = fixed;
+      finalDiscount = 0;
+      finalFixedDiscount = fixed;
+    }
+
+    const totalAmount = Math.max(subtotal - discountAmount, 0);
 
     let status: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
     let paidAmount = 0;
@@ -830,7 +851,10 @@ export class PatientService {
       testIds: tests.map(t => t._id),
       visitDate: invoiceData?.visitDate || new Date(),
       subtotal,
-      discount,
+      discountType,
+      discount: finalDiscount,           // ✅ %age OR 0
+      fixedDiscount: finalFixedDiscount, // ✅ fixed OR 0
+      discountAmount,
       totalAmount,
       paidAmount,
       createdBy: invoiceData.createdBy ? new Types.ObjectId(invoiceData.createdBy) : undefined,
@@ -982,9 +1006,29 @@ export class PatientService {
 
       // 6. recalculate invoice amounts
       const subtotal = currentTests.reduce((sum, t) => sum + (t.price || 0), 0);
+      const discountType = body.invoice?.discountType || 'percentage';
       const discount = Number(body.invoice?.discount || 0);
-      const discountAmount = Math.round(subtotal * (discount / 100));
-      const totalAmount = subtotal - discountAmount;
+      const fixedDiscount = Number(body.invoice?.fixedDiscount || 0);
+
+      let discountAmount = 0;
+      let finalDiscount = 0;
+      let finalFixedDiscount = 0;
+
+      if (discountType === 'percentage') {
+        const pct = Math.min(Math.max(discount, 0), 100);
+        discountAmount = Math.round(subtotal * (pct / 100));
+        finalDiscount = pct;
+        finalFixedDiscount = 0;
+      }
+
+      if (discountType === 'fixed') {
+        const fixed = Math.min(Math.max(fixedDiscount, 0), subtotal);
+        discountAmount = fixed;
+        finalDiscount = 0;
+        finalFixedDiscount = fixed;
+      }
+
+      const totalAmount = Math.max(subtotal - discountAmount, 0);
 
       // 7. Determine payment status
       let status: "Unpaid" | "Partially Paid" | "Paid" = "Unpaid";
@@ -1012,7 +1056,10 @@ export class PatientService {
           {
             testIds: syncedTestIds,
             subtotal,
-            discount,
+            discountType,
+            discount: finalDiscount,      // % OR 0
+            fixedDiscount: finalFixedDiscount, // fixed OR 0
+            discountAmount,
             totalAmount,
             paidAmount,
             paymentStatus: status,

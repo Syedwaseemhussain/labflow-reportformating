@@ -85,24 +85,41 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
   }, []);
 
 
-  const generateInvoice = useCallback(async (
-    patientId: string,
-    selectedTests: TestItem[],
-    discount: number,
-    status: string,
-    paymentMethod: string,
-    bankName: string,
-    paidAmount: number,
-    totalAmount: number,
-    selectedDoctorId?: string,
-    referredByName?: string,
+  const generateInvoice = useCallback(async ({
+    patientId,
+    tests,
+    discountType,
+    discount,
+    fixedDiscount,
+    paymentStatus,
+    paymentMethod,
+    bankName,
+    paidAmount,
+    totalAmount,
+    selectedDoctorId,
+    referredByName,
+    packageMeta,
+  }: {
+    patientId: string;
+    tests: TestItem[];
+    discountType: 'percentage' | 'fixed';
+    discount: number;
+    fixedDiscount: number;
+    paymentStatus: string;
+    paymentMethod?: string;
+    bankName?: string;
+    paidAmount: number;
+    totalAmount: number;
+    selectedDoctorId?: string;
+    referredByName?: string;
     packageMeta?: {
       packageId: string;
       packageName: string;
       packagePrice: number;
-    }
-  ) => {
-    const validationError = validateInvoiceData(selectedTests, status, paidAmount, totalAmount);
+    };
+  }) => {
+
+    const validationError = validateInvoiceData(tests, paymentStatus, paidAmount, totalAmount);
     if (validationError) {
       toast({
         title: "Validation Error",
@@ -116,7 +133,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     const todayLabRange = getLabDayRange(new Date(), labTimezone);
 
     try {
-      const testPayloads = selectedTests
+      const testPayloads = tests
         .filter((test) => test._id)
         .map((test) => ({
           test: test._id,
@@ -139,13 +156,15 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
         {
           patientId,
           tests: testPayloads,
-          discount: discount || 0,
-          paymentStatus: status,
-          paymentMethod: status === "Paid" || status === "Partially Paid" ? paymentMethod : undefined,
-          bankName: status === "Paid" || status === "Partially Paid" ? bankName : undefined,
-          paidAmount: status === "Paid" ? totalAmount : status === "Partially Paid" ? Number(paidAmount) : 0,
+          discountType,
+          discount,
+          fixedDiscount,
+          paymentStatus,
+          paymentMethod: paymentStatus === "Paid" || paymentStatus === "Partially Paid" ? paymentMethod : undefined,
+          bankName: paymentStatus === "Paid" || paymentStatus === "Partially Paid" ? bankName : undefined,
+          paidAmount: paymentStatus === "Paid" ? totalAmount : paymentStatus === "Partially Paid" ? Number(paidAmount) : 0,
           totalAmount,
-              // ✅ PACKAGE SUPPORT
+          // ✅ PACKAGE SUPPORT
           packageId: packageMeta?.packageId,
           packageName: packageMeta?.packageName,
           packagePrice: packageMeta?.packagePrice,

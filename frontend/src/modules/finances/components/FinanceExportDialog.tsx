@@ -49,6 +49,15 @@ export function FinanceExportDialog({
         });
     };
 
+    console.log("Export options:", {
+        columns: selectedCols,
+        includePaid,
+        includeUnpaid,
+        includePartial,
+        includeExpenses  // ✅ Is this true when you check the checkbox?
+    });
+
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-md">

@@ -320,7 +320,12 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
                         {!pricing.isPackage && pricing.discountAmount > 0 && (
                             <View style={styles.row}>
                                 <Text style={{ fontSize: 9 }}>Discount:</Text>
-                                <Text style={{ fontSize: 9 }}>{invoice?.discount}%</Text>
+                                <Text style={{ fontSize: 9 }}>
+                                    {invoice?.discountType === "fixed"
+                                        ? formatCurrency(invoice?.fixedDiscount || 0)  // ✅ Fixed
+                                        : `${invoice?.discount}%`                      // ✅ Percentage
+                                    }
+                                </Text>
                             </View>
                         )}
 
@@ -517,7 +522,12 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
                             {!pricing.isPackage && pricing.discountAmount > 0 && (
                                 <View style={[styles.row, { marginBottom: 4 }]}>
                                     <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>Discount:</Text>
-                                    <Text style={{ fontSize: isA5 ? 10 : 11 }}>{invoice?.discount}%</Text>
+                                    <Text style={{ fontSize: isA5 ? 10 : 11 }}>
+                                        {invoice?.discountType === "fixed"
+                                            ? formatCurrency(invoice?.fixedDiscount || 0)  // ✅ Fixed
+                                            : `${invoice?.discount}%`                      // ✅ Percentage
+                                        }
+                                    </Text>
                                 </View>
                             )}
 
