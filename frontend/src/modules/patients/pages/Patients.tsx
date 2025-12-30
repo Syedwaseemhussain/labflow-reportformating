@@ -28,11 +28,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 
 // 🧭 Icons
-import { Plus, Grid, List, Search, Pencil, Loader2, PlusCircle } from "lucide-react";
+import { Plus, Grid, List, Search, Pencil, Loader2, PlusCircle, Settings } from "lucide-react";
 
 // 🌀 System
 import LoadingScreen from "@/components/LoadingScreen";
@@ -40,6 +40,7 @@ import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import Pagination from "@/components/Pagination";
 
 import DailyTests from "../components/DailyTests";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // ---------- Utilities ----------
 function normalizeDob(dob: any): Date | undefined {
@@ -96,8 +97,20 @@ export default function Patients() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   // Sorting (alphabetical default by fullName)
-  const [sortBy, setSortBy] = useState<"fullName" | "patientId" | "contactNumber" | "gender" | "createdAt">("fullName");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [sortBy, setSortBy] = useState<"fullName" | "patientId" | "contactNumber" | "gender" | "createdAt">(() => {
+    if (!labId) return "fullName";
+    const saved = localStorage.getItem(`lab_${labId}_defaultSortBy`);
+    return (saved as typeof sortBy) || "fullName";
+  });
+
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">(() => {
+    if (!labId) return "asc";
+    const saved = localStorage.getItem(`lab_${labId}_defaultSortOrder`);
+    return (saved as "asc" | "desc") || "asc";
+  });
+
+  const [showSortSettings, setShowSortSettings] = useState(false);
+
 
   const [activeView, setActiveView] = useState<'patients' | 'dailyTests'>('patients');
   const [dailyTests, setDailyTests] = useState<any[]>([]);
@@ -113,6 +126,14 @@ export default function Patients() {
   useEffect(() => {
     localStorage.setItem("patientsViewMode", viewMode);
   }, [viewMode]);
+
+  //  Persist changes when sorting updates
+  useEffect(() => {
+    if (labId) {
+      localStorage.setItem(`lab_${labId}_defaultSortBy`, sortBy);
+      localStorage.setItem(`lab_${labId}_defaultSortOrder`, sortOrder);
+    }
+  }, [sortBy, sortOrder, labId]);
 
 
 
@@ -276,6 +297,7 @@ export default function Patients() {
             )}
           </div>
           <div className="flex flex-col gap-2">
+
             {/* Top Row: Patients / Daily Tests Buttons */}
             <div className="flex flex-wrap gap-2">
               <Button
@@ -293,13 +315,18 @@ export default function Patients() {
               </Button>
             </div>
 
+
+
             {/* Second Row: Grid/List Toggle (only in Patients view) */}
             {activeView === "patients" && (
               <div className="flex gap-2 justify-start sm:justify-end">
+
+
                 <Button
                   variant={viewMode === "card" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setViewMode("card")}
+                  title="Card View"
                 >
                   <Grid className="h-4 w-4" />
                 </Button>
@@ -308,8 +335,18 @@ export default function Patients() {
                   variant={viewMode === "table" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setViewMode("table")}
+                  title="Table View"
                 >
                   <List className="h-4 w-4" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowSortSettings(true)}
+                  title="Configure default sorting"
+                >
+                  <Settings className="h-4 w-4" />
                 </Button>
               </div>
             )}
@@ -540,6 +577,50 @@ export default function Patients() {
           setIsEditDialogOpen(false);
         }}
       />
+
+      <Dialog open={showSortSettings} onOpenChange={setShowSortSettings}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Default Sorting Preferences</DialogTitle>
+            <DialogDescription>
+              Set how patients should be sorted by default for this lab
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Sort By</label>
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fullName">📝 Alphabetical (Name)</SelectItem>
+                  <SelectItem value="patientId">🔢 Numerical (Patient ID)</SelectItem>
+                  <SelectItem value="createdAt">📅 Registration Date</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Order</label>
+              <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as "asc" | "desc")}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="asc">↑ Ascending</SelectItem>
+                  <SelectItem value="desc">↓ Descending</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setShowSortSettings(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

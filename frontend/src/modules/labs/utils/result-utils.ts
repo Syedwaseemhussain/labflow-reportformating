@@ -56,14 +56,14 @@ export function getResultIndicator(
 ): ResultIndicator {
   // Step 1: Clean and parse input
   const { cleanValue, numValue, isNumeric } = cleanAndParseValue(value);
-  
+
   if (!isNumeric || !normalRange?.trim()) {
     return handleNonNumericOrInvalid(cleanValue, normalRange, parameterName);
   }
 
   // Step 2: Get test category and rules
   const category = getTestCategory(parameterName);
-  
+
   // Step 3: Apply category-specific logic
   return evaluateWithCategoryRules(numValue, normalRange, category, parameterName, patientContext);
 }
@@ -76,10 +76,10 @@ function cleanAndParseValue(value: string): { cleanValue: string; numValue: numb
     .replace(/(\d)\s+(\d)/g, '$1$2')
     .replace(/[<>=]/g, '')
     .trim();
-  
+
   const numValue = parseFloat(cleanValue);
   const isNumeric = !isNaN(numValue) && isFinite(numValue);
-  
+
   return { cleanValue, numValue, isNumeric };
 }
 
@@ -95,33 +95,33 @@ function handleQualitativeTests(cleanValue: string, normalRange: string): Result
   const cleanValueLower = cleanValue.toLowerCase();
   const normalRangeLower = normalRange.toLowerCase();
 
-  if (normalRangeLower.includes(cleanValueLower) || 
-      cleanValueLower.includes('negative') || 
-      cleanValueLower.includes('absent') ||
-      cleanValueLower.includes('normal')) {
+  if (normalRangeLower.includes(cleanValueLower) ||
+    cleanValueLower.includes('negative') ||
+    cleanValueLower.includes('absent') ||
+    cleanValueLower.includes('normal')) {
     return createResult("normal", false, cleanValue, "normal");
-  } else if (cleanValueLower.includes('positive') || 
-             cleanValueLower.includes('present') ||
-             cleanValueLower.includes('abnormal')) {
+  } else if (cleanValueLower.includes('positive') ||
+    cleanValueLower.includes('present') ||
+    cleanValueLower.includes('abnormal')) {
     return createResult("up", true, cleanValue, "abnormal");
   }
-  
+
   return createResult("normal", false, cleanValue, "normal");
 }
 
 function getTestCategory(parameterName?: string): keyof typeof TEST_CATEGORIES {
   if (!parameterName) return "DEFAULT";
-  
+
   for (const [category, config] of Object.entries(TEST_CATEGORIES)) {
     if (category === "DEFAULT") continue;
-    
+
     for (const pattern of config.patterns) {
       if (pattern.test(parameterName)) {
         return category as keyof typeof TEST_CATEGORIES;
       }
     }
   }
-  
+
   return "DEFAULT";
 }
 
@@ -166,7 +166,7 @@ function evaluateWithCategoryRules(
 
 function handleAntibodyTests(numValue: number, normalRange: string, parameterName?: string): ResultIndicator {
   const ranges = extractNumericRanges(normalRange);
-  
+
   if (numValue < ranges.low) {
     return createResult("normal", false, "Negative", "normal");
   } else if (numValue >= ranges.low && numValue <= ranges.mid) {
@@ -251,7 +251,7 @@ function createResult(
     arrow,
     isOutOfRange,
     arrowStyle: showArrow ? { fontSize: 5, ...style } : undefined,
-    valueStyle: {color: "#000000"},
+    valueStyle: { color: "#000000" },
     label: label || (isOutOfRange ? "Abnormal" : "Normal"),
     severity
   };
@@ -289,16 +289,20 @@ function tryMultipleRangesWithLabels(range: string, value: number): ResultIndica
         return createResult("normal", false, label, severity);
       }
     }
+    // "< x"  → sirf HIGH abnormal
     const lessMatch = numericPart.match(/<=\s*([\d.]+)/) || numericPart.match(/<\s*([\d.]+)/);
-    if (lessMatch && value <= parseFloat(lessMatch[1])) {
-      const severity = getSeverityLevel(label, value);
-      return createResult("down", true, label, severity);
+    if (lessMatch && value > parseFloat(lessMatch[1])) {
+      const severity = getSeverityLevel(label || "High", value);
+      return createResult("up", true, label || "High", severity);
     }
+
+    // "> x" → sirf LOW abnormal
     const greaterMatch = numericPart.match(/>=\s*([\d.]+)/) || numericPart.match(/>\s*([\d.]+)/);
-    if (greaterMatch && value >= parseFloat(greaterMatch[1])) {
-      const severity = getSeverityLevel(label, value);
-      return createResult("up", true, label, severity);
+    if (greaterMatch && value < parseFloat(greaterMatch[1])) {
+      const severity = getSeverityLevel(label || "Low", value);
+      return createResult("down", true, label || "Low", severity);
     }
+
   }
   return null;
 }

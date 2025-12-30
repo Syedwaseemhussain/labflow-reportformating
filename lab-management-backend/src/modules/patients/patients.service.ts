@@ -506,10 +506,16 @@ export class PatientService {
     const sortField = allowedSorts.includes(sortBy) ? sortBy : 'fullName';
     const sort: any = { [sortField]: sortOrder === 'asc' ? 1 : -1 };
 
+    // ✅ Dynamic collation based on field
+    const collationOptions = sortField === 'patientId'
+      ? { locale: 'en', numericOrdering: true }  // Natural sorting for IDs
+      : { locale: 'en', strength: 1 };           // Case-insensitive for text
+
+
     const [data, total] = await Promise.all([
       this.patientModel
         .find(filter)
-        .collation({ locale: 'en', strength: 1 }) // ✅ Case-insensitive sorting
+        .collation(collationOptions) // ✅ Case-insensitive sorting
         .sort(sort)
         .skip(skip)
         .limit(pageSize)
