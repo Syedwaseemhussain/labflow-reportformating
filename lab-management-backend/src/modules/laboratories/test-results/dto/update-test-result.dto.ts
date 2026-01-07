@@ -8,6 +8,10 @@ export class ParameterEntryDto {
 
   @IsOptional()
   @IsString()
+  group?: string;
+
+  @IsOptional()
+  @IsString()
   value?: string;
 
   @IsOptional()

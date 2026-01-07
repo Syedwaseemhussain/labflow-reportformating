@@ -29,6 +29,7 @@ interface TestResult {
 
 interface ParameterEntry {
   name: string;
+  group?: string;
   value: string;
   unit: string;
   normalRange: string;
@@ -61,6 +62,26 @@ function normalizeValue(val?: string) {
     .trim();
 }
 
+function calculateAbsoluteCount(
+  wbc?: string,
+  percent?: string
+): string | null {
+  const wbcVal = Number(wbc);
+  const percentVal = Number(percent);
+
+  if (
+    isNaN(wbcVal) ||
+    isNaN(percentVal) ||
+    wbcVal <= 0 ||
+    percentVal < 0
+  ) {
+    return null;
+  }
+
+  return ((wbcVal * percentVal) / 100).toFixed(2);
+}
+
+
 
 export function AddResultDialog({
   test,
@@ -83,6 +104,74 @@ export function AddResultDialog({
   const currentMode = test?.id ? submissionMode[test.id] || "print" : "print";
 
   const isRadiology = test?.testType?.toLowerCase() === "radiology";
+
+  const groupedParameters = parameters.reduce<Record<string, ParameterEntry[]>>(
+    (acc, param) => {
+      const group = param.group || "General";
+      acc[group] = acc[group] || [];
+      acc[group].push(param);
+      return acc;
+    },
+    {}
+  );
+
+  const wbcValue = parameters.find(p =>
+    p.name.toLowerCase().includes("wbc")
+  )?.value;
+
+  const diffSignature = parameters
+    .filter(p =>
+      ["neutrophil", "lymphocyte", "eosinophil", "basophil", "monocyte"]
+        .some(k => p.name.toLowerCase().includes(k))
+    )
+    .map(p => p.value)
+    .join("|");
+
+  useEffect(() => {
+    if (!wbcValue) return;
+
+    const absoluteMap = [
+      { percentKey: "neutrophil", absoluteKey: "absolute neutrophil" },
+      { percentKey: "lymphocyte", absoluteKey: "absolute lymphocyte" },
+      { percentKey: "eosinophil", absoluteKey: "absolute eosinophil" },
+      { percentKey: "basophil", absoluteKey: "absolute basophil" },
+      { percentKey: "monocyte", absoluteKey: "absolute monocyte" },
+    ];
+
+    setParameters(prev => {
+      let updated = [...prev];
+      let changed = false;
+
+      absoluteMap.forEach(({ percentKey, absoluteKey }) => {
+        const percentParam = prev.find(p =>
+          p.name.toLowerCase().includes(percentKey)
+        );
+
+        const absoluteIndex = prev.findIndex(p =>
+          p.name.toLowerCase().includes(absoluteKey)
+        );
+
+        if (absoluteIndex === -1 || !percentParam) return;
+
+        const absoluteValue = calculateAbsoluteCount(
+          wbcValue,
+          percentParam.value
+        );
+
+        if (!absoluteValue) return;
+
+        if (updated[absoluteIndex].value !== absoluteValue) {
+          updated[absoluteIndex] = {
+            ...updated[absoluteIndex],
+            value: absoluteValue,
+          };
+          changed = true;
+        }
+      });
+
+      return changed ? updated : prev;
+    });
+  }, [wbcValue, diffSignature]);
 
 
 
@@ -125,6 +214,7 @@ export function AddResultDialog({
 
               return {
                 name: param.name || `Param ${i + 1}`,
+                group: param.group,
                 value: saved?.value || "",
                 unit: saved?.unit || param.unit || "",
                 normalRange: saved?.normalRange || param.normalRange || param.ranges?.[gender] || "",
@@ -222,7 +312,7 @@ export function AddResultDialog({
             if (param.classification?.inputType === "dropdown") {
               return { ...param, value };
             }
-            if(param.classification?.inputType === "number") {
+            if (param.classification?.inputType === "number") {
               const isValidNumber =
                 value === "" ||
                 /^-?\d*\.?\d*$/.test(value) ||
@@ -370,6 +460,7 @@ export function AddResultDialog({
 
       return {
         name: param.name,
+        group: param.group,
         value: param.value,
         unit: param.unit,
         normalRange: param.normalRange,
@@ -462,6 +553,7 @@ export function AddResultDialog({
       setIsSaving(false);
     }
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -650,40 +742,63 @@ export function AddResultDialog({
                 <p className="text-sm text-muted-foreground">Test: {test.testName}</p>
               </div>
             )}
+            {Object.entries(groupedParameters).map(([group, params]) => (
+              <div key={group} className="space-y-4">
+                {group !== "General" && (
+                  <h3 className="text-base font-bold border-b pb-1">
+                    {group}
+                  </h3>
+                )}
+                {params.map((param, index) => {
+                  const globalIndex = parameters.findIndex(
+                    p => p.name === param.name && p.group === param.group
+                  );
+                  return (
+                    <div
+                      key={`${group}-${param.name}`}
+                      data-parameter-index={globalIndex}
+                      className="border p-4 rounded-md space-y-2"
+                    >
+                      <p className="text-sm font-semibold">{param.name}</p>
 
-            {parameters.map((param, index) => (
-              <div
-                key={index}
-                className="border p-4 rounded-md space-y-2"
-                data-parameter-index={index}
-              >
-                <p className="text-sm font-semibold">{param.name}</p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <Label>Value*</Label>
-                    <DynamicParameterInput
-                      param={param}
-                      onChange={(val) => handleChange(index, "value", val)}
-                      onKeyDown={(e) => handleKeyDown(index, e)}
-                    />
-                  </div>
-                  <div>
-                    <Label>Unit</Label>
-                    <Input
-                      value={param.unit}
-                      onChange={(e) => handleChange(index, "unit", e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <Label>Normal Range</Label>
-                    <Input
-                      value={param.normalRange}
-                      onChange={(e) => handleChange(index, "normalRange", e.target.value)}
-                    />
-                  </div>
-                </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Value */}
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Value*</Label>
+                          <DynamicParameterInput
+                            param={param}
+                            onChange={(val) => handleChange(globalIndex, "value", val)}
+                            onKeyDown={(e) => handleKeyDown(globalIndex, e)}
+                          />
+                        </div>
+                        {/* Unit */}
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Unit</Label>
+                          <Input
+                            value={param.unit}
+                            onChange={(e) =>
+                              handleChange(globalIndex, "unit", e.target.value)
+                            }
+                          />
+                        </div>
+                        {/* Range */}
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">Normal Range</Label>
+                          <Input
+                            value={param.normalRange}
+                            onChange={(e) =>
+                              handleChange(globalIndex, "normalRange", e.target.value)
+                            }
+                          />
+                        </div>
+
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             ))}
+
 
             <DialogFooter className="pt-4">
               <Button

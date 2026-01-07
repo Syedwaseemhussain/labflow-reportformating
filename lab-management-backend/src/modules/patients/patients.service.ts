@@ -605,59 +605,86 @@ export class PatientService {
   }
 
   //-------------- Find & Create Patient--------------
-  private async findOrCreatePatient(patientData, labObjectId, rollbackOps) {
-    //const normName = (patientData.fullName || '').trim().toLowerCase();
+  private async findOrCreatePatient(
+    patientData: any,
+    labObjectId: Types.ObjectId,
+    rollbackOps: RollbackOp[],
+  ) {
+    const fullName = patientData.fullName?.trim();
+    const hasMobile =
+      patientData.contactNumber && patientData.contactNumber.trim().length > 0;
 
-    const allWithSameMobile = await this.patientModel.find({
-      labId: labObjectId,
-      contactNumber: patientData.contactNumber
-    });
-
-    // Search directly with case-insensitive regex
-    let patient = await this.patientModel.findOne({
-      labId: labObjectId,
-      contactNumber: patientData.contactNumber,
-      fullName: { $regex: `^${patientData.fullName.trim()}$`, $options: "i" }, // ✅ Case-insensitive exact match
-    });
-
-    if (!patient && patientData.idType && patientData.idNumber) {
-      patient = await this.patientModel.findOne({
+    /* ===============================
+       1️⃣ STRONG ID MATCH (HIGHEST)
+       =============================== */
+    if (patientData.idType && patientData.idNumber) {
+      const byGovId = await this.patientModel.findOne({
         labId: labObjectId,
         idType: patientData.idType,
         idNumber: patientData.idNumber,
       });
+      if (byGovId) return byGovId;
     }
 
-    if (!patient) {
-      const { dobMode, referredBy, ageYears, isManualPatientId, isManualmrNo, ...rest } = patientData;
-      if (patientData.patientId?.trim()) {
-        const existingWithSameId = await this.patientModel.findOne({
-          labId: labObjectId,
-          patientId: patientData.patientId.trim(),
-        });
+    /* ===============================
+       2️⃣ MOBILE MATCH
+       =============================== */
+    if (hasMobile) {
+      const byMobile = await this.patientModel.findOne({
+        labId: labObjectId,
+        contactNumber: patientData.contactNumber.trim(),
+      });
+      if (byMobile) return byMobile;
+    }
 
-        if (existingWithSameId) {
-          throw new BadRequestException(
-            `Patient ID / MR No "${patientData.patientId}" is already in use!`
-          );
-        }
+    /* ===============================
+       3️⃣ MANUAL PATIENT ID CHECK
+       =============================== */
+    if (patientData.patientId?.trim()) {
+      const existingWithSamePatientId = await this.patientModel.findOne({
+        labId: labObjectId,
+        patientId: patientData.patientId.trim(),
+      });
+
+      if (existingWithSamePatientId) {
+        throw new BadRequestException(
+          `Patient ID / MR No "${patientData.patientId}" is already in use!`
+        );
       }
+    }
 
-      const patientId = patientData.patientId?.trim()
-        ? patientData.patientId.trim()
-        : await this.generatePatientId(labObjectId, patientData.patientType);
-      const newPatient = await this.patientModel.create([{
+    /* ===============================
+       4️⃣ CREATE NEW PATIENT (DEFAULT)
+       =============================== */
+    const {
+      dobMode,
+      referredBy,
+      ageYears,
+      isManualPatientId,
+      isManualmrNo,
+      ...rest
+    } = patientData;
+
+    const patientId = patientData.patientId?.trim()
+      ? patientData.patientId.trim()
+      : await this.generatePatientId(labObjectId, patientData.patientType);
+
+    const [newPatient] = await this.patientModel.create([
+      {
         ...rest,
         labId: labObjectId,
         patientId,
-        //normalizedFullName: normName,
-      }]);
-      rollbackOps.push({ model: this.patientModel, id: newPatient[0]._id });
-      return newPatient[0];
-    }
+      },
+    ]);
 
-    return patient;
+    rollbackOps.push({
+      model: this.patientModel,
+      id: newPatient._id as Types.ObjectId,
+    });
+
+    return newPatient;
   }
+
 
   //------------------------Duplicate Test Validation----------------
   private async validateDuplicateTests(tests, patientId, labId, visitDate) {

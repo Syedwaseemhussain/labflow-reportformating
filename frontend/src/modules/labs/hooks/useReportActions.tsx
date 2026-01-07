@@ -16,6 +16,18 @@ type PrintMode = "plain" | "letterhead";
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 
+const printQueue = async (jobs: (() => Promise<void>)[]) => {
+  for (let i = 0; i < jobs.length; i++) {
+    await jobs[i]();
+
+    // ✅ ONLY between prints
+    if (i < jobs.length - 1) {
+      await sleep(300);
+    }
+  }
+};
+
+
 export function useReportActions() {
   const { toast } = useToast();
   const { lab } = useLabProfile();
@@ -248,46 +260,91 @@ export function useReportActions() {
   const printBlobViaIframe = useCallback(async (blob: Blob) => {
     const url = URL.createObjectURL(blob);
 
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+    // ✅ ONLY iOS Safari → new tab
+    const useNewTab = isIOS && isSafari;
+
+    if (useNewTab) {
+      return new Promise<void>((resolve) => {
+        const win = window.open(url, "_blank");
+
+        if (!win) {
+          toast({
+            title: "Popup Blocked",
+            description: "Please allow popups to print",
+            variant: "destructive",
+          });
+          URL.revokeObjectURL(url);
+          resolve();
+          return;
+        }
+
+        win.addEventListener("load", () => {
+          setTimeout(() => win.print(), 500);
+        });
+
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+          resolve();
+        }, 30000);
+      });
+    }
+
+    // Desktop (Chrome, Firefox, Edge, macOS Safari)
     return new Promise<void>((resolve, reject) => {
       const iframe = document.createElement("iframe");
-      iframe.style.cssText = `
-        position: fixed;
-        width: 0;
-        height: 0;
-        border: 0;
-        visibility: hidden;
-      `;
+      iframe.style.position = "fixed";
+      iframe.style.left = "-9999px";
+      iframe.style.top = "-9999px";
+      iframe.style.width = "1px";
+      iframe.style.height = "1px";
+
+      let cleaned = false;
+      let fallbackTimer: number | null = null;
 
       const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (fallbackTimer) window.clearTimeout(fallbackTimer);
         try {
-          if (iframe.parentNode === document.body) document.body.removeChild(iframe);
+          if (iframe.parentNode) document.body.removeChild(iframe);
         } catch { }
         URL.revokeObjectURL(url);
+        resolve();
+      };
+
+      const onAfterPrint = () => {
+        window.removeEventListener("afterprint", onAfterPrint);
+        cleanup();
       };
 
       iframe.onload = () => {
         try {
+          window.addEventListener("afterprint", onAfterPrint, { once: true });
+          fallbackTimer = window.setTimeout(cleanup, 60000);
+
+          iframe.contentWindow?.focus();
           iframe.contentWindow?.print();
-          // fallback cleanup
-          setTimeout(() => {
-            cleanup();
-            resolve();
-          }, 8000);
         } catch (e) {
+          window.removeEventListener("afterprint", onAfterPrint);
           cleanup();
           reject(e);
         }
       };
 
       iframe.onerror = () => {
+        window.removeEventListener("afterprint", onAfterPrint);
         cleanup();
-        reject(new Error("Failed to load PDF for printing"));
+        reject(new Error("Failed to load PDF"));
       };
 
       iframe.src = url;
       document.body.appendChild(iframe);
     });
-  }, []);
+  }, [toast]);
+
 
   /* ----------------- BULK ----------------- */
 
@@ -357,7 +414,7 @@ export function useReportActions() {
       }
 
       if (action === "print") {
-        await printBlobViaIframe(blob);
+         printBlobViaIframe(blob);
         toast({ title: "✅ Print Initiated", description: `Printing ${reports.length} reports...` });
       }
 
@@ -467,7 +524,7 @@ export function useReportActions() {
         }
 
         if (action === "print") {
-          await printBlobViaIframe(blob);
+           printBlobViaIframe(blob);
         }
 
         if (action === "view") {
@@ -498,8 +555,6 @@ export function useReportActions() {
             });
           }
         }
-
-        if (i < list.length - 1) await sleep(250);
       }
 
       toast({ title: "✅ Action Completed", description: `Processed ${list.length} report(s)` });

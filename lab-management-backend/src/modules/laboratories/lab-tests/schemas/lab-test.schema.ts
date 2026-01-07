@@ -16,7 +16,9 @@ export enum ValueType {
   QUALITATIVE = "qualitative",
   TITER = "titer",
   GRADING = "grading",
-  CATEGORICAL = "categorical"
+  CATEGORICAL = "categorical",
+  RANGE = "range",
+  DROPDOWN = "dropdown"
 }
 
 
@@ -55,6 +57,7 @@ export class LabTest {
       unit: { type: String, trim: true },
       normalRange: { type: String, trim: true },
       valueType: { type: String, enum: Object.values(ValueType), default: ValueType.NUMBER },
+      group: { type: String, trim: true, maxlength: 100 },
       _id: false
     }],
     default: []
@@ -62,7 +65,7 @@ export class LabTest {
   parameters: Array<{
     name: { type: String, required: true },
     unit: { type: String, required: true },
-    
+
     normalRange?: string;
     valueType: ValueType;
   }>;

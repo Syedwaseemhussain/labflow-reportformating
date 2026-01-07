@@ -48,15 +48,22 @@ export class TestResult {
   @Prop([
     {
       name: { type: String },
+      group: { type: String, trim: true },
       value: { type: String },
       unit: { type: String },
       normalRange: { type: String },
       remarks: { type: String },
-      valueType: { type: String, enum: ['number', 'text'], default: 'number' }
+      valueType: {
+        type: String,
+        enum: ['number', 'text'],
+        default: 'number'
+      },
+      _id: false
     }
   ])
   parameters: {
     name: string;
+    group?: string;
     value: string;
     unit: string;
     normalRange: string;

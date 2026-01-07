@@ -64,6 +64,12 @@ export class TestParameterDto {
   @IsString()
   femaleMax?: string;
 
+  // ✅ Group field add karo
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  group?: string;
+
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

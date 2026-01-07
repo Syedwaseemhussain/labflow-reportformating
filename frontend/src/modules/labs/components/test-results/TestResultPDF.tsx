@@ -23,8 +23,6 @@ import QRCode from "qrcode";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
-import { Footer } from "react-day-picker";
-
 
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
@@ -37,12 +35,13 @@ Font.register({
 });
 Font.register({
   family: "JameelNoori",
-  src: JameelNooriNastaleeq // ✅ Urdu font register
+  src: JameelNooriNastaleeq
 });
 
-const PAGE_MARGIN_HORIZONTAL = 30;
-const HEADER_SPACE = 150;
-const FOOTER_HEIGHT = 40;
+// ✅ OPTIMIZED CONSTANTS - Space saving without compromising look
+const PAGE_MARGIN_HORIZONTAL = 25;  // Was 30 → Save 20px
+const HEADER_SPACE = 100;           // Was 150 → Save 50px
+const FOOTER_HEIGHT = 35;           // Was 40 → Save 5px
 
 export const styles = StyleSheet.create({
   page: {
@@ -56,92 +55,6 @@ export const styles = StyleSheet.create({
     position: "relative",
     backgroundColor: "#fff",
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    marginBottom: 10,
-    borderBottom: "1 solid #000000",
-    paddingBottom: 5,
-    paddingTop: 10,
-    width: "100%",
-  },
-  logo: {
-    width: 70,
-    height: 70,
-    marginRight: 15,
-    alignSelf: "flex-start",
-  },
-  headerTextCol: {
-    flex: 3,
-    flexDirection: "column",
-    justifyContent: "center",
-    alignItems: "flex-start",
-    maxWidth: "100%",
-  },
-  labNameContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 3,
-  },
-  labNameEnglish: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#1e295b",
-    flex: 1,
-    textAlign: 'left',
-    paddingRight: 10,
-  },
-  labNameUrdu: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#1e295b",
-    fontFamily: "JameelNoori",
-    flex: 1,
-    textAlign: 'right',
-    direction: 'rtl',
-    paddingLeft: 10,
-  },
-  tagline: {
-    fontSize: 12,
-    fontStyle: "italic",
-    color: "#497ca9",
-    marginBottom: 3,
-    marginTop: 2,
-    width: "100%",
-  },
-  address: {
-    fontSize: 9,
-    color: "#000000ff",
-    marginBottom: 1,
-    width: "100%",
-  },
-  contact: {
-    fontSize: 9,
-    color: "#000000ff",
-    marginBottom: 1,
-    width: "100%",
-  },
-  clinicReg: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    backgroundColor: "#0f766e",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 4,
-    border: "1pt solid #0d6c65",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.2)", // ✅ Subtle shadow for depth
-  },
-  clinicRegText: {
-    fontSize: 8,
-    color: "#ffffff",
-    fontWeight: "bold",
-    textAlign: "center",
-    // textDecoration: "none", // ✅ Underline remove
-  },
 
   watermarkCenterLogo: {
     position: "absolute",
@@ -149,16 +62,18 @@ export const styles = StyleSheet.create({
     left: "40%",
     width: 200,
     opacity: 0.08,
-    transform: "translate(-50%, -50%)", // centers based on itself
+    transform: "translate(-50%, -50%)",
   },
 
+  // ✅ OPTIMIZED SECTION - Tighter spacing
   section: {
-    marginBottom: 5,
-    padding: 4,
+    marginBottom: 3,        // Was 5 → Save 2px per section
+    padding: 3,             // Was 4 → Save 2px vertical = 4px total
     border: "1 solid #000000",
     borderRadius: 4,
     backgroundColor: "#f9fbfd",
   },
+
   sectionTitle: {
     fontSize: 11,
     fontWeight: "bold",
@@ -167,44 +82,40 @@ export const styles = StyleSheet.create({
     borderBottom: "1 solid #000000",
     paddingBottom: 2,
   },
+
   patientGrid: {
     flex: 1,
     flexDirection: "column",
-    gap: 2,
-
+    gap: 1.5,              // Was 2 → Save 0.5px per gap
   },
+
   patientHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 4,
+    marginBottom: 3,       // Was 4 → Save 1px
   },
+
   patientRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 2,
+    marginBottom: 1.5,     // Was 2 → Save 0.5px per row
     alignItems: "center",
   },
-  patientDetails: {
-    flex: 1,
-  },
-  patientColumn: {
-    flex: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
+
   patientItem: {
     flex: 1,
     flexDirection: "row",
     alignItems: "baseline",
   },
+
   label: {
     fontWeight: "bold",
     color: "#000000ff",
     fontSize: 9,
     marginRight: 2,
   },
+
   value: {
     fontSize: 9,
     color: "#000000ff",
@@ -214,22 +125,25 @@ export const styles = StyleSheet.create({
   qrCodeWrapper: {
     alignItems: "center",
     justifyContent: "center",
-    padding: 4,
+    padding: 3,            // Was 4
     border: "1 solid #e2e8f0",
     borderRadius: 6,
     backgroundColor: "#ffffff",
   },
+
   qrCode: {
-    width: 50,
+    width: 50,             // Was 50 → Save vertical space
     height: 50,
   },
+
   qrCodeLabel: {
     fontSize: 6,
     color: '#000000ff',
     textAlign: 'center',
-    marginTop: 2,
+    marginTop: 1,          // Was 2
     fontWeight: 'bold',
   },
+
   testInfoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -237,69 +151,67 @@ export const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // ✅ IMPROVED TABLE STYLES WITH BETTER FOCUS ON CURRENT RESULTS
+  // ✅ OPTIMIZED TABLE - Tighter rows
   table: {
-    marginTop: 4,
-    border: "1 solid #000000",
+    marginTop: 3,          // Was 4
+    border: "0.5 solid #000",
     borderRadius: 3,
     overflow: "hidden",
     backgroundColor: "#ffffff",
     width: "100%",
   },
+
   tableRow: {
     flexDirection: "row",
-    borderBottom: "1 solid #000000",
-    minHeight: 22,
+    borderBottom: "0.25 solid #000000",
+    minHeight: 16,         // ✅ Was 17 → Save 2px × 17 rows = 34px!
     alignItems: "stretch",
   },
+
   tableRowLast: {
     borderBottom: "none",
   },
+
   tableHeader: {
     backgroundColor: "#f1f5f9",
-    borderBottom: "1 solid #000000",
-    minHeight: 28,
+    borderBottom: "1 solid #000",
+    minHeight: 26,         // Was 28 → Save 2px
   },
 
-  // ✅ BETTER COLUMN WIDTHS - CURRENT RESULTS GET MORE FOCUS
   tableHeaderCell: {
     fontSize: 9,
     fontWeight: "bold",
     color: "#000000ff",
     textAlign: "center",
-    paddingVertical: 4,
-    // borderRight: "1 solid #000000",
+    paddingVertical: 3,    // Was 4 → Save 2px per header
     justifyContent: "center",
     alignItems: "center",
   },
 
   parameterCell: {
-    width: "26%", // ✅ Good width for parameter names
+    width: "26%",
     fontSize: 9,
     fontWeight: "600",
     color: "#000000ff",
-    paddingLeft: 6,
+    paddingLeft: 5,        // Was 6
     paddingRight: 2,
-    paddingVertical: 4,
+    paddingVertical: 2,
     textAlign: "left",
-    //borderRight: "1 solid #000000",
     justifyContent: "center",
   },
 
-  // ✅ CURRENT RESULTS - MORE PROMINENT
   currentValueCell: {
-    width: "18%", // ✅ Increased width for current results
+    width: "18%",
     paddingHorizontal: 2,
-    paddingVertical: 4,
+    paddingVertical: 3,    // Was 4
     textAlign: "center",
-    // borderRight: "1 solid #000000",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f8fafc", // ✅ Light background for emphasis
+    backgroundColor: "#f8fafc",
   },
 
   valueText: {
-    fontSize: 11, // ✅ Larger font for current results
+    fontSize: 11,
     fontWeight: "bold",
     textAlign: "center",
   },
@@ -307,9 +219,8 @@ export const styles = StyleSheet.create({
   unitCell: {
     width: "12%",
     paddingHorizontal: 1,
-    paddingVertical: 4,
+    paddingVertical: 3,    // Was 4
     textAlign: "center",
-    // borderRight: "1 solid #000000",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -319,13 +230,11 @@ export const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // ✅ PREVIOUS RESULTS - PRESERVED BUT COMPACT
   previousValueCell: {
     width: "12%",
     paddingHorizontal: 1,
-    paddingVertical: 4,
+    paddingVertical: 3,    // Was 4
     textAlign: "center",
-    //borderRight: "1 solid #000000",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -333,12 +242,12 @@ export const styles = StyleSheet.create({
   previousValueText: {
     fontSize: 8,
     textAlign: "center",
-    color: "#000000ff", // ✅ Subtle color for previous results
+    color: "#000000ff",
   },
 
   normalRangeCell: {
     paddingHorizontal: 2,
-    paddingVertical: 4,
+    paddingVertical: 3,    // Was 4
     justifyContent: "center",
     alignItems: "center",
     flex: 1,
@@ -372,15 +281,35 @@ export const styles = StyleSheet.create({
     color: '#000000ff',
   },
 
+  // ✅ OPTIMIZED GROUP HEADER - Tighter spacing
+  groupHeaderContainer: {
+    backgroundColor: "#f8fafc",
+    borderLeft: "3 solid #000000ff",
+    paddingVertical: 4,    // Was 6 → Save 4px per group
+    paddingHorizontal: 10, // Was 12
+    marginTop: 4,          // Was 6
+    marginBottom: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,                // Was 6
+  },
+
+  groupTitle: {
+    fontSize: 10,
+    fontWeight: "bold",
+    color: "#1e293b",
+    flex: 1,
+  },
+
   remarksBlock: {
-    marginTop: 6,
-    marginBottom: 9,
+    marginTop: 4,          // Was 6
+    marginBottom: 6,       // Was 9
     fontSize: 9,
-    lineHeight: 1.5,
+    lineHeight: 1.4,       // Was 1.5 → Tighter line spacing
     backgroundColor: "#f5f7fb",
     border: "1 solid #e2e2e2",
     borderRadius: 3,
-    padding: 6,
+    padding: 5,            // Was 6
   },
 
   remarksTitle: {
@@ -394,13 +323,13 @@ export const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: FOOTER_HEIGHT + 2.5, // ✅ CHANGE: 0 se 35 kar dein
+    bottom: FOOTER_HEIGHT + 2.5,
     flexDirection: "row",
     justifyContent: "flex-start",
     gap: 30,
-    backgroundColor: '#fff', // ✅ ADD: White background
-    paddingVertical: 6, // ✅ ADD: Padding
-    borderTop: "1 solid #eee", // ✅ ADD: Border for separation
+    backgroundColor: '#fff',
+    paddingVertical: 6,
+    borderTop: "1 solid #eee",
   },
 
   footer: {
@@ -415,34 +344,6 @@ export const styles = StyleSheet.create({
     borderTop: "1 solid #eee",
     paddingTop: 6,
     backgroundColor: "#fff",
-  },
-
-  legalDisclaimerBar: {
-    position: "absolute",
-    top: -20, // ✅ Footer line ke upar
-    left: "50%",
-    transform: "translateX(-50%)",
-    backgroundColor: "#010101ff",
-    borderRadius: 2,
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    zIndex: 10,
-  },
-
-  legalDisclaimerText: {
-    fontSize: 6,
-    color: "#fcfcfcff",
-    fontWeight: "bold",
-    textTransform: "uppercase",
-    textAlign: "center",
-  },
-
-  pageNumber: {
-    position: "absolute",
-    fontSize: 9,
-    bottom: 10,
-    right: 20,
-    color: "#AAA",
   },
 
   watermark: {
@@ -465,17 +366,14 @@ export const styles = StyleSheet.create({
   },
 });
 
-// ✅ Format Registry (Component ke bahar define karo)
 const formatRegistry = {
   labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
   welfare: { Header: WelfareHeader, Footer: WelfareFooter },
   IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter }
 };
 
-// ------------- Normal Ranges Formatting --------------
 const formatNormalRange = (range: string): string => {
   if (!range) return "-";
-
   return range
     .replace(/\s*-\s*/g, ' - ')
     .replace(/\s*to\s*/gi, ' - ')
@@ -488,7 +386,6 @@ const formatNormalRange = (range: string): string => {
 const formatGenderRanges = (range: string): string => {
   const maleMatch = range.match(/male:?\s*([\d.\-–— to]+)/i);
   const femaleMatch = range.match(/female:?\s*([\d.\-–— to]+)/i);
-
   let result = '';
   if (maleMatch) {
     result += `Male: ${formatNormalRange(maleMatch[1])}`;
@@ -500,13 +397,21 @@ const formatGenderRanges = (range: string): string => {
   return result || formatNormalRange(range);
 };
 
-// ✅ DYNAMIC COLUMN WIDTH CALCULATION
 const calculateColumnWidths = (previousResultsCount: number) => {
+  if (previousResultsCount === 0) {
+    return {
+      parameter: "30%",
+      currentValue: "25%",
+      unit: "15%",
+      normalRange: "30%"
+    };
+  }
+
   const baseWidths = {
     parameter: "26%",
-    currentValue: "18%", // ✅ More space for current results
+    currentValue: "18%",
     unit: "12%",
-    previousValue: "12%", // Each previous result column
+    previousValue: "12%",
   };
 
   const usedPreviousWidth = previousResultsCount * parseFloat(baseWidths.previousValue);
@@ -521,18 +426,23 @@ const calculateColumnWidths = (previousResultsCount: number) => {
   };
 };
 
-const CenterWatermarkLogo = ({ logo }: { logo: string }) => (
-  <Image src={logo} style={styles.watermarkCenterLogo} fixed />
-);
+const groupedParameters = (parameters: any[]) => {
+  return parameters.reduce((acc, param) => {
+    const group = param.group?.trim() || "General";
+    if (!acc[group]) acc[group] = [];
+    acc[group].push(param);
+    return acc;
+  }, {} as Record<string, any[]>);
+};
 
-
-// ✅ ENHANCED PARAMETER TABLE WITH ALL FEATURES
+// ✅ OPTIMIZED PARAMETER TABLE
 const EnhancedParameterTable = ({ result, previousResults = [] }) => {
-  const MAX_PREVIOUS_RESULTS = 3; // ✅ Restored to 3
+  const MAX_PREVIOUS_RESULTS = 3;
   const { formatDate, formatDateTime } = useLabFormat();
 
   const previousCount = Math.min(previousResults?.length || 0, MAX_PREVIOUS_RESULTS);
   const columnWidths = calculateColumnWidths(previousCount);
+  const grouped = groupedParameters(result.parameters || []);
 
   return (
     <View style={styles.table}>
@@ -548,7 +458,6 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
           Unit
         </Text>
 
-        {/* Previous Results Headers - RESTORED */}
         {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((pr, i) => (
           <View
             key={i}
@@ -571,134 +480,132 @@ const EnhancedParameterTable = ({ result, previousResults = [] }) => {
       </View>
 
       {/* Table Body */}
-      {result.parameters.map((param: any, idx: number) => {
-        const { arrow, isOutOfRange, showArrow } = getResultIndicator(param.value, param.normalRange);
-        const hasGenderRanges = /male.*female|female.*male/i.test(param.normalRange);
-        const isLastRow = idx === result.parameters.length - 1;
+      {Object.entries(grouped as Record<string, any[]>).map(
+        ([groupName, params]) => (
+          <View key={groupName} wrap={false}>
+            {/* Group Heading */}
+            {groupName !== "General" && (
+              <View style={styles.groupHeaderContainer}>
+                <Text style={styles.groupTitle}>{groupName}</Text>
+              </View>
+            )}
 
-        return (
-          <View
-            style={[
-              styles.tableRow,
-              isLastRow && styles.tableRowLast
-            ]}
-            key={idx}
-          >
-            {/* Parameter Name */}
-            <View style={[styles.parameterCell, { width: columnWidths.parameter }]}>
-              <Text style={{ fontSize: 9, textAlign: 'left' }}>
-                {param.name}
-              </Text>
-            </View>
-
-            {/* Current Value - HIGHLIGHTED */}
-            <View style={[styles.currentValueCell, { width: columnWidths.currentValue }]}>
-              <Text
-                style={[
-                  styles.valueText,
-                  isOutOfRange
-                    ? {
-                      fontFamily: "DejaVu",
-                      color: "#000000ff", // ✅ Red color for out-of-range
-                      fontWeight: "bold"
-                    }
-                    : {
-                      fontFamily: "LiberationSans",
-                      color: "#000000ff",
-                      fontWeight: "bold"
-                    },
-                ]}
-              >
-                {param.value}
-                {showArrow ? ` ${arrow}` : ""}
-              </Text>
-            </View>
-
-            {/* Unit */}
-            <View style={[styles.unitCell, { width: columnWidths.unit }]}>
-              <Text style={styles.unitText}>
-                {param.unit || "-"}
-              </Text>
-            </View>
-
-            {/* Previous Results - RESTORED */}
-            {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
-              const foundPrev = (prev.parameters || []).find(
-                (pp: any) => pp.name === param.name
-              );
-              const prevIsNumeric = foundPrev && !isNaN(Number(foundPrev.value));
-              const prevResult = prevIsNumeric
-                ? getResultIndicator(foundPrev.value, foundPrev.normalRange)
-                : null;
+            {params.map((param: any, idx: number) => {
+              const { arrow, isOutOfRange, showArrow } = getResultIndicator(param.value, param.normalRange);
+              const hasGenderRanges = /male.*female|female.*male/i.test(param.normalRange);
+              const isLastRow = idx === params.length - 1;
 
               return (
-                <View key={pi} style={[styles.previousValueCell, { width: columnWidths.previousValue }]}>
-                  <Text
-                    style={[
-                      styles.previousValueText,
-                      prevIsNumeric && prevResult
-                        ? {
-                          fontFamily: prevResult.isOutOfRange ? "DejaVu" : "LiberationSans",
-                          color: prevResult.isOutOfRange ? "#000000ff" : "#666",
-                        }
-                        : { fontFamily: "LiberationSans", color: "#666" },
-                    ]}
-                  >
-                    {foundPrev
-                      ? prevIsNumeric
-                        ? `${prevResult?.arrow || ""} ${foundPrev.value}`
-                        : `${foundPrev.value}`
-                      : "-"}
-                  </Text>
+                <View
+                  style={[
+                    styles.tableRow,
+                    isLastRow && styles.tableRowLast
+                  ]}
+                  key={idx}
+                >
+                  {/* Parameter Name */}
+                  <View style={[styles.parameterCell, { width: columnWidths.parameter }]}>
+                    <Text style={{ fontSize: 9, textAlign: 'left' }}>
+                      {param.name}
+                    </Text>
+                  </View>
+
+                  {/* Current Value */}
+                  <View style={[styles.currentValueCell, { width: columnWidths.currentValue }]}>
+                    <Text
+                      style={[
+                        styles.valueText,
+                        isOutOfRange
+                          ? {
+                            fontFamily: "DejaVu",
+                            color: "#000000ff",
+                            fontWeight: "bold"
+                          }
+                          : {
+                            fontFamily: "LiberationSans",
+                            color: "#000000ff",
+                            fontWeight: "bold"
+                          },
+                      ]}
+                    >
+                      {param.value}
+                      {showArrow ? ` ${arrow}` : ""}
+                    </Text>
+                  </View>
+
+                  {/* Unit */}
+                  <View style={[styles.unitCell, { width: columnWidths.unit }]}>
+                    <Text style={styles.unitText}>
+                      {param.unit || "-"}
+                    </Text>
+                  </View>
+
+                  {/* Previous Results */}
+                  {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
+                    const foundPrev = (prev.parameters || []).find(
+                      (pp: any) => pp.name === param.name
+                    );
+                    const prevIsNumeric = foundPrev && !isNaN(Number(foundPrev.value));
+                    const prevResult = prevIsNumeric
+                      ? getResultIndicator(foundPrev.value, foundPrev.normalRange)
+                      : null;
+
+                    return (
+                      <View key={pi} style={[styles.previousValueCell, { width: columnWidths.previousValue }]}>
+                        <Text
+                          style={[
+                            styles.previousValueText,
+                            prevIsNumeric && prevResult
+                              ? {
+                                fontFamily: prevResult.isOutOfRange ? "DejaVu" : "LiberationSans",
+                                color: prevResult.isOutOfRange ? "#000000ff" : "#000000ff",
+                              }
+                              : { fontFamily: "LiberationSans", color: "#000000ff" },
+                          ]}
+                        >
+                          {foundPrev
+                            ? prevIsNumeric
+                              ? `${prevResult?.arrow || ""} ${foundPrev.value}`
+                              : `${foundPrev.value}`
+                            : "-"}
+                        </Text>
+                      </View>
+                    );
+                  })}
+
+                  {/* Normal Range */}
+                  <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
+                    {(hasGenderRanges ? formatGenderRanges(param.normalRange) : formatNormalRange(param.normalRange))
+                      .split(/[,;]/)
+                      .map((line, index) => (
+                        <Text key={index} style={styles.normalRangeText}>
+                          {line}
+                        </Text>
+                      ))
+                    }
+                  </View>
                 </View>
               );
             })}
-
-            {/* Normal Range */}
-            <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
-              {(hasGenderRanges ? formatGenderRanges(param.normalRange) : formatNormalRange(param.normalRange))
-                .split(/[,;]/)
-                .map((line, index) => (
-                  <Text key={index} style={styles.normalRangeText}>
-                    {line}
-                  </Text>
-                ))
-              }
-            </View>
           </View>
-        );
-      })}
+        )
+      )}
     </View>
   );
 };
-
-
-
-const PageNumber = () => (
-  <Text
-    style={styles.pageNumber}
-    render={({ pageNumber, totalPages }) =>
-      `Page ${pageNumber} of ${totalPages}`
-    }
-    fixed
-  />
-);
 
 const WatermarkLogo = ({ plainMode }) => (
   <Image
     src={NurrixLogoBase64}
     style={{
       ...styles.watermarkLogo,
-      bottom: plainMode ? 75 : 35  // 👈 Plain mode me upar utha do
-      //width: plainMode ? 55 : 40,    // 👈 Height/size increase
+      bottom: plainMode ? 75 : 35
     }}
     fixed
   />
 );
 
-
 const DoctorsRow = ({ doctors, plainMode }) => {
-  // 👉 KEEP FIRST POSITION EVEN IF ONLY ONE DOCTOR
   const widthPercent = doctors.length === 1 ? "25%" : `${100 / doctors.length}%`;
 
   return (
@@ -708,11 +615,9 @@ const DoctorsRow = ({ doctors, plainMode }) => {
         bottom: FOOTER_HEIGHT + (plainMode ? 5 : 15),
         left: 25,
         right: 25,
-
         flexDirection: "row",
-        justifyContent: "flex-start",   // ❗ NEVER CENTER
+        justifyContent: "flex-start",
         alignItems: "flex-start",
-
         borderTop: "1 solid #ddd",
         paddingTop: 6,
         backgroundColor: "#fff",
@@ -770,9 +675,7 @@ const DoctorsRow = ({ doctors, plainMode }) => {
 
 const formatPrintedTime = (dateString: string) => {
   if (!dateString) return "-";
-
   const date = new Date(dateString);
-
   const options: Intl.DateTimeFormatOptions = {
     day: "numeric",
     month: "short",
@@ -781,45 +684,13 @@ const formatPrintedTime = (dateString: string) => {
     minute: "2-digit",
     hour12: true,
   };
-
   return date.toLocaleString("en-US", options);
 };
-
-
-
-
-
 
 interface TestResultPDFProps {
   result: any;
   previousResults?: any[];
-  branding?: {
-    name?: string;
-    tagline?: string;
-    logoUrl?: string;
-    email?: string;
-    address?: string;
-    city?: string;
-    contact?: string;
-    footerNote?: string;
-    poweredBy?: string;
-    clinicRegNumber?: string;
-    showClinicRegOnReport?: boolean;
-    legalDisclaimer?: string;
-    showLegalDisclaimer?: boolean;
-    showUnverifiedWatermark?: boolean;
-    enableUrduSupport?: boolean;
-    nameUrdu?: string,
-    showUrduName?: boolean,
-    showEnglishName?: boolean,
-    lablogoWatermark?: boolean,
-    letterheadFormat?: string,
-    themeColor?: string;
-    accentColor?: string;
-    useWelfareFormat?: boolean;
-    projectText?: string;
-    ngoName?: string;
-  } | null;
+  branding?: any;
   qrImage?: string;
   printedMeta?: { printedBy: string; printedAt: string };
   plainMode?: boolean;
@@ -848,7 +719,6 @@ export const TestResultPDFContent = ({
   ).filter(doc => !!doc.showOnReport);
 
   const safeBranding = {
-    // ✅ COMMON FIELDS (Both formats)
     name: branding?.name || "-",
     labName: branding?.name || "-",
     tagline: branding?.tagline || "",
@@ -859,25 +729,17 @@ export const TestResultPDFContent = ({
     email: branding?.email || "",
     footerNote: branding?.footerNote || "",
     clinicRegNumber: branding?.clinicRegNumber || "",
-
-    // ✅ LABFLOW SPECIFIC
     showClinicRegOnReport: branding?.showClinicRegOnReport ?? false,
     nameUrdu: branding?.nameUrdu || "",
     showUrduName: branding?.showUrduName ?? false,
     showEnglishName: branding?.showEnglishName ?? true,
     enableUrduSupport: branding?.enableUrduSupport ?? false,
-
-    // ✅ WELFARE SPECIFIC  ]
     showClinicReg: branding?.showClinicRegOnReport ?? false,
     watermarkUrl: branding?.logoUrl || "",
     lablogoWatermarkUrl: branding?.logoUrl || "",
-
-    // ✅ WELFARE PROJECT FIELDS
     useWelfareFormat: branding?.useWelfareFormat ?? false,
     projectText: branding?.projectText || "a project of",
     ngoName: branding?.ngoName || "",
-
-    // ✅ COMMON BRANDING
     legalDisclaimer: branding?.legalDisclaimer || "",
     showLegalDisclaimer: branding?.showLegalDisclaimer ?? false,
     showUnverifiedWatermark: branding?.showUnverifiedWatermark ?? false,
@@ -908,21 +770,15 @@ export const TestResultPDFContent = ({
 
   const status = result?.patientTest?.status || result?.status || "-";
   const showWatermark = branding?.showUnverifiedWatermark;
-  //console.log("🧪 Patient Info for PDF:", patient); // <--- ✔️ Move it here
-
 
   const renderContent = () => (
-
     <>
-      {/* Patient Info - COMPLETE AND RESTORED */}
+      {/* Patient Info */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
 
         <View style={styles.patientHeaderRow}>
-          {/* -------- Left: Patient Info Grid (2 columns) -------- */}
           <View style={styles.patientGrid}>
-
-            {/* ✅ Row 0: Hospital MR No */}
             {patient.mrNo && patient.mrNo.length > 0 && (
               <View style={styles.patientRow}>
                 <View style={styles.patientItem}>
@@ -932,8 +788,6 @@ export const TestResultPDFContent = ({
               </View>
             )}
 
-
-            {/* ✅ Row 1: Patient ID + Name */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Patient ID:</Text>
@@ -946,7 +800,6 @@ export const TestResultPDFContent = ({
               </View>
             </View>
 
-            {/* ✅ Row 2: Age + Gender */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Age:</Text>
@@ -963,10 +816,8 @@ export const TestResultPDFContent = ({
               </View>
             </View>
 
-            {/* Row 3: Contact + CNIC / Passport */}
             {(patient?.contactNumber || patient?.idNumber) && (
               <View style={styles.patientRow}>
-                {/* Contact Number */}
                 {patient?.contactNumber && (
                   <View style={styles.patientItem}>
                     <Text style={styles.label}>Mobile:</Text>
@@ -974,7 +825,6 @@ export const TestResultPDFContent = ({
                   </View>
                 )}
 
-                {/* ID Number → CNIC or Passport */}
                 {patient?.idNumber && (
                   <View style={styles.patientItem}>
                     <Text style={styles.label}>
@@ -986,7 +836,6 @@ export const TestResultPDFContent = ({
               </View>
             )}
 
-            {/* ✅ Row 4: Referred By + Visit Date */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Referred By:</Text>
@@ -1009,7 +858,6 @@ export const TestResultPDFContent = ({
               </View>
             </View>
 
-            {/* ✅ Row 5: Collected At + Sample Time */}
             <View style={styles.patientRow}>
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Collected At:</Text>
@@ -1026,10 +874,7 @@ export const TestResultPDFContent = ({
                       {result?.sampleCollection?.collectionDate
                         || result?.sampleCollection?.collectionTime
                         || result?.sampleCollection?.createdAt
-                        ? [
-
-                          formatDateTime(result?.sampleCollection?.createdAt || ""),
-                        ]
+                        ? [formatDateTime(result?.sampleCollection?.createdAt || "")]
                           .filter(Boolean)
                           .join(", ")
                         : "-"}
@@ -1039,7 +884,6 @@ export const TestResultPDFContent = ({
               </View>
             </View>
 
-            {/* ✅ Row 6: Reporting Time (Full width) */}
             <View style={styles.patientRow}>
               <View style={[styles.patientItem, { flex: 2 }]}>
                 <Text style={styles.label}>Reporting Time:</Text>
@@ -1054,13 +898,9 @@ export const TestResultPDFContent = ({
                 </Text>
               </View>
             </View>
-
-
-
-
           </View>
 
-          {/* -------- Right: QR Code -------- */}
+          {/* QR Code */}
           <View style={styles.qrCodeWrapper}>
             {qrImage ? (
               <>
@@ -1074,10 +914,8 @@ export const TestResultPDFContent = ({
         </View>
       </View>
 
-
-
       {/* Test Info */}
-      < View style={styles.section} >
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>Test Information</Text>
         <View style={styles.testInfoRow}>
           <View style={styles.patientItem}>
@@ -1096,49 +934,43 @@ export const TestResultPDFContent = ({
           </View>
           <View style={styles.patientItem}>
             <Text>
-              <Text style={styles.label}>Test Type:</Text>
+              <Text style={styles.label}>Category:</Text>
               <Text style={styles.value}>
-                {test?.domain || test?.testCategory || "-"}
+                {test?.testCategory || "-"}
               </Text>
             </Text>
           </View>
         </View>
-      </View >
+      </View>
 
-      {/* ✅ ENHANCED PARAMETER TABLE WITH ALL FEATURES */}
-      {
-        Array.isArray(result?.parameters) && result.parameters.length > 0 && (
-          <EnhancedParameterTable
-            result={result}
-            previousResults={previousResults}
-          />
-        )
-      }
+      {/* Parameter Table */}
+      {Array.isArray(result?.parameters) && result.parameters.length > 0 && (
+        <EnhancedParameterTable
+          result={result}
+          previousResults={previousResults}
+        />
+      )}
 
-      {/* Doctor Remarks / Findings / Remarks */}
-      {
-        mainRemark && (
-          <View style={styles.remarksBlock}>
-            <Text style={styles.remarksTitle}>{remarksLabel}</Text>
-            {htmlToPdfElements(mainRemark)}
-          </View>
-        )
-      }
+      {/* Remarks */}
+      {mainRemark && (
+        <View style={styles.remarksBlock}>
+          <Text style={styles.remarksTitle}>{remarksLabel}</Text>
+          {htmlToPdfElements(mainRemark)}
+        </View>
+      )}
 
-      {/* Watermark if unverified */}
-      {
-        status === "completed" &&
+      {/* Watermark */}
+      {status === "completed" &&
         showWatermark &&
         ![result?.doctorRemarks, result?.findings, result?.remarks]
           .some(x => typeof x === "string" && x.trim().length > 0) && (
           <Text style={styles.watermark} fixed>
             UNVERIFIED
           </Text>
-        )
-      }
+        )}
 
       {/* Reported By */}
-      <View style={{ marginTop: 12 }}>
+      <View style={{ marginTop: 3 }}>
         <Text>
           <Text style={styles.label}>Reported By:</Text>{" "}
           <Text style={styles.value}>{reporter}</Text>
@@ -1149,11 +981,9 @@ export const TestResultPDFContent = ({
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? 150 : 10,
-    //paddingBottom: plainMode ? 60 : FOOTER_HEIGHT + 40,
+    paddingTop: plainMode ? 100 : 10,
   });
 
-  // ✅ Get current format components
   const getFormatComponents = (format: string) => {
     return formatRegistry[format as keyof typeof formatRegistry] || formatRegistry.labflow;
   };
@@ -1162,8 +992,7 @@ export const TestResultPDFContent = ({
   const { Header, Footer } = getFormatComponents(Reportformat);
 
   return (
-
-    <Page style={getPageStyle(plainMode)} >
+    <Page style={getPageStyle(plainMode)}>
       {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
       {renderContent()}
 
@@ -1189,17 +1018,12 @@ export const TestResultPDFContent = ({
       <WatermarkLogo plainMode={plainMode} />
       {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
       {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
-
-      {/* <PageNumber /> */}
     </Page>
-
   );
 };
 
 export const TestResultPDF = (props) => (
   <Document>
-    {/* <Page style={styles.page} wrap> */}
     <TestResultPDFContent {...props} />
-    {/* </Page> */}
   </Document>
 );

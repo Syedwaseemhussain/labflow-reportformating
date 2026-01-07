@@ -214,7 +214,7 @@ export function AddEditTestDialog({
   );
 
   const allowedFields = [
-    "name", "unit", "normalRange", "valueType",
+    "name", "unit", "normalRange", "valueType", "group",
     "min", "max", "maleMin", "maleMax", "femaleMin", "femaleMax", "options",
   ] as const;
 
@@ -223,7 +223,7 @@ export function AddEditTestDialog({
   ] as const;
 
   interface CleanParam {
-    name?: string; unit?: string; normalRange?: string; valueType?: string;
+    name?: string; unit?: string; normalRange?: string; valueType?: string; group?: string; 
     min?: string | number; max?: string | number;
     maleMin?: string | number; maleMax?: string | number;
     femaleMin?: string | number; femaleMax?: string | number;

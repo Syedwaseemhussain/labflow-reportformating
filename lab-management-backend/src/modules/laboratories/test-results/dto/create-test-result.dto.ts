@@ -22,6 +22,10 @@ class ParameterEntryDto {
   @IsString()
   name: string;
 
+  @IsOptional()
+  @IsString()
+  group?: string;
+
    @IsOptional()
   @IsString()
   value?: string;

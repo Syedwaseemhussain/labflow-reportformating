@@ -110,19 +110,6 @@ export const PatientSchema = SchemaFactory.createForClass(Patient);
 PatientSchema.index({ labId: 1, contactNumber: 1 });
 PatientSchema.index({ labId: 1, normalizedFullName: 1, birthYear: 1 });
 
-// Same name + exact DOB + mobile (for dobPrecision='date')
-PatientSchema.index(
-  { labId: 1, normalizedFullName: 1, dateOfBirth: 1, contactNumber: 1 },
-  { unique: true, partialFilterExpression: { dobPrecision: 'date' } }
-);
-
-// Same name + birthYear + mobile (for dobPrecision='year')
-PatientSchema.index(
-  { labId: 1, normalizedFullName: 1, birthYear: 1, contactNumber: 1 },
-  { unique: true, partialFilterExpression: { dobPrecision: 'year' } }
-);
-
-
 // Unique per lab for adult official IDs (cnic/passport/nicop). Sparse so only applies when idNumber exists.
 PatientSchema.index({ labId: 1, idType: 1, idNumber: 1 }, { unique: true, sparse: true });
 
@@ -136,7 +123,7 @@ PatientSchema.index(
 );
 PatientSchema.index({ labId: 1, createdAt: -1 });
 PatientSchema.index({ labId: 1, fullName: 1 });
-PatientSchema.index({ labId: 1, patientId: 1 });
+PatientSchema.index({ labId: 1, patientId: 1 }, { unique: true });
 
 // ------------ Virtual for display ID (optional) ------------
 PatientSchema.virtual('displayId').get(function (this: any) {
