@@ -39,7 +39,7 @@ Font.register({
 });
 
 // ✅ OPTIMIZED CONSTANTS - Space saving without compromising look
-const PAGE_MARGIN_HORIZONTAL = 25;  // Was 30 → Save 20px
+const PAGE_MARGIN_HORIZONTAL = 20;  // Was 30 → Save 20px
 const HEADER_SPACE = 100;           // Was 150 → Save 50px
 const FOOTER_HEIGHT = 35;           // Was 40 → Save 5px
 
@@ -287,11 +287,11 @@ export const styles = StyleSheet.create({
     borderLeft: "3 solid #000000ff",
     paddingVertical: 4,    // Was 6 → Save 4px per group
     paddingHorizontal: 10, // Was 12
-    marginTop: 4,          // Was 6
+    marginTop: 2,          // Was 6
     marginBottom: 2,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,                // Was 6
+    gap: 3,                // Was 6
   },
 
   groupTitle: {
@@ -302,21 +302,21 @@ export const styles = StyleSheet.create({
   },
 
   remarksBlock: {
-    marginTop: 4,          // Was 6
-    marginBottom: 6,       // Was 9
+    marginTop: 2,          // Was 6
+    marginBottom: 1,       // Was 9
     fontSize: 9,
-    lineHeight: 1.4,       // Was 1.5 → Tighter line spacing
+    lineHeight: 1.2,       // Was 1.5 → Tighter line spacing
     backgroundColor: "#f5f7fb",
-    border: "1 solid #e2e2e2",
-    borderRadius: 3,
-    padding: 5,            // Was 6
+    border: "0.5 solid #e2e2e2",
+    borderRadius: 1,
+    padding: 3,            // Was 6
   },
 
   remarksTitle: {
     fontWeight: "bold",
     fontSize: 10,
     color: "#000000ff",
-    marginBottom: 3,
+    marginBottom: 1.5,
   },
 
   doctorsRow: {
@@ -953,7 +953,7 @@ export const TestResultPDFContent = ({
 
       {/* Remarks */}
       {mainRemark && (
-        <View style={styles.remarksBlock}>
+        <View >
           <Text style={styles.remarksTitle}>{remarksLabel}</Text>
           {htmlToPdfElements(mainRemark)}
         </View>
@@ -970,7 +970,7 @@ export const TestResultPDFContent = ({
         )}
 
       {/* Reported By */}
-      <View style={{ marginTop: 3 }}>
+      <View>
         <Text>
           <Text style={styles.label}>Reported By:</Text>{" "}
           <Text style={styles.value}>{reporter}</Text>
@@ -981,7 +981,7 @@ export const TestResultPDFContent = ({
 
   const getPageStyle = (plainMode: boolean) => ({
     ...styles.page,
-    paddingTop: plainMode ? 100 : 10,
+    paddingTop: plainMode ? 135 : 10,
   });
 
   const getFormatComponents = (format: string) => {
@@ -1017,7 +1017,7 @@ export const TestResultPDFContent = ({
 
       <WatermarkLogo plainMode={plainMode} />
       {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
-      {plainMode && <View style={{ height: FOOTER_HEIGHT }} />}
+      {/*{plainMode && <View style={{ height: FOOTER_HEIGHT }} />}*/}
     </Page>
   );
 };
