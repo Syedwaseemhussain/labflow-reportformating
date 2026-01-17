@@ -35,6 +35,7 @@ import UserManagement from "@usermanagement/pages/Usermanagement";
 import AddUserScreen from "./pages/AddUserScreen";
 import TestCreation from "@labs/pages/TestCreation";
 import HealthPackagesPage from './modules/labs/pages/HealthPackagesPage';
+import LabTemplatesPage from './modules/labs/components/lab-templates/LabTemplatesPage';
 import Inventory from "@inventory/pages/Inventory";
 import DoctorReferrals from "@doctor-referrals/pages/DoctorReferrals";
 import GenerateReport from "@labs/pages/TestResults/GenerateReport";
@@ -60,6 +61,7 @@ import SuperAdminReferralManagement from "@superadmin/pages/SuperAdminReferralMa
 import SuperAdminSupport from "@superadmin/pages/SuperAdminSupport";
 import SuperAdminSettings from "@superadmin/pages/SuperAdminSettings";
 import { SuperAdminAuthProvider } from "@/contexts/DummySuperAdminAuthContext";
+import LabflowTestsTemplatesPage from './labflow-admin/labflow-tests& templates/pages/LabflowTestsTemplatesPage';
 
 // Patient Portal
 import PatientLogin from "@/pages/PatientLogin";
@@ -74,6 +76,9 @@ import LabPerformanceStats from "@/modules/labperformancestat/Pages/LabPerforman
 import { PWAInstallPrompt } from './components/pwa/PWAInstallPrompt';
 import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
 import CreateLabForm from './labflow-admin/superadmin/components/CreateLabForm';
+import LabflowRadiologyTemplatesPage from './labflow-admin/labflow-tests& templates/pages/LabflowRadiologyTemplatesPage';
+import LabflowRadiologyTemplateEditorPage from './labflow-admin/labflow-tests& templates/components/LabflowRadiologyTemplateEditorPage';
+import LabTemplateEditorPage from './modules/labs/components/lab-templates/LabTemplateEditorPage';
 
 const queryClient = new QueryClient();
 
@@ -167,6 +172,39 @@ export default function App() {
                 <ProtectedRoute permission="view_tests_catalog">
                   <DashboardLayout>
                     <TestCreation />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/lab-templates"
+              element={
+                <ProtectedRoute permission="view_tests_catalog">
+                  <DashboardLayout>
+                    <LabTemplatesPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/lab/templates/new"
+              element={
+                <ProtectedRoute permission="view_tests_catalog">
+                  <DashboardLayout>
+                    <LabTemplateEditorPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/lab/templates/:id"
+              element={
+                <ProtectedRoute permission="view_tests_catalog">
+                  <DashboardLayout>
+                    <LabTemplateEditorPage />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
@@ -480,6 +518,51 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            {/* ---------Test & Templates */}
+            <Route
+              path="/super-admin/tests-templates"
+              element={
+                <ProtectedRoute permission="super_admin_access">
+                  <DashboardLayout>
+                    <LabflowTestsTemplatesPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/super-admin/tests-templates/radiology"
+              element={
+                <ProtectedRoute permission="super_admin_access">
+                  <DashboardLayout>
+                    <LabflowRadiologyTemplatesPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/super-admin/tests-templates/radiology/new"
+              element={
+                <ProtectedRoute permission="super_admin_access">
+                  <DashboardLayout>
+                    <LabflowRadiologyTemplateEditorPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/super-admin/tests-templates/radiology/:id"
+              element={
+                <ProtectedRoute permission="super_admin_access">
+                  <DashboardLayout>
+                    <LabflowRadiologyTemplateEditorPage />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+
 
             <Route
               path="/super-admin/users"

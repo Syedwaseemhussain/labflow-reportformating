@@ -6,18 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableHead,
+  Table, TableHeader, TableBody, TableRow, TableCell, TableHead,
 } from "@/components/ui/table";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AddEditTestDialog } from "./AddEditTestDialog";
 import { useToast } from "@/components/ui/use-toast";
@@ -28,6 +20,11 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import Pagination from "@/components/Pagination";
 import TestTypeDistribution from "./TestTypeDistribution";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import ExportTestsDialog from "./ExportTestsDialog";
 
 // ✅ Debounce hook
 function useDebounce<T>(value: T, delay: number) {
@@ -90,6 +87,9 @@ export default function MyLabTests({ onTestsLoaded }: Props) {
   const [quickTime, setQuickTime] = useState("");
   const [savingQuickActivate, setSavingQuickActivate] = useState(false);
 
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [selectedExportTests, setSelectedExportTests] = useState<Test[]>([]);
+  const [exportLoading, setExportLoading] = useState(false);
 
   // ✅ Extract categories from ALL tests (not filtered)
   const categories = useMemo(() => {
@@ -316,6 +316,17 @@ export default function MyLabTests({ onTestsLoaded }: Props) {
             >
               <PlusCircle className="mr-2 h-4 w-4" />
               Add New Test
+            </Button>
+          </IfHasPermission>
+
+          <IfHasPermission permission="export_tests">
+            <Button
+              variant="outline"
+              onClick={() => setExportDialogOpen(true)}
+              className="whitespace-nowrap"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Export Tests
             </Button>
           </IfHasPermission>
         </div>
@@ -584,6 +595,13 @@ export default function MyLabTests({ onTestsLoaded }: Props) {
         editingTest={editingTest}
         parameters={parameters}
         setParameters={setParameters}
+      />
+
+      <ExportTestsDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        tests={allTests}
+        formatCurrency={formatCurrency}
       />
     </div>
   );

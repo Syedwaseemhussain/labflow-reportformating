@@ -20,6 +20,7 @@ import { SampleCollectionModule } from '@modules/laboratories/sample-collection/
 import { TestResultsModule } from '@modules/laboratories/test-results/test-results.module';
 import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settings.module';
 import { LabStaffDoctorModule } from '@modules/labstaff_doctor/labstaff_doctor.module';
+import { LabTemplatesModule } from './modules/laboratories/lab-templates/lab-templates.module';
 
 // 💳 Finance Modules
 import { InvoiceModule } from '@modules/finances/invoices/invoice.module';
@@ -53,7 +54,7 @@ import { LabPerformanceStatsModule } from "@/modules/lab-performance-stats/lab-p
 import { LabflowBillingModule } from './labflow-admin/labflow-billing/labflow-billing.module';
 import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
 import { CompanySettingsModule } from './labflow-admin/company-settings/company-settings.module';
-
+import { RadiologyTemplatesModule } from './labflow-admin/radiology-templates/radiology-templates.module';
 
 
 @Module({
@@ -100,6 +101,7 @@ import { CompanySettingsModule } from './labflow-admin/company-settings/company-
     TestResultsModule,
     LabSettingsModule,
     LabStaffDoctorModule,
+    LabTemplatesModule,
 
     InvoiceModule,
     ExpenseModule,
@@ -121,6 +123,7 @@ import { CompanySettingsModule } from './labflow-admin/company-settings/company-
     LabflowBillingModule,
     LabsDataModule,
     CompanySettingsModule,
+    RadiologyTemplatesModule,
 
 
   ],

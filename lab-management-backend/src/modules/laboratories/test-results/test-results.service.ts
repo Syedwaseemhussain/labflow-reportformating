@@ -863,10 +863,12 @@ export class TestResultsService {
   ) {
     const { includePreviousResults = true, includePaymentInfo = true } = options;
 
+    // ✅ VALIDATION: Empty array check
     if (!reportIds || reportIds.length === 0) {
       return [];
     }
-
+    
+    // ✅ VALIDATION: Convert to ObjectIds with error handling
     const objectIds = reportIds.map(id => {
       try {
         return new Types.ObjectId(id);
