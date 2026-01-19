@@ -384,8 +384,8 @@ const formatNormalRange = (range: string): string => {
 };
 
 const formatGenderRanges = (range: string): string => {
-  const maleMatch = range.match(/male:?\s*([\d.\-–— to]+)/i);
-  const femaleMatch = range.match(/female:?\s*([\d.\-–— to]+)/i);
+  const maleMatch = range.match(/male:?\s*([><=≤≥\d.\-–— to]+)/i);
+  const femaleMatch = range.match(/female:?\s*([><=≤≥\d.\-–— to]+)/i);
   let result = '';
   if (maleMatch) {
     result += `Male: ${formatNormalRange(maleMatch[1])}`;
@@ -862,7 +862,9 @@ export const TestResultPDFContent = ({
               <View style={styles.patientItem}>
                 <Text style={styles.label}>Collected At:</Text>
                 <Text style={styles.value}>
-                  {result?.collectionSpot || result?.sampleCollectionLocation || "Lab"}
+                  {result?.sampleCollection?.collectionSpot
+                    ? result.sampleCollection.collectionSpot
+                    : "Lab"}
                 </Text>
               </View>
 
