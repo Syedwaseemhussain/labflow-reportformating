@@ -202,7 +202,8 @@ export class TestResultsService {
     if (dto.findings !== undefined) update.findings = dto.findings;
     if (dto.printedOnly !== undefined) update.printedOnly = dto.printedOnly;
 
-    update.reportedBy = user._id;
+    update.reportedBy = new Types.ObjectId(user._id);
+
 
     const result = await this.resultModel.findOneAndUpdate(
       { _id: new Types.ObjectId(testResultId), lab: new Types.ObjectId(user.labId) },

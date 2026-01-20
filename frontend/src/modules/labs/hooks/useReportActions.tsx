@@ -236,7 +236,11 @@ export function useReportActions() {
   const renderSingleBlob = useCallback(async (
     result: any,
     previousResults: any[],
-    printMode?: PrintMode
+    options?: {  // ✅ Add options parameter
+      printMode?: PrintMode;
+      plainMode?: boolean;
+      plainSpacing?: { top: number; bottom: number };
+    }
   ) => {
     setStage(40, "Generating QR code...");
     const qrImage = await generateQR(result);
@@ -247,7 +251,8 @@ export function useReportActions() {
         result={result}
         previousResults={previousResults}
         branding={branding}
-        plainMode={printMode === "plain"}
+        plainMode={options?.plainMode}
+        plainSpacing={options?.plainSpacing}
         doctors={doctors}
         qrImage={qrImage}
         printedMeta={printedMeta()}
@@ -351,7 +356,8 @@ export function useReportActions() {
   const handleBulkAction = useCallback(async (
     reportIds: string[],
     action: Exclude<Action, "view">,
-    printMode?: PrintMode
+    printMode?: PrintMode,
+    plainSpacing?: { top: number; bottom: number }
   ) => {
     if (!reportIds.length) return;
     if (isLoading) return; // prevent double-click
@@ -392,6 +398,7 @@ export function useReportActions() {
               previousResults={r.previousResults || []}
               branding={branding}
               plainMode={printMode === "plain"}
+              plainSpacing={plainSpacing}
               doctors={doctors}
               qrImage={qrMap.get(r?._id) || ""}
               printedMeta={printedMeta()}
@@ -414,7 +421,7 @@ export function useReportActions() {
       }
 
       if (action === "print") {
-         printBlobViaIframe(blob);
+        printBlobViaIframe(blob);
         toast({ title: "✅ Print Initiated", description: `Printing ${reports.length} reports...` });
       }
 
@@ -435,12 +442,12 @@ export function useReportActions() {
             toast({ title: "✅ Reports Shared", description: `${reports.length} reports shared successfully` });
           } catch (e: any) {
             if (e?.name !== "AbortError") {
-              saveAs(blob, fileName);
+              saveAs(blob, filename);
               toast({ title: "✅ Downloaded Instead", description: "Sharing failed, file downloaded instead" });
             }
           }
         } else {
-          saveAs(blob, fileName);
+          saveAs(blob, filename);
           toast({ title: "📤 PDF Ready", description: "Downloaded. Share manually via email/WhatsApp." });
         }
       }
@@ -474,13 +481,20 @@ export function useReportActions() {
   const handleReportAction = useCallback(async (
     action: Action,
     reports: any | any[],
-    printMode?: PrintMode
+    options?: {
+      printMode?: PrintMode; // "plain" | "letterhead"
+      plainMode?: boolean;   // true/false
+      plainSpacing?: { top: number; bottom: number };
+    }
   ) => {
     const list = Array.isArray(reports) ? reports : [reports];
+    const printMode = options?.printMode;
+    const plainMode = options?.plainMode;
+    const plainSpacing = options?.plainSpacing;
 
     // Bulk print shortcut
     if (action === "print" && list.length > 1) {
-      return handleBulkAction(list.map(r => r._id), "print", printMode);
+      return handleBulkAction(list.map(r => r._id), "print", printMode, plainSpacing);
     }
 
     if (isLoading) return;
@@ -512,7 +526,7 @@ export function useReportActions() {
           { headers: { Authorization: `Bearer ${token}` } }
         );
 
-        const blob = await renderSingleBlob(fullReport, fullReport.previousResults || [], printMode);
+        const blob = await renderSingleBlob(fullReport, fullReport.previousResults || [], options);
 
         if (action === "download") {
           const filename = buildPatientFilename(
@@ -524,7 +538,7 @@ export function useReportActions() {
         }
 
         if (action === "print") {
-           printBlobViaIframe(blob);
+          printBlobViaIframe(blob);
         }
 
         if (action === "view") {
@@ -578,7 +592,8 @@ export function useReportActions() {
 
   return {
     handleReportAction,
-    handleBulkPrint: (ids: string[], m?: PrintMode) => handleBulkAction(ids, "print", m),
+    handleBulkPrint: (ids: string[], m?: PrintMode, s?: { top: number; bottom: number }) =>
+      handleBulkAction(ids, "print", m, s),
     handleBulkDownload: (ids: string[]) => handleBulkAction(ids, "download"),
     handleBulkShare: (ids: string[]) => handleBulkAction(ids, "share"),
     isLoading,

@@ -104,6 +104,12 @@ export default function Reports() {
     const saved = localStorage.getItem("reports-view-mode");
     return (saved as ViewMode) || "flat";
   });
+
+  const [plainMode, setPlainMode] = useState(false);
+  const [plainSpacing, setPlainSpacing] = useState<
+    { top: number; bottom: number } | undefined
+  >(undefined);
+
   const { toast } = useToast();
 
   const {
@@ -240,23 +246,40 @@ export default function Reports() {
     setPrintDialogOpen(true);
   };
 
-  const handlePrintModeSelect = async (mode: string) => {
+  const handlePrintModeSelect = async (selection) => {
+    const printMode = selection.mode;
+    const isPlain = printMode === "plain";
+
+    setPlainMode(isPlain);
+
+    // ✅ DON'T set state (async), DIRECTLY use selection values
+    const spacing = isPlain && selection.spacing
+      ? {
+        top: selection.spacing.topSpace,
+        bottom: selection.spacing.bottomSpace,
+      }
+      : undefined;
+
     try {
-      // ✅ SINGLE
       if (selectedReport) {
-        await handleReportAction("print", selectedReport, mode);
+        await handleReportAction("print", selectedReport, {
+          //printMode: printMode, 
+          plainMode: isPlain,
+          plainSpacing: spacing
+        });
       }
 
-      // ✅ BULK (ONE PDF)
       if (bulkPrintIds && bulkPrintIds.length > 0) {
-        await handleBulkPrint(bulkPrintIds, mode);
+        await handleBulkPrint(bulkPrintIds, printMode, spacing);
       }
     } finally {
       setPrintDialogOpen(false);
-      //setSelectedReport(null);
+      setSelectedReport(null);
       setBulkPrintIds(null);
-      setSelectedReports([]);   // ✅ clear selection
-      setShowBulkBar(false);
+      setSelectedReports([]);
+
+      setPlainMode(isPlain);
+      setPlainSpacing(spacing)
     }
   };
 
@@ -385,7 +408,7 @@ export default function Reports() {
     // ✅ PRINT: Use new handleBulkPrint
     if (action === "print") {
       const reportIds = group.reports.map(r => r._id);
-      await handleBulkPrint(reportIds);
+      await handleBulkPrint(reportIds, plainMode ? "plain" : "letterhead", plainSpacing);
       setProcessingActions(prev => {
         const newSet = new Set(prev);
         newSet.delete(actionId);
@@ -680,301 +703,301 @@ export default function Reports() {
           />
         )}
 
-          <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
-            {/* Enhanced Header */}
-            <div className="mb-8 pb-6 border-b border-gray-200 dark:border-gray-700">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="p-2 bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg">
-                      <FileText className="h-6 w-6 text-white" />
-                    </div>
-                    <h1 className="text-2xl lg:text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
-                      Reports Management
-                    </h1>
+        <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
+          {/* Enhanced Header */}
+          <div className="mb-8 pb-6 border-b border-gray-200 dark:border-gray-700">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg">
+                    <FileText className="h-6 w-6 text-white" />
                   </div>
-                  <p className="text-gray-600 dark:text-gray-400 text-lg">
-                    View, manage, and export laboratory reports with advanced filtering
-                  </p>
+                  <h1 className="text-2xl lg:text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-gray-100 dark:to-gray-300 bg-clip-text text-transparent">
+                    Reports Management
+                  </h1>
                 </div>
+                <p className="text-gray-600 dark:text-gray-400 text-lg">
+                  View, manage, and export laboratory reports with advanced filtering
+                </p>
+              </div>
 
-                <div className="lg:w-80">
-                  <DateRangeFilterBar
-                    rangeOption={rangeOption}
-                    setRangeOption={(option) => {
-                      setRangeOption(option);
-                      setPage(1); // ✅ Reset page on range change
-                    }}
-                    startDate={startDate}
-                    setStartDate={(date) => {
-                      setStartDate(date);
-                      setPage(1); // ✅ Reset page on start date change
-                    }}
-                    endDate={endDate}
-                    setEndDate={(date) => {
-                      setEndDate(date);
-                      setPage(1); // ✅ Reset page on end date change
-                    }}
-                    labTimezone={user?.labTimezone || "Asia/Karachi"}
-                  />
-                </div>
+              <div className="lg:w-80">
+                <DateRangeFilterBar
+                  rangeOption={rangeOption}
+                  setRangeOption={(option) => {
+                    setRangeOption(option);
+                    setPage(1); // ✅ Reset page on range change
+                  }}
+                  startDate={startDate}
+                  setStartDate={(date) => {
+                    setStartDate(date);
+                    setPage(1); // ✅ Reset page on start date change
+                  }}
+                  endDate={endDate}
+                  setEndDate={(date) => {
+                    setEndDate(date);
+                    setPage(1); // ✅ Reset page on end date change
+                  }}
+                  labTimezone={user?.labTimezone || "Asia/Karachi"}
+                />
               </div>
             </div>
+          </div>
 
-            {/* Enhanced Stats Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-              {statsData.map((stat) => (
-                <Card key={stat.label} className={`${stat.bgColor} border-0 shadow-sm hover:shadow-md transition-all duration-200 hover:scale-105`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`${stat.iconBg} p-2.5 rounded-xl`}>
-                        <stat.icon className={`h-5 w-5 ${stat.labelColor}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-medium ${stat.labelColor} mb-1`}>
-                          {stat.label}
-                        </p>
-                        <p className={`text-2xl font-bold ${stat.textColor} truncate`}>
-                          {stat.value.toLocaleString()}
-                        </p>
-                      </div>
+          {/* Enhanced Stats Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            {statsData.map((stat) => (
+              <Card key={stat.label} className={`${stat.bgColor} border-0 shadow-sm hover:shadow-md transition-all duration-200 hover:scale-105`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`${stat.iconBg} p-2.5 rounded-xl`}>
+                      <stat.icon className={`h-5 w-5 ${stat.labelColor}`} />
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            {/* Enhanced Action Bar */}
-            <Card className="mb-6 shadow-sm border border-border bg-card">
-              <CardContent className="p-4">
-                <div className="flex flex-col lg:flex-row gap-4">
-
-                  {/* View Toggle */}
-                  <div className="flex items-center gap-2 bg-muted rounded-lg p-1">
-                    <Button
-                      variant={viewMode === "flat" ? "default" : "ghost"}
-                      size="sm"
-                      onClick={() => setViewMode("flat")}
-                      className="h-9 px-4"
-                    >
-                      <List className="h-4 w-4 mr-2" />
-                      List View
-                    </Button>
-
-                    <Button
-                      variant={viewMode === "grouped" ? "default" : "ghost"}
-                      size="sm"
-                      onClick={() => setViewMode("grouped")}
-                      className="h-9 px-4"
-                    >
-                      <Grid className="h-4 w-4 mr-2" />
-                      Patient Groups
-                    </Button>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm font-medium ${stat.labelColor} mb-1`}>
+                        {stat.label}
+                      </p>
+                      <p className={`text-2xl font-bold ${stat.textColor} truncate`}>
+                        {stat.value.toLocaleString()}
+                      </p>
+                    </div>
                   </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-                  <div className="flex-1" />
+          {/* Enhanced Action Bar */}
+          <Card className="mb-6 shadow-sm border border-border bg-card">
+            <CardContent className="p-4">
+              <div className="flex flex-col lg:flex-row gap-4">
 
-                  {/* Action Buttons */}
-                  <div className="flex gap-3 items-center">
-                    {selectedReports.length > 0 && (
-                      <Badge variant="secondary" className="px-3 py-1">
-                        {selectedReports.length} selected
-                      </Badge>
-                    )}
+                {/* View Toggle */}
+                <div className="flex items-center gap-2 bg-muted rounded-lg p-1">
+                  <Button
+                    variant={viewMode === "flat" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("flat")}
+                    className="h-9 px-4"
+                  >
+                    <List className="h-4 w-4 mr-2" />
+                    List View
+                  </Button>
 
-                    <IfHasPermission permission="print_report">
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setShowBulkBar(true);
-                          getBulkActionHandler("print")();
-                        }}
-                        disabled={readySelectedReports.length === 0 || isActionLoading}
-                        className="
+                  <Button
+                    variant={viewMode === "grouped" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("grouped")}
+                    className="h-9 px-4"
+                  >
+                    <Grid className="h-4 w-4 mr-2" />
+                    Patient Groups
+                  </Button>
+                </div>
+
+                <div className="flex-1" />
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 items-center">
+                  {selectedReports.length > 0 && (
+                    <Badge variant="secondary" className="px-3 py-1">
+                      {selectedReports.length} selected
+                    </Badge>
+                  )}
+
+                  <IfHasPermission permission="print_report">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setShowBulkBar(true);
+                        getBulkActionHandler("print")();
+                      }}
+                      disabled={readySelectedReports.length === 0 || isActionLoading}
+                      className="
               hover:bg-muted
               border-border
               transition-colors
             "
-                      >
-                        <Printer className="mr-2 h-4 w-4" />
-                        Print Selected
-                      </Button>
-                    </IfHasPermission>
+                    >
+                      <Printer className="mr-2 h-4 w-4" />
+                      Print Selected
+                    </Button>
+                  </IfHasPermission>
 
-                    <IfHasPermission permission="download_report">
-                      <Button
-                        onClick={getBulkActionHandler("download")}
-                        disabled={readySelectedReports.length === 0}
-                        className="
+                  <IfHasPermission permission="download_report">
+                    <Button
+                      onClick={getBulkActionHandler("download")}
+                      disabled={readySelectedReports.length === 0}
+                      className="
               transition-colors
             "
+                    >
+                      <ArrowDownToLine className="mr-2 h-4 w-4" />
+                      Download Selected
+                    </Button>
+                  </IfHasPermission>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+
+          {/* Enhanced Tabs */}
+          <Tabs
+            value={currentTab}
+            onValueChange={(value) => setCurrentTab(value as Report["status"] | "all")}
+            className="space-y-6"
+          >
+            {/* Enhanced Tabs Header */}
+            <Card className="shadow-sm border-gray-200 dark:border-gray-700">
+              <CardContent className="p-4">
+                <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+                  <div className="flex-1 overflow-x-auto">
+                    <TabsList className="inline-flex w-max gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
+                      <TabsTrigger
+                        value="all"
+                        className="whitespace-nowrap px-4 py-2 data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 data-[state=active]:shadow-sm transition-all"
                       >
-                        <ArrowDownToLine className="mr-2 h-4 w-4" />
-                        Download Selected
-                      </Button>
-                    </IfHasPermission>
+                        <Filter className="w-4 h-4 mr-2" />
+                        All Reports
+                      </TabsTrigger>
+                      {TABS.map(tabStatus => (
+                        <TabsTrigger
+                          key={tabStatus}
+                          value={tabStatus}
+                          className="whitespace-nowrap px-4 py-2 capitalize data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 data-[state=active]:shadow-sm transition-all"
+                        >
+                          {getStatusIcon(tabStatus)}
+                          <span className="ml-2">{getTabTitle(tabStatus)}</span>
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </div>
+
+                  <div className="lg:w-80">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Search reports, patients, or tests..."
+                        className="pl-9 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-blue-500 transition-all"
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                      />
+                    </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-
-            {/* Enhanced Tabs */}
-            <Tabs
-              value={currentTab}
-              onValueChange={(value) => setCurrentTab(value as Report["status"] | "all")}
-              className="space-y-6"
-            >
-              {/* Enhanced Tabs Header */}
-              <Card className="shadow-sm border-gray-200 dark:border-gray-700">
-                <CardContent className="p-4">
-                  <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-                    <div className="flex-1 overflow-x-auto">
-                      <TabsList className="inline-flex w-max gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-lg">
-                        <TabsTrigger
-                          value="all"
-                          className="whitespace-nowrap px-4 py-2 data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 data-[state=active]:shadow-sm transition-all"
-                        >
-                          <Filter className="w-4 h-4 mr-2" />
-                          All Reports
-                        </TabsTrigger>
-                        {TABS.map(tabStatus => (
-                          <TabsTrigger
-                            key={tabStatus}
-                            value={tabStatus}
-                            className="whitespace-nowrap px-4 py-2 capitalize data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 data-[state=active]:shadow-sm transition-all"
-                          >
-                            {getStatusIcon(tabStatus)}
-                            <span className="ml-2">{getTabTitle(tabStatus)}</span>
-                          </TabsTrigger>
-                        ))}
-                      </TabsList>
-                    </div>
-
-                    <div className="lg:w-80">
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                        <Input
-                          placeholder="Search reports, patients, or tests..."
-                          className="pl-9 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-blue-500 transition-all"
-                          value={searchQuery}
-                          onChange={e => setSearchQuery(e.target.value)}
-                        />
-                      </div>
-                    </div>
+            {/* Enhanced Loading State */}
+            {isLoading ? (
+              <Card className="shadow-sm">
+                <CardContent className="flex flex-col items-center justify-center py-16">
+                  <div className="relative">
+                    <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+                    <FileText className="absolute inset-0 m-auto h-6 w-6 text-blue-600" />
                   </div>
+                  <p className="mt-4 text-gray-600 dark:text-gray-400 font-medium">Loading reports...</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-500">Please wait while we fetch your data</p>
                 </CardContent>
               </Card>
+            ) : (
+              <TabsContent value={currentTab} className="space-y-6">
+                <Card className="border-0 shadow-lg overflow-hidden">
+                  {/* Enhanced Card Header */}
+                  <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-gray-200 dark:border-gray-700">
+                    <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
+                      <div>
+                        <CardTitle className="text-xl font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                          {getStatusIcon(currentTab !== "all" ? currentTab : "completed")}
+                          {getTabTitle(currentTab)} - {viewMode === "flat" ? "List View" : "Patient Groups"}
+                        </CardTitle>
+                        <CardDescription className="text-gray-600 dark:text-gray-400 mt-1">
+                          Showing {reports.length} of {totalCount} reports
+                          {viewMode === "grouped" && groupedReports.length > 0 && ` across ${groupedReports.length} patient groups`}
+                        </CardDescription>
+                      </div>
 
-              {/* Enhanced Loading State */}
-              {isLoading ? (
-                <Card className="shadow-sm">
-                  <CardContent className="flex flex-col items-center justify-center py-16">
-                    <div className="relative">
-                      <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
-                      <FileText className="absolute inset-0 m-auto h-6 w-6 text-blue-600" />
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          id="select-page"
+                          checked={reports.length > 0 && reports.every(r =>
+                            selectedReports.includes(r._id)
+                          )}
+                          onCheckedChange={handleTogglePage}
+                          disabled={reports.length === 0}
+                          className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+                        />
+                        <label htmlFor="select-page" className="text-sm font-medium cursor-pointer text-gray-700 dark:text-gray-300">
+                          Select {viewMode === "flat" ? "All" : "All Visible"}
+                        </label>
+                      </div>
                     </div>
-                    <p className="mt-4 text-gray-600 dark:text-gray-400 font-medium">Loading reports...</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-500">Please wait while we fetch your data</p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <TabsContent value={currentTab} className="space-y-6">
-                  <Card className="border-0 shadow-lg overflow-hidden">
-                    {/* Enhanced Card Header */}
-                    <CardHeader className="pb-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-b border-gray-200 dark:border-gray-700">
-                      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
-                        <div>
-                          <CardTitle className="text-xl font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                            {getStatusIcon(currentTab !== "all" ? currentTab : "completed")}
-                            {getTabTitle(currentTab)} - {viewMode === "flat" ? "List View" : "Patient Groups"}
-                          </CardTitle>
-                          <CardDescription className="text-gray-600 dark:text-gray-400 mt-1">
-                            Showing {reports.length} of {totalCount} reports
-                            {viewMode === "grouped" && groupedReports.length > 0 && ` across ${groupedReports.length} patient groups`}
-                          </CardDescription>
-                        </div>
+                  </CardHeader>
 
-                        <div className="flex items-center gap-3">
-                          <Checkbox
-                            id="select-page"
-                            checked={reports.length > 0 && reports.every(r =>
-                              selectedReports.includes(r._id)
-                            )}
-                            onCheckedChange={handleTogglePage}
-                            disabled={reports.length === 0}
-                            className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
-                          />
-                          <label htmlFor="select-page" className="text-sm font-medium cursor-pointer text-gray-700 dark:text-gray-300">
-                            Select {viewMode === "flat" ? "All" : "All Visible"}
-                          </label>
+                  <CardContent className="p-0">
+                    {reports.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-16 bg-gray-50/50 dark:bg-gray-800/50">
+                        <div className="text-center max-w-md">
+                          <div className="mx-auto w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
+                            <FileText className="h-8 w-8 text-gray-400" />
+                          </div>
+                          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                            No reports found
+                          </h3>
+                          <p className="text-gray-600 dark:text-gray-400 mb-4">
+                            {searchQuery || currentTab !== "all"
+                              ? "Try adjusting your search or filter criteria to find the reports you're looking for."
+                              : `There are no ${currentTab !== "all" ? currentTab.replace("-", " ") : ""} reports available yet.`}
+                          </p>
+                          {(searchQuery || currentTab !== "all") && (
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                setSearchQuery("");
+                                setCurrentTab("all");
+                              }}
+                              className="mt-2"
+                            >
+                              Clear Filters
+                            </Button>
+                          )}
                         </div>
                       </div>
-                    </CardHeader>
+                    ) : (
+                      <>
+                        {viewMode === "flat" ? <FlatListView /> : <GroupedListView />}
+                        <PrintModeDialog
+                          open={printDialogOpen}
+                          onClose={() => setPrintDialogOpen(false)}
+                          onSelect={handlePrintModeSelect}
+                        />
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            )}
+          </Tabs>
 
-                    <CardContent className="p-0">
-                      {reports.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-16 bg-gray-50/50 dark:bg-gray-800/50">
-                          <div className="text-center max-w-md">
-                            <div className="mx-auto w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
-                              <FileText className="h-8 w-8 text-gray-400" />
-                            </div>
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
-                              No reports found
-                            </h3>
-                            <p className="text-gray-600 dark:text-gray-400 mb-4">
-                              {searchQuery || currentTab !== "all"
-                                ? "Try adjusting your search or filter criteria to find the reports you're looking for."
-                                : `There are no ${currentTab !== "all" ? currentTab.replace("-", " ") : ""} reports available yet.`}
-                            </p>
-                            {(searchQuery || currentTab !== "all") && (
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  setSearchQuery("");
-                                  setCurrentTab("all");
-                                }}
-                                className="mt-2"
-                              >
-                                Clear Filters
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {viewMode === "flat" ? <FlatListView /> : <GroupedListView />}
-                          <PrintModeDialog
-                            open={printDialogOpen}
-                            onClose={() => setPrintDialogOpen(false)}
-                            onSelect={handlePrintModeSelect}
-                          />
-                        </>
-                      )}
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-              )}
-            </Tabs>
-
-            {/* Enhanced Pagination */}
-            <div className="mt-8">
-              <Pagination
-                page={page}
-                pageSize={pageSize}
-                total={totalCount}
-                onPageChange={(newPage) => {
-                  setPage(newPage);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                onPageSizeChange={(newSize) => {
-                  setPageSize(newSize);
-                  setPage(1);
-                }}
-              />
-            </div>
+          {/* Enhanced Pagination */}
+          <div className="mt-8">
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={totalCount}
+              onPageChange={(newPage) => {
+                setPage(newPage);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setPage(1);
+              }}
+            />
           </div>
         </div>
+      </div>
     </IfHasPermission>
   );
 }

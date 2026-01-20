@@ -694,6 +694,10 @@ interface TestResultPDFProps {
   qrImage?: string;
   printedMeta?: { printedBy: string; printedAt: string };
   plainMode?: boolean;
+  plainSpacing?: {
+    top: number;
+    bottom: number;
+  };
   doctors?: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }>;
   showComparison?: boolean;
 }
@@ -703,6 +707,7 @@ export const TestResultPDFContent = ({
   previousResults = [],
   branding,
   plainMode = false,
+  plainSpacing,
   doctors = [],
   qrImage,
   printedMeta,
@@ -981,10 +986,23 @@ export const TestResultPDFContent = ({
     </>
   );
 
-  const getPageStyle = (plainMode: boolean) => ({
-    ...styles.page,
-    paddingTop: plainMode ? 135 : 10,
-  });
+  const resolvedPlainSpacing = {
+    top: plainSpacing?.top ?? 135,
+    bottom: plainSpacing?.bottom ?? 10,
+  };
+
+  const getPageStyle = (plainMode: boolean) => {
+    const result = {
+      ...styles.page,
+      paddingTop: plainMode ? resolvedPlainSpacing.top : styles.page.paddingTop,
+      paddingBottom: plainMode
+        ? resolvedPlainSpacing.bottom + (FOOTER_HEIGHT + 30)  // User space + Footer space
+        : styles.page.paddingBottom,
+
+    };
+
+    return result;
+  };
 
   const getFormatComponents = (format: string) => {
     return formatRegistry[format as keyof typeof formatRegistry] || formatRegistry.labflow;

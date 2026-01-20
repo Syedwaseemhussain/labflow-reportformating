@@ -27,6 +27,56 @@
   border-radius: 0.5em;
 }
 
+/* =========================
+   🌙 DARK MODE SUPPORT
+========================= */
+
+.dark .rich-text-editor .ql-container {
+  background: #020617; /* slate-950 */
+  border-color: #1e293b; /* slate-800 */
+}
+
+.dark .rich-text-editor .ql-toolbar {
+  background: #020617;
+  border-color: #1e293b;
+}
+
+.dark .rich-text-editor .ql-editor {
+  color: #e5e7eb; /* slate-200 */
+}
+
+.dark .ql-snow .ql-stroke {
+  stroke: #e5e7eb;
+}
+
+.dark .ql-snow .ql-fill {
+  fill: #e5e7eb;
+}
+
+.dark .ql-snow .ql-picker {
+  color: #e5e7eb;
+}
+
+.dark .ql-snow .ql-picker-options {
+  background: #020617;
+  border-color: #1e293b;
+}
+
+.dark .ql-snow .ql-picker-item:hover,
+.dark .ql-snow .ql-picker-item.ql-selected {
+  background: #1e293b;
+}
+
+.dark .readonly-quill .ql-container {
+  background: #020617;
+  border-color: #1e293b;
+}
+
+.dark .rich-text-editor .ql-editor.ql-blank::before {
+  color: #94a3b8; /* slate-400 */
+}
+
+
 /* Size dropdown labels */
 .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="10px"]::before,
 .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="10px"]::before {

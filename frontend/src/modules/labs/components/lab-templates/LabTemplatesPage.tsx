@@ -184,7 +184,7 @@ export default function LabTemplatesPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold">Report Templates</h1>
-                    <p className="text-gray-500">
+                    <p className="text-muted-foreground">
                         Create and manage radiology report templates for your lab
                     </p>
                 </div>
@@ -360,7 +360,7 @@ export default function LabTemplatesPage() {
                     ) : filteredMyTemplates.length === 0 ? (
                         <Card className="p-12 text-center">
                             <div className="max-w-md mx-auto">
-                                <FileText className="h-16 w-16 text-gray-300 mx-auto mb-6" />
+                                <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-6" />
                                 <h3 className="text-lg font-semibold mb-2">No templates yet</h3>
                                 <p className="text-gray-500 mb-6">
                                     {search || modalityFilter !== "all" || statusFilter !== "all"
@@ -401,10 +401,10 @@ export default function LabTemplatesPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {filteredMyTemplates.map((t) => (
-                                        <TableRow key={t._id} className="hover:bg-gray-50">
+                                        <TableRow key={t._id} className="hover:bg-muted">
                                             <TableCell className="font-medium">
                                                 <div className="flex items-center gap-2">
-                                                    <FileText className="h-4 w-4 text-blue-500" />
+                                                    <FileText className="h-4 w-4 text-primary" />
                                                     {t.name}
                                                     <Button
                                                         size="xs"
@@ -486,8 +486,8 @@ export default function LabTemplatesPage() {
                         </div>
                     ) : filteredGlobalTemplates.length === 0 ? (
                         <Card className="p-8 text-center">
-                            <BookOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                            <p className="text-gray-500">No global templates found</p>
+                            <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                            <p className="text-muted-foreground">No global templates found</p>
                             {search && <p className="text-sm text-gray-400 mt-1">Try a different search term</p>}
                         </Card>
                     ) : (
@@ -503,10 +503,10 @@ export default function LabTemplatesPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {filteredGlobalTemplates.map((t) => (
-                                        <TableRow key={t._id} className="hover:bg-gray-50">
+                                        <TableRow key={t._id} className="hover:bg-muted">
                                             <TableCell className="font-medium">
                                                 <div className="flex items-center gap-2">
-                                                    <BookOpen className="h-4 w-4 text-purple-500" />
+                                                    <BookOpen className="h-4 w-4 text-primary" />
                                                     {t.name}
                                                 </div>
                                             </TableCell>
