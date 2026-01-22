@@ -19,7 +19,6 @@ export function usePatientReportActions() {
     if (!labId) return null;
     try {
       const res = await patientApiClient.get(`/lab/${labId}/profile`);
-      console.log("Lab Branding API Response:", res.data);
       return res.data;
     } catch (err) {
       return null; // or show toast
@@ -39,9 +38,6 @@ export function usePatientReportActions() {
       const res = await patientApiClient.get(`/test-results/self/${testResultId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      console.log('📋 Full Report Data:', res.data);
-      console.log('📊 Previous Results:', res.data.previousResults);
-      console.log('🔢 Previous Results Count:', res.data.previousResults?.length);
       return res.data;
     } catch (err) {
       toast({
@@ -146,10 +142,10 @@ export function usePatientReportActions() {
       return;
     }
 
-    if (report.status === "pending") {
+    if (!["approved", "completed"].includes(report.status)) {
       toast({
-        title: "Report not ready",
-        description: "This report is still pending.",
+        title: "Report not available",
+        description: `This report cannot be accessed in "${report.status}" state.`,
         variant: "default",
       });
       return;

@@ -41,6 +41,8 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ViewTemplateDialog from "./ViewTemplateDialog";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+
 
 type Template = {
     _id: string;
@@ -337,13 +339,15 @@ export default function LabTemplatesPage() {
                             </TabsList>
 
                             {/* ✅ Create Button right side mein */}
-                            <Button
-                                onClick={() => navigate("/lab/templates/new")}
-                                className="gap-2 ml-4"
-                            >
-                                <Plus className="h-4 w-4" />
-                                Create Template
-                            </Button>
+                            <IfHasPermission permission="create_templates">
+                                <Button
+                                    onClick={() => navigate("/lab/templates/new")}
+                                    className="gap-2 ml-4"
+                                >
+                                    <Plus className="h-4 w-4" />
+                                    Create Template
+                                </Button>
+                            </IfHasPermission>
                         </div>
 
                         {/* ... Rest of your tabs content ... */}
@@ -369,13 +373,15 @@ export default function LabTemplatesPage() {
                                     }
                                 </p>
                                 <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                                    <Button
-                                        onClick={() => navigate("/lab/templates/new")}
-                                        className="gap-2"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                        Create Template
-                                    </Button>
+                                    <IfHasPermission permission="create_templates">
+                                        <Button
+                                            onClick={() => navigate("/lab/templates/new")}
+                                            className="gap-2"
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                            Create Template
+                                        </Button>
+                                    </IfHasPermission>
                                     <Button
                                         variant="outline"
                                         onClick={() => setActiveTab("global")}
@@ -447,14 +453,16 @@ export default function LabTemplatesPage() {
                                                     >
                                                         <Eye className="h-4 w-4" />
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => navigate(`/lab/templates/${t._id}`)}
-                                                    >
-                                                        <Pencil className="h-4 w-4 mr-1" />
-                                                        Edit
-                                                    </Button>
+                                                    <IfHasPermission permission="edit_templates">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => navigate(`/lab/templates/${t._id}`)}
+                                                        >
+                                                            <Pencil className="h-4 w-4 mr-1" />
+                                                            Edit
+                                                        </Button>
+                                                    </IfHasPermission>
                                                 </div>
                                             </TableCell>
                                         </TableRow>

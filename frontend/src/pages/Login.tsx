@@ -46,15 +46,9 @@ export default function Login() {
         ? { patientId: identifier, password, labId }
         : { email: identifier, password };
 
-      console.log("Sending login request with payload:", payload);
-
       const response = await apiClient.post("/auth/login", payload);
-      console.log("Login API Response:", response.data);
 
       const { accessToken, refreshToken, user: rawUser } = response.data || {};
-      
-      console.log("Raw User Object from API:", rawUser);
-      console.log("Raw User Keys:", rawUser ? Object.keys(rawUser) : "No user");
 
       if (accessToken && refreshToken && rawUser) {
         const normalizedUser = {
@@ -79,14 +73,13 @@ export default function Login() {
         });
 
         // Redirect based on role
-        if (
-          normalizedUser.role.name.toLowerCase() === "superadmin" ||
-          normalizedUser.permissions?.includes("super_admin_access")
-        ) {
-          navigate("/super-admin/dashboard");
-        } else {
-          navigate("/dashboard");
-        }
+        setTimeout(() => {
+          if (normalizedUser.role.name === "superadmin") {
+            navigate("/super-admin/dashboard", { replace: true });
+          } else {
+            navigate("/dashboard", { replace: true });
+          }
+        }, 0);
 
 
       } else {

@@ -35,6 +35,14 @@ export class RolesService {
     'edit_test',
     'delete_test',
     'toggle_test_status',
+    'export_tests',
+
+    'view_templates',
+    'templates',
+    'create_templates', 
+    'edit_templates',
+
+    'custom_health_pack',
 
     'view_sample_collections',
     'collect_samples',

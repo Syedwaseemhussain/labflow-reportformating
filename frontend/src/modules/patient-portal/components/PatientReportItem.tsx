@@ -29,10 +29,13 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
   const { formatDate } = useLabFormat();
   const isMobile = useIsMobile();
 
+  const isFinal =
+    ["approved", "completed"].includes(report.status);
+
   // ✅ FIXED: Case insensitive payment check
   const isReportAccessible = !isDisabled && report.paymentStatus?.toLowerCase() === 'paid';
 
-  
+
 
   const handleAction = (action: string) => {
     if (!isReportAccessible) {
@@ -52,7 +55,7 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         className={commonButtonClass}
         onClick={() => handleAction("view")}
         title={isReportAccessible ? "View Report" : "Payment Required"}
-        disabled={report.status !== "completed" || !isReportAccessible}
+        disabled={!isFinal || !isReportAccessible}
       >
         <Eye className="h-4 w-4" />
       </Button>
@@ -63,7 +66,7 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         className={commonButtonClass}
         onClick={() => handleAction("download")}
         title={isReportAccessible ? "Download Report" : "Payment Required"}
-        disabled={report.status !== "completed" || !isReportAccessible}
+        disabled={!isFinal || !isReportAccessible}
       >
         <ArrowDownToLine className="h-4 w-4" />
       </Button>
@@ -74,7 +77,7 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         className={commonButtonClass}
         onClick={() => handleAction("share")}
         title={isReportAccessible ? "Share Report" : "Payment Required"}
-        disabled={report.status === "pending" || !isReportAccessible}
+        disabled={!isFinal || !isReportAccessible}
       >
         <Share2 className="h-4 w-4" />
       </Button>
@@ -130,8 +133,8 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
       {/* Patient Info + Test */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
         <div className={`p-3 rounded-lg text-white shrink-0 ${isReportAccessible
-            ? "bg-gradient-to-br from-lab-blue to-lab-teal"
-            : "bg-gradient-to-br from-gray-400 to-gray-500"
+          ? "bg-gradient-to-br from-lab-blue to-lab-teal"
+          : "bg-gradient-to-br from-gray-400 to-gray-500"
           }`}>
           {isReportAccessible ? (
             <FileText className="h-5 w-5" />
@@ -165,8 +168,8 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
         <Badge
           variant="outline"
           className={`${report.status === "completed"
-              ? "bg-green-100 text-green-800"
-              : "bg-gray-100 text-gray-800"
+            ? "bg-green-100 text-green-800"
+            : "bg-gray-100 text-gray-800"
             } px-3 py-1 uppercase text-xs font-semibold tracking-wider ${!isReportAccessible ? "opacity-60" : ""
             }`}
         >

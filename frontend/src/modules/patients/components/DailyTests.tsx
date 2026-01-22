@@ -798,6 +798,7 @@ const DailyTests: React.FC = () => {
                                             size="sm"
                                             disabled={
                                                 test.overallStatus === "completed" ||
+                                                test.overallStatus === "approved" ||
                                                 test.overallStatus === "cancelled"
                                             }
                                             onClick={() =>
@@ -867,7 +868,7 @@ const DailyTests: React.FC = () => {
                                                                 variant="outline"
                                                                 size="sm"
                                                                 disabled={
-                                                                    t.status === "completed" ||
+                                                                    t.status === "completed" ||t.status === "approved" ||
                                                                     t.status === "cancelled"
                                                                 }
                                                                 onClick={() =>

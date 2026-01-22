@@ -45,12 +45,7 @@
     --sidebar-border: 201 30% 90%;
     --sidebar-ring: 201 85% 60%;
 
-    /* 📝 ReactQuill editor height fix */
-      .ql-editor {
-        min-height: 200px; /* or 250px, 300px as needed */
-        font-size: 1rem;
-        line-height: 1.75;
-      }
+          
   }
 
   .dark {
@@ -82,6 +77,61 @@
     --input: 217.2 32.6% 17.5%;
     --ring: 201 85% 60%;
   }
+}
+
+/* 📝 ReactQuill editor height fix */
+      .ql-editor {
+        min-height: 200px; /* or 250px, 300px as needed */
+        font-size: 1rem;
+        line-height: 1.45;
+      }
+
+
+.a4-plain-wrapper {
+  width: 794px;               /* A4 width */
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+
+.a4-plain-block {
+  background: repeating-linear-gradient(
+    45deg,
+    #f3f4f6,
+    #f3f4f6 10px,
+    #e5e7eb 10px,
+    #e5e7eb 20px
+  );
+  font-size: 11px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.patient-info-block {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 13px;
+}
+
+
+.a4-editable-area {
+  overflow: hidden;
+}
+
+.a4-editable-area.overflow {
+  outline: 2px solid #ef4444;
+}
+
+.a4-warning {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: #dc2626;
 }
 
 @layer base {

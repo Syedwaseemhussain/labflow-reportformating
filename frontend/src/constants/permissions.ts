@@ -1,8 +1,9 @@
-export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
+export const getAllPermissions = (inventoryEnabled: boolean = false) => {
   const basePermissions = [
     // Route-level (parent permissions)
     "view_dashboard",
     "view_tests_catalog",
+    "view_templates",
     "view_patients",
     "view_sample_collections",
     "view_tests_results",
@@ -13,7 +14,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "view_users_management",
     "view_roles",
     "view_lab_analytics",
-    
+
 
     // Action-level (children)
     "add_patient",
@@ -24,6 +25,13 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "edit_test",
     "delete_test",
     "toggle_test_status",
+    "export_tests",
+
+    "templates",
+    "create_templates",
+    "edit_templates",
+
+    "custom_health_pack",
 
     "process_test",
     "complete_test",
@@ -43,7 +51,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
     "view_lab_staff_doctors",
     "view_letter_head",
 
-    "view_users", 
+    "view_users",
     "create_user",
     "update_user",
     "delete_user",
@@ -67,7 +75,7 @@ export const getAllPermissions  = (inventoryEnabled: boolean = false) => {
   const inventoryPermissions = [
     // Inventory permissions - ONLY if enabled
     "view_inventory",
-    
+
     // Inventory Item Actions
     "check_lab_items",
     "add_item",

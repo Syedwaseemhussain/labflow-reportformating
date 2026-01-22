@@ -27,7 +27,7 @@ export interface DailyTest {
     patientId: string;
     testCount: number;
     paymentStatus: "paid" | "unpaid" | "partial";
-    overallStatus: "pending" | "in-progress" | "completed" | "cancelled";
+    overallStatus: "pending" | "in-progress" | "completed" | "approved" | "cancelled";
     totalAmount: number;
     tests: TestItem[];
     patientInfo?: any;

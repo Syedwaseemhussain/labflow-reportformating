@@ -176,11 +176,11 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-
+//-----------------------------Templates---------------------------------------------
             <Route
               path="/lab-templates"
               element={
-                <ProtectedRoute permission="view_tests_catalog">
+                <ProtectedRoute permission="templates">
                   <DashboardLayout>
                     <LabTemplatesPage />
                   </DashboardLayout>
@@ -191,7 +191,7 @@ export default function App() {
             <Route
               path="/lab/templates/new"
               element={
-                <ProtectedRoute permission="view_tests_catalog">
+                <ProtectedRoute permission="create_templates">
                   <DashboardLayout>
                     <LabTemplateEditorPage />
                   </DashboardLayout>
@@ -202,25 +202,25 @@ export default function App() {
             <Route
               path="/lab/templates/:id"
               element={
-                <ProtectedRoute permission="view_tests_catalog">
+                <ProtectedRoute permission="edit_templates">
                   <DashboardLayout>
                     <LabTemplateEditorPage />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
             />
-//--------------------- Health Health Packages--------------
+//--------------------------- Health Health Packages----------------------------------
             <Route
               path="/health-packages"
               element={
-                <ProtectedRoute permission="view_health_packages">
+                <ProtectedRoute permission="custom_health_pack">
                   <DashboardLayout>
                     <HealthPackagesPage />
                   </DashboardLayout>
                 </ProtectedRoute>
               }
             />
-//--------------------- Daily Summary Report--------------
+//--------------------------- Daily Summary Report------------------------------------
             <Route
               path="/daily-summary"
               element={

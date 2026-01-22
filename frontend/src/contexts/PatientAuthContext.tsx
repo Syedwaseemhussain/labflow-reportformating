@@ -18,6 +18,7 @@ interface PatientInfo {
 
 interface PatientAuthContextType {
   patient: PatientInfo | null;
+  loading: boolean;
   login: (patientId: string, pin: string) => Promise<void>;
   logout: () => void;
 }
@@ -32,6 +33,8 @@ export const usePatientAuth = (): PatientAuthContextType => {
 
 export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [patient, setPatient] = useState<PatientInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+
   const navigate = useNavigate();
 
   // On mount, restore from localStorage
@@ -44,7 +47,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       } catch {
         localStorage.removeItem('patientInfo');
       }
-    }
+    } setLoading(false);
   }, []);
 
   // Listen for session‐expired events from patientApiClient
@@ -65,7 +68,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       });
 
       const token: string = res.data.token;
-      const refreshToken: string = res.data.refreshToken; 
+      const refreshToken: string = res.data.refreshToken;
 
       const info: PatientInfo = {
         patientId: res.data.patientId,
@@ -91,7 +94,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
   };
 
   return (
-    <PatientAuthContext.Provider value={{ patient, login, logout }}>
+    <PatientAuthContext.Provider value={{ patient, login, logout, loading  }}>
       {children}
     </PatientAuthContext.Provider>
   );

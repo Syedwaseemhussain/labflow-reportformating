@@ -4,7 +4,8 @@ export const DEFAULT_ROLES = [
     permissions: [
       "view_dashboard",
       "view_patients", "add_patient", "edit_patient", "profile_patient",
-      "view_tests_catalog", "add_test", "edit_test", "delete_test", "toggle_test_status",
+      "view_tests_catalog", "add_test", "edit_test", "delete_test", "toggle_test_status","export_tests","custom_health_pack",
+      "view_templates","templates","create_templates", "edit_templates",
       "view_sample_collections", "collect_samples",
       "view_tests_results", "process_test", "complete_test", "write_report",
       "view_reports", "share_report", "download_report", 'print_report',

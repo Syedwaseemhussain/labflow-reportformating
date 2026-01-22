@@ -52,10 +52,11 @@ const INVENTORY_ACTIONS = Object.values(INVENTORY_ACTION_GROUPS).flat().map(({ k
 
 const ACTION_GROUPS: Record<string, string[]> = {
   view_patients: ["add_patient", "edit_patient", "profile_patient"],
-  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status"],
+  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status","export_tests",  "custom_health_pack"],
+  view_templates: ["templates","create_templates", "edit_templates"],
   view_tests_results: ["process_test", "complete_test", "write_report"],
   view_sample_collections: ["collect_samples"],
-  view_reports: ['print_report',"share_report", "download_report"],
+  view_reports: ['print_report', "share_report", "download_report"],
   view_finance: ["view_income", "view_expenses", "view_commissions", "view_unpaid"],
   view_inventory: INVENTORY_ACTIONS,
   view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
@@ -75,6 +76,7 @@ const getViewPermissions = (inventoryEnabled: boolean) => {
   const basePermissions = [
     "view_dashboard",
     "view_tests_catalog",
+    "view_templates",
     "view_patients",
     "view_sample_collections",
     "view_tests_results",
@@ -101,9 +103,9 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
   const { inventoryEnabled } = useLabFormat();
   const { toast } = useToast();
   const [permissions, setPermissions] = useState<string[]>(defaultValues?.permissions || []);
-  
+
   const VIEW_PERMISSIONS = getViewPermissions(inventoryEnabled);
-  
+
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<{ name: string }>({
     defaultValues: { name: defaultValues?.name || "" },
   });
