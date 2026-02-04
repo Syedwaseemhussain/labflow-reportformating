@@ -7,9 +7,11 @@ import { Invoice, InvoiceSchema } from './schema/invoice.schema';
 import { User, UserSchema } from '@/modules/user-management/users/schemas/user.schema';
 import { Lab, LabSchema } from '@/modules/laboratories/labs/schemas/labs.schema';
 import { LabFlowInvoiceCounter, LabFlowInvoiceCounterSchema } from './schema/laflow-invoice-counter.schema';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
+    TenantModule,
     MongooseModule.forFeature([
       { name: Billing.name, schema: BillingSchema },
       { name: Invoice.name, schema: InvoiceSchema },

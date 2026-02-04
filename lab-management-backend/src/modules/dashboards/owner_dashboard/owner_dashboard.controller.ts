@@ -1,6 +1,6 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { OwnerDashboardService } from './owner_dashboard.service';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 import { OwnerDashboardStatsDto } from './dto/get-owner-dashboard-stats.dto';
 

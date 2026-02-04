@@ -27,7 +27,7 @@ interface UseTestOptionsResult {
 }
 
 export function useTestOptions(): UseTestOptionsResult {
-  const { token, user } = useAuth();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [testData, setTestData] = useState<UseTestOptionsResult>({
     loading: false,
@@ -38,16 +38,14 @@ export function useTestOptions(): UseTestOptionsResult {
   });
 
   useEffect(() => {
-    if (!token || !user?.labId) return;
+    if (!user?.labId) return;
 
     const fetchTestSettings = async () => {
       try {
         setLoading(true);
 
         // ✅ Step 1: Get active lab tests (new endpoint)
-        const testsRes = await apiClient.get("/lab-tests/active-tests", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const testsRes = await apiClient.get("/lab-tests/active-tests");
 
         const labTests: Test[] = Array.isArray(testsRes.data)
           ? testsRes.data
@@ -104,7 +102,7 @@ export function useTestOptions(): UseTestOptionsResult {
     };
 
     fetchTestSettings();
-  }, [token, user?.labId]);
+  }, [user?.labId]);
 
   return testData;
 }

@@ -11,6 +11,7 @@ import { Invoice, InvoiceSchema } from '@modules/finances/invoices/schemas/invoi
 import { LabService } from './lab.service';       // ✅ add service
 import { LabController } from './lab.controller'; // ✅ add controller
 import { SuperAdminAuthGuard } from './super-admin-auth.guard';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 
 
@@ -23,7 +24,7 @@ import { SuperAdminAuthGuard } from './super-admin-auth.guard';
       { name: PatientTest.name, schema: PatientTestSchema },
       { name: Invoice.name, schema: InvoiceSchema },
     ]),
-    JwtModule,
+    JwtModule,TenantModule,
   ],
   providers: [LabService, SuperAdminAuthGuard],
   controllers: [LabController],

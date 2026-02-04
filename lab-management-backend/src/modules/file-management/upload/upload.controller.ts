@@ -11,12 +11,12 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Express } from 'express'; // Added import
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
 import { Request } from 'express';
 import * as admin from 'firebase-admin';
 import { v4 as uuidv4 } from 'uuid';
 import { extname } from 'path';
 import { initializeFirebaseAdmin } from '@/shared/common/utils/firebaseAdmin';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 
 // Custom request interface
 interface RequestWithUser extends Request {

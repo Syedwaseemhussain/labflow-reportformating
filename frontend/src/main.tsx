@@ -12,11 +12,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          {/* <PatientAuthProvider> */}
+            <PatientAuthProvider>
 
-          <App />
+              <App />
 
-          {/* </PatientAuthProvider> */}
+            </PatientAuthProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

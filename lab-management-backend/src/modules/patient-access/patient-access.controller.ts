@@ -2,6 +2,7 @@ import {
   Controller, Post, Get, Param, UseGuards, Body, BadRequestException, NotFoundException,
   UnauthorizedException,
   Req,
+  Query,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -10,7 +11,9 @@ import { PatientAccessService } from './patient-access.service';
 import { LoginPatientDto } from './dto/login-patient.dto';
 import { GeneratePinDto, BatchAccessPinsDto } from './dto/generate-pin.dto';
 import { PatientAccess } from './schemas/patient-access.schema';
-import { JwtAuthGuard } from '../authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '../../shared/common/guards/jwt-auth.guard';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '@/shared/common/decorators/public.decorator';
 
 @Controller('patient-access')
 export class PatientAccessController {
@@ -21,7 +24,9 @@ export class PatientAccessController {
     private readonly patientAccessModel: Model<PatientAccess>,
   ) { }
 
-  // 🟢 For patient slip login
+  // 🟢 For patient slip login\
+  @Throttle({ default: { limit: 5, ttl: 60 } })
+  @Public()
   @Post('login-slip')
   async loginSlip(@Body() dto: LoginPatientDto) {
     const { patientId, pin } = dto;
@@ -33,6 +38,7 @@ export class PatientAccessController {
   }
 
   // 🟢 Generate a new PIN (e.g., from invoice creation or manual admin trigger)
+  @Public()
   @Post('generate-pin')
   async generateAccessPin(@Body() dto: GeneratePinDto) {
     const { patientId, labId, invoiceId } = dto;
@@ -45,6 +51,7 @@ export class PatientAccessController {
   }
 
   // 🟢 Get access pin by invoice ID
+  @Public()
   @Get('by-invoice/:invoiceId')
   async getAccessPinByInvoice(@Param('invoiceId') invoiceId: string) {
     const record = await this.patientAccessModel.findOne({ createdByInvoiceId: invoiceId });
@@ -53,15 +60,16 @@ export class PatientAccessController {
   }
 
   // ---- Login via Patient report
-
+  @Public()
   @Get('by-patient/:patientId')
-  async getAccessPinByPatient(@Param('patientId') patientId: string) {
-    console.log('🔍 Backend - Patient ID received:', patientId);
-    return this.patientAccessService.getAccessPinByPatientId(patientId);
+  async getAccessPinByPatient(@Param('patientId') patientId: string, @Query('labId') labId: string,) {
+    if (!labId) {
+      throw new BadRequestException('labId is required');
+    } return this.patientAccessService.getAccessPinByPatientId(patientId, labId);
   }
 
   // Batch access pins endpoint
-  @UseGuards(JwtAuthGuard)
+  @Public()
   @Post('batch-access-pins')
   async getBatchAccessPins(
     @Body() dto: BatchAccessPinsDto,

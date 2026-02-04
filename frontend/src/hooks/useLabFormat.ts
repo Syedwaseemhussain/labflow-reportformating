@@ -20,7 +20,7 @@ type LabSettings = {
 const SETTINGS_CACHE_KEY = "labflow_settings";
 
 export function useLabFormat() {
-  const { token, user, hydrated: authHydrated } = useAuth();
+  const { user, hydrated: authHydrated } = useAuth();
   const [settings, setSettings] = useState<LabSettings | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const inventoryEnabled = settings?.inventoryEnabled ?? false;
@@ -51,16 +51,16 @@ export function useLabFormat() {
       }
     }
 
-    if (!authHydrated || !token || !user?.labId) {
+    if (!authHydrated  || !user?.labId) {
       setHydrated(true);
       return;
     }
 
     fetchSettings();
-  }, [authHydrated, token, user?.labId]);
+  }, [authHydrated, user?.labId]);
 
   const refresh = () => {
-    if (token && user?.labId) {
+    if (user?.labId) {
       fetchSettings();
     }
   };

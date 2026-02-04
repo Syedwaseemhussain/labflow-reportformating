@@ -221,7 +221,31 @@ export class LabflowBillingService {
         };
     }
 
-    async findByLabId(labId: string): Promise<any> {
+
+    //------------------ For Lab Activation on lab side----------------
+     async findBillingSummaryForLab(labId: string) {
+        const billing = await this.billingModel
+            .findOne({ lab: labId, deletedAt: { $exists: false } })
+            .lean();
+
+        if (!billing) {
+            return {
+                hasBilling: false,
+                status: 'Trial',
+            };
+        }
+
+        return {
+            hasBilling: true,
+            status: billing.status,
+            trialEndsAt: billing.trialEndsAt,
+            nextBillingDate: billing.nextBillingDate,
+            plan: billing.plan,
+        };
+    }
+    //--------------------------------------
+
+    async findLab(labId: string): Promise<any> {
         // 1) Billing (no populate)
         const billing = await this.billingModel
             .findOne({
@@ -259,6 +283,7 @@ export class LabflowBillingService {
             message: "No billing record found"
         };
     }
+   
 
 
 

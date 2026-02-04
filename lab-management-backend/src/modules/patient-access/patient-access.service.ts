@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
@@ -18,12 +18,10 @@ export class PatientAccessService {
   // 🔐 Generate and store a new PIN for a patient
   async generateAccessPin(patientId: string, labId: string, invoiceId?: string) {
 
-    //console.log("🔍 Trying to find patient with ID:", patientId);
-
-    let patient = await this.patientModel.findOne({ patientId });
+    let patient = await this.patientModel.findOne({ patientId, labId });
 
     if (!patient && Types.ObjectId.isValid(patientId)) {
-      patient = await this.patientModel.findById(patientId);
+      patient = await this.patientModel.findById(patientId, labId);
     }
 
     if (!patient) {
@@ -56,65 +54,68 @@ export class PatientAccessService {
   }
 
   async loginViaSlip(patientId: string, pin: string) {
-    // ✅ Step 1: Find patient record first
-    const patient = await this.patientModel.findOne({ patientId });
-    if (!patient) {
-      throw new NotFoundException("Patient not found");
-    }
 
-    // ✅ Step 2: Use patientId AND labId to lookup latest PIN
+    // 1️⃣ Find access record by PIN first
     const access = await this.accessModel
-      .findOne({ patientId: patient._id })
+      .findOne({ accessPin: pin })
       .sort({ createdAt: -1 });
 
     if (!access || new Date() > access.expiresAt) {
-      throw new UnauthorizedException("Access PIN expired or not found");
+      throw new UnauthorizedException('Access PIN expired or invalid');
     }
 
-    // ✅ Step 3: Validate pin
-    if (pin !== access.accessPin) {
-      throw new UnauthorizedException("Invalid PIN");
-    }
-
-    // ✅ Step 4: Generate token
-    const payload = {
-      sub: patient._id,
-      role: 'patient',
-      patientId: patient.patientId,
-      labId: patient.labId,
-    };
-
-    const token = this.jwtService.sign(payload, {
-      secret: process.env.JWT_SECRET,
-      expiresIn: '7d',
+    // 2️⃣ Load patient using ObjectId + labId from access record
+    const patient = await this.patientModel.findOne({
+      _id: access.patientId,          // ObjectId
+      labId: access.labId,            // tenant enforced
+      patientId,                      // extra safety (ASM1-PAT-94)
     });
 
-    /* console.log("✅ Login Success →", {
-      patientId: patient.patientId,
-      name: patient.fullName,
-      inputPin: pin,
-      storedPin: access.accessPin,
-    });*/
+    if (!patient) {
+      throw new NotFoundException('Patient not found');
+    }
+
+    // 3️⃣ Issue PATIENT-ONLY JWT
+    const token = this.jwtService.sign(
+      {
+        sub: patient.patientId,               // business ID
+        labId: access.labId.toString(),
+        typ: 'patient',
+        aud: 'labflow_patient',
+      },
+      {
+        secret: process.env.PATIENT_JWT_SECRET,
+        expiresIn: process.env.PATIENT_JWT_EXPIRES || '15m',
+      }
+    );
 
     return {
-      message: "Access granted",
+      message: 'Access granted',
       token,
       patientId: patient.patientId,
       name: patient.fullName,
     };
   }
 
+
   // Access Patient on Report
-  async getAccessPinByPatientId(patientId: string) {
+  async getAccessPinByPatientId(patientId: string, labId: string) {
+    if (!Types.ObjectId.isValid(labId)) {
+      throw new BadRequestException('Invalid labId');
+    }
+
     // ✅ Step 1: Find patient record first
-    const patient = await this.patientModel.findOne({ patientId });
+    const patient = await this.patientModel.findOne({
+      patientId,
+      labId: new Types.ObjectId(labId),
+    });
     if (!patient) {
       throw new NotFoundException("Patient not found");
     }
 
     // ✅ Step 2: Use patientId to lookup latest PIN (loginViaSlip ki tarah)
     const access = await this.accessModel
-      .findOne({ patientId: patient._id })
+      .findOne({ patientId: patient._id, labId: new Types.ObjectId(labId), })
       .sort({ createdAt: -1 });
 
     if (!access || new Date() > access.expiresAt) {

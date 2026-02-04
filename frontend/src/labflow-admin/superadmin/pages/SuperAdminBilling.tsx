@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { InvoiceData } from "../../labflow-invoices/types/invoice";
-import { getAllLabs, generateInvoice } from "@superadmin/api/labsAdminApi";
+import { getAllLabs, generateInvoice } from "../api/labsAdminApi";
 import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
 //import InvoiceGenerator from "@/labflow-admin/labflow-invoices/components/InvoiceGenerator";

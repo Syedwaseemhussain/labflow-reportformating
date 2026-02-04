@@ -1,9 +1,11 @@
 import { Controller, Get, Query, UseGuards, Request, BadRequestException } from "@nestjs/common";
 import { LabPerformanceStatsService } from "./lab-performance-stats.service";
-import { JwtAuthGuard } from "@modules/authentication/auth/jwt-auth.guard";
+import { JwtAuthGuard } from "@/shared/common/guards/jwt-auth.guard";
 import { Types } from "mongoose";
+import { PermissionsGuard } from "@/shared/common/guards/permissions.guard";
+import { RequirePermissions } from "@/shared/common/decorators/require-permission.decorator";
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("lab-performance-stats")
 export class LabPerformanceStatsController {
     constructor(
@@ -11,6 +13,7 @@ export class LabPerformanceStatsController {
     ) { }
 
     @Get("tests")
+    @RequirePermissions(['view_lab_analytics'])
     async getTestsAnalytics(
         @Query("startDate") startDate: string,
         @Query("endDate") endDate: string,
@@ -19,7 +22,7 @@ export class LabPerformanceStatsController {
         @Request() req: any
     ) {
         const labId =
-            req.user?.labId ;
+            req.user?.labId;
 
         if (!labId) {
             throw new BadRequestException("Lab ID not found in user token");
@@ -37,6 +40,7 @@ export class LabPerformanceStatsController {
 
 
     @Get("referenceID")
+    @RequirePermissions(['view_lab_referenceIds'])
     async referenceID(
         @Query("startDate") startDate: string,
         @Query("endDate") endDate: string,
@@ -45,7 +49,7 @@ export class LabPerformanceStatsController {
         @Request() req: any
     ) {
         const labId =
-            req.user?.labId ;
+            req.user?.labId;
 
         if (!labId) {
             throw new BadRequestException("Lab ID not found in user token");
@@ -55,7 +59,7 @@ export class LabPerformanceStatsController {
         return this.labPerformanceStatsService.getReferenceStats(
             labId,
             startDate,
-            endDate,            
+            endDate,
             Number(page),
             Number(pageSize)
         );

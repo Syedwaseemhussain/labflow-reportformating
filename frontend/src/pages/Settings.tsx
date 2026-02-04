@@ -26,7 +26,7 @@ const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "pa
 
 export default function Settings({ isOnboarding = false }) {
   const { toast } = useToast();
-  const { user, token, logout, setUser } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const navigate = useNavigate();
   const { refresh: refreshSettings } = useLabFormat();
   const { lab, setLab, loading: labLoading, refetch: refetchLab } = useLabProfile();
@@ -81,11 +81,9 @@ export default function Settings({ isOnboarding = false }) {
       userCount, patientsCount, testsThisMonth, monthlyRevenue, joinDate,
       owner, watermarkUrl, expiryDate, plan, status,
       ...cleanLab
-    } = lab;
+    } = lab as any;
     try {
-      await apiClient.patch("/lab/profile", cleanLab, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await apiClient.patch("/lab/profile", cleanLab);
       toast({ title: "Profile updated successfully" });
       if (isOnboarding) {
         const currentIdx = TABS.indexOf(activeTab);
@@ -151,10 +149,6 @@ export default function Settings({ isOnboarding = false }) {
       }, 200);
 
       const res = await apiClient.post("/upload/logo", formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
             const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -169,9 +163,7 @@ export default function Settings({ isOnboarding = false }) {
       setLab((prev) => ({ ...prev!, logoUrl: url }));
 
       // پروفائل اپڈیٹ کریں
-      await apiClient.patch("/lab/profile", { logoUrl: url }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await apiClient.patch("/lab/profile", { logoUrl: url });
 
       setLogoUploadState({
         isUploading: false,
@@ -226,9 +218,7 @@ export default function Settings({ isOnboarding = false }) {
       setLab((prev) => ({ ...prev!, logoUrl: '' }));
 
       // ڈیٹا بیس اپڈیٹ کریں
-      await apiClient.patch("/lab/profile", { logoUrl: '' }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await apiClient.patch("/lab/profile", { logoUrl: '' });
 
       setLogoUploadState({
         isUploading: false,
@@ -267,24 +257,26 @@ export default function Settings({ isOnboarding = false }) {
   const handleFinish = async () => {
     setIsSaving(true);
     try {
-      await apiClient.patch("/settings", { settingsCompleted: true }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await apiClient.patch("/settings", { settingsCompleted: true });
 
-      const res = await apiClient.get("/users/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiClient.get("/users/me");
 
       const raw = res.data;
-      setUser({
-        _id: raw._id,
-        name: raw.name,
-        email: raw.email,
-        themePreference: raw.themePreference,
-        role: typeof raw.role === "object" && raw.role.name
-          ? raw.role
-          : { name: "guest", permissions: [] },
+      setUser(prev => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,                 // 🔑 keeps labId, sessionType
+          name: raw.name,
+          email: raw.email,
+          themePreference: raw.themePreference,
+          role:
+            typeof raw.role === "object" && raw.role.name
+              ? raw.role
+              : prev.role,
+        };
       });
+
 
       await refreshSettings();
       await refetchLab();
@@ -322,14 +314,14 @@ export default function Settings({ isOnboarding = false }) {
           🎉 Welcome to LabFlow, <strong>{user?.name?.split(" ")[0]}</strong>! Let's complete your lab setup.
         </div>
       )}
-      
+
       <h1 className="font-bold text-3xl mb-6 dark:text-white">Settings</h1>
-      
+
       <Tabs {...onboardingTabProps} className="space-y-4">
         <TabsList className="bg-gray-100 dark:bg-gray-800">
           <IfHasPermission permission="edit_lab_details">
-            <TabsTrigger 
-              value="profile" 
+            <TabsTrigger
+              value="profile"
               disabled={isOnboarding && unlockedTabIndex < 0}
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
@@ -338,18 +330,18 @@ export default function Settings({ isOnboarding = false }) {
           </IfHasPermission>
 
           <IfHasPermission permission="manage_system_preferences">
-            <TabsTrigger 
-              value="system" 
+            <TabsTrigger
+              value="system"
               disabled={isOnboarding && unlockedTabIndex < 1}
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
               System
             </TabsTrigger>
           </IfHasPermission>
-          
+
           <IfHasPermission permission="payments_methods">
-            <TabsTrigger 
-              value="payments" 
+            <TabsTrigger
+              value="payments"
               disabled={isOnboarding && unlockedTabIndex < 2}
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
@@ -358,8 +350,8 @@ export default function Settings({ isOnboarding = false }) {
           </IfHasPermission>
 
           <IfHasPermission permission="view_letter_head">
-            <TabsTrigger 
-              value="letterhead" 
+            <TabsTrigger
+              value="letterhead"
               disabled={isOnboarding && unlockedTabIndex < 3}
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
@@ -368,7 +360,7 @@ export default function Settings({ isOnboarding = false }) {
           </IfHasPermission>
 
           <IfHasPermission permission="view_lab_staff_doctors">
-            <TabsTrigger 
+            <TabsTrigger
               value="doctors"
               className="data-[state=active]:bg-white data-[state=active]:text-gray-900 dark:data-[state=active]:bg-gray-700 dark:data-[state=active]:text-white dark:text-gray-300"
             >
@@ -541,7 +533,7 @@ export default function Settings({ isOnboarding = false }) {
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-3 p-3 border rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600">
                       <Checkbox
                         id="lablogoWatermark"
@@ -718,13 +710,12 @@ export default function Settings({ isOnboarding = false }) {
 
                   {/* Upload Status Display */}
                   {logoUploadState.status !== 'idle' && (
-                    <div className={`p-4 rounded-lg border ${
-                      logoUploadState.status === 'success'
+                    <div className={`p-4 rounded-lg border ${logoUploadState.status === 'success'
                         ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800'
                         : logoUploadState.status === 'error'
-                        ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800'
-                        : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
-                    }`}>
+                          ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800'
+                          : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
+                      }`}>
                       <div className="flex items-center gap-3">
                         {logoUploadState.status === 'uploading' && (
                           <Loader2 className="h-5 w-5 text-blue-600 dark:text-blue-400 animate-spin" />
@@ -736,13 +727,12 @@ export default function Settings({ isOnboarding = false }) {
                           <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
                         )}
                         <div className="flex-1">
-                          <p className={`text-sm font-medium ${
-                            logoUploadState.status === 'success'
+                          <p className={`text-sm font-medium ${logoUploadState.status === 'success'
                               ? 'text-green-800 dark:text-green-300'
                               : logoUploadState.status === 'error'
-                              ? 'text-red-800 dark:text-red-300'
-                              : 'text-blue-800 dark:text-blue-300'
-                          }`}>
+                                ? 'text-red-800 dark:text-red-300'
+                                : 'text-blue-800 dark:text-blue-300'
+                            }`}>
                             {logoUploadState.message}
                           </p>
 
@@ -774,11 +764,10 @@ export default function Settings({ isOnboarding = false }) {
                   )}
 
                   {/* Upload Area */}
-                  <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
-                    logoUploadState.isUploading
+                  <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${logoUploadState.isUploading
                       ? 'border-blue-300 bg-blue-25 dark:border-blue-500 dark:bg-blue-900/20'
                       : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
-                  }`}>
+                    }`}>
                     <input
                       type="file"
                       id="logo"

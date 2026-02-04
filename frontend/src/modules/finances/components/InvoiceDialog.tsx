@@ -6,8 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download, Printer, Share2 } from "lucide-react";
-import { FaWhatsapp } from "react-icons/fa";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -17,27 +16,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { QRCodeCanvas } from "qrcode.react";
-import {
-  pdf,
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  Image,
-} from "@react-pdf/renderer";
+import { pdf } from "@react-pdf/renderer";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { useLabBranding } from "@/hooks/useLabBranding";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
-import { calculateAge } from "@/lib/utils";
 import InvoicePDF from "./InvoicePDF";
-import { calculateInvoiceAmounts, InvoiceCalculationInput, InvoiceCalculationResult } from "../hooks/invoiceCalculations";
+import { calculateInvoiceAmounts } from "../hooks/invoiceCalculations";
 
-// WhatsApp Icon Component (unchanged)
+// WhatsApp Icon Component
 function WhatsAppIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" {...props}>
@@ -65,12 +54,8 @@ interface InvoiceDialogProps {
   closeConfirmMessage?: string;
   appliedPackage?: any | null;
   selectionMode?: "tests" | "packages";
-
 }
 
-
-
-// Main Dialog Component - DARK THEME FIXED
 const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   open,
   onClose,
@@ -86,7 +71,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const { branding } = useLabBranding();
   const { formatCurrency, formatDate } = useLabFormat();
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
-  const [selectedLayout, setSelectedLayout] = useState<"receipt" | "A5" | "A4" | "A4Half">("A4Half");
+  const [selectedLayout, setSelectedLayout] = useState<"80mm" | "A5" | "A4" | "A4Half">("A4Half");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [accessPin, setAccessPin] = useState("");
   const [printed, setPrinted] = useState(false);
@@ -102,36 +87,48 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     return !invalidValues.includes(trimmed);
   };
 
-  // ✅ USE IN COMPONENT
   const shouldShowWhatsApp = isValidContactNumber(patient.contactNumber);
   const [qrBase64, setQrBase64] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const generateQR = async () => {
       if (!accessPin || !patient?.patientId) return;
 
-      const qr = await generateQRCodeBase64(
-        `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`
-      );
+      try {
+        const qr = await generateQRCodeBase64(
+          `${baseUrl}/patient-login?patientId=${patient.patientId}&pin=${accessPin}`
+        );
 
-      setQrBase64(qr);
+        if (!cancelled) {
+          setQrBase64(qr);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("QR generation failed:", error);
+        }
+      }
     };
 
     generateQR();
-  }, [accessPin, patient?.patientId]);
 
+    return () => {
+      cancelled = true;
+    };
+  }, [accessPin, patient?.patientId, baseUrl]);
 
   useEffect(() => {
+    if (!open) return;
+
     const fetchAccessPin = async () => {
       try {
-        // 1️⃣ If invoice._id exists → fetch by invoice
         if (invoice?._id) {
           const res = await apiClient.get(`/patient-access/by-invoice/${invoice._id}`);
           setAccessPin(res.data.accessPin);
           return;
         }
 
-        // 2️⃣ Else → fallback to fetch by patientId
         if (patient?.patientId) {
           const res = await apiClient.get(`/patient-access/by-patient/${patient.patientId}`);
           setAccessPin(res.data.accessPin);
@@ -142,7 +139,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     };
 
     fetchAccessPin();
-  }, [invoice?._id, patient?.patientId]);
+  }, [open, invoice?._id, patient?.patientId]);
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -178,8 +175,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     fixedDiscount: invoice?.fixedDiscount || 0,
   });
 
-
-
   const handleWhatsAppShare = () => {
     const number = patient.contactNumber
       ?.replace(/^\+?92/, "92")
@@ -193,7 +188,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     window.open(`https://wa.me/${number}?text=${message}`, "_blank");
   };
 
-  const handlePrint = async (layout: "receipt" | "A5" | "A4" | "A4Half") => {
+  const handlePrint = async (layout: "80mm" | "A5" | "A4" | "A4Half") => {
     try {
       const blob = await pdf(
         <InvoicePDF
@@ -216,23 +211,62 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       const win = window.open(url, "_blank");
       if (win) {
         win.focus();
-        win.onload = () => {
+        setPrinted(true); // Mark as printed
+
+        // Try to print
+        try {
           win.print();
-          win.onafterprint = () => {
-            win.close();
-            URL.revokeObjectURL(url);
-          };
-        };
+        } catch (printError) {
+          console.error("Print dialog failed:", printError);
+          // If print fails, still mark as printed
+        }
+
+        // Auto-close after a delay
+        
       }
-      setPrinted(true);
     } catch (error) {
       console.error("PDF generation failed:", error);
+      alert("Unable to generate PDF. Please try again.");
+    }
+  };
+
+  const handleDownload = async () => {
+    try {
+      const blob = await pdf(
+        <InvoicePDF
+          patient={patient}
+          accessPin={accessPin || ""}
+          tests={tests}
+          invoice={invoice}
+          pricing={pricing}
+          formatCurrency={formatCurrency}
+          formatDate={formatDate}
+          layout={selectedLayout}
+          logoBase64={logoBase64}
+          branding={branding}
+          qrCodeBase64={qrBase64}
+          baseUrl={baseUrl}
+        />
+      ).toBlob();
+
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `Invoice_${patient.patientId}_${Date.now()}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+
+      setPrinted(true);
+    } catch (error) {
+      console.error("Download failed:", error);
+      alert("Unable to download invoice. Please try again.");
     }
   };
 
   return (
     <>
-      {/* Print Layout Selection Dialog - DARK THEME FIXED */}
+      {/* Print Layout Selection Dialog - FIXED */}
       <Dialog open={layoutDialogOpen} onOpenChange={setLayoutDialogOpen}>
         <DialogContent className="max-w-md dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
@@ -241,7 +275,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
           <RadioGroup
             value={selectedLayout}
-            onValueChange={(val) => setSelectedLayout(val as any)}
+            onValueChange={(val: "80mm" | "A5" | "A4" | "A4Half") => setSelectedLayout(val)}
           >
             <div className="space-y-3">
               <div className="flex items-center space-x-2">
@@ -250,10 +284,17 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                   A4 Half Landscape (Recommended)
                 </Label>
               </div>
+
+              {/* ✅ FIXED: 80mm button */}
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="receipt" id="r1" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
+                <RadioGroupItem
+                  value="80mm"
+                  id="r1"
+                  className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600"
+                />
                 <Label htmlFor="r1" className="dark:text-white">80mm Receipt</Label>
               </div>
+
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="A5" id="r2" className="dark:border-gray-400 dark:data-[state=checked]:bg-blue-600" />
                 <Label htmlFor="r2" className="dark:text-white">A5 Layout</Label>
@@ -266,17 +307,26 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           </RadioGroup>
 
           <div className="flex justify-end gap-3 pt-4">
-            <Button variant="ghost" onClick={() => setLayoutDialogOpen(false)} className="dark:text-white dark:hover:bg-gray-800">
+            <Button
+              variant="ghost"
+              onClick={() => setLayoutDialogOpen(false)}
+              className="dark:text-white dark:hover:bg-gray-800"
+            >
               Cancel
             </Button>
-            <Button onClick={() => handlePrint(selectedLayout)}>
+            <Button
+              onClick={() => {
+                handlePrint(selectedLayout);
+                setLayoutDialogOpen(false);
+              }}
+            >
               Print Now
             </Button>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Close Confirmation Dialog - DARK THEME FIXED */}
+      {/* Close Confirmation Dialog */}
       <Dialog open={showCloseConfirmDialog} onOpenChange={setShowCloseConfirmDialog}>
         <DialogContent className="dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
@@ -284,10 +334,14 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           </DialogHeader>
           <div className="py-4 dark:text-white">
             Are you sure you want to close? <br />
-            <b>Invoice hasn't been printed yet.</b>
+            <b>{closeConfirmMessage}</b>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setShowCloseConfirmDialog(false)} className="dark:text-white dark:hover:bg-gray-800">
+            <Button
+              variant="ghost"
+              onClick={() => setShowCloseConfirmDialog(false)}
+              className="dark:text-white dark:hover:bg-gray-800"
+            >
               Cancel
             </Button>
             <Button
@@ -303,10 +357,13 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* Main Invoice Dialog - DARK THEME FIXED */}
+      {/* Main Invoice Dialog */}
       <Dialog
         open={open}
-        onOpenChange={(val) => { if (!val) handleClose(); }}>
+        onOpenChange={(val) => {
+          if (!val) handleClose();
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto dark:bg-gray-900 dark:border-gray-700">
           <DialogHeader>
             <div className="flex items-center justify-between mb-4">
@@ -329,7 +386,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </div>
           </DialogHeader>
 
-          {/* Compact Patient Info - DARK THEME FIXED */}
+          {/* Compact Patient Info */}
           <div className="grid grid-cols-3 gap-3 text-sm mb-4 p-3 bg-blue-50 rounded-lg dark:bg-blue-900/20">
             <div>
               <p className="font-semibold text-xs dark:text-blue-200">Invoice #</p>
@@ -361,7 +418,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </div>
           </div>
 
-          {/* Compact Tests Table - DARK THEME FIXED */}
+          {/* Compact Tests Table */}
           <div className="mb-4">
             {invoice?.packageName && (
               <div className="mb-2 p-2 rounded-md bg-purple-50 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200">
@@ -396,7 +453,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                       >
                         {test.name}
                       </td>
-
                       <td
                         className={
                           `p-2 text-right dark:text-white ` +
@@ -404,9 +460,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                         }
                       >
                         {test.isFromPackage ? "-" : formatCurrency(test.price)}
-
                       </td>
-
                     </tr>
                   ))}
                 </tbody>
@@ -414,7 +468,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             </div>
           </div>
 
-          {/* Compact Totals - DARK THEME FIXED */}
+          {/* Compact Totals */}
           <div className="space-y-2 text-sm mb-4 p-3 bg-gray-50 rounded-lg dark:bg-gray-800">
             <div className="flex justify-between dark:text-white">
               <span>Subtotal:</span>
@@ -429,8 +483,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 {invoice?.packageName
                   ? "Included in Package"
                   : invoice?.discountType === "fixed"
-                    ? `Rs. ${invoice?.fixedDiscount || 0}`  // ✅ Show fixed amount
-                    : `${invoice?.discount ?? 0}%`          // ✅ Show percentage
+                    ? `Rs. ${invoice?.fixedDiscount || 0}`
+                    : `${invoice?.discount ?? 0}%`
                 }
               </span>
             </div>
@@ -440,7 +494,6 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
               <span className="text-blue-600 dark:text-blue-400">
                 {formatCurrency(pricing.total)}
               </span>
-
             </div>
 
             {invoice?.paymentStatus === "Partially Paid" && (
@@ -457,7 +510,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             )}
           </div>
 
-          {/* QR Code Section - DARK THEME FIXED */}
+          {/* QR Code Section */}
           <div className="flex items-center gap-4 p-3 bg-green-50 rounded-lg mb-4 dark:bg-green-900/20">
             <div className="flex-shrink-0">
               <QRCodeCanvas
@@ -493,33 +546,13 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
             <Button
               size="sm"
               variant="outline"
-              onClick={async () => {
-                const blob = await pdf(
-                  <InvoicePDF
-                    patient={patient}
-                    accessPin={accessPin || ""}
-                    tests={tests}
-                    invoice={invoice}
-                    pricing={pricing}
-                    formatCurrency={formatCurrency}
-                    formatDate={formatDate}
-                    layout={selectedLayout}
-                    logoBase64={logoBase64}
-                    branding={branding}
-                    qrCodeBase64={qrBase64}
-                    baseUrl={baseUrl}
-                  />
-                ).toBlob();
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(blob);
-                link.download = `Invoice_${patient.patientId}.pdf`;
-                link.click();
-              }}
+              onClick={handleDownload}
               className="flex items-center gap-2 flex-1 min-w-[120px] dark:border-gray-600 dark:text-white dark:hover:bg-gray-800"
             >
               <Download className="w-4 h-4" />
               Download
             </Button>
+
             {shouldShowWhatsApp && (
               <Button
                 size="sm"

@@ -6,7 +6,7 @@ import { InvoiceService } from './invoice.service';
 
 import { Invoice, InvoiceSchema } from './schemas/invoice.schema';
 import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
-import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor, DoctorSchema } from '@/modules/panel doctors/schemas/doctor.schema';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 import { InvoiceCounterSchema } from './schemas/invoice-counter.schema';
 
@@ -24,6 +24,7 @@ import { BankCardService } from './bank-card/bank-card.service'; // ❌ previous
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { HealthPackage, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -38,7 +39,7 @@ import { HealthPackage, HealthPackageSchema } from '@/modules/laboratories/lab-t
       {name: HealthPackage.name, schema: HealthPackageSchema},
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),
-     PatientAccessModule,
+     PatientAccessModule, TenantModule,
   ],
   controllers: [InvoiceController, PaymentMethodController, BankCardController],
   providers: [InvoiceService, PaymentMethodService, BankCardService],

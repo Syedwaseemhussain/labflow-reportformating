@@ -6,7 +6,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.guard';
 
 @Injectable()

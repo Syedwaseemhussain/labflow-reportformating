@@ -94,7 +94,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
         notes: newPayment.notes,
       });
 
-      toast({ title: "Payment Added", description: "Commission payment successfully recorded." });
+      toast({ title: "Payment Added", description: "Incentive payment successfully recorded." });
       setNewPayment({ amount: '', paymentMethod: 'Cash', notes: '' });
       setIsPaymentDialogOpen(false);
       await fetchDoctorDetails();
@@ -137,7 +137,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="history">Referral History</TabsTrigger>
-            <TabsTrigger value="payments">Commission Payments</TabsTrigger>
+            <TabsTrigger value="payments">Incentive Payments</TabsTrigger>
           </TabsList>
 
           <div className="mt-1">
@@ -161,8 +161,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Commission Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Commission", value: formatCurrency(totalCommissionEarned), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Incentive Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Incentive", value: formatCurrency(totalCommissionEarned), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
               { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
               { title: "Pending Amount", value: formatCurrency(pendingAmount), icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
             ].map((metric, idx) => (
@@ -195,7 +195,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                     <TableHead>Patient Name</TableHead>
                     <TableHead>Test Name</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Commission Earned</TableHead>
+                    <TableHead>Incentive Earned</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -231,10 +231,10 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
           </Card>
         </TabsContent>
 
-        {/* Commission Payments */}
+        {/* Incentive Payments */}
         <TabsContent value="payments" className="space-y-4">
           <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Commission Payments</h3>
+            <h3 className="text-lg font-semibold">Incentive Payments</h3>
             <Button onClick={() => setIsPaymentDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> Add Payment
             </Button>
@@ -281,7 +281,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
       {/* Payment Dialog */}
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add Commission Payment</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Add Incentive Payment</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
               <Label htmlFor="amount" className="text-right">Amount</Label>

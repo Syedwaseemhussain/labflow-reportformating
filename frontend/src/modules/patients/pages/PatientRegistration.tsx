@@ -128,7 +128,7 @@ export default function PatientRegistration() {
       });
 
       // Navigate to test creation page (we'll assume this route exists)
-      navigate("/tests", { state: { patientId: newPatientId } });
+      navigate("/lab/tests", { state: { patientId: newPatientId } });
     } catch (error) {
       // Show error notification
       toast({

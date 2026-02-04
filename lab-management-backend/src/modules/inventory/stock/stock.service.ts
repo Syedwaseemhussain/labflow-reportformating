@@ -597,7 +597,7 @@ export class StockService {
 
     // Run aggregation
     const results = await this.stockModel.aggregate(pipeline);
-    console.log("Data", results);
+   // console.log("Data", results);
     return results;
   }
   //}
@@ -629,7 +629,7 @@ export class StockService {
 
   async getCriticalAlerts(labId: Types.ObjectId, limit = 10) {
 
-    console.log("getCriticalAlerts called with labId", labId);
+    //console.log("getCriticalAlerts called with labId", labId);
 
     // Validate labId is a valid ObjectId
     if (!Types.ObjectId.isValid(labId.toString())) {

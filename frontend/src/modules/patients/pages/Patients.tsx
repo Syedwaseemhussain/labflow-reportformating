@@ -69,7 +69,7 @@ function computeAgeForList(dobLike?: any, birthYear?: number): string {
 // ---------- Component ----------
 export default function Patients() {
   const navigate = useNavigate();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const { formatDate } = useLabFormat();
   const { toast } = useToast();
   const labId = user?._id;
@@ -157,7 +157,6 @@ export default function Patients() {
           sort: sortBy,
           order: sortOrder,
         },
-        headers: { Authorization: `Bearer ${token}` },
       });
 
       // Expecting: { data, total, page, pageSize, totalPages }
@@ -172,7 +171,7 @@ export default function Patients() {
     } finally {
       setLoadingPatients(false);
     }
-  }, [labId, token, toast, page, pageSize, debouncedSearch, sortBy, sortOrder]);
+  }, [labId, toast, page, pageSize, debouncedSearch, sortBy, sortOrder]);
 
   // Initial + reactive fetch
   useEffect(() => {
@@ -464,7 +463,7 @@ export default function Patients() {
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={() => navigate(`/patients/${patient.patientId}`)}
+                                        onClick={() => navigate(`/lab/patients/${patient.patientId}`)}
                                       >
                                         View
                                       </Button>

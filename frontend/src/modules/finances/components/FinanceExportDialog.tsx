@@ -49,13 +49,13 @@ export function FinanceExportDialog({
         });
     };
 
-    console.log("Export options:", {
-        columns: selectedCols,
-        includePaid,
-        includeUnpaid,
-        includePartial,
-        includeExpenses  // ✅ Is this true when you check the checkbox?
-    });
+    // console.log("Export options:", {
+    //     columns: selectedCols,
+    //     includePaid,
+    //     includeUnpaid,
+    //     includePartial,
+    //     includeExpenses  // ✅ Is this true when you check the checkbox?
+    // });
 
 
     return (

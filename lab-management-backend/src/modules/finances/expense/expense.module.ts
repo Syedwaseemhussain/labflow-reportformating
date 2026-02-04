@@ -4,17 +4,23 @@ import { Expense, ExpenseSchema } from './schemas/expense.schema';
 import { ExpenseController } from './expense.controller';
 import { ExpenseService } from './expense.service';
 import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settings.module';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
+import { ExpenseCounterSchema } from './schemas/expense-counter.schema';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Expense.name, schema: ExpenseSchema }]),
-    LabSettingsModule,
+    MongooseModule.forFeature([
+      { name: Expense.name, schema: ExpenseSchema },
+      { name: 'ExpenseCounter', schema: ExpenseCounterSchema },
+    ]),
+    LabSettingsModule, TenantModule,
+
   ],
   controllers: [ExpenseController],
   providers: [ExpenseService],
   exports: [
-      ExpenseService,
-      MongooseModule, // ✅ Add this line to export ExpenseModel
-    ],
+    ExpenseService,
+    MongooseModule, // ✅ Add this line to export ExpenseModel
+  ],
 })
-export class ExpenseModule {}
+export class ExpenseModule { }

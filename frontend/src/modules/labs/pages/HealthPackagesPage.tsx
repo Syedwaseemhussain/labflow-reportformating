@@ -5,9 +5,9 @@ import CustomHealthPackageDialog from "../components/health-packages/custom-heal
 import { deleteHealthPackage, fetchHealthPackages, toggleHealthPackageStatus } from "../api/healthPackageApi";
 import { useAuth } from "@/contexts/AuthContext";
 import HealthPackageCard from "../components/health-packages/HealthPackageCard";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 export default function HealthPackagesPage() {
-    const { token } = useAuth();
     const [openCreate, setOpenCreate] = useState(false);
     const [loading, setLoading] = useState(true);
     const [packages, setPackages] = useState<any[]>([]);
@@ -19,14 +19,13 @@ export default function HealthPackagesPage() {
     const loadPackages = async () => {
         try {
             setLoading(true);
-            const res = await fetchHealthPackages(token);
-            console.log("HEALTH PACKAGES API RESPONSE:", res);
-
+            const res = await fetchHealthPackages();
             setPackages(res);
         } finally {
             setLoading(false);
         }
     };
+
 
     useEffect(() => {
         loadPackages();
@@ -42,11 +41,12 @@ export default function HealthPackagesPage() {
                         Create and manage custom health packages.
                     </p>
                 </div>
-
-                <Button onClick={() => setOpenCreate(true)}>
-                    <PlusCircle className="h-4 w-4 mr-1" />
-                    Create Package
-                </Button>
+                <IfHasPermission permission="add_health_pack">
+                    <Button onClick={() => setOpenCreate(true)}>
+                        <PlusCircle className="h-4 w-4 mr-1" />
+                        Create Package
+                    </Button>
+                </IfHasPermission>
             </div>
 
             {/* Content */}
@@ -71,11 +71,11 @@ export default function HealthPackagesPage() {
                                 setDialogOpen(true);
                             }}
                             onToggleActive={async (p) => {
-                                await toggleHealthPackageStatus(p._id, !p.isActive, token);
+                                await toggleHealthPackageStatus(p._id, !p.isActive);
                                 loadPackages();
                             }}
                             onDelete={async (p) => {
-                                await deleteHealthPackage(p._id, token);
+                                await deleteHealthPackage(p._id);
                                 loadPackages();
                             }}
                         />

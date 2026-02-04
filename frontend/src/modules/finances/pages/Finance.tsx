@@ -313,14 +313,16 @@ export default function Finance() {
               labTimezone={labTimezone}
               compact
             />
-            <div className="flex items-center gap-2">
-              <Button onClick={() => setExportDialogOpen(true)} variant="outline">
-                <Download className="h-4 w-4 mr-2" /> Export
-              </Button>
-              <Button onClick={refreshAll} variant="outline" size="sm">
-                <RefreshCw className="h-4 w-4" />
-              </Button>
-            </div>
+            <IfHasPermission permission="export_finance">
+              <div className="flex items-center gap-2">
+                <Button onClick={() => setExportDialogOpen(true)} variant="outline">
+                  <Download className="h-4 w-4 mr-2" /> Export
+                </Button>
+                <Button onClick={refreshAll} variant="outline" size="sm">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </div>
+            </IfHasPermission>
           </div>
         </div>
 

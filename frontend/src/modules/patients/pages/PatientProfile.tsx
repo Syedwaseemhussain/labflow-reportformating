@@ -163,7 +163,7 @@ export default function PatientProfile() {
         <p className="text-muted-foreground">
           The patient you're looking for doesn't exist or has been removed.
         </p>
-        <Button onClick={() => navigate("/patients")}>
+        <Button onClick={() => navigate("/lab/patients")}>
           <ChevronLeft className="mr-2 h-4 w-4" />
           Back to Patients
         </Button>
@@ -174,7 +174,7 @@ export default function PatientProfile() {
   return (
     <div className="animate-fade-in max-w-6xl mx-auto">
       <div className="mb-6">
-        <Button variant="outline" onClick={() => navigate("/patients")}>
+        <Button variant="outline" onClick={() => navigate("/lab/patients")}>
           <ChevronLeft className="mr-2 h-4 w-4" />
           Back to Patients
         </Button>

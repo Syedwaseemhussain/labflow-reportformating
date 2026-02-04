@@ -18,9 +18,9 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  TrendingUp, 
-  BarChart3, 
+import {
+  TrendingUp,
+  BarChart3,
   Table as TableIcon,
   Activity,
 } from "lucide-react";
@@ -33,6 +33,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { permission } from "node:process";
 
 interface ChartDataPoint {
   date: string;
@@ -51,14 +53,14 @@ interface Props {
   height?: number;
 }
 
-export const FinancialOverviewChart: React.FC<Props> = ({ 
-  startDate, 
-  endDate, 
+export const FinancialOverviewChart: React.FC<Props> = ({
+  startDate,
+  endDate,
   activeTab = "overview",
-  height = 350 
+  height = 350
 }) => {
   const { formatCurrency } = useLabFormat();
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [data, setData] = useState<ChartDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"chart" | "table">("chart");
@@ -73,14 +75,13 @@ export const FinancialOverviewChart: React.FC<Props> = ({
             startDate,
             endDate,
           },
-          headers: { Authorization: `Bearer ${token}` },
         });
-        
+
         const processedData = res.data.map((item: ChartDataPoint) => ({
           ...item,
           netAmount: item.income - item.expense
         }));
-        
+
         setData(processedData);
       } catch (err) {
         console.error("Error fetching chart data:", err);
@@ -89,38 +90,38 @@ export const FinancialOverviewChart: React.FC<Props> = ({
       }
     };
 
-    if (user?.labId && token) fetchData();
-  }, [user?.labId, token, startDate, endDate]);
+    if (user?.labId) fetchData();
+  }, [user?.labId, startDate, endDate]);
 
   // Filter data based on active tab
   const getFilteredData = () => {
     switch (activeTab) {
       case "income":
-        return data.map(item => ({ 
+        return data.map(item => ({
           ...item,
-          date: item.date, 
+          date: item.date,
           income: item.income,
           netAmount: item.netAmount
         }));
       case "expense":
-        return data.map(item => ({ 
+        return data.map(item => ({
           ...item,
-          date: item.date, 
+          date: item.date,
           expense: item.expense,
           commission: item.commission,
           paidCommission: item.paidCommission
         }));
       case "unpaid":
-        return data.map(item => ({ 
+        return data.map(item => ({
           ...item,
-          date: item.date, 
+          date: item.date,
           income: item.income,
           netAmount: item.netAmount
         }));
       case "commission":
-        return data.map(item => ({ 
+        return data.map(item => ({
           ...item,
-          date: item.date, 
+          date: item.date,
           commission: item.commission,
           paidCommission: item.paidCommission
         }));
@@ -132,7 +133,7 @@ export const FinancialOverviewChart: React.FC<Props> = ({
   const getChartConfig = () => {
     const filteredData = getFilteredData();
     const firstItem = filteredData[0] || {};
-    
+
     switch (activeTab) {
       case "income":
         return {
@@ -196,8 +197,8 @@ export const FinancialOverviewChart: React.FC<Props> = ({
           <defs>
             {config.dataKeys.map((key, index) => (
               <linearGradient key={key} id={`area-${key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={config.colors[index]} stopOpacity={0.8}/>
-                <stop offset="95%" stopColor={config.colors[index]} stopOpacity={0.1}/>
+                <stop offset="5%" stopColor={config.colors[index]} stopOpacity={0.8} />
+                <stop offset="95%" stopColor={config.colors[index]} stopOpacity={0.1} />
               </linearGradient>
             ))}
           </defs>
@@ -256,7 +257,7 @@ export const FinancialOverviewChart: React.FC<Props> = ({
   const renderTable = () => {
     const filteredData = getFilteredData();
     const config = getChartConfig();
-    
+
     return (
       <div className="border rounded-lg overflow-hidden h-[300px]">
         <div className="overflow-y-auto h-full">
@@ -265,8 +266,8 @@ export const FinancialOverviewChart: React.FC<Props> = ({
               <TableRow>
                 <TableHead className="font-medium text-sm">Date</TableHead>
                 {config.names.map((name, index) => (
-                  <TableHead 
-                    key={index} 
+                  <TableHead
+                    key={index}
                     className="text-right font-medium text-sm"
                     style={{ color: config.colors[index] }}
                   >
@@ -281,7 +282,7 @@ export const FinancialOverviewChart: React.FC<Props> = ({
                   <TableCell className="font-medium text-sm">
                     {item.date}
                   </TableCell>
-                  
+
                   {config.dataKeys.map((key, idx) => (
                     <TableCell key={idx} className="text-right text-sm">
                       <span style={{ color: config.colors[idx] }}>
@@ -358,108 +359,109 @@ export const FinancialOverviewChart: React.FC<Props> = ({
   }
 
   return (
-    <Card className="w-full shadow-sm border-l-4 border-l-blue-500">
-      <CardContent className="p-6">
-        {/* Header with Controls - Same as before */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">{getChartTitle()}</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {getChartDescription()}
-            </p>
+    <IfHasPermission permission="view_financial_overview" >
+
+      <Card className="w-full shadow-sm border-l-4 border-l-blue-500">
+        <CardContent className="p-6">
+          {/* Header with Controls - Same as before */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">{getChartTitle()}</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {getChartDescription()}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* View Mode Toggle - Simple buttons */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setViewMode('chart')}
+                  className={`px-3 py-1.5 text-sm rounded-md transition-colors ${viewMode === 'chart'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                >
+                  📊 Chart
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`px-3 py-1.5 text-sm rounded-md transition-colors ${viewMode === 'table'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                >
+                  📋 Table
+                </button>
+              </div>
+
+              {/* Chart Type Selector - Only in chart view */}
+              {viewMode === 'chart' && (
+                <Tabs value={chartType} onValueChange={(v: any) => setChartType(v)} className="w-auto">
+                  <TabsList className="grid grid-cols-3 w-fit">
+                    <TabsTrigger value="line" className="p-2">
+                      <TrendingUp className="h-4 w-4" />
+                    </TabsTrigger>
+                    <TabsTrigger value="bar" className="p-2">
+                      <BarChart3 className="h-4 w-4" />
+                    </TabsTrigger>
+                    <TabsTrigger value="area" className="p-2">
+                      <Activity className="h-4 w-4" />
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+            </div>
           </div>
-          
-          <div className="flex flex-wrap items-center gap-3">
-            {/* View Mode Toggle - Simple buttons */}
-            <div className="flex gap-2">
-              <button
-                onClick={() => setViewMode('chart')}
-                className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                  viewMode === 'chart' 
-                    ? 'bg-blue-600 text-white' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                📊 Chart
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                  viewMode === 'table' 
-                    ? 'bg-blue-600 text-white' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                📋 Table
-              </button>
-            </div>
 
-            {/* Chart Type Selector - Only in chart view */}
-            {viewMode === 'chart' && (
-              <Tabs value={chartType} onValueChange={(v: any) => setChartType(v)} className="w-auto">
-                <TabsList className="grid grid-cols-3 w-fit">
-                  <TabsTrigger value="line" className="p-2">
-                    <TrendingUp className="h-4 w-4" />
-                  </TabsTrigger>
-                  <TabsTrigger value="bar" className="p-2">
-                    <BarChart3 className="h-4 w-4" />
-                  </TabsTrigger>
-                  <TabsTrigger value="area" className="p-2">
-                    <Activity className="h-4 w-4" />
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            )}
-          </div>
-        </div>
+          {/* Main Content */}
+          {viewMode === 'chart' ? (
+            <>
+              {/* Chart */}
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  {renderChart()}
+                </ResponsiveContainer>
+              </div>
 
-        {/* Main Content */}
-        {viewMode === 'chart' ? (
-          <>
-            {/* Chart */}
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                {renderChart()}
-              </ResponsiveContainer>
-            </div>
+              {/* Summary Stats - Same as before */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
+                {getChartConfig().dataKeys.map((key, index) => {
+                  const total = getFilteredData().reduce((sum, item) => sum + (item[key as keyof ChartDataPoint] as number || 0), 0);
+                  return (
+                    <div key={key} className="text-center">
+                      <p className="text-sm text-muted-foreground mb-1">{getChartConfig().names[index]}</p>
+                      <p className="text-lg font-semibold" style={{ color: getChartConfig().colors[index] }}>
+                        {formatCurrency(total)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* Table View */
+            <>
+              {renderTable()}
 
-            {/* Summary Stats - Same as before */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
-              {getChartConfig().dataKeys.map((key, index) => {
-                const total = getFilteredData().reduce((sum, item) => sum + (item[key as keyof ChartDataPoint] as number || 0), 0);
-                return (
-                  <div key={key} className="text-center">
-                    <p className="text-sm text-muted-foreground mb-1">{getChartConfig().names[index]}</p>
-                    <p className="text-lg font-semibold" style={{ color: getChartConfig().colors[index] }}>
-                      {formatCurrency(total)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          /* Table View */
-          <>
-            {renderTable()}
-            
-            {/* Table Summary - Same styling as chart summary */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
-              {getChartConfig().dataKeys.map((key, index) => {
-                const total = getFilteredData().reduce((sum, item) => sum + (item[key as keyof ChartDataPoint] as number || 0), 0);
-                return (
-                  <div key={key} className="text-center">
-                    <p className="text-sm text-muted-foreground mb-1">{getChartConfig().names[index]}</p>
-                    <p className="text-lg font-semibold" style={{ color: getChartConfig().colors[index] }}>
-                      {formatCurrency(total)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+              {/* Table Summary - Same styling as chart summary */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
+                {getChartConfig().dataKeys.map((key, index) => {
+                  const total = getFilteredData().reduce((sum, item) => sum + (item[key as keyof ChartDataPoint] as number || 0), 0);
+                  return (
+                    <div key={key} className="text-center">
+                      <p className="text-sm text-muted-foreground mb-1">{getChartConfig().names[index]}</p>
+                      <p className="text-lg font-semibold" style={{ color: getChartConfig().colors[index] }}>
+                        {formatCurrency(total)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </IfHasPermission>
   );
 };

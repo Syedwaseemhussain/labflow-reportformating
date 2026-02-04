@@ -11,7 +11,8 @@ import {
   HttpCode,
   BadRequestException,
   Req,
-  UseGuards
+  UseGuards,
+  ForbiddenException
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { LabflowBillingService } from './labflow-billing.service';
@@ -19,6 +20,7 @@ import { GenerateInvoiceDto } from './dto/generate-invoice.dto';
 import { UpdateBillingDto } from './dto/update-billing.dto';
 import { BillingQueryDto } from './dto/billing-query.dto';
 import { AdminAuthGuard } from '../admin_auth/strategies/admin-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 
 
 //****** Don't Add AdminAuthGuard on controller level, Some functions are called at Lab level */
@@ -30,6 +32,19 @@ import { AdminAuthGuard } from '../admin_auth/strategies/admin-auth.guard';
 @Controller('billing')
 export class LabflowBillingController {
   constructor(private readonly billingService: LabflowBillingService) { }
+
+
+
+
+  //****** Used at Lab Dashboard to check the Billing Date, Don't mess with it */
+  @UseGuards(JwtAuthGuard)
+  @Get('lab/me')
+  @ApiOperation({ summary: 'Get billing summary for logged-in lab' })
+  findMyBilling(@Req() req: any) {
+    return this.billingService.findBillingSummaryForLab(req.user.labId);
+  }
+
+  //***************************************************************************** */
 
 
 
@@ -65,6 +80,15 @@ export class LabflowBillingController {
     return this.billingService.getLabBillingHistory(labId);
   }
 
+
+  @UseGuards(AdminAuthGuard)
+  @Get('labflow/lab/:labId')
+  @ApiOperation({ summary: 'Admin: get lab billing + users' })
+  findLabForAdmin(@Param('labId') labId: string) {
+    return this.billingService.findLab(labId);
+  }
+
+
   @UseGuards(AdminAuthGuard)
   @Patch("mark-paid")
   @ApiOperation({ summary: "Mark Lab Invoice as Paid" })
@@ -98,12 +122,14 @@ export class LabflowBillingController {
   //   return this.billingService.create(GenerateInvoiceDto);
   // }
 
+  @UseGuards(AdminAuthGuard)
   @Get()
   @ApiOperation({ summary: 'Get all billing records with pagination and filtering' })
   findAll(@Query() query: BillingQueryDto) {
     return this.billingService.findAll(query);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Get('stats')
   @ApiOperation({ summary: 'Get billing statistics and revenue data' })
   getStats() {
@@ -111,16 +137,7 @@ export class LabflowBillingController {
   }
 
 
-  //****** Used at Lab Dashboard to check the Billing Date, Don't mess with it */
-  @Get('lab/:labId')
-  @ApiOperation({ summary: 'Get billing record by Lab ID' })
-  @ApiResponse({ status: 404, description: 'Billing record not found' })
-  findByLabId(@Param('labId') labId: string) {
-    console.log(labId);
-    return this.billingService.findByLabId(labId);
-  }
-  //***************************************************************************** */
-
+  @UseGuards(AdminAuthGuard)
   @Get(':id')
   @ApiOperation({ summary: 'Get billing record by ID' })
   @ApiResponse({ status: 404, description: 'Billing record not found' })
@@ -128,18 +145,22 @@ export class LabflowBillingController {
     return this.billingService.findOne(id);
   }
 
+
+  @UseGuards(AdminAuthGuard)
   @Patch(':id')
   @ApiOperation({ summary: 'Update billing record' })
   update(@Param('id') id: string, @Body() updateBillingDto: UpdateBillingDto) {
     return this.billingService.update(id, updateBillingDto);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Soft delete billing record' })
   remove(@Param('id') id: string) {
     return this.billingService.remove(id);
   }
+  @UseGuards(AdminAuthGuard)
 
   @Post(':id/restore')
   @ApiOperation({ summary: 'Restore soft deleted billing record' })
@@ -147,6 +168,7 @@ export class LabflowBillingController {
     return this.billingService.restore(id);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Post(':id/process-payment')
   @ApiOperation({ summary: 'Process payment for billing record' })
   @ApiResponse({ status: 200, description: 'Payment processed successfully' })
@@ -157,12 +179,14 @@ export class LabflowBillingController {
     return this.billingService.processPayment(id, paymentData);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Post(':id/failed-payment')
   @ApiOperation({ summary: 'Handle failed payment' })
   handleFailedPayment(@Param('id') id: string) {
     return this.billingService.handleFailedPayment(id);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Cancel subscription' })
   cancelSubscription(
@@ -172,12 +196,14 @@ export class LabflowBillingController {
     return this.billingService.cancelSubscription(id, body.reason);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Get('reports/expired-trials')
   @ApiOperation({ summary: 'Get expired trial accounts' })
   getExpiredTrials() {
     return this.billingService.getExpiredTrials();
   }
 
+  @UseGuards(AdminAuthGuard)
   @Get('reports/upcoming-renewals')
   @ApiOperation({ summary: 'Get upcoming renewals' })
   getUpcomingRenewals(@Query('days') days: string) {
@@ -185,12 +211,14 @@ export class LabflowBillingController {
     return this.billingService.getUpcomingRenewals(daysNumber);
   }
 
+  @UseGuards(AdminAuthGuard)
   @Get('reports/active-subscriptions')
   @ApiOperation({ summary: 'Get active subscriptions' })
   getActiveSubscriptions() {
     return this.billingService.getActiveSubscriptions();
   }
 
+  @UseGuards(AdminAuthGuard)
   @Get('reports/overdue-payments')
   @ApiOperation({ summary: 'Get overdue payments' })
   getOverduePayments() {
@@ -198,6 +226,7 @@ export class LabflowBillingController {
   }
 
 
+  @UseGuards(AdminAuthGuard)
   @Post(':id/send-reminder')
   @ApiOperation({ summary: 'Send payment reminder to lab' })
   async sendReminder(@Param('id') id: string) {

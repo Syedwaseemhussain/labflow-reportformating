@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types, } from 'mongoose';
 import mongoose from 'mongoose';
-import { Doctor } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor } from '@/modules/panel doctors/schemas/doctor.schema';
 
 @Schema({ timestamps: true, minimize: true, toJSON: { virtuals: true }, toObject: { virtuals: true }, })
 export class PatientTest {

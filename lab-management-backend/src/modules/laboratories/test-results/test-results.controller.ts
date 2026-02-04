@@ -11,13 +11,15 @@ import {
   Header,
   Res
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { TestResultsService } from './test-results.service';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { PatientJwtAuthGuard } from '@/shared/common/guards/patient-jwt-auth.guard';
 import { BulkFetchReportsDto } from './dto/bulk-fetch-reports.dto';
 import { Response } from 'express';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 
 @Controller('test-results')
@@ -45,15 +47,19 @@ export class TestResultsController {
     );
   }
 
-  @UseGuards(JwtAuthGuard)
+  // ==================== 🔒 STAFF/ADMIN ROUTES (With Permissions) =======================
+
   @Post()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['write_report'])
   async create(@Body() dto: CreateTestResultDto, @Req() req: any) {
     const user = req.user;
     return this.testResultsService.create(dto, user);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('/reports')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_reports'])
   async getPaginatedReports(
     @Req() req,
     @Query('page') page: number = 1,
@@ -69,20 +75,23 @@ export class TestResultsController {
     );
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('by-patient-test/:id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_tests_results'])
   async getResultsByPatientTest(@Param('id') id: string, @Req() req) {
     return this.testResultsService.getByPatientTest(id, req.user.labId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('by-patient/:patientId')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_reports'])
   async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
     return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['write_report'])
   async updateTestResult(
     @Param('id') id: string,
     @Body() dto: UpdateTestResultDto,
@@ -91,14 +100,16 @@ export class TestResultsController {
     return this.testResultsService.updateTestResult(id, dto, req.user);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_reports'])
   async getSingleReport(@Param('id') id: string, @Req() req) {
     return this.testResultsService.getReportById(id, req.user.labId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('bulk-fetch-report')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_reports'])
   async bulkFetchReportsJSON(
     @Body() dto: BulkFetchReportsDto,
     @Req() req: any

@@ -17,6 +17,7 @@ import { LabSettingsModule } from '@modules/laboratories/lab-settings/lab-settin
 import { LabSettings, LabSettingsSchema } from '@modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { User, UserSchema } from '@/modules/user-management/users/schemas/user.schema';
 import { MailerModule } from '@modules/notifications/mailer/mailer.module'; 
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { MailerModule } from '@modules/notifications/mailer/mailer.module';
     ExpenseModule,  // ✅ For ExpenseModel injection
     LabSettingsModule,
     MailerModule,
+    TenantModule,
   ],
   controllers: [OwnerDashboardController],
   providers: [

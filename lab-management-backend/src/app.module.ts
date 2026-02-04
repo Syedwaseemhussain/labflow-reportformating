@@ -12,7 +12,7 @@ import { MailerModule } from '@modules/notifications/mailer/mailer.module'; // �
 
 // 🧪 Laboratory Modules
 import { PatientsModule } from '@modules/patients/patients.module'; // ✅ Suggested move to /clinic
-import { DoctorsModule } from '@modules/doctors/doctors.module';
+import { DoctorsModule } from '@/modules/panel doctors/doctors.module';
 import { PatientTestModule } from '@modules/laboratories/patient-tests/patient-test.module';
 import { GlobalTestsModule } from '@modules/laboratories/global-tests/global-tests.module';
 import { LabTestsModule } from '@modules/laboratories/lab-tests/lab-tests.module';
@@ -55,6 +55,9 @@ import { LabflowBillingModule } from './labflow-admin/labflow-billing/labflow-bi
 import { LabsDataModule } from './labflow-admin/labs_data/labs_data.module';
 import { CompanySettingsModule } from './labflow-admin/company-settings/company-settings.module';
 import { RadiologyTemplatesModule } from './labflow-admin/radiology-templates/radiology-templates.module';
+import { TenantModule } from './shared/common/tenant/tenant.module';
+import { PermissionMode } from './shared/common/decorators/require-permission.decorator';
+import { PermissionsModule } from './modules/user-management/permissions/permissions.module';
 
 
 @Module({
@@ -91,6 +94,8 @@ import { RadiologyTemplatesModule } from './labflow-admin/radiology-templates/ra
     RolesModule,
     AuthModule,
     MailerModule,
+    TenantModule,
+    PermissionsModule,
 
     PatientsModule,
     DoctorsModule,

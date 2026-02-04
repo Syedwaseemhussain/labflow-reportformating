@@ -9,7 +9,7 @@ import {
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
-import { registerPDFFonts } from '@/lib/pdfFonts';
+import { registerPDFFonts } from "@/lib/pdfFonts";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
@@ -17,9 +17,9 @@ import { InvoiceCalculationResult } from "../hooks/invoiceCalculations";
 
 registerPDFFonts();
 
-/* ---------------- TYPES ---------------- */
+/* ================= TYPES ================= */
 
-interface InvoicePDFProps {
+export interface InvoicePDFProps {
     patient: any;
     tests: any[];
     invoice?: any;
@@ -28,55 +28,139 @@ interface InvoicePDFProps {
     accessPin?: string;
     formatCurrency: (n: number) => string;
     formatDate: (d: Date | string) => string;
-    layout?: "A4" | "A5" | "receipt" | "A4Half";
+    layout?: "A4" | "A5" | "A4Half" | "80mm";
+    hideLabCopy?: boolean; // ✅ A4Half patient-only
     logoBase64?: string | null;
     qrCodeBase64?: string | null;
     baseUrl: string;
 }
 
-/* ---------------- STYLES ---------------- */
+/* ================= HELPERS ================= */
+
+const getValidTests = (tests: any[]) =>
+    tests.filter((t) => (t.status || "").toLowerCase() !== "cancelled");
+
+const formatRegistry = {
+    labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
+    welfare: { Header: WelfareHeader, Footer: WelfareFooter },
+    IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
+};
+
+/* ================= UPDATED STYLES ================= */
 
 const styles = StyleSheet.create({
-    // A4 HALF STYLES
-    a4HalfPage: {
+    /* -------- 80mm RECEIPT IMPROVED -------- */
+    receiptPage: {
         padding: 10,
-        fontSize: 9,
+        fontSize: 7,
         fontFamily: "Helvetica",
-        position: "relative",
-        height: "100%",
+        backgroundColor: "#fff",
     },
-    a4HalfPageContainer: {
-        flex: 1,
-        flexDirection: "column",
-        height: "100%",
+    receiptHeaderSection: {
+        marginBottom: 10,
     },
-    a4HalfContent: {
-        flex: 1,
-        marginBottom: 30,
+    receiptPatientSection: {
+        backgroundColor: "#f8fafc",
+        padding: 6,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: "#e2e8f0",
+        marginBottom: 10,
     },
-    a4HalfFooter: {
-        position: "absolute",
-        bottom: 8,
-        left: 10,
-        right: 10,
-        height: 25,
-        borderTop: "1pt solid #eee",
-        paddingTop: 3,
+    receiptTestsSection: {
+        marginBottom: 10,
+    },
+    receiptSectionTitle: {
+        fontSize: 8,
+        fontWeight: 800,
+        marginBottom: 4,
+        textTransform: 'uppercase',
+    },
+    receiptTableHeader: {
+        flexDirection: 'row',
+        borderBottomWidth: 1,
+        borderBottomColor: '#000',
+        paddingBottom: 2,
+        marginBottom: 2,
+    },
+    receiptTableHeaderText: {
+        fontSize: 6.5,
+        fontWeight: 700,
+    },
+    receiptTestRow: {
+        flexDirection: 'row',
+        paddingVertical: 2,
+    },
+    receiptTestCell: {
+        fontSize: 6,
+        lineHeight: 1.2,
+    },
+    receiptTotalsSection: {
+        backgroundColor: "#f1f5f9",
+        padding: 8,
+        borderRadius: 4,
+        borderWidth: 1,
+        marginBottom: 10,
+    },
+    receiptQrSection: {
+        backgroundColor: "#f0f9ff",
+        padding: 8,
+        borderRadius: 4,
+        borderWidth: 1,
+        marginBottom: 10,
+    },
+    receiptQrContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    receiptFooterSection: {
+        marginTop: 8,
+        paddingTop: 6,
+        borderTopWidth: 1,
+        borderTopColor: '#e2e8f0',
+    },
+    receiptRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 2,
+    },
+    receiptLabel: {
+        fontSize: 6.5,
+        fontWeight: 700,
+        color: '#374151',
+    },
+    receiptValue: {
+        fontSize: 6.5,
+        color: '#111827',
     },
 
-    // REGULAR LAYOUT STYLES (A4, A5)
+    // ✅ ADD THESE MISSING STYLES
+    receiptDivider: {
+        marginVertical: 4,
+        borderTopWidth: 0.5,
+        borderTopStyle: 'dashed',
+        borderTopColor: '#cbd5e1',
+    },
+    receiptQrBox: {
+        backgroundColor: '#fff',
+        padding: 4,
+        borderRadius: 3,
+        borderWidth: 1,
+        borderColor: '#ddd',
+    },
+
+    /* -------- A4 / A5 -------- */
     regularPage: {
         padding: 20,
         fontSize: 10,
         fontFamily: "Helvetica",
         position: "relative",
-        height: "100%",
     },
     regularPageContainer: {
         flex: 1,
         flexDirection: "column",
-        height: "100%",
         position: "relative",
+        minHeight: "100%",
     },
     regularContent: {
         flex: 1,
@@ -88,67 +172,19 @@ const styles = StyleSheet.create({
         left: 20,
         right: 20,
         height: 30,
-        borderTop: "1pt solid #eee",
+        borderTopWidth: 1,
+        borderTopColor: "#eee",
         paddingTop: 4,
     },
 
-    // COMMON STYLES
-    header: {
-        fontSize: 14,
-        fontWeight: "bold",
-        marginBottom: 8,
-        textAlign: "center"
+    /* -------- A4 HALF -------- */
+    a4HalfPage: {
+        padding: 10,
+        fontSize: 9,
+        fontFamily: "Helvetica",
+        position: "relative",
     },
-    section: {
-        marginBottom: 8
-    },
-    row: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        marginBottom: 4,
-    },
-    tableHeader: {
-        flexDirection: "row",
-        borderBottom: 1,
-        paddingBottom: 4,
-        marginBottom: 4,
-        borderBottomColor: '#000',
-        borderBottomWidth: 1,
-    },
-    tableRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        marginBottom: 3,
-        paddingVertical: 2,
-    },
-    bold: {
-        fontWeight: 700
-    },
-    amountBox: {
-        backgroundColor: "#f5f5f5",
-        padding: 8,
-        marginTop: 8,
-        borderRadius: 4,
-        border: "1pt solid #ddd",
-    },
-    watermark: {
-        position: "absolute",
-        top: "40%",
-        left: "15%",
-        right: "15%",
-        fontSize: 36,
-        color: "red",
-        opacity: 0.15,
-        transform: "rotate(-25deg)",
-        fontWeight: "bold",
-        textAlign: "center",
-    },
-    logo: {
-        height: 40,
-        marginBottom: 8,
-        alignSelf: "center",
-    },
-    halfPageContainer: {
+    halfContainer: {
         flexDirection: "row",
         width: "100%",
         height: "100%",
@@ -156,89 +192,411 @@ const styles = StyleSheet.create({
     halfPage: {
         width: "50%",
         padding: 10,
-        borderRight: "1pt dashed #ccc",
+        borderRightWidth: 1,
+        borderRightStyle: "dashed",
+        borderRightColor: "#ccc",
         position: "relative",
-        minHeight: "100%",
+    },
+    fullPage: {
+        width: "100%",
+        padding: 10,
+        position: "relative",
     },
     copyLabel: {
         textAlign: "center",
-        fontSize: 11,
-        fontWeight: "bold",
+        fontSize: 10,
+        fontWeight: 700,
         marginBottom: 6,
         backgroundColor: "#f0f0f0",
         padding: 4,
         borderRadius: 3,
     },
+    a4HalfFooter: {
+        position: "absolute",
+        bottom: 8,
+        left: 10,
+        right: 10,
+        borderTopWidth: 1,
+        borderTopColor: "#eee",
+        paddingTop: 3,
+    },
+
+    /* -------- COMMON -------- */
+    section: { marginBottom: 8 },
+    row: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        marginBottom: 3,
+    },
+    tableHeader: {
+        flexDirection: "row",
+        borderBottomWidth: 1,
+        borderBottomColor: "#000",
+        paddingBottom: 3,
+        marginBottom: 3,
+    },
+    tableRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        marginBottom: 2,
+        paddingVertical: 1,
+    },
+    bold: { fontWeight: 700 },
+    amountBox: {
+        backgroundColor: "#f5f5f5",
+        padding: 8,
+        marginTop: 8,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: "#ddd",
+    },
+    watermark: {
+        position: "absolute",
+        top: "30%",
+        left: "15%",
+        right: "15%",
+        fontSize: 36,
+        color: "red",
+        opacity: 0.15,
+        transform: "rotate(-25deg)",
+        textAlign: "center",
+        fontWeight: 700,
+    },
+    qrContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#3b82f6",
+        backgroundColor: "#f0f9ff",
+        padding: 6,
+        borderRadius: 4,
+        marginTop: 10,
+    },
 });
 
-/* ---------------- COMPONENT ---------------- */
+/* ================= 80MM RECEIPT - IMPROVED VERSION ================= */
 
-const InvoicePDF: React.FC<InvoicePDFProps> = ({
-    patient,
-    tests,
-    invoice,
-    pricing,
-    branding,
-    formatCurrency,
-    formatDate,
-    layout = "A4Half",
-    qrCodeBase64,
-    accessPin,
-    baseUrl,
-    logoBase64,
-}) => {
-    // Filter valid tests
-    const validTests = tests.filter(
-        (t) => (t.status || "").toLowerCase() !== "cancelled"
-    );
+function Receipt80mm(props: InvoicePDFProps) {
+    const {
+        patient,
+        tests,
+        invoice,
+        pricing,
+        branding,
+        formatCurrency,
+        formatDate,
+        qrCodeBase64,
+        accessPin,
+        baseUrl,
+        logoBase64,
+    } = props;
 
-    // Format registry
-    const formatRegistry = {
-        labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
-        welfare: { Header: WelfareHeader, Footer: WelfareFooter },
-        IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
+    const validTests = getValidTests(tests);
+    const themeColor = branding?.themeColor || "#3b82f6";
+
+    // ✅ Helper function to split long text
+    const splitText = (text: string, maxLength: number) => {
+        if (!text) return '';
+        if (text.length <= maxLength) return text;
+        return text.substring(0, maxLength - 3) + '...';
     };
+
+    return (
+        <Page
+            size={{ width: 226.77, height: 900 }} // fixed height
+            wrap                                   // 🔥 MOST IMPORTANT
+            style={styles.receiptPage}
+        >
+
+            {/* ========== COMPACT CUSTOM HEADER ========== */}
+            <View style={{
+                alignItems: 'center',
+                marginBottom: 8,
+                borderBottomWidth: 1,
+                borderBottomColor: themeColor,
+                paddingBottom: 6,
+            }}>
+                {logoBase64 && (
+                    <Image
+                        src={logoBase64}
+                        style={{ width: 30, height: 30, marginBottom: 3 }}
+                    />
+                )}
+
+                <Text style={{
+                    fontSize: 8,
+                    fontWeight: 800,
+                    textAlign: 'center',
+                    marginBottom: 1,
+                    color: themeColor,
+                    textTransform: 'uppercase',
+                }}>
+                    {splitText(branding?.name || 'DIAGNOSTIC CENTER', 25)}
+                </Text>
+
+                {branding?.tagline && (
+                    <Text style={{
+                        fontSize: 4.5,
+                        textAlign: 'center',
+                        marginBottom: 2,
+                        color: '#666',
+                        fontStyle: 'italic',
+                    }}>
+                        {splitText(branding.tagline, 35)}
+                    </Text>
+                )}
+
+                {branding?.address && (
+                    <Text
+                        style={{
+                            fontSize: 4.5,
+                            textAlign: 'center',
+                            lineHeight: 1.2,
+                            color: '#666',
+                            marginBottom: 2,
+                        }}
+                    >
+                        {branding.address}
+                    </Text>
+                )}
+
+
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+                    {branding?.phone && (
+                        <Text style={{ fontSize: 4.5, color: '#666', marginBottom: 1 }}>
+                            Phone: {branding.phone}
+                        </Text>
+                    )}
+
+                    {branding?.email && (
+                        <Text style={{ fontSize: 4.5, color: '#666' }}>
+                            Email: {branding.email}
+                        </Text>
+                    )}
+
+                </View>
+            </View>
+
+            {/* ========== INVOICE HEADER ========== */}
+            <View style={{
+                backgroundColor: themeColor,
+                padding: 4,
+                borderRadius: 3,
+                alignItems: 'center',
+                marginBottom: 8,
+            }}>
+                <Text style={{ fontSize: 7, fontWeight: 800, color: '#fff', textTransform: 'uppercase' }}>
+                    INVOICE RECEIPT
+                </Text>
+                <Text style={{ fontSize: 5.5, color: '#fff' }}>
+                    {invoice?.invoiceNumber || 'N/A'}
+                </Text>
+            </View>
+
+            {invoice?.paymentStatus && (
+                <Text style={{ fontSize: 14, fontWeight: 800, textAlign: "center", marginBottom: 6 }}>
+                    {invoice.paymentStatus === "Paid"
+                        ? "[PAID]"
+                        : invoice.paymentStatus === "Partially Paid"
+                            ? "[PARTIAL]"
+                            : "[UNPAID]"}
+                </Text>
+            )}
+
+
+            {/* ========== PATIENT INFO ========== */}
+            <View style={styles.receiptPatientSection}>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Invoice #:</Text>
+                    <Text style={styles.receiptValue}>{invoice?.invoiceNumber || "N/A"}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Date:</Text>
+                    <Text style={styles.receiptValue}>{formatDate(invoice?.createdAt || new Date())}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Patient ID:</Text>
+                    <Text style={styles.receiptValue}>{patient?.patientId}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Name:</Text>
+                    <Text style={[styles.receiptValue, { fontWeight: 700 }]}>{patient?.fullName}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Age/Gender:</Text>
+                    <Text style={styles.receiptValue}>
+                        {calculateAge(patient?.dateOfBirth)}/{patient?.gender}
+                    </Text>
+                </View>
+            </View>
+
+            {/* ========== ALL TESTS TABLE ========== */}
+            <View style={styles.receiptTestsSection}>
+                <Text style={[styles.receiptSectionTitle, { color: themeColor }]}>
+                    {pricing?.isPackage ? 'HEALTH PACKAGE' : 'TESTS CONDUCTED'}
+                    <Text style={{ fontSize: 6, fontWeight: 'normal' }}>
+                        {' '}({validTests.length} items)
+                    </Text>
+                </Text>
+
+                <View style={styles.receiptTableHeader}>
+                    <Text style={[styles.receiptTableHeaderText, { flex: 0.5 }]}>#</Text>
+                    <Text style={[styles.receiptTableHeaderText, { flex: 4 }]}>Test Name</Text>
+                    <Text style={[styles.receiptTableHeaderText, { flex: 1.5, textAlign: 'right' }]}>Amount</Text>
+                </View>
+
+                {validTests.map((test, index) => (
+                    <View key={index} style={[styles.receiptTestRow,]}>
+                        <Text style={[styles.receiptTestCell, { flex: 0.5 }]}>{index + 1}</Text>
+                        <Text style={[styles.receiptTestCell, { flex: 4 }]}>{test.name}</Text>
+                        <Text style={[styles.receiptTestCell, { flex: 1.5, textAlign: 'right' }]}>
+                            {pricing.isPackage || test.isFromPackage ? '-' : formatCurrency(test.price)}
+                        </Text>
+                    </View>
+                ))}
+            </View>
+
+            {/* ========== TOTALS ========== */}
+            <View style={[styles.receiptTotalsSection, { borderColor: themeColor }]}>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Subtotal:</Text>
+                    <Text style={styles.receiptValue}>{formatCurrency(pricing.subtotal)}</Text>
+                </View>
+
+                {pricing.discountAmount > 0 && (
+                    <View style={styles.receiptRow}>
+                        <Text style={[styles.receiptLabel, { color: 'green' }]}>Discount:</Text>
+                        <Text style={[styles.receiptValue, { color: 'green' }]}>
+                            {invoice?.discountType === 'fixed'
+                                ? `-${formatCurrency(invoice?.fixedDiscount || 0)}`
+                                : `${invoice?.discount || 0}%`
+                            }
+                        </Text>
+                    </View>
+                )}
+
+                <View style={styles.receiptDivider} />
+
+                <View style={[styles.receiptRow, { marginTop: 4 }]}>
+                    <Text style={[styles.receiptLabel, { fontSize: 8 }]}>TOTAL AMOUNT:</Text>
+                    <Text style={[styles.receiptValue, { fontSize: 8, fontWeight: 800 }]}>
+                        {formatCurrency(pricing.total)}
+                    </Text>
+                </View>
+
+                {invoice?.paymentStatus === "Partially Paid" && (
+                    <>
+                        <View style={styles.receiptDivider} />
+                        <View style={styles.receiptRow}>
+                            <Text style={{ fontSize: 6.5, color: "green" }}>✅ Paid:</Text>
+                            <Text style={{ fontSize: 6.5, color: "green" }}>
+                                {formatCurrency(invoice?.paidAmount || 0)}
+                            </Text>
+                        </View>
+                        <View style={styles.receiptRow}>
+                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}>⚡ Due:</Text>
+                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}>
+                                {formatCurrency(Math.max(pricing.total - (invoice?.paidAmount || 0), 0))}
+                            </Text>
+                        </View>
+                    </>
+                )}
+            </View>
+
+            {/* ========== QR CODE ========== */}
+            {qrCodeBase64 && (
+                <View style={[styles.receiptQrSection, { borderColor: themeColor }]}>
+                    <Text style={[styles.receiptLabel, { textAlign: 'center', marginBottom: 4 }]}>
+                        📱 Scan for Online Report
+                    </Text>
+                    <View style={styles.receiptQrContainer}>
+                        <View style={styles.receiptQrBox}>
+                            <Image src={qrCodeBase64} style={{ width: 50, height: 50 }} />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 8 }}>
+                            <Text style={{ fontSize: 5.5, fontWeight: 700 }}>Login Credentials</Text>
+                            <Text style={{ fontSize: 5 }}>URL: {baseUrl}/patient-login</Text>
+                            <Text style={{ fontSize: 5 }}>ID: {patient?.patientId}</Text>
+                            <Text style={{ fontSize: 5 }}>PIN: {accessPin}</Text>
+                        </View>
+                    </View>
+                </View>
+            )}
+
+            {/* ========== COMPACT FOOTER (OPTION 1) ========== */}
+            <View style={{
+                marginTop: 8,
+                paddingTop: 6,
+                borderTopWidth: 1,
+                borderTopColor: '#e2e8f0',
+            }}>
+                <View style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 4,
+                }}>
+                    <Text style={{ fontSize: 5, color: '#666' }}>
+                        Thank you for your visit!
+                    </Text>
+
+                    <Image
+                        src={NurrixLogoBase64}
+                        style={{ width: 20, height: 20, opacity: 0.8 }}
+                    />
+
+                    <Text style={{ fontSize: 4.5, color: '#888' }}>
+                        Powered by Nurrix
+                    </Text>
+                </View>
+
+                <Text style={{
+                    fontSize: 4,
+                    color: '#aaa',
+                    textAlign: 'center',
+                    marginTop: 2,
+                }}>
+                    {new Date().getFullYear()} • All Rights Reserved
+                </Text>
+            </View>
+        </Page>
+    );
+}
+
+/* ================= A4 HALF CONTENT ================= */
+
+function renderA4HalfContent(
+    chunk: any[],
+    copyType: "patient" | "lab",
+    pageIndex: number,
+    totalPages: number,
+    props: InvoicePDFProps
+) {
+    const {
+        patient,
+        invoice,
+        pricing,
+        branding,
+        formatCurrency,
+        formatDate,
+        qrCodeBase64,
+        accessPin,
+        baseUrl,
+        logoBase64,
+    } = props;
 
     const reportFormat = branding?.letterheadFormat || "labflow";
     const { Header, Footer } =
         formatRegistry[reportFormat as keyof typeof formatRegistry] || formatRegistry.labflow;
 
-    // Pagination
-    const getTestsPerPage = () => {
-        switch (layout) {
-            case "A4Half": return 15;
-            case "A4": return 20;
-            case "A5": return 12;
-            case "receipt": return 8;
-            default: return 15;
-        }
-    };
-
-    const TESTS_PER_PAGE = getTestsPerPage();
-    const testsChunks = [];
-    for (let i = 0; i < validTests.length; i += TESTS_PER_PAGE) {
-        testsChunks.push(validTests.slice(i, i + TESTS_PER_PAGE));
-    }
-
-    const getPageSize = () => {
-        switch (layout) {
-            case "A5": return "A5";
-            case "receipt": return { width: 226.77, height: "auto" };
-            case "A4Half": return "A4";
-            case "A4":
-            default: return "A4";
-        }
-    };
-
-    // A4 HALF CONTENT
-    const renderA4HalfContent = (testsToRender: any[], copyType?: "patient" | "lab", pageIndex?: number) => (
-        <View style={styles.a4HalfPageContainer}>
-            <Text style={[styles.copyLabel, { fontSize: 10, marginBottom: 6 }]}>
+    return (
+        <View style={{ position: "relative", minHeight: "100%" }}>
+            <Text style={styles.copyLabel}>
                 {copyType === "patient" ? "PATIENT COPY" : "LAB COPY"}
-                {testsChunks.length > 1 && ` - Page ${(pageIndex || 0) + 1} of ${testsChunks.length}`}
+                {totalPages > 1 ? ` - Page ${pageIndex + 1} of ${totalPages}` : ""}
             </Text>
 
-            <View style={styles.a4HalfContent}>
+            <View style={{ paddingBottom: 36 }}>
                 <Header
                     data={{
                         ...branding,
@@ -249,18 +607,18 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
                     }}
                     theme={{
                         themeColor: branding?.themeColor,
-                        accentColor: branding?.accentColor
+                        accentColor: branding?.accentColor,
                     }}
-                    compact={true}
+                    compact
                 />
 
-                {invoice?.paymentStatus !== "Paid" && (
+                {invoice?.paymentStatus !== "Paid" ? (
                     <Text style={[styles.watermark, { fontSize: 28 }]}>
                         {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
                     </Text>
-                )}
+                ) : null}
 
-                {/* Patient Info */}
+                {/* Patient meta */}
                 <View style={[styles.section, { marginBottom: 8 }]}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 3 }}>
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>PID: {patient.patientId}</Text>
@@ -276,109 +634,95 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
                     </View>
                 </View>
 
-                {/* Tests Table */}
+                {/* Tests table */}
                 <View style={styles.section}>
-                    <Text style={{ fontSize: 10, fontWeight: "bold", marginBottom: 4 }}>
-                        {pricing.isPackage
-                            ? `Health Package: ${invoice?.packageName}`
-                            : `Tests Conducted (${testsToRender.length})`}
+                    <Text style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>
+                        {pricing.isPackage ? `Health Package: ${invoice?.packageName}` : `Tests Conducted (${chunk.length})`}
                     </Text>
 
-                    <View style={[styles.tableHeader, { paddingBottom: 3, marginBottom: 3 }]}>
+                    <View style={styles.tableHeader}>
                         <Text style={{ flex: 0.5, fontWeight: 700, fontSize: 8 }}>#</Text>
                         <Text style={{ flex: 5, fontWeight: 700, fontSize: 8 }}>Test Name</Text>
-                        {copyType !== "lab" && (
-                            <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: 8 }}>
-                                Amount
-                            </Text>
-                        )}
+                        {copyType === "patient" ? (
+                            <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: 8 }}>Amount</Text>
+                        ) : null}
                     </View>
 
-                    {testsToRender.map((test, i) => (
-                        <View key={i} style={[styles.tableRow, { marginBottom: 2, paddingVertical: 1 }]}>
+                    {chunk.map((test, i) => (
+                        <View key={i} style={styles.tableRow}>
                             <Text style={{ flex: 0.5, fontSize: 8 }}>{i + 1}</Text>
                             <Text style={{ flex: 5, fontSize: 8 }}>{test.name}</Text>
-                            {copyType !== "lab" && (
+                            {copyType === "patient" ? (
                                 <Text style={{ flex: 1.5, textAlign: "right", fontSize: 8 }}>
                                     {pricing.isPackage || test.isFromPackage ? "-" : formatCurrency(test.price)}
                                 </Text>
-                            )}
+                            ) : null}
                         </View>
                     ))}
                 </View>
 
-                {/* Amount Section - Last page only, patient copy only */}
-                {pageIndex === testsChunks.length - 1 && copyType !== "lab" && (
+                {/* Totals only on last page + patient copy */}
+                {pageIndex === totalPages - 1 && copyType === "patient" ? (
                     <View style={[styles.section, { marginTop: 10 }]}>
-                        <View style={[styles.row, { marginBottom: 3 }]}>
+                        <View style={styles.row}>
                             <Text style={{ fontWeight: 700, fontSize: 9 }}>
                                 {pricing.isPackage ? "Package Price:" : "Subtotal:"}
                             </Text>
                             <Text style={{ fontSize: 9 }}>{formatCurrency(pricing.subtotal)}</Text>
                         </View>
 
-                        {!pricing.isPackage && pricing.discountAmount > 0 && (
+                        {!pricing.isPackage && pricing.discountAmount > 0 ? (
                             <View style={styles.row}>
                                 <Text style={{ fontSize: 9 }}>Discount:</Text>
                                 <Text style={{ fontSize: 9 }}>
                                     {invoice?.discountType === "fixed"
-                                        ? formatCurrency(invoice?.fixedDiscount || 0)  // ✅ Fixed
-                                        : `${invoice?.discount}%`                      // ✅ Percentage
-                                    }
+                                        ? formatCurrency(invoice?.fixedDiscount || 0)
+                                        : `${invoice?.discount || 0}%`}
                                 </Text>
                             </View>
-                        )}
+                        ) : null}
 
                         <View style={[styles.amountBox, { padding: 6 }]}>
-                            <View style={[styles.row, { marginBottom: 3 }]}>
+                            <View style={styles.row}>
                                 <Text style={[styles.bold, { fontSize: 10 }]}>Total Amount:</Text>
-                                <Text style={[styles.bold, { fontSize: 10 }]}>
-                                    {formatCurrency(pricing.total)}
-                                </Text>
+                                <Text style={[styles.bold, { fontSize: 10 }]}>{formatCurrency(pricing.total)}</Text>
                             </View>
 
-                            {invoice?.paymentStatus === "Partially Paid" && (
+                            {invoice?.paymentStatus === "Partially Paid" ? (
                                 <>
-                                    <View style={[styles.row, { marginBottom: 2 }]}>
+                                    <View style={styles.row}>
                                         <Text style={{ fontSize: 8 }}>Paid Amount:</Text>
-                                        <Text style={{ fontSize: 8 }}>{formatCurrency(invoice.paidAmount || 0)}</Text>
+                                        <Text style={{ fontSize: 8 }}>{formatCurrency(invoice?.paidAmount || 0)}</Text>
                                     </View>
                                     <View style={styles.row}>
                                         <Text style={{ fontSize: 8 }}>Due Amount:</Text>
                                         <Text style={{ color: "red", fontWeight: 700, fontSize: 8 }}>
-                                            {formatCurrency(Math.max(pricing.total - (invoice.paidAmount || 0), 0))}
+                                            {formatCurrency(Math.max(pricing.total - (invoice?.paidAmount || 0), 0))}
                                         </Text>
                                     </View>
                                 </>
-                            )}
+                            ) : null}
                         </View>
                     </View>
-                )}
+                ) : null}
 
-                {/* QR Code - last page, patient copy only */}
-                {pageIndex === testsChunks.length - 1 && copyType === "patient" && qrCodeBase64 && (
+                {/* QR only on last page + patient copy */}
+                {pageIndex === totalPages - 1 && copyType === "patient" && qrCodeBase64 ? (
                     <View style={[styles.section, { marginTop: 10 }]}>
-                        <Text style={{ fontSize: 9, fontWeight: 700, marginBottom: 4, textAlign: "center" }}>
-                            Online Report Access
-                        </Text>
-                        <View style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            border: '1pt solid #3b82f6',
-                            backgroundColor: "#f0f9ff",
-                            padding: 6,
-                            borderRadius: 3,
-                            marginHorizontal: 5,
-                        }}>
-                            <View style={{
-                                backgroundColor: "#fff",
-                                padding: 3,
-                                border: "1pt solid #cbd5e1",
-                                borderRadius: 2,
-                                marginRight: 6
-                            }}>
+                        <View style={styles.qrContainer}>
+                            <View
+                                style={{
+                                    backgroundColor: "#fff",
+                                    padding: 3,
+                                    borderWidth: 1,
+                                    borderColor: "#cbd5e1",
+                                    borderRadius: 2,
+                                    marginRight: 6,
+                                }}
+                            >
                                 <Image src={qrCodeBase64} style={{ width: 50, height: 50 }} />
                             </View>
+
                             <View style={{ flex: 1 }}>
                                 <Text style={{ fontSize: 7, marginBottom: 1, fontWeight: 700 }}>Login Credentials:</Text>
                                 <Text style={{ fontSize: 7, marginBottom: 1 }}>URL: {baseUrl}/patient-login</Text>
@@ -387,289 +731,270 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
                             </View>
                         </View>
                     </View>
-                )}
+                ) : null}
 
-                {/* Logo */}
+                {/* Nurrix mark */}
                 <View style={{ alignItems: "flex-end", marginTop: 8 }}>
-                    <Image src={NurrixLogoBase64} style={{ width: 35, height: 35 }} />
+                    <Image src={NurrixLogoBase64} style={{ width: 30, height: 30 }} />
                 </View>
             </View>
 
             <View style={styles.a4HalfFooter}>
                 <Footer
                     data={{ ...branding, isInvoice: true }}
-                    theme={{
-                        themeColor: branding?.themeColor,
-                        accentColor: branding?.accentColor
-                    }}
-                    compact={true}
+                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
+                    compact
                 />
             </View>
         </View>
     );
+}
 
-    // REGULAR LAYOUT CONTENT (A4, A5)
-    const renderRegularContent = (testsToRender: any[], pageIndex?: number) => {
-        const isA5 = layout === "A5";
-        const isReceipt = layout === "receipt";
+/* ================= REGULAR A4/A5 CONTENT ================= */
 
-        return (
-            <View style={styles.regularPageContainer}>
-                <View style={styles.regularContent}>
-                    <Header
-                        data={{
-                            ...branding,
-                            labName: branding?.name,
-                            name: branding?.name,
-                            logoUrl: logoBase64 || branding?.logoUrl,
-                            isInvoice: true,
-                        }}
-                        theme={{
-                            themeColor: branding?.themeColor,
-                            accentColor: branding?.accentColor
-                        }}
-                        compact={isA5 || isReceipt}
-                    />
+function renderRegularContent(chunk: any[], pageIndex: number, totalPages: number, props: InvoicePDFProps) {
+    const {
+        patient,
+        invoice,
+        pricing,
+        branding,
+        formatCurrency,
+        formatDate,
+        qrCodeBase64,
+        accessPin,
+        baseUrl,
+        logoBase64,
+        layout,
+    } = props;
 
-                    {invoice?.paymentStatus !== "Paid" && (
-                        <Text style={[styles.watermark, { fontSize: isA5 ? 28 : 42 }]}>
-                            {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
-                        </Text>
-                    )}
+    const isA5 = layout === "A5";
 
-                    {/* Patient Information */}
-                    <View style={styles.section}>
-                        <Text style={[styles.header, {
-                            textAlign: "left",
-                            fontSize: isA5 ? 12 : 14,
-                            marginBottom: 6
-                        }]}>
-                            Client Information
-                        </Text>
-                        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                            {[
-                                ["Patient ID", patient.patientId],
-                                ["Name", patient.fullName],
-                                ["Age/Gender", `${calculateAge(patient.dateOfBirth)}/${patient.gender}`],
-                                ["Contact", patient.contactNumber],
-                                ["Date", formatDate(invoice?.createdAt || new Date())],
-                                ["Invoice #", invoice?.invoiceNumber || "N/A"],
-                                ["Reference #", invoice?.referenceId || "N/A"],
-                            ].map(([label, value], idx) => (
-                                <View key={idx} style={{
+    const reportFormat = branding?.letterheadFormat || "labflow";
+    const { Header, Footer } =
+        formatRegistry[reportFormat as keyof typeof formatRegistry] || formatRegistry.labflow;
+
+    return (
+        <View style={styles.regularPageContainer}>
+            <View style={styles.regularContent}>
+                <Header
+                    data={{
+                        ...branding,
+                        labName: branding?.name,
+                        name: branding?.name,
+                        logoUrl: logoBase64 || branding?.logoUrl,
+                        isInvoice: true,
+                    }}
+                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
+                    compact={isA5}
+                />
+
+                {invoice?.paymentStatus !== "Paid" ? (
+                    <Text style={[styles.watermark, { fontSize: isA5 ? 28 : 42 }]}>
+                        {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
+                    </Text>
+                ) : null}
+
+                {/* Client info */}
+                <View style={styles.section}>
+                    <Text style={{ fontSize: isA5 ? 12 : 14, fontWeight: 700, marginBottom: 6 }}>Client Information</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                        {[
+                            ["Patient ID", patient.patientId],
+                            ["Name", patient.fullName],
+                            ["Age/Gender", `${calculateAge(patient.dateOfBirth)}/${patient.gender}`],
+                            ["Contact", patient.contactNumber],
+                            ["Date", formatDate(invoice?.createdAt || new Date())],
+                            ["Invoice #", invoice?.invoiceNumber || "N/A"],
+                            ["Reference #", invoice?.referenceId || "N/A"],
+                        ].map(([label, value], idx) => (
+                            <View
+                                key={idx}
+                                style={{
                                     width: isA5 ? "50%" : "33.33%",
-                                    marginBottom: 4
-                                }}>
-                                    <Text style={{ fontSize: isA5 ? 9 : 10 }}>
-                                        <Text style={{ fontWeight: 700 }}>{label}:</Text> {value}
-                                    </Text>
-                                </View>
-                            ))}
-                        </View>
-                    </View>
-
-                    {/* Tests Table */}
-                    <View style={styles.section}>
-                        <Text style={[styles.header, {
-                            textAlign: "left",
-                            fontSize: isA5 ? 12 : 14,
-                            marginBottom: 6
-                        }]}>
-                            {pricing.isPackage
-                                ? `Health Package: ${invoice?.packageName} (${testsToRender.length} tests)`
-                                : `Tests Conducted (${testsToRender.length})`
-                            }
-                        </Text>
-
-                        <View style={styles.tableHeader}>
-                            <Text style={{ flex: 0.5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>#</Text>
-                            <Text style={{ flex: 5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Test Name</Text>
-                            <Text style={{
-                                flex: 1.5,
-                                textAlign: "right",
-                                fontWeight: 700,
-                                fontSize: isA5 ? 9 : 10
-                            }}>Amount</Text>
-                        </View>
-
-                        {testsToRender.map((test, i) => (
-                            <View key={i} style={[styles.tableRow, { marginBottom: 3 }]}>
-                                <Text style={{ flex: 0.5, fontSize: isA5 ? 9 : 10 }}>{i + 1}</Text>
-                                <Text style={{ flex: 5, fontSize: isA5 ? 9 : 10 }}>{test.name}</Text>
-                                <Text style={{
-                                    flex: 1.5,
-                                    textAlign: "right",
-                                    fontSize: isA5 ? 9 : 10
-                                }}>
-                                    {pricing.isPackage || test.isFromPackage ? "-" : formatCurrency(test.price)}
+                                    marginBottom: 4,
+                                }}
+                            >
+                                <Text style={{ fontSize: isA5 ? 9 : 10 }}>
+                                    <Text style={{ fontWeight: 700 }}>{label}:</Text> {String(value ?? "")}
                                 </Text>
                             </View>
                         ))}
                     </View>
+                </View>
 
-                    {/* Amount Section - Last page only */}
-                    {pageIndex === testsChunks.length - 1 && (
-                        <View style={[styles.section, { marginTop: 10 }]}>
-                            <View style={[styles.row, { marginBottom: 4 }]}>
-                                <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>
-                                    {pricing.isPackage ? "Package Price:" : "Subtotal:"}
-                                </Text>
-                                <Text style={{ fontSize: isA5 ? 10 : 11 }}>
-                                    {formatCurrency(pricing.subtotal)}
-                                </Text>
-                            </View>
+                {/* Tests table */}
+                <View style={styles.section}>
+                    <Text style={{ fontSize: isA5 ? 12 : 14, fontWeight: 700, marginBottom: 6 }}>
+                        {pricing.isPackage
+                            ? `Health Package: ${invoice?.packageName} (${chunk.length} tests)`
+                            : `Tests Conducted (${chunk.length})`}
+                    </Text>
 
-                            {!pricing.isPackage && pricing.discountAmount > 0 && (
-                                <View style={[styles.row, { marginBottom: 4 }]}>
-                                    <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>Discount:</Text>
-                                    <Text style={{ fontSize: isA5 ? 10 : 11 }}>
-                                        {invoice?.discountType === "fixed"
-                                            ? formatCurrency(invoice?.fixedDiscount || 0)  // ✅ Fixed
-                                            : `${invoice?.discount}%`                      // ✅ Percentage
-                                        }
-                                    </Text>
-                                </View>
-                            )}
+                    <View style={styles.tableHeader}>
+                        <Text style={{ flex: 0.5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>#</Text>
+                        <Text style={{ flex: 5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Test Name</Text>
+                        <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Amount</Text>
+                    </View>
 
-                            <View style={[styles.amountBox, { padding: isA5 ? 6 : 8 }]}>
-                                <View style={[styles.row, { marginBottom: 4 }]}>
-                                    <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>Total Amount:</Text>
-                                    <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>
-                                        {formatCurrency(pricing.total)}
-                                    </Text>
-                                </View>
-
-                                {invoice?.paymentStatus === "Partially Paid" && (
-                                    <>
-                                        <View style={[styles.row, { marginBottom: 2 }]}>
-                                            <Text style={{ fontSize: isA5 ? 9 : 10 }}>Paid Amount:</Text>
-                                            <Text style={{ fontSize: isA5 ? 9 : 10 }}>{formatCurrency(invoice.paidAmount || 0)}</Text>
-                                        </View>
-                                        <View style={styles.row}>
-                                            <Text style={{ fontSize: isA5 ? 9 : 10 }}>Due Amount:</Text>
-                                            <Text style={{ color: "red", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>
-                                                {formatCurrency(Math.max(pricing.total - (invoice.paidAmount || 0), 0))}
-                                            </Text>
-                                        </View>
-                                    </>
-                                )}
-
-                                {invoice?.paymentStatus === "Paid" && (
-                                    <View style={styles.row}>
-                                        <Text style={{ fontSize: isA5 ? 9 : 10 }}>Status:</Text>
-                                        <Text style={{ color: "green", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>PAID</Text>
-                                    </View>
-                                )}
-                            </View>
-                        </View>
-                    )}
-
-                    {/* QR Code - last page only */}
-                    {pageIndex === testsChunks.length - 1 && qrCodeBase64 && (
-                        <View style={[styles.section, { marginTop: 12 }]}>
-                            <Text style={{
-                                fontSize: isA5 ? 11 : 12,
-                                fontWeight: 700,
-                                marginBottom: 4,
-                                textAlign: "center"
-                            }}>
-                                Online Report Access
+                    {chunk.map((test, i) => (
+                        <View key={i} style={styles.tableRow}>
+                            <Text style={{ flex: 0.5, fontSize: isA5 ? 9 : 10 }}>{i + 1}</Text>
+                            <Text style={{ flex: 5, fontSize: isA5 ? 9 : 10 }}>{test.name}</Text>
+                            <Text style={{ flex: 1.5, textAlign: "right", fontSize: isA5 ? 9 : 10 }}>
+                                {pricing.isPackage || test.isFromPackage ? "-" : formatCurrency(test.price)}
                             </Text>
-                            <View style={{
-                                flexDirection: "row",
-                                alignItems: "flex-start",
-                                justifyContent: "center",
-                                border: '1pt solid #3b82f6',
-                                backgroundColor: "#f0f9ff",
-                                padding: isA5 ? 6 : 8,
-                                borderRadius: 4
-                            }}>
-                                <View style={{
+                        </View>
+                    ))}
+                </View>
+
+                {/* Totals only on last page */}
+                {pageIndex === totalPages - 1 ? (
+                    <View style={[styles.section, { marginTop: 10 }]}>
+                        <View style={styles.row}>
+                            <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>
+                                {pricing.isPackage ? "Package Price:" : "Subtotal:"}
+                            </Text>
+                            <Text style={{ fontSize: isA5 ? 10 : 11 }}>{formatCurrency(pricing.subtotal)}</Text>
+                        </View>
+
+                        {!pricing.isPackage && pricing.discountAmount > 0 ? (
+                            <View style={styles.row}>
+                                <Text style={{ fontWeight: 700, fontSize: isA5 ? 10 : 11 }}>Discount:</Text>
+                                <Text style={{ fontSize: isA5 ? 10 : 11 }}>
+                                    {invoice?.discountType === "fixed"
+                                        ? formatCurrency(invoice?.fixedDiscount || 0)
+                                        : `${invoice?.discount || 0}%`}
+                                </Text>
+                            </View>
+                        ) : null}
+
+                        <View style={styles.amountBox}>
+                            <View style={styles.row}>
+                                <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>Total Amount:</Text>
+                                <Text style={[styles.bold, { fontSize: isA5 ? 11 : 12 }]}>{formatCurrency(pricing.total)}</Text>
+                            </View>
+
+                            {invoice?.paymentStatus === "Partially Paid" ? (
+                                <>
+                                    <View style={styles.row}>
+                                        <Text style={{ fontSize: isA5 ? 9 : 10 }}>Paid Amount:</Text>
+                                        <Text style={{ fontSize: isA5 ? 9 : 10 }}>{formatCurrency(invoice?.paidAmount || 0)}</Text>
+                                    </View>
+                                    <View style={styles.row}>
+                                        <Text style={{ fontSize: isA5 ? 9 : 10 }}>Due Amount:</Text>
+                                        <Text style={{ color: "red", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>
+                                            {formatCurrency(Math.max(pricing.total - (invoice?.paidAmount || 0), 0))}
+                                        </Text>
+                                    </View>
+                                </>
+                            ) : null}
+                        </View>
+                    </View>
+                ) : null}
+
+                {/* QR only on last page */}
+                {pageIndex === totalPages - 1 && qrCodeBase64 ? (
+                    <View style={[styles.section, { marginTop: 12 }]}>
+                        <Text style={{ fontSize: isA5 ? 11 : 12, fontWeight: 700, textAlign: "center", marginBottom: 4 }}>
+                            Online Report Access
+                        </Text>
+
+                        <View style={styles.qrContainer}>
+                            <View
+                                style={{
                                     backgroundColor: "#fff",
                                     padding: 3,
-                                    border: "1pt solid #cbd5e1",
+                                    borderWidth: 1,
+                                    borderColor: "#cbd5e1",
                                     borderRadius: 3,
-                                    marginRight: isA5 ? 8 : 10
-                                }}>
-                                    <Image
-                                        src={qrCodeBase64}
-                                        style={{ width: isA5 ? 60 : 70, height: isA5 ? 60 : 70 }}
-                                    />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 2, fontWeight: 700 }}>
-                                        Login Credentials:
-                                    </Text>
-                                    <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>
-                                        URL: {baseUrl}/patient-login
-                                    </Text>
-                                    <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>
-                                        Login ID: {patient.patientId}
-                                    </Text>
-                                    <Text style={{ fontSize: isA5 ? 8 : 9 }}>Password: {accessPin}</Text>
-                                    <Text style={{ fontSize: isA5 ? 7 : 8, marginTop: 3, fontStyle: "italic" }}>
-                                        Scan QR or visit URL
-                                    </Text>
-                                </View>
+                                    marginRight: isA5 ? 8 : 10,
+                                }}
+                            >
+                                <Image src={qrCodeBase64} style={{ width: isA5 ? 60 : 70, height: isA5 ? 60 : 70 }} />
+                            </View>
+
+                            <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 2, fontWeight: 700 }}>Login Credentials:</Text>
+                                <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>URL: {baseUrl}/patient-login</Text>
+                                <Text style={{ fontSize: isA5 ? 8 : 9, marginBottom: 1 }}>Login ID: {patient.patientId}</Text>
+                                <Text style={{ fontSize: isA5 ? 8 : 9 }}>PIN: {accessPin}</Text>
+                                <Text style={{ fontSize: isA5 ? 7 : 8, marginTop: 3, fontStyle: "italic" }}>Scan QR or visit URL</Text>
                             </View>
                         </View>
-                    )}
-
-                    {/* Logo */}
-                    <View style={{ alignItems: "flex-end", marginTop: 10 }}>
-                        <Image
-                            src={NurrixLogoBase64}
-                            style={{ width: isA5 ? 35 : 45, height: isA5 ? 35 : 45 }}
-                        />
                     </View>
-                </View>
+                ) : null}
 
-                <View style={styles.regularFooter}>
-                    <Footer
-                        data={{ ...branding, isInvoice: true }}
-                        theme={{
-                            themeColor: branding?.themeColor,
-                            accentColor: branding?.accentColor
-                        }}
-                        compact={isA5 || isReceipt}
-                    />
+                {/* Nurrix mark */}
+                <View style={{ alignItems: "flex-end", marginTop: 10 }}>
+                    <Image src={NurrixLogoBase64} style={{ width: isA5 ? 35 : 45, height: isA5 ? 35 : 45 }} />
                 </View>
             </View>
-        );
-    };
 
-    /* ---------- RENDER ---------- */
+            <View style={styles.regularFooter}>
+                <Footer
+                    data={{ ...branding, isInvoice: true }}
+                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
+                    compact={isA5}
+                />
+            </View>
+        </View>
+    );
+}
+
+/* ================= MAIN COMPONENT ================= */
+
+const InvoicePDF: React.FC<InvoicePDFProps> = (props) => {
+    const { layout = "A4Half", hideLabCopy = false, tests } = props;
+
+    const validTests = getValidTests(tests);
+
+    // ✅ 80mm receipt - special handling
+    if (layout === "80mm") {
+        return (
+            <Document>
+                <Receipt80mm {...props} />
+            </Document>
+        );
+    }
+
+    const testsPerPage =
+        layout === "A4" ? 20 :
+            layout === "A5" ? 12 :
+                15; // A4Half default
+
+    const testsChunks: any[][] = [];
+    for (let i = 0; i < validTests.length; i += testsPerPage) {
+        testsChunks.push(validTests.slice(i, i + testsPerPage));
+    }
+
     return (
         <Document>
-            {layout === "A4Half" ? (
-                testsChunks.map((chunk, pageIndex) => (
-                    <Page
-                        key={pageIndex}
-                        size="A4"
-                        orientation="landscape"
-                        style={styles.a4HalfPage}
-                    >
-                        <View style={styles.halfPageContainer}>
-                            <View style={styles.halfPage}>
-                                {renderA4HalfContent(chunk, "patient", pageIndex)}
+            {testsChunks.map((chunk, pageIndex) => (
+                <Page
+                    key={pageIndex}
+                    size={layout === "A4Half" ? "A4" : layout}
+                    orientation={layout === "A4Half" ? "landscape" : "portrait"}
+                    style={layout === "A4Half" ? styles.a4HalfPage : styles.regularPage}
+                >
+                    {layout === "A4Half" ? (
+                        <View style={styles.halfContainer}>
+                            {/* Patient copy */}
+                            <View style={hideLabCopy ? styles.fullPage : styles.halfPage}>
+                                {renderA4HalfContent(chunk, "patient", pageIndex, testsChunks.length, props)}
                             </View>
-                            <View style={[styles.halfPage, { borderRight: "none", paddingLeft: 12 }]}>
-                                {renderA4HalfContent(chunk, "lab", pageIndex)}
-                            </View>
+
+                            {/* Lab copy */}
+                            {!hideLabCopy ? (
+                                <View style={[styles.halfPage, { borderRightWidth: 0 }]}>
+                                    {renderA4HalfContent(chunk, "lab", pageIndex, testsChunks.length, props)}
+                                </View>
+                            ) : null}
                         </View>
-                    </Page>
-                ))
-            ) : (
-                testsChunks.map((chunk, pageIndex) => (
-                    <Page
-                        key={pageIndex}
-                        size={getPageSize()}
-                        style={styles.regularPage}
-                    >
-                        {renderRegularContent(chunk, pageIndex)}
-                    </Page>
-                ))
-            )}
+                    ) : (
+                        renderRegularContent(chunk, pageIndex, testsChunks.length, { ...props, layout })
+                    )}
+                </Page>
+            ))}
         </Document>
     );
 };

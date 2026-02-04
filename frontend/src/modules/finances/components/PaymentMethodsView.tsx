@@ -6,6 +6,7 @@ import { CreditCard, Plus } from "lucide-react";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useState } from "react";
 import { AddPaymentMethodDialog } from "./AddPaymentMethodDialog"; // ✅ Import the new dialog
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 // ✅ NEW: Props Added
 interface PaymentMethodsViewProps {
@@ -27,9 +28,9 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
     if (onSuccess) {
       await onSuccess();
     }
-    toast({ 
-      title: "Payment Method Added", 
-      description: "New payment method has been added successfully." 
+    toast({
+      title: "Payment Method Added",
+      description: "New payment method has been added successfully."
     });
   };
 
@@ -42,16 +43,18 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
             Set up payment methods to receive payments.
           </p>
         </div>
-        
+
         {/* ✅ Updated Add Button */}
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={() => setDialogOpen(true)}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Add Method
-        </Button>
+        <IfHasPermission permission="add_payments_methods">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDialogOpen(true)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Method
+          </Button>
+        </IfHasPermission>
       </CardHeader>
 
       {/* ✅ NEW: Add Payment Method Dialog */}
@@ -88,7 +91,9 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
                   <TableHead>Method Name</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <IfHasPermission permission="toggle_payments_methods">
+                    <TableHead className="text-right">Actions</TableHead>
+                  </IfHasPermission>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -102,22 +107,23 @@ export default function PaymentMethodsView({ mode = "full", onSuccess }: Payment
                     </TableCell>
                     <TableCell>{method.description || "—"}</TableCell>
                     <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        method.isActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-                      }`}>
+                      <span className={`px-2 py-1 rounded-full text-xs ${method.isActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                        }`}>
                         {method.isActive ? "Active" : "Inactive"}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => toggleMethod(method._id)}
-                        className={method.isActive ? "text-red-600" : "text-green-600"}
-                      >
-                        {method.isActive ? "Disable" : "Enable"}
-                      </Button>
-                    </TableCell>
+                    <IfHasPermission permission="toggle_payments_methods">
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => toggleMethod(method._id)}
+                          className={method.isActive ? "text-red-600" : "text-green-600"}
+                        >
+                          {method.isActive ? "Disable" : "Enable"}
+                        </Button>
+                      </TableCell>
+                    </IfHasPermission>
                   </TableRow>
                 ))}
               </TableBody>

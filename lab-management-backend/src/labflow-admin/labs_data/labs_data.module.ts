@@ -12,6 +12,7 @@ import { Billing, BillingSchema } from '../labflow-billing/schema/billing.schema
 import { Role, RoleSchema } from '@/modules/user-management/roles/schemas/role.schema';
 import { User, UserSchema } from '@/modules/user-management/users/schemas/user.schema';
 import { RolesService } from '@/modules/user-management/roles/roles.service';
+import { PermissionsModule } from '@/modules/user-management/permissions/permissions.module';
 
 @Module({
     imports: [
@@ -33,6 +34,7 @@ import { RolesService } from '@/modules/user-management/roles/roles.service';
                 { name: Role.name, schema: RoleSchema },
                 { name: User.name, schema: UserSchema }
             ]),
+            PermissionsModule,
     ],
     controllers: [LabsDataController],
     providers: [LabsDataService, RolesService, AdminAuthGuard, AdminJwtStrategy],

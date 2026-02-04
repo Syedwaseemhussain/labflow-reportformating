@@ -244,7 +244,7 @@ export default function SuperAdminLabManagement() {
         </div>
         <Button
           className="bg-[#0A2463] hover:bg-[#0A2463]/90"
-          onClick={() => navigate('/admin/create-lab')}
+          onClick={() => navigate('/labflow_admin/create-lab')}
         >
           <Building className="h-4 w-4 mr-2" />
           Add New Lab

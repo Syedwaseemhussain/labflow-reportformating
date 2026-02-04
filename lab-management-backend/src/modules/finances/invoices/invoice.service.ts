@@ -7,7 +7,7 @@ import { InvoiceCounterSchema } from './schemas/invoice-counter.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
 import { generateReferenceId } from '@/shared/common/utils/generate-reference-id';
-import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor, DoctorDocument } from '@/modules/panel doctors/schemas/doctor.schema';
 import { User, UserDocument } from '@/modules/user-management/users/schemas/user.schema';
 import { Patient, PatientDocument } from '@/modules/patients/schemas/patient.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
@@ -137,6 +137,16 @@ export class InvoiceService {
     fixedDiscount?: number;   // fixed Rs
 
   }) {
+
+    const patient = await this.patientModel.findOne({
+      _id: new Types.ObjectId(patientId),
+      labId: new Types.ObjectId(user.labId),
+    });
+
+    if (!patient) {
+      throw new BadRequestException("Invalid patient for this lab");
+    }
+
     if (!tests?.length) {
       throw new BadRequestException("No tests provided");
     }
@@ -344,11 +354,24 @@ export class InvoiceService {
     },
     user: { _id: string; labId: string; labShortCode: string }
   ) {
+
+
     const invoice = await this.invoiceModel.findOne({
       _id: new Types.ObjectId(invoiceId),
       labId: new Types.ObjectId(user.labId),
     });
     if (!invoice) throw new BadRequestException('Invoice not found');
+
+    if (data.patientId.toString() !== invoice.patientId.toString()) {
+      const patient = await this.patientModel.findOne({
+        _id: new Types.ObjectId(data.patientId),
+        labId: new Types.ObjectId(user.labId),
+      });
+
+      if (!patient) {
+        throw new BadRequestException("Invalid patient for this lab");
+      }
+    }
 
     // ✅ STORE ORIGINAL STATE FOR ROLLBACK
     const originalInvoiceState = {

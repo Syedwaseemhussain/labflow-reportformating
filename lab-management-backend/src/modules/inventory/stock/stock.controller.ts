@@ -1,25 +1,28 @@
 // src/inventory/stock/stock.controller.ts
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, Req,
-    BadRequestException, Query,ParseUUIDPipe,ValidationPipe,UsePipes, } from '@nestjs/common';
+import {
+  Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, Req,
+  BadRequestException, Query, ParseUUIDPipe, ValidationPipe, UsePipes,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { StockService } from './stock.service'; // <--- should match service export
-import { CreateStockDto,  } from './dto/create-stock.dto'; // <--- must match export
+import { CreateStockDto, } from './dto/create-stock.dto'; // <--- must match export
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 import { StockIssueService } from '../stock-issue/stock-issue.service';
 import { PaginatedStockResponse } from './stock.types';
-
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 
 @Controller('stock')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class StockController { // <--- class name
   constructor(
-     private readonly stockService: StockService,
-     private readonly stockIssueService: StockIssueService)
-  {}
+    private readonly stockService: StockService,
+    private readonly stockIssueService: StockIssueService) { }
 
   @Post()
+  @RequirePermissions(['add_stock'])
   async create(@Body() dto: CreateStockDto, @CurrentUser() user: any) {
     if (!user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(user.labId, 'labId');
@@ -34,6 +37,7 @@ export class StockController { // <--- class name
   }
 
   @Get('reorder-suggestions')
+  @RequirePermissions(['reorder_stock'])
   async getReorderSuggestions(
     @Req() req,
     @Query('buffer') buffer?: string,
@@ -55,7 +59,7 @@ export class StockController { // <--- class name
     @Query('page') page = '1',
     @Query('pageSize') pageSize = '10',
     @Query('search') search?: string
-  ) : Promise<PaginatedStockResponse> {
+  ): Promise<PaginatedStockResponse> {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');
     // Call the new paginated service method
@@ -63,7 +67,7 @@ export class StockController { // <--- class name
       labId,
       parseInt(page as string, 10),
       parseInt(pageSize as string, 10),
-      search || ""   
+      search || ""
     );
   }
 
@@ -86,7 +90,6 @@ export class StockController { // <--- class name
     );
   }
 
-
   @Get(':id')
   async findOne(@Param('id') id: string, @Req() req) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
@@ -95,9 +98,8 @@ export class StockController { // <--- class name
     return this.stockService.findOne(objId, labId);
   }
 
-
-
   @Patch(':id')
+  @RequirePermissions(['edit_stock'])
   async update(@Param('id') id: string, @Body() dto, @Req() req) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');
@@ -106,6 +108,7 @@ export class StockController { // <--- class name
   }
 
   @Delete(':id')
+  @RequirePermissions(['delete_stock'])
   async remove(@Param('id') id: string, @Req() req) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');

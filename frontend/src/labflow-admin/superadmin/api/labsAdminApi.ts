@@ -49,7 +49,7 @@ export async function deleteLab(labId: string) {
 // Get Lab Users
 export async function getLabWithUsers(labId: string) {
   console.log("API HIT");
-  const res = await apiClient.get(`/billing/lab/${labId}`);
+  const res = await apiClient.get(`/billing/labflow/lab/${labId}`);
   console.log(res.data);
   return res.data;
 }
@@ -61,6 +61,6 @@ export async function generateInvoice(billingId: string) {
 }
 
 export const getLabBilling = async (labId: string) => {
-  const response = await apiClient.get(`/billing/lab/${labId}`);
+  const response = await apiClient.get(`/billing/labflow/lab/${labId}`);
   return response.data;
 };

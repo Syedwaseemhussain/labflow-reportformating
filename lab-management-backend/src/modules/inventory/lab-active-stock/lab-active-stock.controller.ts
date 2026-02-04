@@ -2,7 +2,7 @@ import { Controller, Req, Post, Body, UseGuards, Request, Get, Query, Patch, Par
 import { Types } from 'mongoose';
 import { LabActiveStockService } from './lab-active-stock.service';
 import { CreateLabActiveStockDto } from './dto/create-lab-active-stock.dto';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 
 @Controller('lab-active-stock')

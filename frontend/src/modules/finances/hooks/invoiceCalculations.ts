@@ -92,7 +92,7 @@ export function calculateInvoiceAmounts(
 
     if (!isPackage) {
         if (discountType === "percentage" && Number(discount) > 0) {
-            discountAmount = subtotal * (Number(discount) / 100);
+            discountAmount = Math.round(subtotal * (Number(discount) / 100));
         }
 
         if (discountType === "fixed" && Number(fixedDiscount) > 0) {

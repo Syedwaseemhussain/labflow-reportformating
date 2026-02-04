@@ -2,61 +2,44 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '@modules/user-management/users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { generateSmartShortCode } from '@shared/common/utils/generateShortCode';
-import { InjectModel } from '@nestjs/mongoose'; // Add this import
-import { Lab, LabDocument } from '@modules/laboratories/labs/schemas/labs.schema'; // Add this import
-import { Model, Types } from 'mongoose'; // ✅ For ObjectId typing
-import { LabsModule } from '@modules/laboratories/labs/labs.module';
-import { User, UserDocument } from "@modules/user-management/users/schemas/user.schema"; // Adjust path if needed
+import { InjectModel } from '@nestjs/mongoose';
+import { Lab, LabDocument } from '@modules/laboratories/labs/schemas/labs.schema';
+import { Model, Types } from 'mongoose';
+import { User, UserDocument } from "@modules/user-management/users/schemas/user.schema";
 import { AdminUser, AdminUserDocument } from '@/labflow-admin/admin_auth/schemas/admin-user.schema';
 import { AdminAuthService } from '@/labflow-admin/admin_auth/admin_auth.service';
+import { SessionService } from './session.service';
+import { v4 as uuidv4 } from 'uuid';
 
-
-// ✅ Proper interface definition
-interface SuperAdmin {
-  _id: Types.ObjectId;  // ✅ Correct type for ObjectId
-  name: string;
-  email: string;
-  password: string;
-  status: string;
-  role: Types.ObjectId; // ✅ ObjectId for role reference
-  refreshToken?: string;
-  // Add other fields that exist in your admin document
-  mobile?: string;
-  emailVerified?: boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
+// ✅ Add LoginContext interface
+export interface LoginContext {
+  ipAddress?: string;
+  userAgent?: string;
+  deviceId?: string;
 }
-
 
 @Injectable()
 export class AuthService {
   constructor(
-    private usersService: UsersService,  // 🔁 Service to access user DB
-    private jwtService: JwtService,       // 🔐 Used to sign JWT tokens
-    private superAdminAuthService: AdminAuthService,   // Super Admin access
-    @InjectModel(Lab.name) private labModel: Model<LabDocument>, // ✅ Inject Lab model
+    private usersService: UsersService,
+    private jwtService: JwtService,
+    private sessionService: SessionService,
+    private superAdminAuthService: AdminAuthService,
+    @InjectModel(Lab.name) private labModel: Model<LabDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
-    @InjectModel(AdminUser.name) private superAdminModel: Model<AdminUserDocument>,
-
+    @InjectModel(AdminUser.name, 'labflow_admin') private superAdminModel: Model<AdminUserDocument>,
   ) { }
 
-  // 🔐 Validate user credentials
+  // Validate user credentials
   async validateUser(email: string, password: string) {
-    // ✅ Find user by email
     const user = await this.usersService.findByEmail(email) as UserDocument;
-    // ❌ No user found? Invalid credentials
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
-    // ✅ Populate lab reference (for labId,  labName)
-    await user.populate(['lab', 'role']); // ✅ populate both lab and role
+    await user.populate(['lab', 'role']);
 
-
-    // ✅ Compare hashed password with entered password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) throw new UnauthorizedException('Invalid credentials');
 
-    // ✅ Email verification check
     if (!user.emailVerified) {
       throw new UnauthorizedException({
         message: "Email not verified, Please verify it First.",
@@ -64,67 +47,58 @@ export class AuthService {
         email: user.email,
       });
     }
-    // ✅ User status verification check
+
     if (user.status?.toLowerCase() !== 'active') {
       throw new UnauthorizedException('User account is inactive');
     }
 
-
-    // ✅ Return user if valid
     return user;
   }
 
-  // 🚀 Login function to return JWT + user profile
-  async login(email: string, password: string) {
-
+  // ✅ CORRECTED: Login function
+  async login(email: string, password: string, context: LoginContext = {}) {
+    // -------------------------
+    // ADMIN LOGIN FLOW
+    // -------------------------
     try {
       const admin = await this.superAdminAuthService.validateLogin(email, password);
 
       if (admin) {
-
         const role = admin.role;
 
-        // Admin payload
         const adminPayload = {
           _id: String(admin._id),
           name: admin.name,
           email: admin.email,
-          role:
-            typeof role === 'object' && 'name' in role
-              ? role.name
-              : "superadmin",
-          permissions:
-            typeof role === 'object' && 'permissions' in role
-              ? role.permissions
-              : [],
+          role: typeof role === 'object' && 'name' in role ? role.name : "superadmin",
+          permissions: typeof role === 'object' && 'permissions' in role ? role.permissions : [],
           labId: null,
           labName: null,
           labShortCode: null,
         };
 
-        // Generate tokens using shared function
-        const { accessToken, refreshToken } = this.generateTokens(adminPayload, true);
+        const { accessToken, refreshToken } = this.generateTokens(
+          adminPayload,
+          true
+        );
 
-        // Save refresh token
         admin.refreshToken = await bcrypt.hash(refreshToken, 10);
         await admin.save();
 
-        // Return response
         return {
           accessToken,
           refreshToken,
-          user: adminPayload
+          user: adminPayload,
+          sessionType: 'superadmin',
         };
       }
-
     } catch (error) {
       console.log("Admin login failed, trying regular user...");
     }
 
     // -------------------------
-    // USER LOGIN FLOW
+    // LAB USER LOGIN FLOW
     // -------------------------
-
     const user = await this.validateUser(email, password);
     await user.populate(["lab", "role"]);
 
@@ -135,7 +109,6 @@ export class AuthService {
       throw new UnauthorizedException("Lab info incomplete or shortCode missing.");
     }
 
-    // User payload
     const userPayload = {
       _id: String(user._id),
       name: user.name,
@@ -147,113 +120,261 @@ export class AuthService {
       labShortCode: lab?.shortCode || null,
     };
 
-    // Generate tokens using shared function
-    const { accessToken, refreshToken } = this.generateTokens(userPayload);
+    const sessionId = uuidv4();
+    const tokens = this.generateTokens(userPayload, false, sessionId);
 
-    // Save hashed refresh token
-    user.refreshToken = await bcrypt.hash(refreshToken, 10);
-    await user.save();
+    await this.sessionService.createSession({
+      sessionId,
+      userId: String(user._id),
+      refreshToken: tokens.refreshToken,
+      deviceId: context.deviceId,
+      userAgent: context.userAgent,
+      ipAddress: context.ipAddress,
+    });
+
+
+    await this.sessionService.enforceSessionLimit(String(user._id), 5);
 
     return {
-      accessToken,
-      refreshToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: userPayload,
+      sessionType: 'lab',
+      sessionId,
     };
-
   }
 
-  private generateTokens(payload: any, isAdmin = false) {
-    const accessToken = this.jwtService.sign(payload, {
-      secret: isAdmin
-        ? process.env.ADMIN_JWT_SECRET
-        : process.env.JWT_SECRET,
-      expiresIn: process.env.JWT_ACCESS_EXPIRES || "1h",
-    });
+  // ✅ IMPROVED: generateTokens with token type
+  private generateTokens(payload: any, isAdmin = false, sessionId?: string) {
+    const basePayload: any = {
+      sub: payload._id,
+      sessionType: isAdmin ? "superadmin" : "lab",
+      tenantId: isAdmin ? null : payload.labId,
+      aud: isAdmin ? "labflow_admin" : "labflow_app",
+    };
 
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: isAdmin
-        ? process.env.ADMIN_JWT_REFRESH_SECRET
-        : process.env.JWT_REFRESH_SECRET,
-      expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
-    });
+    // ✅ Only add sessionId for lab users
+    if (!isAdmin && sessionId) {
+      basePayload.sessionId = sessionId;
+    }
+
+    // ✅ ACCESS TOKEN with 'typ'
+    const accessToken = this.jwtService.sign(
+      { ...basePayload, typ: "access" },
+      {
+        secret: isAdmin ? process.env.ADMIN_JWT_SECRET : process.env.JWT_SECRET,
+        expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m",
+      }
+    );
+
+    // ✅ REFRESH TOKEN with 'typ'
+    const refreshToken = this.jwtService.sign(
+      { ...basePayload, typ: "refresh" },
+      {
+        secret: isAdmin
+          ? process.env.ADMIN_JWT_REFRESH_SECRET
+          : process.env.JWT_REFRESH_SECRET,
+        expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
+      }
+    );
 
     return { accessToken, refreshToken };
   }
 
-
-  //Refresh Token
-
+  // ✅ IMPROVED: Refresh Token with ALL security checks
   async refreshToken(refreshToken: string) {
-    //console.log("Refresh Token Payload:", refreshToken);
-    try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: process.env.JWT_REFRESH_SECRET,
-      });
-      //console.log("Decoded JWT Payload:", payload);
+    // Decode token
+    const decoded = this.jwtService.decode(refreshToken) as any;
 
-      const user = await this.userModel.findOne({
-        _id: payload._id || payload.sub,
-        ...(payload.labId && Types.ObjectId.isValid(payload.labId)
-          ? { lab: new Types.ObjectId(payload.labId) }
-          : { lab: null }
-        )
-      }).exec();
-      //  console.log("Fetched User:", user);
-      if (!user?.refreshToken) {
-        //console.log("User has NO refreshToken in DB!", user?._id);
-        throw new UnauthorizedException("No refresh token");
+    // ✅ SUGGESTION 1: Validate basic structure
+    if (!decoded?.sessionType || !decoded?.sub) {
+      throw new UnauthorizedException("Invalid refresh token");
+    }
+
+    const isAdmin = decoded.sessionType === "superadmin";
+
+    // ✅ SUGGESTION 1: Require sessionId for lab users
+    if (!isAdmin && !decoded?.sessionId) {
+      throw new UnauthorizedException("Invalid refresh token session");
+    }
+
+    const refreshSecret = isAdmin
+      ? process.env.ADMIN_JWT_REFRESH_SECRET
+      : process.env.JWT_REFRESH_SECRET;
+
+    // Verify token cryptographically
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(refreshToken, {
+        secret: refreshSecret,
+      });
+    } catch (err) {
+      throw new UnauthorizedException("Expired or invalid refresh token");
+    }
+
+    // ✅ SUGGESTION 2: Check token type
+    if (payload.typ !== "refresh") {
+      throw new UnauthorizedException("Invalid token type - refresh token required");
+    }
+
+    // ✅ SUGGESTION 3: Validate audience
+    if (isAdmin && payload.aud !== "labflow_admin") {
+      throw new UnauthorizedException("Invalid audience for admin");
+    }
+    if (!isAdmin && payload.aud !== "labflow_app") {
+      throw new UnauthorizedException("Invalid audience for lab user");
+    }
+
+    // -------------------------
+    // ADMIN REFRESH FLOW
+    // -------------------------
+    if (isAdmin) {
+      const admin = await this.superAdminModel.findById(payload.sub);
+
+      if (!admin || !admin.refreshToken) {
+        throw new UnauthorizedException("Invalid refresh session");
       }
 
-      // ✅ Populate lab and role before accessing their fields
-      await user.populate(['role', 'lab']);
-      const role = user.role as any;
-      const lab = user.lab as any;
+      const isValid = await bcrypt.compare(refreshToken, admin.refreshToken);
+      if (!isValid) {
+        throw new UnauthorizedException("Refresh token mismatch");
+      }
 
-      // Validate refresh token (bcrypt compare)
-      const isValid = await bcrypt.compare(refreshToken, user.refreshToken);
+      const adminPayload = {
+        _id: String(admin._id),
+        labId: null,
+      };
 
-      if (!isValid) throw new UnauthorizedException("Refresh token mismatch");
+      const tokens = this.generateTokens(adminPayload, true);
 
-      // ✅ New refresh token
-      const newRefreshToken = this.jwtService.sign(
-        {
-          _id: String(user._id),
-          email: user.email,
-          role: role?.name,
-          permissions: role?.permissions,
-          labId: lab?._id ? String(lab._id) : null,
-          labName: lab?.name || null,
-          labShortCode: lab?.shortCode || null,
-          type: 'refresh',
-        },
-        { secret: process.env.JWT_REFRESH_SECRET, expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d' }
-      );
-      user.refreshToken = await bcrypt.hash(newRefreshToken, 10);
-      await user.save();
-
-      // ✅ New access token
-      const newAccessToken = this.jwtService.sign(
-        {
-          _id: String(user._id),
-          email: user.email,
-          role: role?.name,
-          permissions: role?.permissions,
-          labId: lab?._id ? String(lab._id) : null,
-          labName: lab?.name || null,
-          labShortCode: lab?.shortCode || null,
-          type: 'access',
-        },
-        { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' }
-      );
+      admin.refreshToken = await bcrypt.hash(tokens.refreshToken, 10);
+      await admin.save();
 
       return {
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
+        ...tokens,
+        sessionType: 'superadmin',
       };
-    } catch (e) {
-      console.log("CATCH BLOCK:", e.message);
-      throw new UnauthorizedException("Invalid or expired refresh token");
     }
+
+    // -------------------------
+    // LAB USER REFRESH FLOW
+    // -------------------------
+
+    // ✅ Extra safety check (already verified in decode but double-check)
+    if (!payload.sessionId) {
+      throw new UnauthorizedException("Session ID missing");
+    }
+
+    const session = await this.sessionService.verifySession(payload.sessionId);
+    if (!session) {
+      throw new UnauthorizedException("Session not found or expired");
+    }
+
+    const user = await this.userModel
+      .findOne({
+        _id: payload.sub,
+        status: 'active',
+      })
+      .populate("lab");
+
+    if (!user) {
+      throw new UnauthorizedException("User not found");
+    }
+
+    // Tenant check
+    if (payload.tenantId && String(user.lab?._id) !== String(payload.tenantId)) {
+      throw new UnauthorizedException("Tenant mismatch");
+    }
+
+    const userPayload = {
+      _id: String(user._id),
+      labId: user.lab?._id || null,
+    };
+
+    const newTokens = this.generateTokens(
+      userPayload,
+      false,
+      session.sessionId
+    );
+
+    try {
+      await this.sessionService.rotateToken(
+        session.sessionId,
+        refreshToken,
+        newTokens.refreshToken,
+      );
+    } catch (error) {
+      throw new UnauthorizedException(error.message);
+    }
+
+    return {
+      ...newTokens,
+      sessionType: 'lab',
+    };
   }
 
+  // ✅ NEW: Logout methods
+  async logout(sessionId: string) {
+    await this.sessionService.revokeSession(sessionId, 'user_logout');
+  }
+
+
+  async logoutByRefreshToken(refreshToken: string) {
+    // Decode first to decide admin vs lab
+    const decoded = this.jwtService.decode(refreshToken) as any;
+    if (!decoded?.sessionType) return;
+
+    const isAdmin = decoded.sessionType === "superadmin";
+
+    const refreshSecret = isAdmin
+      ? process.env.ADMIN_JWT_REFRESH_SECRET
+      : process.env.JWT_REFRESH_SECRET;
+
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(refreshToken, { secret: refreshSecret });
+    } catch (e) {
+      // invalid/expired token => logout idempotent, silently return
+      return;
+    }
+
+    // token type must be refresh
+    if (payload?.typ !== "refresh") return;
+
+    if (isAdmin) {
+      // Admin refresh is stored on admin doc
+      // Best effort: clear stored hashed refresh so it cannot be used again
+      try {
+        await this.superAdminModel.updateOne(
+          { _id: payload.sub },
+          { $unset: { refreshToken: 1 } },
+        );
+      } catch { }
+      return;
+    }
+
+    // Lab user must have sessionId
+    if (!payload?.sessionId) return;
+
+    // revoke DB session
+    await this.sessionService.revokeSession(payload.sessionId, "user_logout");
+  }
+
+
+  async logoutAllDevices(userId: string) {
+    await this.sessionService.revokeAllUserSessions(userId, 'user_logout_all');
+  }
+
+  async getActiveSessions(userId: string) {
+    const sessions = await this.sessionService.getUserSessions(userId);
+
+    return sessions.map(s => ({
+      sessionId: s.sessionId,
+      deviceName: s.deviceName,
+      ipAddress: s.ipAddress,
+      lastUsedAt: s.lastUsedAt,
+      createdAt: s.createdAt,
+      isCurrent: false,
+    }));
+  }
 }

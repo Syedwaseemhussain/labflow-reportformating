@@ -121,7 +121,7 @@ export function AddDoctorReferralDialog({
       <DialogContent className="max-w-lg p-0 dark:bg-gray-900 dark:border-gray-700">
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle className="dark:text-white">
-            {initialData ? "Edit Doctor Referral" : "Add New Doctor Referral"}
+            {initialData ? "Edit Doctor Panel" : "Add New Doctor Referral"}
           </DialogTitle>
         </DialogHeader>
 
@@ -183,7 +183,7 @@ export function AddDoctorReferralDialog({
 
             {/* Commission */}
             <div>
-              <Label className="dark:text-white">Commission %</Label>
+              <Label className="dark:text-white">Incentive %</Label>
               <Input
                 type="number"
                 min={0}

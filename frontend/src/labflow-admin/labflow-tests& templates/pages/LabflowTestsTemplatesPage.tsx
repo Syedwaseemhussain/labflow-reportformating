@@ -32,7 +32,7 @@ export default function LabflowTestsTemplatesPage() {
                     <div className="mt-6">
                         <Button
                             onClick={() =>
-                                navigate("/super-admin/tests-templates/radiology")
+                                navigate("/labflow_admin/tests-templates/radiology")
                             }
                         >
                             View Templates

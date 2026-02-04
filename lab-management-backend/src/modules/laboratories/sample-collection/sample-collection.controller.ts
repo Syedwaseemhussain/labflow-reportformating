@@ -2,13 +2,15 @@ import {
   UsePipes, ValidationPipe, Controller, Post, Get, Param,
   Body, Req, UseGuards, Query, BadRequestException, ParseIntPipe
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { SampleCollectionService } from './sample-collection.service';
 import { CreateSampleCollectionDto } from './dto/create-sample-collection.dto';
 import { ConsumeTestPerformDto } from './dto/consume-test-perform.dto';
 import { CreateStockConsumptionDto } from './dto/stock-consumption.dto';
 import { Request } from 'express';
 import { Types } from 'mongoose';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -28,7 +30,7 @@ interface PaginatedResponse<T> {
 }
 
 @Controller('sample-collections')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class SampleCollectionController {
   constructor(
     private readonly sampleCollectionService: SampleCollectionService
@@ -43,8 +45,9 @@ export class SampleCollectionController {
     }
   }
 
-  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post()
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  @RequirePermissions(['collect_samples'])
   async create(
     @Body() dto: CreateSampleCollectionDto,
     @Req() req: AuthenticatedRequest
@@ -56,8 +59,9 @@ export class SampleCollectionController {
     return this.sampleCollectionService.createSampleCollection(dto, labId);
   }
 
-  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post('consume-test-perform')
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  @RequirePermissions(['collect_samples'])
   async consumeForTestPerform(@Body() dto: ConsumeTestPerformDto, @Req() req: AuthenticatedRequest) {
     // const labId = req.user?.labId;
     //console.log('LabId controller', req.user?.labId);
@@ -66,13 +70,14 @@ export class SampleCollectionController {
     return this.sampleCollectionService.consumeForTestPerform(dto, req.user);
   }
   //---------------Quick Stock Consumption--------------
-  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post('quick-consume')
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  @RequirePermissions(['collect_samples'])
   async quickConsume(@Body() dto: CreateStockConsumptionDto, @Req() req: AuthenticatedRequest) {
-    
+
     const user = req.user;
     return this.sampleCollectionService.quickConsume(dto, user);
-    
+
   }
 
 
@@ -136,6 +141,7 @@ export class SampleCollectionController {
 
 
   @Get()
+  @RequirePermissions(['view_sample_collections'])
   async findAll(@Req() req: AuthenticatedRequest) {
     const labId = req.user?.labId;
     this.validateLabId(labId);

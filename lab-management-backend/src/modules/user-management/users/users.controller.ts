@@ -18,13 +18,15 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
 import { UserDocument } from './schemas/user.schema';
 import { AuthenticatedUser } from '@shared/common/authenticated-user.interface';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Throttle } from '@nestjs/throttler';
 import { Lab, LabDocument } from 'src/modules/laboratories/labs/schemas/labs.schema';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('users')
 export class UsersController {
@@ -113,7 +115,7 @@ export class UsersController {
 
   @Throttle({ default: { limit: 3, ttl: 60 } })
   @Post('reset-password')
-  async resetPassword(@Body() body: ResetPasswordDto ) {
+  async resetPassword(@Body() body: ResetPasswordDto) {
     const { email, otp, newPassword } = body;
 
     // const lab = await this.labModel.findOne({ shortCode: labShortCode });
@@ -130,13 +132,15 @@ export class UsersController {
   // ===== 🔒 AUTHENTICATED ROUTES =====
 
   @Post('/create-staff')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // ✅ ADD PermissionsGuard
+  @RequirePermissions(['create_user'])        // ✅ ADD this decorator
   async createStaff(@Body() dto: CreateStaffDto, @CurrentUser() user: any) {
     return this.usersService.createStaff(dto, user as AuthenticatedUser);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('current-lab-users')
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // ✅ FIXED: Added PermissionsGuard
+  @RequirePermissions(['view_users_management']) // ✅ FIXED: Added permission
   async getLabUsers(@Req() req) {
     const labId = req.user?.labId;
     if (!labId) throw new BadRequestException('Lab ID is missing from token');
@@ -151,14 +155,27 @@ export class UsersController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
-  async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto, @Req() req) {
-    return this.usersService.updateUser(id, dto, req.user.labId);
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['update_user'])
+  async updateUser(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+
+    return this.usersService.updateUser(id, dto, currentUser);
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['delete_user'])
   async deleteUser(@Param('id') id: string, @CurrentUser() user: UserDocument) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
     return this.usersService.deleteUser(id, user, user.lab.toString());
   }
 

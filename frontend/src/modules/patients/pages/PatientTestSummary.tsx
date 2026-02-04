@@ -36,8 +36,8 @@ function computeAgeLabel(dobLike?: any, birthYear?: number): string {
 interface PatientTestSummaryProps {
   patient: any;
   onSuccess?: () => void;
-  generatedInvoice: any;
-  setGeneratedInvoice: (invoice: any) => void;
+  // generatedInvoice: any;
+  // setGeneratedInvoice: (invoice: any) => void;
   showInvoice: boolean;
   setShowInvoice: (show: boolean) => void;
   setStep: (step: number) => void;
@@ -48,30 +48,32 @@ interface PatientTestSummaryProps {
 const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   patient,
   onSuccess,
-  generatedInvoice,
-  setGeneratedInvoice,
-  showInvoice,
-  setShowInvoice,
+  // generatedInvoice,
+  // setGeneratedInvoice,
+  // showInvoice,
+  // setShowInvoice,
   setStep,
   setRegisteredPatient,
   setIsAddDialogOpen,
 }) => {
   const { user } = useAuth();
-  const labId = user?._id;
+  const labId = user?.labId;
   const { toast } = useToast();
   const { testTypes, testNames } = useTestOptions();
   const { cards } = useBankCards();
   const { methods, fetchMethods } = usePaymentMethods();
   const { referrals: doctors } = useDoctorReferrals();
+  const [showInvoice, setShowInvoice] = useState(false);
+
 
   // Invoice generation hook
-  const { generateInvoice, isGenerating, setGeneratedInvoice: setHookGeneratedInvoice } =
-    useInvoiceGeneration({
-      onSuccess: (invoice) => {
-        setGeneratedInvoice(invoice);
-        setShowInvoice(true);
-      }
-    });
+  const { generateInvoice, isGenerating, generatedInvoice, resetInvoice,
+  } = useInvoiceGeneration({
+    onSuccess: () => {
+      setShowInvoice(true);
+    },
+  });
+
 
   // --- State ---
   const [selectedTests, setSelectedTests] = useState<any[]>([]);
@@ -91,6 +93,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const [filteredTests, setFilteredTests] = useState<any[]>([]);
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+
 
   // test + healthpack (selection mode)
   type SelectionMode = "tests" | "packages";
@@ -138,7 +141,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
       setPackagesLoading(true);
       try {
         const res = await apiClient.get(`/lab-tests/health-packages`);
-        console.log(res.data);
+        // console.log(res.data);
         setPackages(res.data || []);
       } catch (e) {
         console.error(e);
@@ -224,11 +227,6 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     setFilteredTests(allTests);
   }, [testTypes, testNames]);
 
-  // Keep invoice state synced
-  useEffect(() => {
-    if (generatedInvoice) setHookGeneratedInvoice(generatedInvoice);
-  }, [generatedInvoice, setHookGeneratedInvoice]);
-
   // Filtered test list
   const filteredTestOptions = useMemo(() => {
     if (!testSearchQuery) {
@@ -285,6 +283,20 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const handleRegisterInvoice = async () => {
     if (!patient?._id) {
       toast({ title: "Patient Required", variant: "destructive" });
+      return;
+    }
+
+    // ✅ Validate Billing
+    if (status === "Paid" && paidAmount !== pricing.total) { // Use pricing.total (rounded)
+      toast({ title: `Full payment required (Rs. ${pricing.total})`, variant: "destructive" });
+      return;
+    }
+    if (status === "Partially Paid" && (paidAmount <= 0 || paidAmount >= pricing.total)) {
+      toast({ title: `Enter partial amount less than Rs. ${pricing.total}`, variant: "destructive" });
+      return;
+    }
+    if (!status) {
+      toast({ title: "Payment status is required", variant: "destructive" });
       return;
     }
 

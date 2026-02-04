@@ -79,7 +79,7 @@ const groupReportsByPatientAndDate = (reports: Report[]): GroupedReports[] => {
 type ViewMode = "flat" | "grouped";
 
 export default function Reports() {
-  const { token, user } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
@@ -181,12 +181,11 @@ export default function Reports() {
 
   useEffect(() => {
     setPage(1); // Reset page when date range changes
-  }, [startDate, endDate, rangeOption]);
+  }, [currentTab, searchQuery, startDate, endDate, rangeOption]);
 
   // Fetch reports from server with all filters
   useEffect(() => {
     const fetchReports = async () => {
-      if (!token) return;
 
       setIsLoading(true);
       try {
@@ -202,9 +201,7 @@ export default function Reports() {
 
         //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
 
-        const res = await apiClient.get(`/test-results/reports?${params.toString()}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiClient.get(`/test-results/reports?${params.toString()}`);
 
         setReports(res.data.data || []);
         setTotalCount(res.data.totalCount || 0);
@@ -222,12 +219,9 @@ export default function Reports() {
     };
 
     fetchReports();
-  }, [token, page, pageSize, currentTab, searchQuery, startDate, endDate, toast]);
+  }, [page, pageSize, currentTab, searchQuery, startDate, endDate, rangeOption]);
 
-  // Reset to first page when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [currentTab, searchQuery, startDate, endDate]);
+
 
   useEffect(() => {
     setShowBulkBar(selectedReports.length > 0);

@@ -6,6 +6,7 @@ import { InventoryStock, InventoryStockSchema } from '../stock/schemas/stock.sch
 import { StockConsumption, StockConsumptionSchema } from '@/modules/laboratories/sample-collection/schemas/stock-consumption.schema';
 import { StockIssueService } from './stock-issue.service';
 import { StockIssueController } from './stock-issue.controller';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { StockIssueController } from './stock-issue.controller';
       { name: StockConsumption.name, schema: StockConsumptionSchema },
 
     ]),
+    TenantModule,
   ],
   providers: [StockIssueService],
   controllers: [StockIssueController],

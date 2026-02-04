@@ -567,7 +567,7 @@ export class LabTestService {
 
     return results;
   }
-//---------------------------------------------------------------
+  //---------------------------------------------------------------
 
 
   // ✅ Helper function to parse normalRange string into structured data
@@ -923,13 +923,16 @@ export class LabTestService {
   }
 
   //--- Toggle Health Package Status----
-  async HealthPackageStatus(id: string, isActive: boolean) {
+  async HealthPackageStatus(id: string, isActive: boolean, labId: string,) {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('Invalid health package id');
     }
 
-    const pkg = await this.healthPackageModel.findByIdAndUpdate(
-      id,
+    const pkg = await this.healthPackageModel.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(id),
+        labId: new Types.ObjectId(labId), // 🔐 tenant enforcement
+      },
       { isActive },
       { new: true }
     );
@@ -942,13 +945,16 @@ export class LabTestService {
   }
 
   //--- Delete Health Package
-  async deletePackage(id: string) {
+  async deletePackage(id: string,  labId: string) {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('Invalid health package id');
     }
 
-    const pkg = await this.healthPackageModel.findByIdAndUpdate(
-      id,
+    const pkg = await this.healthPackageModel.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(id),
+        labId: new Types.ObjectId(labId), // 🔐 tenant enforcement
+      },
       { isDeleted: true },
       { new: true }
     );

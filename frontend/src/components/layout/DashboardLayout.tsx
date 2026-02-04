@@ -29,8 +29,6 @@ export function DashboardLayout({
   const expiryStatus = getLabExpiryStatus(expiryDate);
   const [renewModalOpen, setRenewModalOpen] = useState(false);
 
-
-
   useEffect(() => {
     async function fetchLabData() {
       try {
@@ -40,7 +38,7 @@ export function DashboardLayout({
           const labData = profileRes.data;
 
           // Fetch billing info
-          const billingRes = await apiClient.get(`/billing/lab/${user.labId}`);
+          const billingRes = await apiClient.get(`/billing/lab/me`);
           const billingData = billingRes.data;
 
           // Merge expiry data from billing into lab object 🧩

@@ -9,7 +9,9 @@ import {
   Param,
 } from '@nestjs/common';
 import { InvoiceService } from './invoice.service';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('invoices')
 export class InvoiceController {
@@ -54,13 +56,15 @@ export class InvoiceController {
   }
 
   @Get('filter')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_finance'])
   async getWithFilters(@Req() req, @Query() query) {
     return this.invoiceService.getInvoicesByLabWithFilters(req.user.labId, query);
   }
 
   @Get('total-revenue')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_finance'])
   async getTotalRevenue(@Req() req, @Query() query) {
     return this.invoiceService.getTotalRevenue(req.user.labId, query);
   }
@@ -84,7 +88,8 @@ export class InvoiceController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_finance'])
   async getInvoiceById(
     @Param('id') id: string,
     @Req() req
@@ -94,7 +99,8 @@ export class InvoiceController {
   }
 
   @Get('by-lab/date-range')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['view_finance'])
   async getInvoicesByDateRange(
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,

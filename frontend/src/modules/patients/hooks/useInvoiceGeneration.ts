@@ -44,7 +44,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedInvoice, setGeneratedInvoice] = useState<InvoiceData | null>(null);
   const { toast } = useToast();
-  const { token } = useAuth();
+  const { user } = useAuth();
   const { settings } = useLabFormat();
   const labTimezone = settings?.timeZone || "Asia/Karachi";
 
@@ -169,9 +169,6 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
           packageName: packageMeta?.packageName,
           packagePrice: packageMeta?.packagePrice,
         },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
       );
 
       const { invoice, accessPin } = response.data;
@@ -208,7 +205,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     } finally {
       setIsGenerating(false);
     }
-  }, [generatedInvoice, validateInvoiceData, toast, token, labTimezone, onSuccess, onError]);
+  }, [generatedInvoice, validateInvoiceData, toast, user, labTimezone, onSuccess, onError]);
 
   const resetInvoice = useCallback(() => {
     setGeneratedInvoice(null);

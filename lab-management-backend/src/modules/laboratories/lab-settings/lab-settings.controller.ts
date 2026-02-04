@@ -1,7 +1,7 @@
 // src/settings/lab-settings.controller.ts
 
 import { Controller, Get, Patch, Body, Req, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { LabSettingsService } from './lab-settings.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 

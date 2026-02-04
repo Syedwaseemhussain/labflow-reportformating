@@ -142,7 +142,7 @@ export default function Analytics() {
                 testName: test.testName,
                 type: test.type,
                 count: test.count || 0,
-                 revenue: test.revenue || 0,
+                revenue: test.revenue || 0,
                 avgPrice: test.avgPrice || 0,
             }));
 
@@ -185,7 +185,7 @@ export default function Analytics() {
     };
 
     return (
-        <IfHasPermission permission="view_lab_analytics">
+        <IfHasPermission permission="view_test_stats">
             <div className="container mx-auto p-6 space-y-6 dark:bg-gray-900 dark:text-gray-100">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -197,14 +197,16 @@ export default function Analytics() {
                         <p className="text-muted-foreground mt-1">Detailed test statistics and performance metrics</p>
                     </div>
                     {/* ✅ Button ko openExportDialog se connect karen */}
-                    <Button
-                        onClick={openExportDialog}
-                        className="gap-2"
-                        disabled={exporting || loading}
-                    >
-                        <Download className="h-4 w-4" />
-                        {exporting ? "Exporting..." : "Export Report"}
-                    </Button>
+                    <IfHasPermission permission="export_test_stats">
+                        <Button
+                            onClick={openExportDialog}
+                            className="gap-2"
+                            disabled={exporting || loading}
+                        >
+                            <Download className="h-4 w-4" />
+                            {exporting ? "Exporting..." : "Export Report"}
+                        </Button>
+                    </IfHasPermission>
                 </div>
 
                 {/* Date Range Filter */}

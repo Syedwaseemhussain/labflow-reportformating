@@ -1,11 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { LabTemplatesService } from './lab-templates.service';
-import { JwtAuthGuard } from '@/modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CreateLabTemplateDto } from './dto/create-lab-template.dto';
 import { UpdateLabTemplateDto } from './dto/update-lab-template.dto';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('lab-templates')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class LabTemplatesController {
     constructor(private readonly service: LabTemplatesService) { }
 
@@ -39,6 +41,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Get my lab templates
     @Get('my')
+    @RequirePermissions (['view_templates'])
     async getMyTemplates(@Req() req, @Query('modality') modality?: string) {
         const labId = req.user.labId;
         if (!labId) {
@@ -50,6 +53,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Get my template detail
     @Get('my/:id')
+    @RequirePermissions (['view_templates'])
     async getMyTemplateById(@Param('id') id: string, @Req() req) {
         const labId = req.user.labId;
         if (!labId) {
@@ -61,6 +65,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Create lab template
     @Post('my')
+    @RequirePermissions(['create_templates']) 
     async createLabTemplate(@Body() createDto: CreateLabTemplateDto, @Req() req) {
         const labId = req.user.labId;
         if (!labId) {
@@ -76,6 +81,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Update lab template
     @Patch('my/:id')
+    @RequirePermissions(['edit_templates'])
     async updateLabTemplate(@Param('id') id: string, @Body() updateDto: UpdateLabTemplateDto, @Req() req) {
         const labId = req.user.labId; // ✅ LabId lein
         if (!labId) {

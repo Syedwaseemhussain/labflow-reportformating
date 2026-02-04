@@ -6,63 +6,86 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from '@modules/user-management/users/schemas/user.schema';
 import { AuthenticatedUser } from '@shared/common/authenticated-user.interface';
+import { Request } from 'express';
+import { SessionService } from './session.service';
 
-export interface StaffJwtPayload {
-  _id: string;
-  email: string;
-  role: string;
-  permissions: string[];
-  labId: string;
-  labName: string;
-  labShortCode: string;
+
+export interface JwtSessionPayload {
+  sub: string;
+  sessionType: "superadmin" | "lab" | "patient";
+  sessionId?: string;
+  labId?: string | null;
+  aud: string;
   iat?: number;
   exp?: number;
 }
+
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    private readonly sessionService: SessionService,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        (req: Request) => req.cookies?.accessToken,
+        (req: Request) => ExtractJwt.fromAuthHeaderAsBearerToken()(req),
+      ]),
       ignoreExpiration: false,
       secretOrKey: process.env.JWT_SECRET,
     } as StrategyOptions);
   }
 
-  async validate(payload: StaffJwtPayload): Promise<AuthenticatedUser> {
-    if (!payload._id) {
-      throw new UnauthorizedException('JWT payload missing user identifier');
+  async validate(payload: JwtSessionPayload): Promise<AuthenticatedUser> {
+    if (!payload.sub || !payload.sessionType) {
+      throw new UnauthorizedException('Invalid token payload');
+    }
+
+    // ✅ CRITICAL: Validate session for lab users
+    if (payload.sessionType === 'lab') {
+      if (!payload.sessionId) {
+        throw new UnauthorizedException('Session ID missing in token');
+      }
+
+      const session = await this.sessionService.verifySession(payload.sessionId);
+      if (!session) {
+        throw new UnauthorizedException('Session revoked or expired');
+      }
+
+      // ✅ Update last used timestamp
+      await this.sessionService.updateLastUsed(payload.sessionId);
     }
 
     const user = await this.userModel
-      .findById(payload._id)
-      .populate('lab')
-      .populate('role')
-      .exec();
+      .findOne({
+        _id: payload.sub,
+        status: 'active',
+      })
+      .select('_id email lab')
+      .populate('lab', 'name shortCode') // ✅ Populate lab details
+      .lean();
 
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
 
-    const roleDoc = user.role as any;
-    const labDoc = user.lab as any;
-
-    // ✅ Verify that superadmin claim matches database
-    if (payload.role === 'superadmin' && roleDoc.name !== 'superadmin') {
-      throw new UnauthorizedException('Role mismatch detected');
+    if (payload.sessionType === 'lab' && !user.lab) {
+      throw new UnauthorizedException('User not assigned to lab');
     }
 
+    // ✅ Extract lab details
+    const lab = user.lab as any;
     return {
       _id: user._id.toString(),
+      id: user._id.toString(),
       email: user.email,
-      role: roleDoc.name,
-      permissions: roleDoc.permissions,
-      labId: labDoc?._id?.toString() || null,
-      labName: labDoc?.name || null,
-      labShortCode: labDoc?.shortCode || null,
+      sessionType: payload.sessionType,
+      labId: lab?._id?.toString() || null,
+      labName: lab?.name || null,
+      labShortCode: lab?.shortCode || null,
     };
   }
 }
+

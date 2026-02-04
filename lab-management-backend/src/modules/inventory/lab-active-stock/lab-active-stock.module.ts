@@ -4,6 +4,7 @@ import { LabActiveStock, LabActiveStockSchema } from './schemas/lab-active-stock
 import { LabActiveStockService } from './lab-active-stock.service';
 import { LabActiveStockController } from './lab-active-stock.controller';
 import { StockIssue, StockIssueSchema } from '../stock-issue/schemas/stock-issue.schema'; // adjust path as needed
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { StockIssue, StockIssueSchema } from '../stock-issue/schemas/stock-issue
       { name: LabActiveStock.name, schema: LabActiveStockSchema },
       { name: StockIssue.name, schema: StockIssueSchema },
     ]),
+    TenantModule,
   ],
   controllers: [LabActiveStockController],
   providers: [LabActiveStockService],

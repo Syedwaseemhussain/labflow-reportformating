@@ -8,7 +8,7 @@ import { SharedAuthModule } from '@shared/common/shared-auth.module';
 import { PatientJwtAuthGuard } from '@shared/common/guards/patient-jwt-auth.guard';
 import { Invoice, InvoiceSchema } from '@modules/finances/invoices/schemas/invoice.schema';
 import { PatientTest, PatientTestSchema } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
-import { Doctor, DoctorSchema } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor, DoctorSchema } from '@/modules/panel doctors/schemas/doctor.schema';
 import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
 import { Lab, LabSchema } from '@modules/laboratories/labs/schemas/labs.schema';
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module'; 

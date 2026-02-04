@@ -1,3 +1,4 @@
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { Button } from "@/components/ui/button";
 import { PackagePlus, PlusCircle } from "lucide-react";
 
@@ -16,10 +17,12 @@ export default function HealthPackageEmptyState({
                 Create custom health packages by combining multiple lab tests
                 and offering discounted pricing.
             </p>
-            <Button className="mt-4" onClick={onCreate}>
-                <PlusCircle className="h-4 w-4 mr-1" />
-                Create your first package
-            </Button>
+            <IfHasPermission permission="add_health_pack">
+                <Button className="mt-4" onClick={onCreate}>
+                    <PlusCircle className="h-4 w-4 mr-1" />
+                    Create your first package
+                </Button>
+            </IfHasPermission>
         </div>
     );
 }

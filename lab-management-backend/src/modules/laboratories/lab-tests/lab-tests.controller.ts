@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { LabTestService } from './lab-tests.service';
 import { CreateLabTestDto } from './dto/create-lab-test.dto';
 import { UpdateLabTestDto } from './dto/update-lab-test.dto';
@@ -20,9 +20,11 @@ import { CreateHealthPackageDto } from './dto/create-health-package.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { LabTest, LabTestDocument } from './schemas/lab-test.schema';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('lab-tests')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class LabTestController {
   constructor(
     private readonly labTestService: LabTestService,
@@ -30,12 +32,14 @@ export class LabTestController {
   ) { }
 
   @Post('copy-from-global')
+  @RequirePermissions(['add_test'])
   async copyFromGlobal(@Body() body: any, @Req() req) {
     const labId = req.user.labId;
     return this.labTestService.copyGlobalTestsToLab(labId);
   }
 
   @Post('import-global')
+  @RequirePermissions(['add_test'])
   async importSingleGlobalTest(@Body() body: ImportGlobalTestDto, @Req() req) {
     const labId = req.user.labId;
     const { globalTestId } = body;
@@ -43,6 +47,7 @@ export class LabTestController {
   }
 
   @Post('import-global/bulk')
+  @RequirePermissions(['add_test'])
   async importBulkGlobalTests(
     @Body() body: { globalTestIds: string[] },
     @Req() req
@@ -56,6 +61,7 @@ export class LabTestController {
 
 
   @Get('imported-global-ids')
+  @RequirePermissions(['view_tests_catalog'])
   async getImportedGlobalTestIds(@Req() req) {
     const labId = req.user.labId;
     return this.labTestService.getImportedGlobalTestIds(labId);
@@ -106,12 +112,13 @@ export class LabTestController {
   }
 
   @Get("stats")
-  @UseGuards(JwtAuthGuard)
+  @RequirePermissions(['view_tests_catalog'])
   async getStatsByCategory(@Req() req) {
     return this.labTestService.getTestStatsByCategory(req.user.labId);
   }
 
   @Get()
+  @RequirePermissions(['view_tests_catalog'])
   async getAllLabTests(@Req() req, @Query() query: QueryLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.getLabTestsWithPagination(labId, query);
@@ -120,6 +127,7 @@ export class LabTestController {
   //------------------- Health Packages------------
 
   @Post('health-packages')
+  @RequirePermissions(['custom_health_pack'])
   async createhealthpackage(
     @Req() req,
     @Body() body: CreateHealthPackageDto,
@@ -132,6 +140,7 @@ export class LabTestController {
   }
 
   @Patch('health-packages/:id')
+  @RequirePermissions(['edit_health_pack'])
   async updatehealthpackage(
     @Param('id') id: string,
     @Body() dto: CreateHealthPackageDto,
@@ -153,16 +162,21 @@ export class LabTestController {
   }
 
   @Patch('health-packages/:id/status')
+  @RequirePermissions(['toggle_health_pack'])
   async toggleStatus(
     @Param('id') id: string,
     @Body('isActive') isActive: boolean,
+    @Req() req,
   ) {
-    return this.labTestService.HealthPackageStatus(id, isActive);
+    const labId = req.user.labId;
+    return this.labTestService.HealthPackageStatus(id, isActive, labId);
   }
 
-  @Delete('health-packages/:id')
-  async deletePackage(@Param('id') id: string) {
-    return this.labTestService.deletePackage(id);
+  @Delete('health-packages/ :id')
+  @RequirePermissions(['delete_health_pack'])
+  async deletePackage(@Param('id') id: string,  @Req() req,) {
+    const labId = req.user.labId;
+    return this.labTestService.deletePackage(id, labId);
   }
 
 
@@ -170,6 +184,7 @@ export class LabTestController {
 
   // --------------Active tests----------------
   @Get("active-tests")
+  @RequirePermissions(['view_tests_catalog'])
   async getAllLabTestsForOptions(@Req() req) {
     const labId = req.user.labId;
     return this.labTestService.getAllLabTests(labId);
@@ -178,24 +193,28 @@ export class LabTestController {
 
   //------------ Add test---------------
   @Post()
+  @RequirePermissions(['add_test'])
   async addCustomTest(@Req() req, @Body() body: CreateLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.addCustomTest(labId, body);
   }
 
   @Patch(':id')
+  @RequirePermissions(['edit_test'])
   async updateTest(@Req() req, @Param('id') id: string, @Body() body: UpdateLabTestDto) {
     const labId = req.user.labId;
     return this.labTestService.updateLabTest(labId, id, body);
   }
 
   @Delete(':id')
+  @RequirePermissions(['delete_test'])
   async deleteTest(@Req() req, @Param('id') id: string) {
     const labId = req.user.labId;
     return this.labTestService.deleteLabTest(labId, id);
   }
 
   @Get(':id')
+  @RequirePermissions(['view_tests_catalog'])
   async getLabTestById(@Req() req, @Param('id') id: string) {
     const labId = req.user.labId;
     return this.labTestService.getLabTestById(id, labId);

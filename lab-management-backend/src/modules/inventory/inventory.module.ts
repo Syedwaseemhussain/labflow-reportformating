@@ -13,6 +13,7 @@ import { LabActiveStock, LabActiveStockSchema } from './lab-active-stock/schemas
 import { StockIssue, StockIssueSchema } from './stock-issue/schemas/stock-issue.schema';
 import { labflow_InventoryItems, LabflowInventoryItemsSchema } from '@labflow-admin/labflow-inventoryitems/schemas/labflow-inventoryitems.schema';
 import { Counter, CounterSchema } from '@/shared/common/schema/counter.schema';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -24,7 +25,7 @@ import { Counter, CounterSchema } from '@/shared/common/schema/counter.schema';
       { name: Counter.name, schema: CounterSchema }
     ]),
     StockModule,
-    StockIssueModule,
+    StockIssueModule, TenantModule,
   ],
   controllers: [
     InventoryController,

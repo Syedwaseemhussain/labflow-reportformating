@@ -1,9 +1,9 @@
-import { Injectable, BadRequestException, NotFoundException, Type } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, Type } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, PipelineStage } from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
-import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor, DoctorDocument } from '@/modules/panel doctors/schemas/doctor.schema';
 import { TestResult, TestResultDocument } from '@modules/laboratories/test-results/schemas/test-result.schema';
 import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 import { Invoice, InvoiceDocument } from '@/modules/finances/invoices/schemas/invoice.schema';
@@ -27,6 +27,7 @@ export interface PatientTestWithSample extends PatientTest {
 
 @Injectable()
 export class PatientTestService {
+  private readonly logger = new Logger(PatientTestService.name);
   constructor(
     @InjectModel(PatientTest.name)
     private readonly testModel: Model<PatientTestDocument>,
@@ -108,8 +109,11 @@ export class PatientTestService {
       if (doctor) {
         const commissionEarned = this.calculateCommission(newTest.price, doctor.commission || 15);
 
-        await this.doctorModel.findByIdAndUpdate(
-          testDto.referredDoctorId,
+        await this.doctorModel.findOneAndUpdate(
+          {
+            _id: testDto.referredDoctorId,
+            labId: new Types.ObjectId(labId),
+          },
           {
             $push: {
               patients: {
@@ -149,7 +153,9 @@ export class PatientTestService {
 
     const testIds = patientTests.map(pt => pt.test?.toString?.() ?? pt.test);
 
-    console.log('>> Attaching samples:', testIds);
+    this.logger.debug('Attaching sample numbers', {
+      testCount: testIds.length,
+    });
 
     const samples = await this.sampleCollectionModel.find(
       {
@@ -683,7 +689,7 @@ export class PatientTestService {
       );
 
     } catch (error) {
-      console.error('Invoice update error:', error);
+      this.logger.error('Invoice update failed', { invoiceId: invoice._id });
       return null;
     }
   }

@@ -41,29 +41,27 @@ export interface LabProfile {
 }
 
 export function useLabProfile() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [lab, setLab] = useState<LabProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchLab = useCallback(async () => {
-    if (!user?.labId || !token) {
+    if (!user?.labId) {
       setLoading(false);
       return;
     }
     setLoading(true);
 
     try {
-      const res = await apiClient.get("/lab/profile", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiClient.get("/lab/profile");
       setLab(res.data);
     } catch {
       toast({ title: "Failed to load lab profile", variant: "destructive" });
     } finally {
       setLoading(false);
     }
-  }, [user?.labId, token]);
+  }, [user?.labId]);
 
   useEffect(() => {
     fetchLab();

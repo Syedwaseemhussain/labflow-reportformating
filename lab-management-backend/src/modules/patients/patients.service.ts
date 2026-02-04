@@ -14,7 +14,7 @@ import {
 import { CreatePatientDto } from './dto/create-patient.dto';
 import { UpdatePatientDto } from './dto/update-patient.dto';
 import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
-import { Doctor, DoctorDocument } from '@modules/doctors/schemas/doctor.schema';
+import { Doctor, DoctorDocument } from '@/modules/panel doctors/schemas/doctor.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { Lab, LabDocument } from '@modules/laboratories/labs/schemas/labs.schema';
 import { generateInvoiceNumber } from '@shared/common/utils/generate-invoice-number';
@@ -84,8 +84,8 @@ export class PatientService {
     labId: Types.ObjectId,
     patientType?: string
   ): Promise<string> {
-    const lab = await this.labModel.findByIdAndUpdate(
-      labId,
+    const lab = await this.labModel.findOneAndUpdate(
+      { _id: labId },
       { $inc: { patientsCount: 1 } },
       { new: true }
     ).select('shortCode patientsCount').lean();
@@ -585,8 +585,7 @@ export class PatientService {
         invoice.id as string       // ✅ Type assertion
       );
 
-      const populatedInvoice = await this.populateInvoice(invoice._id as Types.ObjectId);
-
+      const populatedInvoice = await this.populateInvoice(invoice._id as Types.ObjectId, labObjectId);
 
       const populatedTests = await this.patientTestModel
         .find({ _id: { $in: insertedTests.map(t => t._id) } })
@@ -626,19 +625,49 @@ export class PatientService {
       if (byGovId) return byGovId;
     }
 
+    // ✅ 2️⃣ NEW: FULL NAME + AGE EXACT MATCH - SECOND PRIORITY
+    // Mobile se pehle check karo taki family members ka mixup na ho
+    const normalizedFullName = this.normName(fullName);
+
+    let birthYear: number | undefined;
+    if (patientData.dobPrecision === 'date' && patientData.dateOfBirth) {
+      const dob = new Date(patientData.dateOfBirth);
+      if (!isNaN(dob.getTime())) {
+        birthYear = dob.getFullYear();
+      }
+    } else if (patientData.dobPrecision === 'year') {
+      birthYear = patientData.birthYear;
+    }
+
+    if (normalizedFullName && birthYear) {
+      const exactMatch = await this.patientModel.findOne({
+        labId: labObjectId,
+        normalizedFullName: normalizedFullName,
+        birthYear: birthYear,
+      });
+
+      if (exactMatch) {
+        // ✅ FOUND EXACT MATCH - Return existing patient (NO EXCEPTION!)
+        console.log(`✅ Found by name+age: ${exactMatch.fullName}`);
+        return exactMatch;
+      }
+    }
+
     /* ===============================
-       2️⃣ MOBILE MATCH
+       3️⃣ MOBILE + NAME MATCH (STRICTER)
        =============================== */
     if (hasMobile) {
+      // ✅ FIX: Only match if Name is also similar (avoids linking to family members)
       const byMobile = await this.patientModel.findOne({
         labId: labObjectId,
         contactNumber: patientData.contactNumber.trim(),
+        normalizedFullName: normalizedFullName,
       });
       if (byMobile) return byMobile;
     }
 
     /* ===============================
-       3️⃣ MANUAL PATIENT ID CHECK
+       4️⃣ MANUAL PATIENT ID CHECK
        =============================== */
     if (patientData.patientId?.trim()) {
       const existingWithSamePatientId = await this.patientModel.findOne({
@@ -654,7 +683,7 @@ export class PatientService {
     }
 
     /* ===============================
-       4️⃣ CREATE NEW PATIENT (DEFAULT)
+       5️⃣ CREATE NEW PATIENT (DEFAULT)
        =============================== */
     const {
       dobMode,
@@ -674,6 +703,7 @@ export class PatientService {
         ...rest,
         labId: labObjectId,
         patientId,
+        normalizedFullName, // ✅ Persist normalized name for future lookups
       },
     ]);
 
@@ -812,10 +842,23 @@ export class PatientService {
     }
   }
 
+  private async removeDoctorCommissionsByTestIds(testIds: Types.ObjectId[], labId: Types.ObjectId) {
+    if (!testIds.length) return;
+
+    await this.doctorModel.updateMany(
+      { labId },
+      { $pull: { patients: { _id: { $in: testIds } } } }
+    );
+  }
+
+
   //---------- populate invoice ------------
 
-  private async populateInvoice(invoiceId: Types.ObjectId) {
-    const invoice = await this.invoiceModel.findById(invoiceId)
+  private async populateInvoice(invoiceId: Types.ObjectId, labId: Types.ObjectId) {
+    const invoice = await this.invoiceModel.findOne({
+      _id: invoiceId,
+      labId
+    })
       .populate("patientId")
       .populate({
         path: "testIds",
@@ -934,7 +977,10 @@ export class PatientService {
       };
 
       // 1. Find existing invoice
-      const existingInvoice = await this.invoiceModel.findById(existingInvoiceId)
+      const existingInvoice = await this.invoiceModel.findOne({
+        _id: existingInvoiceId,
+        labId: labObjectId
+      })
         .populate("patientId")
         .populate("testIds")
         .lean();
@@ -950,11 +996,14 @@ export class PatientService {
       const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
 
       // 2. Update Patient
-      await this.patientModel.findByIdAndUpdate(
-        existingInvoice.patientId._id,
-        cleanPatientData
-
+      const updatedPatient = await this.patientModel.findOneAndUpdate(
+        { _id: existingInvoice.patientId._id, labId: labObjectId },
+        { $set: cleanPatientData },
+        { new: true }
       );
+
+      if (!updatedPatient) throw new NotFoundException("Patient not found for this lab");
+
 
       // 3. Sync Tests
       const syncedTestIds: Types.ObjectId[] = [];
@@ -1024,7 +1073,7 @@ export class PatientService {
         });
 
         // ✅ Fix: Pass ObjectIds to removeDoctorCommissions
-        await this.removeDoctorCommissions(objectIdsToRemove);
+        await this.removeDoctorCommissionsByTestIds(objectIdsToRemove, labObjectId);
       }
 
       // 5 Handle doctor commissions
@@ -1084,8 +1133,8 @@ export class PatientService {
 
       // 8️. Update invoice
       const updatedInvoice = await this.invoiceModel
-        .findByIdAndUpdate(
-          existingInvoiceId,
+        .findOneAndUpdate(
+          { _id: new Types.ObjectId(existingInvoiceId), labId: labObjectId },
           {
             testIds: syncedTestIds,
             subtotal,

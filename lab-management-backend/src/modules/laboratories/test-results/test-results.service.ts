@@ -65,7 +65,7 @@ export class TestResultsService {
   /**
  * Add referenceId to test results data
  */
-  private async addReferenceIdToResults(results: any[]) {
+  private async addReferenceIdToResults(results: any[], labId: string) {
     if (!results.length) return results;
 
     // Get unique patient IDs
@@ -75,7 +75,8 @@ export class TestResultsService {
 
     // Fetch invoices
     const invoices = await this.invoiceModel.find({
-      patientId: { $in: patientIds.map(id => new Types.ObjectId(id)) }
+      patientId: { $in: patientIds.map(id => new Types.ObjectId(id)) },
+      labId: new Types.ObjectId(labId)
     }).select({ patientId: 1, referenceId: 1 }).lean();
 
     // Create mapping
@@ -96,6 +97,16 @@ export class TestResultsService {
    * Create new test result
    */
   async create(dto: CreateTestResultDto, user: any): Promise<TestResult> {
+
+    const patientTest = await this.patientTestModel.findOne({
+      _id: dto.patientTest,
+      lab: user.labId
+    }).select('_id');
+
+    if (!patientTest) {
+      throw new ForbiddenException("Invalid patientTest for this lab");
+    }
+
     // 1. Prevent duplicate result for same patientTest+lab
     const existing = await this.resultModel.findOne({
       patientTest: new Types.ObjectId(dto.patientTest),
@@ -361,7 +372,7 @@ export class TestResultsService {
 
     // console.log('Results found to Lab Attendant:', results.length);
     const resultsWithStatus = this.computeStatuses(results);
-    return await this.addReferenceIdToResults(resultsWithStatus);
+    return await this.addReferenceIdToResults(resultsWithStatus, labId);
   }
 
   /**
@@ -453,7 +464,7 @@ export class TestResultsService {
       })
     );
 
-    return await this.addReferenceIdToResults(resultsWithPrevious);
+    return await this.addReferenceIdToResults(resultsWithPrevious, labId);
   }
   // ✅ OPTIMIZED: Single query for all previous results
   private async getPreviousResultsForAll(results: any[], labId: string) {
@@ -650,9 +661,8 @@ export class TestResultsService {
           pipeline: [
             {
               $match: {
-                $expr: {
-                  $in: ["$$patientTestId", "$testIds"]
-                }
+                $expr: { $in: ["$$patientTestId", "$testIds"] },
+                labId: new Types.ObjectId(labId)
               }
             },
             {
@@ -868,7 +878,7 @@ export class TestResultsService {
     if (!reportIds || reportIds.length === 0) {
       return [];
     }
-    
+
     // ✅ VALIDATION: Convert to ObjectIds with error handling
     const objectIds = reportIds.map(id => {
       try {

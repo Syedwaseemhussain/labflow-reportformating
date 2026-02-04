@@ -5,154 +5,36 @@ import {
   BadRequestException,
   ForbiddenException,
   Logger,
+  forwardRef,
+  Inject,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Role, RoleDocument } from './schemas/role.schema';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
+import { ALL_PERMISSIONS, PERMISSION_HIERARCHY } from './default-roles';
+import { PermissionsService } from '../permissions/permissions.service';
 
 @Injectable()
 export class RolesService {
+
+  private readonly logger = new Logger(PermissionsService.name);
+
   constructor(
     @InjectModel(Role.name) private roleModel: Model<RoleDocument>,
+    @Inject(forwardRef(() => PermissionsService))
+    private permissionsService: PermissionsService, // ✅ Inject for cache invalidation
   ) { }
+
   async onModuleInit() {
     await this.syncOwnerRoles();
   }
 
-  // Permission constants
-  private readonly VALID_PERMISSIONS = new Set([
-    'view_dashboard',
-
-    'view_patients',
-    'add_patient',
-    'edit_patient',
-    'profile_patient',
-
-    'view_tests_catalog',
-    'add_test',
-    'edit_test',
-    'delete_test',
-    'toggle_test_status',
-    'export_tests',
-
-    'view_templates',
-    'templates',
-    'create_templates', 
-    'edit_templates',
-
-    'custom_health_pack',
-
-    'view_sample_collections',
-    'collect_samples',
-
-    'view_tests_results',
-    'process_test',
-    'complete_test',
-    'write_report',
-
-    'view_reports',
-    'share_report',
-    'download_report',
-    'print_report',
-
-    'view_finance',
-    'view_income',
-    'view_expenses',
-    'view_commissions',
-    'view_unpaid',
-    'edit_invoice',
-    'view_transactions',
-    'manage_pricing',
-
-    'view_lab_analytics',
-    'view_lab_referenceIds',
-    'export_lab_referenceIds',
-
-    'view_inventory',
-    // Inventory Item Actions
-    "check_lab_items",
-    "add_item",
-    "edit_item",
-    "delete_item",
-
-    // Inventory Stock Actions
-    "check_stock",
-    "add_stock",
-    "edit_stock",
-    "delete_stock",
-    "issue_stock",
-    "reorder_stock",
-
-    // Inventory Active/Issue Actions
-    "check_active_stock",
-    "approve_stock_issue",
-    "reject_stock_issue",
-    "issue_fromstock",
-
-    // Inventory Logs
-    "check_log",
-    "edit_issue",
-    "view_stockconsumption",
-
-    "labflow_inventory",
-
-
-    'view_settings',
-    'edit_lab_details',
-    'manage_system_preferences',
-    'payments_methods',
-    'view_lab_staff_doctors',
-    'view_letter_head',
-
-
-    'view_users_management',
-    'view_users',
-    'create_user',
-    'update_user',
-    'delete_user',
-    'assign_roles',
-
-    'view_doctor_referrals',
-    'add_referral',
-    'edit_referral',
-    'view_profile',
-
-    'view_roles',
-    'create_role',
-    'update_role',
-    'delete_role',
-  ]);
-
-
-
-  // Permission hierarchy - defines parent-child relationships
-  private readonly PERMISSION_HIERARCHY = {
-    view_patients: ['add_patient', 'edit_patient', 'profile_patient'],
-    view_tests_catalog: ['add_test', 'edit_test', 'delete_test', 'toggle_test_status'],
-    view_sample_collections: ['collect_samples'],
-    view_tests_results: ['process_test', 'complete_test', 'write_report'],
-    view_reports: ['share_report', 'download_report', 'print_report'],
-    view_finance: ['edit_invoice', 'check_transactions', 'manage_pricing'],
-    view_inventory: [
-      'check_lab_items', 'add_item', 'edit_item', 'delete_item',
-      'check_stock', 'add_stock', 'edit_stock', 'delete_stock', 'issue_stock', 'reorder_stock',
-      'check_active_stock', 'approve_stock_issue', 'reject_stock_issue', 'issue_fromstock',
-      'check_log', 'edit_issue', 'check_stockconsumption',
-      'labflow_inventory'
-    ],
-    view_settings : ['edit_lab_details', 'manage_system_preferences', 'payments_methods','view_lab_staff_doctors', 'view_letter_head'],
-    view_users_management: ['create_user', 'update_user', 'delete_user', 'assign_roles'],
-    view_doctor_referrals: ['add_referral', 'edit_referral', 'view_profile'],
-    view_roles: ['create_role', 'update_role', 'delete_role'],
-    view_lab_analytics: [],
-  };
-
 
   // ✅ Validate permission names
   private validatePermissions(permissions: string[]) {
-    const invalidPerms = permissions.filter((p) => !this.VALID_PERMISSIONS.has(p));
+    const invalidPerms = permissions.filter((p) => !ALL_PERMISSIONS.includes(p as any));
     if (invalidPerms.length > 0) {
       throw new BadRequestException(`Invalid permissions: ${invalidPerms.join(', ')}`);
     }
@@ -163,7 +45,7 @@ export class RolesService {
     const errors: string[] = [];
 
     // Check all parent-child relationships
-    for (const [parent, children] of Object.entries(this.PERMISSION_HIERARCHY)) {
+    for (const [parent, children] of Object.entries(PERMISSION_HIERARCHY)) {
       const hasChildWithoutParent = children.some(child =>
         permissions.includes(child) && !permissions.includes(parent)
       );
@@ -259,6 +141,11 @@ export class RolesService {
     ).exec();
 
     if (!updated) throw new NotFoundException('Role not found');
+    // ✅ CRITICAL: Invalidate cache for all users with this role
+    await this.permissionsService.invalidateRoleCache(id, labId);
+
+    this.logger.log(`Updated role ${id} and invalidated user caches`);
+
     return updated;
   }
 
@@ -271,6 +158,10 @@ export class RolesService {
     }
 
     await this.roleModel.deleteOne({ _id: new Types.ObjectId(id), lab: new Types.ObjectId(labId) });
+    // ✅ Invalidate cache for affected users
+    await this.permissionsService.invalidateRoleCache(id, labId);
+
+    this.logger.log(`Deleted role ${id} and invalidated user caches`);
 
   }
 
@@ -278,8 +169,7 @@ export class RolesService {
 
   async createDefaultOwnerRole(labId: string): Promise<RoleDocument> {
     const name = 'Owner';
-    const permissions = Array.from(this.VALID_PERMISSIONS);
-
+    const permissions = [...ALL_PERMISSIONS];
     const existing = await this.roleModel.findOne({ name: /owner/i, lab: new Types.ObjectId(labId) });
     if (existing) return existing;
 
@@ -311,7 +201,7 @@ export class RolesService {
       }
       if (changed) {
         await role.save();
-        console.log?.(`🛠 Synced Owner role (${role._id}) with missing permissions.`);
+        //console.log?.(`🛠 Synced Owner role (${role._id}) with missing permissions.`);
       }
     }
   }

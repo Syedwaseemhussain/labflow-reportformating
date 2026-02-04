@@ -1,4 +1,4 @@
-// src/context/PatientAuthContext.tsx
+// src/contexts/PatientAuthContext.tsx
 import React, {
   createContext,
   useContext,
@@ -7,7 +7,6 @@ import React, {
   ReactNode,
 } from 'react';
 import { patientApiClient } from '@/lib/patientApi';
-import { useNavigate } from 'react-router-dom';
 
 interface PatientInfo {
   patientId: string;
@@ -19,7 +18,7 @@ interface PatientInfo {
 interface PatientAuthContextType {
   patient: PatientInfo | null;
   loading: boolean;
-  login: (patientId: string, pin: string) => Promise<void>;
+  login: (patientId: string, pin: string) => Promise<PatientInfo>; // ✅ Return patient info
   logout: () => void;
 }
 
@@ -35,9 +34,7 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const navigate = useNavigate();
-
-  // On mount, restore from localStorage
+  // ✅ On mount, restore from localStorage
   useEffect(() => {
     const info = localStorage.getItem('patientInfo');
     if (info) {
@@ -47,55 +44,66 @@ export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       } catch {
         localStorage.removeItem('patientInfo');
       }
-    } setLoading(false);
+    }
+    setLoading(false);
   }, []);
 
-  // Listen for session‐expired events from patientApiClient
+  // ✅ Listen for session expired events
   useEffect(() => {
     const handleExpire = () => {
       logout();
-      navigate('/patient-login'); // ✅ FIX: Use correct public login route
     };
     window.addEventListener('patientSessionExpired', handleExpire);
     return () => window.removeEventListener('patientSessionExpired', handleExpire);
-  }, [navigate]);
+  }, []);
 
-  const login = async (patientId: string, pin: string) => {
+  // ✅ Login function - NO navigation here!
+  const login = async (patientId: string, pin: string): Promise<PatientInfo> => {
     try {
       const res = await patientApiClient.post('/patient-access/login-slip', {
         patientId,
         pin,
       });
 
+      // ✅ Extract tokens from response
       const token: string = res.data.token;
-      const refreshToken: string = res.data.refreshToken;
+      const refreshToken: string | undefined = res.data.refreshToken; // Optional
 
+      // ✅ Create patient info object
       const info: PatientInfo = {
         patientId: res.data.patientId,
         name: res.data.name,
         token: token,
+        refreshToken: refreshToken, // ✅ Store if available
       };
 
-      // persist in localStorage
+      // ✅ Persist in localStorage
       localStorage.setItem('patientInfo', JSON.stringify(info));
 
+      // ✅ Update state
       setPatient(info);
-      navigate('/patient/profile'); // ✅ This is correct if your nested profile route is /patient/profile
+
+      // ✅ Return patient info for component to handle navigation
+      return info;
+
     } catch (err) {
-      console.error('Patient login failed', err);
-      throw err;
+      console.error('Patient login failed:', err);
+      throw err; // Let component handle error
     }
   };
 
+  // ✅ Logout - clear state only
   const logout = () => {
     setPatient(null);
     localStorage.removeItem('patientInfo');
-    navigate('/patient-login'); // ✅ FIX: Use correct public login route
+    // ❌ NO navigation here - component will handle
   };
 
   return (
-    <PatientAuthContext.Provider value={{ patient, login, logout, loading  }}>
+    <PatientAuthContext.Provider value={{ patient, login, logout, loading }}>
       {children}
     </PatientAuthContext.Provider>
   );
 };
+
+

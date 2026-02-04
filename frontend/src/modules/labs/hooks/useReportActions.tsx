@@ -32,7 +32,7 @@ export function useReportActions() {
   const { toast } = useToast();
   const { lab } = useLabProfile();
   const { branding } = useLabBranding();
-  const { token, user } = useAuth();
+  const { user } = useAuth();
   const { hasPermission } = usePermission();
   const { doctors } = useSignatoryDoctors();
 
@@ -163,7 +163,7 @@ export function useReportActions() {
 
       const { data } = await apiClient.get(
         `/patient-access/by-patient/${patientId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        
       );
 
       const url = buildReportUrl(patientId, data.accessPin, reportId);
@@ -171,7 +171,7 @@ export function useReportActions() {
     } catch {
       return qrFromUrl(fallbackLogin);
     }
-  }, [buildReportUrl, fallbackLogin, qrFromUrl, token]);
+  }, [buildReportUrl, fallbackLogin, qrFromUrl]);
 
   // Bulk QR: IMPORTANT FIX (batch access pins)
   const generateBulkQRMap = useCallback(async (reports: any[]) => {
@@ -189,7 +189,7 @@ export function useReportActions() {
       const { data } = await apiClient.post(
         "/patient-access/batch-access-pins",
         { patientIds },
-        { headers: { Authorization: `Bearer ${token}` } }
+       
       );
 
       const accessPins: Record<string, string> = data?.accessPins || {};
@@ -221,7 +221,7 @@ export function useReportActions() {
       }
       return map;
     }
-  }, [buildReportUrl, fallbackLogin, qrFromUrl, token]);
+  }, [buildReportUrl, fallbackLogin, qrFromUrl]);
 
   /* ----------------- PDF HELPERS ----------------- */
 
@@ -375,7 +375,7 @@ export function useReportActions() {
           includePreviousResults: true,
           includePaymentInfo: true,
         },
-        { headers: { Authorization: `Bearer ${token}` } }
+        
       );
 
       if (!Array.isArray(reports) || reports.length === 0) {
@@ -473,7 +473,7 @@ export function useReportActions() {
   }, [
     branding, doctors, ensurePermission, generateBulkQRMap,
     isLoading, printedMeta, printBlobViaIframe, safeSet,
-    setStage, toast, token
+    setStage, toast, 
   ]);
 
   /* ----------------- SINGLE ----------------- */
@@ -523,7 +523,7 @@ export function useReportActions() {
         setStage(30, "Fetching full report...");
         const { data: fullReport } = await apiClient.get(
           `/test-results/by-patient-test/${patientTestId}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+         
         );
 
         const blob = await renderSingleBlob(fullReport, fullReport.previousResults || [], options);
@@ -587,7 +587,7 @@ export function useReportActions() {
     }
   }, [
     ensurePermission, handleBulkAction, isLoading, printBlobViaIframe,
-    renderSingleBlob, safeSet, setStage, toast, token
+    renderSingleBlob, safeSet, setStage, toast,
   ]);
 
   return {

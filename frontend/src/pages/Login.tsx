@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
+import { normalizeUser } from "@/lib/normalizeUser";
 
 export default function Login() {
   const [identifier, setIdentifier] = useState(""); // email or patientId
@@ -25,7 +26,7 @@ export default function Login() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const { setUser, setToken } = useAuth();
+  const { setUser } = useAuth();
 
   // 🔁 Prefill from QR link
   useEffect(() => {
@@ -46,41 +47,36 @@ export default function Login() {
         ? { patientId: identifier, password, labId }
         : { email: identifier, password };
 
+      // ✅ Login request - backend sets cookies automatically
       const response = await apiClient.post("/auth/login", payload);
 
-      const { accessToken, refreshToken, user: rawUser } = response.data || {};
+      // ✅ Backend returns { user } object only
+      const rawUser = response.data?.user;
 
-      if (accessToken && refreshToken && rawUser) {
-        const normalizedUser = {
-          ...rawUser,
-          role: typeof rawUser.role === "object"
-            ? rawUser.role
-            : { name: rawUser.role, permissions: [] },
-        };
-        if (normalizedUser.role.name === "superadmin" &&
-          normalizedUser.role.permissions.length === 0) {
+      if (rawUser) {
+        // ✅ Normalize user
+        const normalizedUser = normalizeUser(rawUser);
+
+        // ✅ Add superadmin permissions if missing
+        if (normalizedUser.role?.name === "superadmin" &&
+            (!normalizedUser.role?.permissions || normalizedUser.role.permissions.length === 0)) {
           normalizedUser.role.permissions = ["super_admin_access"];
         }
 
-        localStorage.setItem("labflow_accessToken", accessToken);
-        localStorage.setItem("labflow_refreshToken", refreshToken);
+        // ✅ Update auth context
         setUser(normalizedUser);
-        setToken(accessToken);
 
         toast({
           title: "Login successful",
-          description: `Welcome ${rawUser.name}!`,
+          description: `Welcome ${normalizedUser.name}!`,
         });
 
-        // Redirect based on role
-        setTimeout(() => {
-          if (normalizedUser.role.name === "superadmin") {
-            navigate("/super-admin/dashboard", { replace: true });
-          } else {
-            navigate("/dashboard", { replace: true });
-          }
-        }, 0);
-
+        // ✅ Redirect based on role
+        if (normalizedUser.role?.name === "superadmin") {
+          navigate("/labflow_admin/dashboard", { replace: true });
+        } else {
+          navigate("/lab/dashboard", { replace: true });
+        }
 
       } else {
         toast({
@@ -136,7 +132,7 @@ export default function Login() {
                 <Input
                   id="identifier"
                   type="text"
-                  placeholder="email@lab.com "
+                  placeholder="email@lab.com"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
@@ -163,13 +159,6 @@ export default function Login() {
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Signing in..." : "Sign In"}
               </Button>
-
-              {/* <p className="text-sm text-muted-foreground text-center">
-                Don't have an account?{" "}
-                <Link to="/signup" className="text-lab-blue hover:underline">
-                  Create an account
-                </Link>
-              </p> */}
             </CardFooter>
           </form>
         </Card>

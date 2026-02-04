@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 type DiscountType = "percent" | "flat";
 
@@ -39,7 +40,7 @@ export default function HealthPackageCard({
     data,
     onView,
     onEdit,
-   // onDuplicate,
+    // onDuplicate,
     onToggleActive,
     onDelete,
 }: Props) {
@@ -176,26 +177,30 @@ export default function HealthPackageCard({
                                 View
                             </DropdownMenuItem>
 
-                            <DropdownMenuItem onClick={() => onEdit?.(data)}>
-                                Edit
-                            </DropdownMenuItem>
+                            <IfHasPermission permission="edit_health_pack">
+                                <DropdownMenuItem onClick={() => onEdit?.(data)}>
+                                    Edit
+                                </DropdownMenuItem>
+                            </IfHasPermission>
 
                             {/* <DropdownMenuItem onClick={() => onDuplicate?.(data)}>
                                 Duplicate
                             </DropdownMenuItem> */}
 
                             <DropdownMenuSeparator />
-
-                            <DropdownMenuItem onClick={() => onToggleActive?.(data)}>
-                                {isActive ? "Disable" : "Enable"}
-                            </DropdownMenuItem>
-
-                            <DropdownMenuItem
-                                className="text-destructive focus:text-destructive"
-                                onClick={() => onDelete?.(data)}
-                            >
-                                Delete
-                            </DropdownMenuItem>
+                            <IfHasPermission permission="toggle_health_pack">
+                                <DropdownMenuItem onClick={() => onToggleActive?.(data)}>
+                                    {isActive ? "Disable" : "Enable"}
+                                </DropdownMenuItem>
+                            </IfHasPermission>
+                            <IfHasPermission permission="delete_health_pack">
+                                <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => onDelete?.(data)}
+                                >
+                                    Delete
+                                </DropdownMenuItem>
+                            </IfHasPermission>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
@@ -229,7 +234,7 @@ export default function HealthPackageCard({
                 </div>
             </div>
 
-            
+
         </div>
     );
 }

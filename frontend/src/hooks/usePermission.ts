@@ -1,16 +1,30 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { normalizeRole } from "@/lib/normalizeRole";
+import { Permission } from "@/types/permissions";
 
 export function usePermission() {
   const { user } = useAuth();
 
-  const hasPermission = (permission: string): boolean => {
-    if (!user?.role) return false;
+  const hasPermission = (
+    permission: Permission | Permission[],
+    options?: { requireAll?: boolean }
 
-    const roleName = normalizeRole(user.role); // e.g., "Owner" → "owner"
-    const perms = typeof user.role === "object" ? user.role.permissions || [] : [];
+  ): boolean => {
+    if (!user || !user.role) return false;
 
-    if (roleName === "owner") return true;
+    const perms: Permission[] = user.role.permissions ?? [];
+
+    // 🔥 SUPERADMIN = FULL ACCESS
+    if (user.sessionType === "superadmin") return true;
+
+    // 🔥 OWNER = FULL ACCESS
+    if (user.role.name.toLowerCase() === "owner") return true;
+
+
+    if (Array.isArray(permission)) {
+      return options?.requireAll
+        ? permission.every(p => perms.includes(p))
+        : permission.some(p => perms.includes(p));
+    }
 
     return perms.includes(permission);
   };

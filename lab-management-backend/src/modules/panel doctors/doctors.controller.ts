@@ -16,18 +16,21 @@ import { DoctorsService } from './doctors.service';
 import { CreateDoctorDto } from './dto/create-doctor.dto';
 import { AddDoctorPaymentDto } from './dto/add-doctor-payment.dto';
 import { Doctor } from './schemas/doctor.schema';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('doctors')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class DoctorsController {
-  constructor(private readonly doctorsService: DoctorsService) {}
+  constructor(private readonly doctorsService: DoctorsService) { }
 
   /**
    * ✅ Create a new doctor securely under the logged-in lab
    * Uses labId and labShortCode from JWT (req.user)
    */
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @RequirePermissions(['add_referral'])
   async createDoctor(@Body() dto: CreateDoctorDto, @Req() req) {
     return this.doctorsService.create(dto, req.user);
   }
@@ -37,7 +40,7 @@ export class DoctorsController {
    * Ensures data is filtered by user.labId
    */
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @RequirePermissions(['view_doctor_referrals'])
   findAll(@Req() req) {
     return this.doctorsService.findAll(req.user);
   }
@@ -47,13 +50,13 @@ export class DoctorsController {
    * Checks labId to avoid cross-tenant access
    */
   @Get('by-id/:doctorId')
-  @UseGuards(JwtAuthGuard)
+  @RequirePermissions(['view_doctor_referrals'])
   async findOne(
     @Req() req,
     @Param('doctorId') doctorId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
-    ) {
+  ) {
     const doctor = await this.doctorsService.findOne(doctorId, req.user, startDate, endDate);
     if (!doctor) {
       throw new NotFoundException('Doctor not found');
@@ -66,7 +69,7 @@ export class DoctorsController {
    * Uses labId to prevent other labs from deleting this record
    */
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+   @RequirePermissions(['delete_referral']) 
   delete(@Param('id') id: string, @Req() req) {
     return this.doctorsService.deleteById(id, req.user);
   }
@@ -76,7 +79,7 @@ export class DoctorsController {
    * Only the owning lab can update the doctor
    */
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @RequirePermissions(['edit_referral']) 
   update(
     @Param('id') id: string,
     @Body() updateDoctorDto: Partial<CreateDoctorDto>,

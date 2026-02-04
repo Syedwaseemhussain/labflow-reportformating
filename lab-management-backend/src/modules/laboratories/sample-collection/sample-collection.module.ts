@@ -10,6 +10,7 @@ import { SampleCollectionController } from './sample-collection.controller';
 import { StockConsumption, StockConsumptionSchema } from './schemas/stock-consumption.schema';
 import { LabActiveStockModule } from '@modules/inventory/lab-active-stock/lab-active-stock.module';
 import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invo
       { name: StockConsumption.name, schema: StockConsumptionSchema },
       { name: Invoice.name, schema: InvoiceSchema },
     ]),
-    LabActiveStockModule,
+    LabActiveStockModule, TenantModule,
 
   ],
   controllers: [SampleCollectionController],

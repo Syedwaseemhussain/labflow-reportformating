@@ -9,6 +9,10 @@ import { LabsModule } from '@modules/laboratories/labs/labs.module';
 import { AdminAuthModule } from '@/labflow-admin/admin_auth/admin_auth.module';
 import { AdminUser, AdminUserSchema } from '@/labflow-admin/admin_auth/schemas/admin-user.schema';
 import { MongooseModule } from '@nestjs/mongoose';
+import { SessionModule } from './session.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AuthCronService } from './auth.cron';
+
 
 @Module({
   imports: [
@@ -21,15 +25,17 @@ import { MongooseModule } from '@nestjs/mongoose';
       },
 
     }),
-    
-    MongooseModule.forFeature([
-      { name: AdminUser.name, schema: AdminUserSchema },
-    ]),
 
+    MongooseModule.forFeature([
+      { name: AdminUser.name, schema: AdminUserSchema }],
+      'labflow_admin',
+    ),
+
+    SessionModule, 
     LabsModule,
     AdminAuthModule,
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy,  AuthCronService, ],
   controllers: [AuthController],
 })
 export class AuthModule { }

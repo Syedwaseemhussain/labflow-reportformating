@@ -13,7 +13,7 @@ async function removeDuplicateOwnerRoles() {
 
   const RoleModel = app.get<Model<RoleDocument>>(getModelToken('Role'));
 
-  console.log('🔍 Finding duplicate Owner roles per lab...');
+  //console.log('🔍 Finding duplicate Owner roles per lab...');
 
   const ownerRoles = await RoleModel.find({ name: 'Owner' }).lean();
   const groupedByLab: Record<string, any[]> = {};
@@ -42,7 +42,7 @@ async function removeDuplicateOwnerRoles() {
     }
   }
 
-  console.log(`✅ Cleanup complete. Removed ${deletedCount} duplicate Owner role(s).`);
+  //console.log(`✅ Cleanup complete. Removed ${deletedCount} duplicate Owner role(s).`);
   await app.close();
 }
 

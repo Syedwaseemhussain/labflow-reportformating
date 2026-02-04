@@ -183,7 +183,7 @@ export default function LabTemplateEditorPage() {
                 <div className="flex items-center gap-4">
                     <Button
                         variant="ghost"
-                        onClick={() => navigate("/lab-templates")}
+                        onClick={() => navigate("/lab/templates")}
                         className="gap-2"
                     >
                         <ArrowLeft className="h-4 w-4" />

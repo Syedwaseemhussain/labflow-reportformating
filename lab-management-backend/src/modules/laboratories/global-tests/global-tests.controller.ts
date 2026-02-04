@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { GlobalTestsService } from './global-tests.service';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CreateGlobalTestDto } from './dto/create-global-test.dto';
 import { UpdateGlobalTestDto } from './dto/update-global-test.dto';
 import { InjectModel } from '@nestjs/mongoose';

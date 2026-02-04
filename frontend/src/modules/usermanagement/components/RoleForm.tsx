@@ -16,6 +16,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { object } from "zod";
 
 const INVENTORY_ACTION_GROUPS = {
   "Lab Items": [
@@ -48,24 +49,93 @@ const INVENTORY_ACTION_GROUPS = {
   ],
 };
 
+
+const Lab_Analytics_GROUPS = {
+  "Test Wise Analytics": [
+    { key: "view_test_stats", label: "View Test Stats" },
+    { key: "export_test_stats", label: "Export Test Stats" },
+  ],
+  "Patient wise Analytics": [
+    { key: "view_lab_referenceIds", label: "View Lab ReferenceIds" },
+    { key: "export_lab_referenceIds", label: "Export Patient Stats" },
+  ],
+};
+
+const SETTINGS_ACTION_GROUPS = {
+  "Lab Settings": [
+    "edit_lab_details",
+    "manage_system_preferences",
+  ],
+
+  "Payment Methods": [
+    "payments_methods",
+    "add_payments_methods",
+    "toggle_payments_methods",
+  ],
+
+  "View Cards": [
+    "view_cards",
+    "add_cards",
+    "edit_cards",
+    "toggle_cards",
+  ],
+
+  "Letter Head Settings": [
+    "view_letter_head",
+  ],
+
+  "Dr Names on Letterhead": [
+    "view_lab_staff_doctors",
+    'add_staff_doctor', 'edit_staff_doctor', 'delete_staff_doctor', 'toggle_staff_doctor',
+
+  ],
+};
+
+const LAB_TESTS_ACTIONS_GROUPS = {
+  "Tests Catalog": [
+    { key: "add_test", label: "Add Test" },
+    { key: "edit_test", label: "Edit Test" },
+    { key: "delete_test", label: "Delete Test" },
+    { key: "toggle_test_status", label: "Enable / Disable Test" },
+    { key: "export_tests", label: "Export Tests" },
+  ],
+
+  "Templates": [
+    { key: "view_templates", label: "View Templates" },
+    { key: "create_templates", label: "Create Templates" },
+    { key: "edit_templates", label: "Edit Templates" },
+  ],
+
+  "Custom Health Packs": [
+    { key: "custom_health_pack", label: "View Health Packs" },
+    { key: "add_health_pack", label: "Add Health Pack" },
+    { key: "edit_health_pack", label: "Edit Health Pack" },
+    { key: "toggle_health_pack", label: "Enable / Disable Health Pack" },
+    { key: "delete_health_pack", label: "Delete Health Pack" },
+  ],
+};
+
+
 const INVENTORY_ACTIONS = Object.values(INVENTORY_ACTION_GROUPS).flat().map(({ key }) => key);
+const Lab_Analytics_ACTIONS = Object.values(Lab_Analytics_GROUPS).flat().map(({ key }) => key);
+const SETTINGS_ACTIONS = Object.values(SETTINGS_ACTION_GROUPS).flat();
+const LabTest_ACTIONS = Object.values(LAB_TESTS_ACTIONS_GROUPS).flat().map(({ key }) => key);
 
 const ACTION_GROUPS: Record<string, string[]> = {
   view_patients: ["add_patient", "edit_patient", "profile_patient"],
-  view_tests_catalog: ["add_test", "edit_test", "delete_test", "toggle_test_status","export_tests",  "custom_health_pack"],
-  view_templates: ["templates","create_templates", "edit_templates"],
+  view_tests_catalog: LabTest_ACTIONS,
   view_tests_results: ["process_test", "complete_test", "write_report"],
   view_sample_collections: ["collect_samples"],
   view_reports: ['print_report', "share_report", "download_report"],
-  view_finance: ["view_income", "view_expenses", "view_commissions", "view_unpaid"],
+  view_finance: ["view_income", "view_financial_overview", "view_expenses", "add_expenses", "view_commissions", "view_unpaid", "export_finance"],
   view_inventory: INVENTORY_ACTIONS,
   view_doctor_referrals: ["add_referral", "edit_referral", "view_profile"],
-  view_settings: ["edit_lab_details", "manage_system_preferences", "payments_methods", "view_lab_staff_doctors", "view_letter_head"],
+  view_settings: SETTINGS_ACTIONS,
   view_users_management: [
     "view_users", "create_user", "update_user", "delete_user", "assign_roles"
   ],
   view_roles: ["create_role", "update_role", "delete_role"],
-  view_lab_analytics: ["view_lab_analytics", "view_lab_referenceIds", "export_lab_referenceIds"],
+  view_lab_analytics: Lab_Analytics_ACTIONS,
 };
 
 const formatPermissionName = (perm: string): string => {
@@ -76,17 +146,16 @@ const getViewPermissions = (inventoryEnabled: boolean) => {
   const basePermissions = [
     "view_dashboard",
     "view_tests_catalog",
-    "view_templates",
     "view_patients",
     "view_sample_collections",
     "view_tests_results",
     "view_reports",
     "view_finance",
+    "view_lab_analytics",
     "view_settings",
     "view_users_management",
     "view_doctor_referrals",
     "view_roles",
-    "view_lab_analytics",
   ];
 
   return [
@@ -211,53 +280,177 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
                           </Label>
                         </div>
                       </CardHeader>
+                      {permissions.includes(permGroup) && (
+                        <>
+                          {/* Settings */}
+                          {permGroup === "view_settings" && (
+                            <CardContent className="pt-3 pb-4 px-4">
+                              <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">
+                                Settings actions:
+                              </p>
 
-                      {permGroup === "view_inventory" && inventoryEnabled ? (
-                        permissions.includes("view_inventory") && (
-                          <CardContent className="pt-3 pb-4 px-4">
-                            <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">Inventory actions:</p>
-                            {Object.entries(INVENTORY_ACTION_GROUPS).map(([group, perms]) => (
-                              <div key={group} className="mb-6 pb-2">
-                                <div className="font-semibold text-[14px] mb-2">{group}</div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-3 px-4 sm:px-8">
-                                  {perms.map(({ key, label }) => (
-                                    <div key={key} className="flex items-center space-x-3 py-2 px-2 hover:bg-accent/40 rounded transition-all">
+                              {Object.entries(SETTINGS_ACTION_GROUPS).map(([group, actions]) => (
+                                <div key={group} className="mb-6">
+                                  <div className="font-semibold text-sm mb-2">{group}</div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 px-4">
+                                    {actions.map((action) => (
+                                      <div key={action} className="flex items-center space-x-2 py-1">
+                                        <Checkbox
+                                          id={action}
+                                          checked={permissions.includes(action)}
+                                          onCheckedChange={() => togglePermission(action)}
+                                          disabled={!permissions.includes("view_settings")}
+                                        />
+                                        <Label htmlFor={action} className="text-sm cursor-pointer">
+                                          {formatPermissionName(action)}
+                                        </Label>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </CardContent>
+                          )}
+                          {/* Inventory */}
+                          {permGroup === "view_inventory" && inventoryEnabled && (
+                            <CardContent className="pt-3 pb-4 px-4">
+                              <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">
+                                Inventory actions:
+                              </p>
+
+                              {Object.entries(INVENTORY_ACTION_GROUPS).map(([group, perms]) => (
+                                <div key={group} className="mb-6 pb-2">
+                                  <div className="font-semibold text-[14px] mb-2">{group}</div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-3 px-4 sm:px-8">
+                                    {perms.map(({ key, label }) => (
+                                      <div
+                                        key={key}
+                                        className="flex items-center space-x-3 py-2 px-2 hover:bg-accent/40 rounded transition-all"
+                                      >
+                                        <Checkbox
+                                          id={key}
+                                          className="scale-110"
+                                          checked={permissions.includes(key)}
+                                          onCheckedChange={() => togglePermission(key)}
+                                          disabled={!permissions.includes("view_inventory")}
+                                        />
+                                        <Label htmlFor={key} className="text-sm">
+                                          {label}
+                                        </Label>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </CardContent>
+                          )}
+
+                          {/* Lab Analytics */}
+                          {permGroup === "view_lab_analytics" && permissions.includes("view_lab_analytics") && (
+                            <CardContent className="pt-3 pb-4 px-4">
+                              <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">
+                                Analytics actions:
+                              </p>
+
+                              {Object.entries(Lab_Analytics_GROUPS).map(([group, actions]) => (
+                                <div key={group} className="mb-6">
+                                  <div className="font-semibold text-sm mb-2">
+                                    {group}
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 px-4">
+                                    {actions.map(({ key, label }) => (
+                                      <div
+                                        key={key}
+                                        className="flex items-center space-x-2 py-1 hover:bg-accent/40 px-2 rounded-md"
+                                      >
+                                        <Checkbox
+                                          id={key}
+                                          checked={permissions.includes(key)}
+                                          onCheckedChange={() => togglePermission(key)}
+                                          disabled={!permissions.includes("view_lab_analytics")}
+                                        />
+                                        <Label htmlFor={key} className="text-sm cursor-pointer">
+                                          {label}
+                                        </Label>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </CardContent>
+                          )}
+
+                          {/* Lab Test */}
+                          {permGroup === "view_tests_catalog" && permissions.includes("view_tests_catalog") && (
+                            <CardContent className="pt-3 pb-4 px-4">
+                              <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">
+                                Lab Tests:
+                              </p>
+
+                              {Object.entries(LAB_TESTS_ACTIONS_GROUPS).map(([group, actions]) => (
+                                <div key={group} className="mb-6">
+                                  <div className="font-semibold text-sm mb-2">
+                                    {group}
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 px-4">
+                                    {actions.map(({ key, label }) => (
+                                      <div
+                                        key={key}
+                                        className="flex items-center space-x-2 py-1 hover:bg-accent/40 px-2 rounded-md"
+                                      >
+                                        <Checkbox
+                                          id={key}
+                                          checked={permissions.includes(key)}
+                                          onCheckedChange={() => togglePermission(key)}
+                                          disabled={!permissions.includes("view_lab_analytics")}
+                                        />
+                                        <Label htmlFor={key} className="text-sm cursor-pointer">
+                                          {label}
+                                        </Label>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </CardContent>
+                          )}
+
+                          {/* Generic groups */}
+                          {permGroup !== "view_settings" &&
+                            permGroup !== "view_inventory" &&
+                            permGroup !== "view_lab_analytics" &&
+                            permGroup !== "view_tests_catalog" &&
+                            ACTION_GROUPS[permGroup]?.length > 0 && (
+                              <CardContent className="pt-3 pb-4 px-4">
+                                <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">
+                                  Specific actions:
+                                </p>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
+                                  {ACTION_GROUPS[permGroup].map((action) => (
+                                    <div
+                                      key={action}
+                                      className="flex items-center space-x-2 py-1 hover:bg-accent/50 px-2 rounded-md"
+                                    >
                                       <Checkbox
-                                        id={key}
-                                        className="scale-110"
-                                        checked={permissions.includes(key)}
-                                        onCheckedChange={() => togglePermission(key)}
-                                        disabled={!permissions.includes("view_inventory")}
+                                        id={action}
+                                        checked={permissions.includes(action)}
+                                        onCheckedChange={() => togglePermission(action)}
+                                        disabled={!permissions.includes(permGroup)}
                                       />
-                                      <Label htmlFor={key} className="text-sm">{label}</Label>
+                                      <Label htmlFor={action} className="text-sm cursor-pointer">
+                                        {formatPermissionName(action)}
+                                      </Label>
                                     </div>
                                   ))}
                                 </div>
-                              </div>
-                            ))}
-                          </CardContent>
-                        )
-                      ) : (
-                        permissions.includes(permGroup) && ACTION_GROUPS[permGroup] && (
-                          <CardContent className="pt-3 pb-4 px-4">
-                            <p className="text-xs font-medium text-muted-foreground mb-2 ml-1">Specific actions:</p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
-                              {ACTION_GROUPS[permGroup].map((action) => (
-                                <div key={action} className="flex items-center space-x-2 py-1 hover:bg-accent/50 px-2 rounded-md">
-                                  <Checkbox
-                                    id={action}
-                                    checked={permissions.includes(action)}
-                                    onCheckedChange={() => togglePermission(action)}
-                                    disabled={!permissions.includes(permGroup)}
-                                  />
-                                  <Label htmlFor={action} className="text-sm text-foreground cursor-pointer">
-                                    {formatPermissionName(action)}
-                                  </Label>
-                                </div>
-                              ))}
-                            </div>
-                          </CardContent>
-                        )
+                              </CardContent>
+                            )}
+                        </>
                       )}
                     </Card>
                     {index < VIEW_PERMISSIONS.length - 1 && <Separator className="my-3" />}

@@ -18,6 +18,7 @@ import { CreateLabDTO } from './dto/create-lab.dto';
 import { Types } from 'mongoose';
 import { UserDocument } from '@/modules/user-management/users/schemas/user.schema';
 
+@UseGuards(AdminAuthGuard)
 @Controller('labs-data')
 export class LabsDataController {
     constructor(private readonly labsDataService: LabsDataService) { }

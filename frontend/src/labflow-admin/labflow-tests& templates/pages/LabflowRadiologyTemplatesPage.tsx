@@ -4,12 +4,12 @@ import { apiClient } from "@/lib/api";
 import { Table } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { 
-  Eye, 
-  Pencil, 
-  Plus, 
-  Search, 
-  Filter, 
+import {
+  Eye,
+  Pencil,
+  Plus,
+  Search,
+  Filter,
   Download,
   RefreshCw,
   ChevronLeft,
@@ -65,10 +65,10 @@ export default function LabflowRadiologyTemplatesPage() {
 
   const filteredTemplates = templates.filter(template => {
     const matchesSearch = template.name?.toLowerCase().includes(search.toLowerCase()) ||
-                         template.modality?.toLowerCase().includes(search.toLowerCase());
+      template.modality?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || template.status === statusFilter;
     const matchesModality = modalityFilter === "all" || template.modality === modalityFilter;
-    
+
     return matchesSearch && matchesStatus && matchesModality;
   });
 
@@ -135,7 +135,7 @@ export default function LabflowRadiologyTemplatesPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-          
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="gap-2">
@@ -152,9 +152,9 @@ export default function LabflowRadiologyTemplatesPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          
+
           <Button
-            onClick={() => navigate("/super-admin/tests-templates/radiology/new")}
+            onClick={() => navigate("/labflow_admin/tests-templates/radiology/new")}
             className="gap-2 bg-blue-600 hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
@@ -181,7 +181,7 @@ export default function LabflowRadiologyTemplatesPage() {
               />
             </div>
           </div>
-          
+
           <div>
             <label className="text-sm font-medium mb-2 block">Status</label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -196,7 +196,7 @@ export default function LabflowRadiologyTemplatesPage() {
               </SelectContent>
             </Select>
           </div>
-          
+
           <div>
             <label className="text-sm font-medium mb-2 block">Modality</label>
             <Select value={modalityFilter} onValueChange={setModalityFilter}>
@@ -212,7 +212,7 @@ export default function LabflowRadiologyTemplatesPage() {
               </SelectContent>
             </Select>
           </div>
-          
+
           <Button
             variant="ghost"
             onClick={() => {
@@ -242,7 +242,7 @@ export default function LabflowRadiologyTemplatesPage() {
         <div className="bg-white rounded-xl border p-4">
           <p className="text-sm text-gray-500">Last Updated</p>
           <p className="text-lg font-semibold mt-1">
-            {templates.length > 0 
+            {templates.length > 0
               ? formatDate(templates[0].updatedAt)
               : "No templates"
             }
@@ -263,7 +263,7 @@ export default function LabflowRadiologyTemplatesPage() {
                 <th className="py-3 px-4 text-left font-semibold text-gray-700">Actions</th>
               </tr>
             </thead>
-            
+
             <tbody>
               {loading ? (
                 // Loading skeletons
@@ -325,22 +325,20 @@ export default function LabflowRadiologyTemplatesPage() {
                           variant="ghost"
                           className="gap-2"
                           onClick={() =>
-                            navigate(
-                              `/super-admin/tests-templates/radiology/${t._id}?mode=view`
-                            )
+                            navigate(`/labflow_admin/tests-templates/radiology/${t._id}?mode=view`)
                           }
                         >
                           <Eye className="h-4 w-4" />
                           {/* View */}
                         </Button>
-                        
+
                         <Button
                           size="sm"
                           variant="outline"
                           className="gap-2"
                           onClick={() =>
                             navigate(
-                              `/super-admin/tests-templates/radiology/${t._id}`
+                              `/labflow_admin/tests-templates/radiology/${t._id}`
                             )
                           }
                         >
@@ -383,7 +381,7 @@ export default function LabflowRadiologyTemplatesPage() {
             </tbody>
           </Table>
         </div>
-        
+
         {/* Pagination */}
         {filteredTemplates.length > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50">
@@ -392,7 +390,7 @@ export default function LabflowRadiologyTemplatesPage() {
               {Math.min(currentPage * itemsPerPage, filteredTemplates.length)} of{" "}
               {filteredTemplates.length} templates
             </div>
-            
+
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -403,7 +401,7 @@ export default function LabflowRadiologyTemplatesPage() {
                 <ChevronLeft className="h-4 w-4" />
                 Previous
               </Button>
-              
+
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(totalPages, 5) }).map((_, i) => {
                   let pageNum;
@@ -416,7 +414,7 @@ export default function LabflowRadiologyTemplatesPage() {
                   } else {
                     pageNum = currentPage - 2 + i;
                   }
-                  
+
                   return (
                     <Button
                       key={pageNum}
@@ -430,7 +428,7 @@ export default function LabflowRadiologyTemplatesPage() {
                   );
                 })}
               </div>
-              
+
               <Button
                 variant="outline"
                 size="sm"

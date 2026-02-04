@@ -726,7 +726,7 @@ export default function PatientAndTestDialog({
                                             setFixedDiscount={(val) =>
                                                 handleBillingFieldChange("fixedDiscount", val)
                                             }
-                                            subtotal={subtotal} 
+                                            subtotal={subtotal}
                                             referralDoctor={selectedDoctorId}
                                             setReferralDoctor={(val) => {
                                                 setSelectedDoctorId(val);

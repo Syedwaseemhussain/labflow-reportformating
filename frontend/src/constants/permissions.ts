@@ -66,6 +66,7 @@ export const getAllPermissions = (inventoryEnabled: boolean = false) => {
     "delete_role",
 
     // Sample Collections
+    "view_sample_collections",
     "collect_samples",
 
     "view_lab_referenceIds",

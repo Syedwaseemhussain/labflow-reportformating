@@ -305,8 +305,19 @@ export class SampleCollectionService {
       {
         $lookup: {
           from: "patients",
-          localField: "patient",
-          foreignField: "_id",
+          let: { pid: "$patient", labId: new Types.ObjectId(labId) },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$_id", "$$pid"] },
+                    { $eq: ["$labId", "$$labId"] }
+                  ]
+                }
+              }
+            }
+          ],
           as: "patient",
 
         }
@@ -394,7 +405,8 @@ export class SampleCollectionService {
               testId: "$test._id",
               testName: "$test.testName",
               orderDate: "$visitDate",
-              sampleStatus: "$sampleStatus"
+              sampleStatus: "$sampleStatus",
+              status: "$status"
             }
           }
         }
@@ -644,9 +656,10 @@ export class SampleCollectionService {
 
       // Step 6b: Fetch invoices separately for these paginated patients
       const invoices = await this.invoiceModel.find({
-        patientId: { $in: patientIds }
-      }).select({ patientId: 1, referenceId: 1 });
-
+        patientId: { $in: patientIds },
+        labId: new Types.ObjectId(labId)
+      }
+      ).select({ patientId: 1, referenceId: 1 });
       const invoiceMap = new Map();
       invoices.forEach(inv => invoiceMap.set(inv.patientId.toString(), inv.referenceId));
 
@@ -681,11 +694,27 @@ export class SampleCollectionService {
 
   //------------SampleCollection LabActiveStock Fetch---------------
   async getSampleInventoryForTests(labId: string, testIds: string[]) {
-    // 1. Required inventory nikaalo (as before)
+    if (!Types.ObjectId.isValid(labId)) {
+      throw new BadRequestException('Invalid labId');
+    }
+
+    const testObjectIds = testIds
+      .filter(id => Types.ObjectId.isValid(id))
+      .map(id => new Types.ObjectId(id));
+
+    if (testObjectIds.length === 0) {
+      throw new BadRequestException('No valid testIds provided');
+    }
+
     const tests = await this.labTestModel.find({
-      _id: { $in: testIds.map(id => new Types.ObjectId(id)) }
+      _id: { $in: testObjectIds },
+      labId: new Types.ObjectId(labId),   // 🔐 TENANT ENFORCEMENT
+      isActive: true                      // optional but recommended
     }).lean();
 
+    if (!tests.length) {
+      throw new BadRequestException('No tests found for this lab');
+    }
 
     if (!tests || tests.length === 0)
       throw new BadRequestException("No tests found");
@@ -737,7 +766,11 @@ export class SampleCollectionService {
 
   async getTestPerformInventoryForTests(labId: string, testIds: string[]) {
     // 1. Get all relevant test records (with requiredInventory)
-    const tests = await this.labTestModel.find({ _id: { $in: testIds.map(id => new Types.ObjectId(id)) } }).lean();
+    const tests = await this.labTestModel.find({
+      _id: { $in: testIds.map(id => new Types.ObjectId(id)) },
+      labId: new Types.ObjectId(labId),
+      isActive: true
+    }).lean();
     if (!tests?.length) throw new BadRequestException("No tests found");
 
     // 2. Figure out required items and their quantities for "test-perform" phase
@@ -802,7 +835,10 @@ export class SampleCollectionService {
 
     // 2. Pre-fetch all items in single query for better performance
     const itemIds = consumptions.map(c => new Types.ObjectId(c.itemId));
-    const items = await this.inventoryItemModel.find({ _id: { $in: itemIds } })
+    const items = await this.inventoryItemModel.find({
+      _id: { $in: itemIds },
+      labId: new Types.ObjectId(labId)
+    })
       .select('name code type category')
       .lean();
     const itemMap = new Map(items.map(item => [item._id.toString(), item]));
@@ -957,10 +993,9 @@ export class SampleCollectionService {
           );
           // Update available quantity in the issuance
           await this.stockIssueModel.findByIdAndUpdate(
-            issuance._id,
+            { _id: issuance._id, labId: new Types.ObjectId(labId) },
             { $inc: { available: -cons.quantity } }
           );
-
         }
       }
 
@@ -1004,7 +1039,10 @@ export class SampleCollectionService {
 
     for (const item of dto.consumptions ?? []) {
       // Get the inventory item to check if it's a reagent
-      const inventoryItem = await this.inventoryItemModel.findById(item.itemId).lean();
+      const inventoryItem = await this.inventoryItemModel.findOne({
+        _id: item.itemId,
+        labId,
+      }).lean();
       const type = String(inventoryItem?.type || '').toLowerCase();
       let unit = String(item.unit || '').trim().toLowerCase();
       if (unit === 'tests') unit = 'test';                   // 🔹 normalize 'tests' -> 'test' once
@@ -1069,7 +1107,10 @@ export class SampleCollectionService {
 
       //-----Fetch Patient Name
       const foundPatientTest = item.patientTestId
-        ? await this.patientTestModel.findById(item.patientTestId).lean()
+        ? await this.patientTestModel.findOne({
+          _id: item.patientTestId,
+          labId,
+        }).lean()
         : null;
       const patientId = foundPatientTest?.patient?.toString?.() || undefined;
 
@@ -1137,7 +1178,7 @@ export class SampleCollectionService {
     if (!batch) throw new BadRequestException("Batch not found for quick consume");
 
     // 2. Get inventory item for type logic
-    const inventoryItem = await this.inventoryItemModel.findById(dto.itemId).lean();
+    const inventoryItem = await this.inventoryItemModel.findOne({ _id: dto.itemId, labId }).lean();
     const type = String(inventoryItem?.type || '').toLowerCase();
     let unit = String(batch.unit || '').trim().toLowerCase();
     if (unit === 'tests') unit = 'test';

@@ -9,6 +9,7 @@ import { SharedAuthModule } from '@/shared/common/shared-auth.module';
 import { Patient, PatientSchema } from '@modules/patients/schemas/patient.schema';
 import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 
 
@@ -22,7 +23,7 @@ import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invo
       { name: Invoice.name, schema: InvoiceSchema },
 
     ]),
-     SharedAuthModule,
+     SharedAuthModule, TenantModule
   ],
   controllers: [TestResultsController],
   providers: [TestResultsService], // ✅ Add guard if used as provider

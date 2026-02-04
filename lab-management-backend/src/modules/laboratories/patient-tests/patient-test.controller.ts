@@ -3,7 +3,7 @@ import { PatientTestService } from './patient-test.service';
 import { CreatePatientTestDto, UpdateStatusDto } from './dto/create-patient-test.dto';
 import { CancelTestDto } from './dto/cancel-test.dto';
 import { PatientTest } from './schemas/patient-test.schema';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 
 
 @Controller('patient-test')

@@ -7,6 +7,7 @@ import { LabsModule } from '@modules/laboratories/labs/labs.module';
 import { RolesModule } from '../roles/roles.module';
 import {LabSettingsModule} from '@modules/laboratories/lab-settings/lab-settings.module';
 import {MailerModule} from '@modules/notifications/mailer/mailer.module';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import {MailerModule} from '@modules/notifications/mailer/mailer.module';
     RolesModule, // getting Roles
     LabSettingsModule, //getting Lab System
     MailerModule, //Email Verification
+    TenantModule,
 
   ],
   controllers: [UsersController],

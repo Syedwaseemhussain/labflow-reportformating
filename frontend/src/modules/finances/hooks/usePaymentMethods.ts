@@ -10,14 +10,13 @@ export interface PaymentMethod {
 }
 
 export const usePaymentMethods = () => {
-  const { token } = useAuth();
+  const { user } = useAuth();
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchMethods = async () => {
     try {
       const res = await apiClient.get("/invoice/payment-methods", {
-        headers: { Authorization: `Bearer ${token}` },
       });
       const data = Array.isArray(res.data) ? res.data : [];
       setMethods(data);
@@ -31,7 +30,6 @@ export const usePaymentMethods = () => {
 
   const addMethod = async (data: { name: string; description?: string }) => {
     await apiClient.post("/invoice/payment-methods", data, {
-      headers: { Authorization: `Bearer ${token}` },
     });
     fetchMethods(); // Refresh after add
   };
@@ -40,15 +38,14 @@ export const usePaymentMethods = () => {
 
   const toggleMethod = async (id: string) => {
     await apiClient.patch(`/invoice/payment-methods/${id}/toggle`, {}, {
-      headers: { Authorization: `Bearer ${token}` },
     });
     fetchMethods(); // ✅ refresh after toggle
   };
 
 
   useEffect(() => {
-    if (token) fetchMethods();
-  }, [token]);
+    if (user) fetchMethods();
+  }, [user]);
 
   return {
     methods: methods ?? [], // ✅ default to []

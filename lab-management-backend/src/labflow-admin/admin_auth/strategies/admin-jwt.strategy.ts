@@ -16,24 +16,33 @@ export class AdminJwtStrategy extends PassportStrategy(Strategy, 'admin-jwt') {
         private adminRoleModel: Model<AdminRoleDocument>,
     ) {
         super({
-            jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+            jwtFromRequest: ExtractJwt.fromExtractors([
+                (req) => req?.cookies?.admin_accessToken, // ✅ cookie
+                ExtractJwt.fromAuthHeaderAsBearerToken(), // optional fallback
+            ]),
             ignoreExpiration: false,
             secretOrKey: process.env.ADMIN_JWT_SECRET,
         });
+
     }
 
     async validate(payload: any) {
-        if (!payload?._id) {
+        const adminId = payload.sub || payload._id;
+        if (!adminId) {
             throw new UnauthorizedException('Invalid admin token');
         }
 
         // ✅ Without populate - manually get role
         const admin = await this.adminModel
-            .findById(payload._id)
+            .findById(adminId)
             .lean();
 
         if (!admin) throw new UnauthorizedException('Admin not found');
         if (admin.status !== 'active') throw new UnauthorizedException('Admin disabled');
+        if (payload.aud && payload.aud !== 'labflow_admin') {
+            throw new UnauthorizedException('Invalid admin token audience');
+        }
+
 
         // ✅ Manually get role data
         const roleData = await this.adminRoleModel

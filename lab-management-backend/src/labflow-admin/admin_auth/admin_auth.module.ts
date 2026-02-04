@@ -19,7 +19,7 @@ import { AdminRoleSchema } from './schemas/admin-role.schema';
       'labflow_admin',
     ),
     JwtModule.register({
-      secret: process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET || 'change_this_secret',
+      secret: process.env.ADMIN_JWT_SECRET,
       signOptions: { expiresIn: process.env.ADMIN_JWT_EXPIRY || '7d' },
     }),
   ],

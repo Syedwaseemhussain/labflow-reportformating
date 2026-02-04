@@ -3,6 +3,7 @@ import { Box, Tabs, Tab, useTheme } from "@mui/material";
 import { useLocation } from "react-router-dom";
 import OverviewTab from '../Tabs/OverviewTab';
 import ReferenceIdTab from '../Tabs/ReferenceIdTab';
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 const LabPerformanceStats: React.FC = () => {
   const location = useLocation();

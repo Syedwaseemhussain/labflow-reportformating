@@ -7,6 +7,7 @@ import { GlobalTest, GlobalTestSchema } from '@modules/laboratories/global-tests
 import { HealthPackage, HealthPackageSchema } from './schemas/health-package.schema';
 import { LabTestService } from './lab-tests.service';
 import { LabTestController } from './lab-tests.controller';
+import { TenantModule } from '@/shared/common/tenant/tenant.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { LabTestController } from './lab-tests.controller';
       { name: GlobalTest.name, schema: GlobalTestSchema },
       {name: HealthPackage.name, schema: HealthPackageSchema}
     ]),
+    TenantModule,
   ],
   controllers: [LabTestController],
   providers: [LabTestService],

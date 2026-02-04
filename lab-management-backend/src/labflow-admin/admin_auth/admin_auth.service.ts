@@ -46,7 +46,7 @@ export class AdminAuthService {
                 console.log('❌ ADMIN ACCOUNT INACTIVE');
                 throw new UnauthorizedException('Admin account is inactive');
             }
-            
+
             return admin;
 
         } catch (error) {
@@ -76,13 +76,9 @@ export class AdminAuthService {
         const permissions = roleDoc?.permissions ?? [];
 
         const payload = {
-            _id: String(admin._id),
-            email: admin.email,
-            role: roleName,
-            permissions,
-            labId: null,
-            labName: null,
-            labShortCode: null,
+            sub: String(admin._id),
+            sessionType: "superadmin",
+            aud: "labflow_admin",
         };
 
         const accessToken = this.jwtService.sign(payload, {
@@ -109,10 +105,16 @@ export class AdminAuthService {
             });
 
             // Load admin document (we need the document to save the hashed token)
+            const adminId = payload.sub;
+            if (!adminId) {
+                throw new UnauthorizedException("Invalid admin refresh token");
+            }
+
             const admin = await this.adminModel.findOne({
-                _id: payload._id,
+                _id: adminId,
                 status: 'active'
             }).populate('role').exec();
+
 
             if (!admin?.refreshToken) {
                 throw new UnauthorizedException("No refresh token found for admin");

@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 // 🟢 Use new API
 import { fetchLabStaffDoctors, addLabStaffDoctor, updateLabStaffDoctor, deleteLabStaffDoctor } from "../api/labstaffdoctors";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { usePermission } from "@/hooks/usePermission";
 
 
 export default function DoctorsTab() {
@@ -16,6 +17,11 @@ export default function DoctorsTab() {
     const [loading, setLoading] = useState(false);
     const [showDialog, setShowDialog] = useState(false);
     const [editDoctor, setEditDoctor] = useState(null);
+    const { hasPermission } = usePermission();
+    const canEditOrDelete = hasPermission(
+        ["edit_staff_doctor", "delete_staff_doctor"]
+    );
+
 
     useEffect(() => {
         fetchDoctors();
@@ -103,13 +109,15 @@ export default function DoctorsTab() {
             <div>
                 <div className="flex justify-between items-center mb-2">
                     <h2 className="font-bold text-xl">Doctors List</h2>
-                    <Button
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => { setEditDoctor(null); setShowDialog(true); }}
-                    >
-                        <Plus className="h-4 w-4" /> Add Doctor
-                    </Button>
+                    <IfHasPermission permission="add_staff_doctor">
+                        <Button
+                            size="sm"
+                            className="gap-1"
+                            onClick={() => { setEditDoctor(null); setShowDialog(true); }}
+                        >
+                            <Plus className="h-4 w-4" /> Add Doctor
+                        </Button>
+                    </IfHasPermission>
                 </div>
                 <Table>
                     <TableHeader>
@@ -118,8 +126,10 @@ export default function DoctorsTab() {
                             <TableCell>Qualification</TableCell>
                             <TableCell>PMDC #</TableCell>
                             <TableCell>Phone</TableCell>
-                            <TableCell>Show on Report</TableCell>
-                            <TableCell>Actions</TableCell>
+                            <IfHasPermission permission="toggle_staff_doctor">
+                                <TableCell>Show on Report</TableCell>
+                            </IfHasPermission>
+                            {canEditOrDelete && <TableCell>Actions</TableCell>}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -129,31 +139,43 @@ export default function DoctorsTab() {
                                 <TableCell>{Array.isArray(doc.qualification) ? doc.qualification.join(", ") : doc.qualification}</TableCell>
                                 <TableCell>{doc.pmdcNumber}</TableCell>
                                 <TableCell>{doc.phone}</TableCell>
-                                <TableCell>
-                                    <Checkbox
-                                        checked={!!doc.showOnReport}
-                                        onCheckedChange={async (checked) => {
-                                            await updateLabStaffDoctor(doc._id, {
-                                                name: doc.name,
-                                                qualification: doc.qualification,
-                                                pmdcNumber: doc.pmdcNumber,
-                                                phone: doc.phone,
-                                                email: doc.email,
-                                                showOnReport: checked,
-                                            });
-                                            fetchDoctors();
-                                        }}
-                                    />
+                                <IfHasPermission permission="toggle_staff_doctor">
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={!!doc.showOnReport}
+                                            onCheckedChange={async (checked) => {
+                                                if (!hasPermission("toggle_staff_doctor")) return;
 
-                                </TableCell>
-                                <TableCell>
-                                    <Button size="icon" variant="ghost" onClick={() => { setEditDoctor(doc); setShowDialog(true); }}>
-                                        <Pencil />
-                                    </Button>
-                                    <Button size="icon" variant="ghost" onClick={() => handleDelete(doc._id)}>
-                                        <Trash />
-                                    </Button>
-                                </TableCell>
+                                                await updateLabStaffDoctor(doc._id, {
+                                                    name: doc.name,
+                                                    qualification: doc.qualification,
+                                                    pmdcNumber: doc.pmdcNumber,
+                                                    phone: doc.phone,
+                                                    email: doc.email,
+                                                    showOnReport: checked,
+                                                });
+
+                                                fetchDoctors();
+                                            }}
+                                        />
+
+                                    </TableCell>
+                                </IfHasPermission>
+                                {canEditOrDelete && (
+                                    <TableCell>
+                                        <IfHasPermission permission="edit_staff_doctor">
+                                            <Button size="icon" variant="ghost" onClick={() => { setEditDoctor(doc); setShowDialog(true); }}>
+                                                <Pencil />
+                                            </Button>
+                                        </IfHasPermission>
+
+                                        <IfHasPermission permission="delete_staff_doctor">
+                                            <Button size="icon" variant="ghost" onClick={() => handleDelete(doc._id)}>
+                                                <Trash />
+                                            </Button>
+                                        </IfHasPermission>
+                                    </TableCell>
+                                )}
                             </TableRow>
                         ))}
                     </TableBody>

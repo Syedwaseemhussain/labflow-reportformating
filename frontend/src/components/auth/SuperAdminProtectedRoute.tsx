@@ -1,6 +1,8 @@
 // components/auth/SuperAdminProtectedRoute.tsx
-import { useSuperAdminAuth } from "@/contexts/DummySuperAdminAuthContext";
+import React from "react";
 import { Navigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+
 
 interface SuperAdminProtectedRouteProps {
     children: React.ReactNode;
@@ -11,19 +13,14 @@ export const SuperAdminProtectedRoute = ({
     children,
     requirePermission
 }: SuperAdminProtectedRouteProps) => {
-    const { user, isAuthenticated, hydrated } = useSuperAdminAuth();
+    const { user, hydrated } = useAuth();
 
-    console.log('🛡️ SuperAdmin Route Check:', {
-        isAuthenticated,
-        user: user?.email,
-        permissions: user?.role?.permissions
-    });
 
     if (!hydrated) {
         return <div>Checking authentication...</div>;
     }
 
-    if (!isAuthenticated || !user) {
+    if (!user || user.sessionType !== "superadmin") {
         return <Navigate to="/login" replace />;
     }
 

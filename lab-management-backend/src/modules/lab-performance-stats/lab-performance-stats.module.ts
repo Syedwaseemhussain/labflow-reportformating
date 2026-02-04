@@ -6,6 +6,7 @@ import { PatientTest, PatientTestSchema } from "@/modules/laboratories/patient-t
 import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';
 import { LabSettings, LabSettingsSchema } from "../laboratories/lab-settings/schemas/lab-settings.schema";
 import { TestResult, TestResultSchema } from "../laboratories/test-results/schemas/test-result.schema";
+import { TenantModule } from "@/shared/common/tenant/tenant.module";
 
 @Module({
   imports: [
@@ -14,7 +15,8 @@ import { TestResult, TestResultSchema } from "../laboratories/test-results/schem
       { name: Invoice.name, schema: InvoiceSchema },
       {name : LabSettings.name, schema: LabSettingsSchema},
       {name: TestResult.name, schema: TestResultSchema},
-    ])
+    ]),
+    TenantModule,
   ],
   controllers: [LabPerformanceStatsController],
   providers: [LabPerformanceStatsService],

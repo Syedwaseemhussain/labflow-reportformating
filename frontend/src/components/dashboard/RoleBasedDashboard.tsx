@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export default function RoleBasedDashboard() {
   const { user } = useAuth();
 
-  if (!user) return null;
+ // if (!user) return null;
 
   const roleName = normalizeRole(user.role); // e.g. "owner", "receptionist"
   const DashboardComponent = roleDashboardMap[roleName];

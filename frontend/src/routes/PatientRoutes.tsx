@@ -1,3 +1,4 @@
+// src/routes/PatientRoutes.tsx - FIXED
 import PatientSelfProfile from "@/modules/patient-portal/pages/PatientSelfProfile";
 import { usePatientAuth } from "@/contexts/PatientAuthContext";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -8,10 +9,10 @@ const PatientRoutes = () => {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="profile" replace />} />
+      <Route path="/" element={<Navigate to="/patient/profile" replace />} />
       <Route path="profile" element={<PatientSelfProfile />} />
       {/* <Route path="reports" element={<PatientReports />} /> */}
-      <Route path="*" element={<Navigate to="/patient-portal/profile" replace />} />
+      <Route path="*" element={<Navigate to="/patient/profile" replace />} />
     </Routes>
 
   );

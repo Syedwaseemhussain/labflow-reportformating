@@ -37,7 +37,7 @@ export interface LabBranding {
 const BRANDING_CACHE_KEY = "labflow_branding_cache";
 
 export function useLabBranding(): { branding: LabBranding | null; loading: boolean } {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [branding, setBranding] = useState<LabBranding | null>(() => {
     const cached = localStorage.getItem(BRANDING_CACHE_KEY);
     return cached ? JSON.parse(cached) : null;
@@ -45,14 +45,12 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!user?.labId || !token) return;
+    if (!user?.labId) return;
 
     const fetchBranding = async () => {
       setLoading(true);
       try {
-        const res = await apiClient.get("/lab/profile", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiClient.get("/lab/profile");
 
         const lab = res.data;
 
@@ -102,7 +100,7 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
     };
 
     fetchBranding();
-  }, [user?.labId, token]);
+  }, [user?.labId]);
 
   return { branding, loading };
 }

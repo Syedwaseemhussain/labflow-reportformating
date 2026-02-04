@@ -24,7 +24,7 @@ import { useLabFormat } from '@/hooks/useLabFormat';
 
 const ReferenceIdTab: React.FC = () => {
     const { toast } = useToast();
-    const { token, user } = useAuth();
+    const {  user } = useAuth();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [referenceList, setReferenceList] = useState<ReferenceItem[]>([]);
@@ -64,7 +64,7 @@ const ReferenceIdTab: React.FC = () => {
                     page,
                     pageSize,
                 },
-                headers: { Authorization: `Bearer ${token}` },
+                
             });
 
             //console.log("🔍 FULL API RESPONSE:", response.data);

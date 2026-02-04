@@ -119,7 +119,7 @@ export default function TestCreation() {
               </Tooltip>
 
               {/* Radiology Tests Templates */}
-              <IfHasPermission permission="templates">
+              <IfHasPermission permission="view_templates">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <TabsTrigger
@@ -149,7 +149,7 @@ export default function TestCreation() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button value="healthpack"
-                    onClick={() => navigate("/health-packages")}
+                    onClick={() => navigate("/lab/health-packages")}
                   >
                     <Package className="h-4 w-4 " />
                     Custom Health Pack

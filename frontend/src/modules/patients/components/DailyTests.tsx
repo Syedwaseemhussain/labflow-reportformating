@@ -360,6 +360,7 @@ const DailyTests: React.FC = () => {
                         fixedDiscount: invoice.fixedDiscount || 0,           // ✅ FIXED
                         invoiceNumber: invoice.invoiceNumber ?? null,
                         referenceId: invoice.referenceId ?? null,
+                        invoiceId: invoice._id, // ✅ Added invoiceId
                     };
 
                     if (invoice.patientId && typeof invoice.patientId === "object") {
@@ -412,13 +413,14 @@ const DailyTests: React.FC = () => {
                             ...(invoicePatientData || test.patient || {}),
                             invoiceNumber: inv?.invoiceNumber || null,
                             referenceId: test.referenceId || inv?.referenceId || null,
+                            invoiceId: inv?.invoiceId || null, // ✅ Pass invoiceID
                             paidAmount: inv?.paidAmount || 0,
                             subtotal: inv?.subtotal || 0,
                             totalAmount: inv?.totalAmount || 0,
                             discountType: inv?.discountType || "percentage",
                             discount: inv?.discountPercent || 0,
                             fixedDiscount: inv?.fixedDiscount || 0,
-                            paymentStatus: inv?.status || "unpaid",
+                            paymentStatus: (inv?.status || "unpaid") as any,
                         },
                     };
                 }
@@ -509,7 +511,7 @@ const DailyTests: React.FC = () => {
 
 
     // Helper function to calculate overall status based on individual tests
-    const calculateOverallStatus = (tests: any[]): string => {
+    const calculateOverallStatus = (tests: any[]): any => {
         if (!tests || tests.length === 0) return "pending";
 
         const statusCount = {
@@ -868,7 +870,7 @@ const DailyTests: React.FC = () => {
                                                                 variant="outline"
                                                                 size="sm"
                                                                 disabled={
-                                                                    t.status === "completed" ||t.status === "approved" ||
+                                                                    t.status === "completed" || t.status === "approved" ||
                                                                     t.status === "cancelled"
                                                                 }
                                                                 onClick={() =>

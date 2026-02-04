@@ -36,9 +36,9 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
             <TableHead>Name</TableHead>
             <TableHead>Specialization</TableHead>
             <TableHead>Hospital</TableHead>
-            <TableHead>Commission %</TableHead>
+            <TableHead>Incentive %</TableHead>
             <TableHead>Total Referrals</TableHead>
-            <TableHead>Pending Commission</TableHead>
+            <TableHead>Pending Incentive</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -87,7 +87,7 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogTitle>Doctor Profile</DialogTitle>
           <DialogDescription>
-            View detailed referral history and commission details of the selected doctor.
+            View detailed referral history and Incentive details of the selected doctor.
           </DialogDescription>
 
           {selectedDoctor && <DoctorProfileView doctor={selectedDoctor} />}

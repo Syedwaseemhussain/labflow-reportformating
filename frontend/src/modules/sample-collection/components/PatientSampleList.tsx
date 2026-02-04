@@ -37,7 +37,7 @@ export function PatientSampleList() {
   const [referenceId, setReferenceId] = useState(0);
   const [visibleTests, setVisibleTests] = useState<Record<string, number>>({});
   const [inventoryLoading, setInventoryLoading] = useState(false);
-  
+
   // Date Range State
   const [rangeOption, setRangeOption] = useState("today");
   const [startDate, setStartDate] = useState("");
@@ -107,11 +107,12 @@ export function PatientSampleList() {
       }
 
       patientsMap.get(key).tubeGroups.push({
-        tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Unlabeled Tube",
+        tubeType: group.displayTubeType || group._id?.tubeType || group.tubeType || "Standard Collection",
         collectionDate: group._id?.collectionDate || group.collectionDate || "",
         tests: group.orders || [],
         sampleNumber: group.sampleNumber || "",
         referenceId: referenceId,
+        status: group.orders?.[0]?.status || "pending", // ✅ Capture status
       });
     });
 
@@ -341,7 +342,7 @@ export function PatientSampleList() {
                         </div>
                         <div>
                           <div className="font-bold text-md text-blue-900 dark:text-blue-100">
-                            {group.tubeType || "Unlabeled Tube"}
+                            {group.tubeType === "Unlabeled Tube" ? "Standard Collection" : (group.tubeType || "Standard Collection")}
                           </div>
                           <div className="flex gap-2 mt-1">
                             <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-xs text-blue-700 border border-blue-300 dark:bg-blue-800 dark:text-blue-300 dark:border-blue-600">
@@ -379,10 +380,16 @@ export function PatientSampleList() {
                             </span>
                           )}
                         </div>
+                      ) : group.tests.every((t: any) => ["completed", "approved"].includes(t.status)) ? (
+                        <div className="flex items-center gap-4 mt-3 sm:mt-0">
+                          <span className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 border border-gray-200 text-sm font-medium flex items-center gap-2 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 mr-2">
+                            ℹ️ Test Completed (Skipped)
+                          </span>
+                        </div>
                       ) : (
                         <IfHasPermission permission="collect_samples">
                           <Button
-                            variant="primary"
+                            variant="default"
                             className="flex items-center gap-2 mt-3 sm:mt-0 shadow bg-accent hover:bg-accent/90 text-accent-foreground"
                             onClick={() => handleCollectAllSamples(group, patient)}
                           >
@@ -393,6 +400,7 @@ export function PatientSampleList() {
                           </Button>
                         </IfHasPermission>
                       )}
+
                     </div>
                   );
                 })}

@@ -14,14 +14,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { CreateInventoryItemDto } from './dto/create-inventory-item.dto';
 import { InventoryService } from './inventory.service';
 import { StockService } from './stock/stock.service';
 import { CurrentUser } from '@modules/authentication/auth/current-user.decorator';
+import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
+import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
 
 @Controller('inventory')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class InventoryController {
   constructor(
     private readonly inventoryService: InventoryService,
@@ -30,6 +32,7 @@ export class InventoryController {
   ) { }
 
   @Post()
+  @RequirePermissions(['add_item'])
   async create(@Body() dto: CreateInventoryItemDto, @CurrentUser() user: any) {
     if (!user.labId) throw new BadRequestException('Missing labId in user token');
     if (!user.labShortCode) throw new BadRequestException('Missing labShortCode in user token');
@@ -152,11 +155,6 @@ export class InventoryController {
   }
 
 
-
-
-
-
-
   //--------------- Dashboard Display Close----------------
 
   @Get(':id')
@@ -168,6 +166,7 @@ export class InventoryController {
   }
 
   @Patch(':id')
+  @RequirePermissions(['edit_item'])
   async update(@Param('id') id: string, @Body() dto, @Req() req) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');
@@ -176,6 +175,7 @@ export class InventoryController {
   }
 
   @Delete(':id')
+  @RequirePermissions(['delete_item'])
   async remove(@Param('id') id: string, @Req() req) {
     if (!req.user.labId) throw new BadRequestException('Missing labId in user token');
     const labId = toObjectId(req.user.labId, 'labId');

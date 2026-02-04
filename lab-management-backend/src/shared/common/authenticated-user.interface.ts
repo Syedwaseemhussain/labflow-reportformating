@@ -2,9 +2,9 @@
 
 export interface AuthenticatedUser {
   _id: string;          // ✅ String, not ObjectId
+  id: string;
   email: string;
-  role: string;
-  permissions: string[];
+  sessionType: 'superadmin' | 'lab' | 'patient';
   labId: string;
   labName: string;
   labShortCode: string;

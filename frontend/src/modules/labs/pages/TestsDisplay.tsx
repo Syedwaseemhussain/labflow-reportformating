@@ -111,7 +111,7 @@ function useDebounce(value: string, delay = 400) {
 
 export default function TestsDisplay() {
   const { toast } = useToast();
-  const { token, user } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { getFullCollectionDateTime, formatDate, inventoryEnabled,
@@ -213,7 +213,6 @@ export default function TestsDisplay() {
           referenceId: referenceId || undefined,
           patientName: patientName || undefined,
         },
-        headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
         setTests(res.data.data || []);
@@ -221,7 +220,7 @@ export default function TestsDisplay() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, token, location.search]);
+  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey,  location.search]);
 
   // Map API → TestRecord
   // Map API → TestRecord - UPDATED FOR INDIVIDUAL TESTS
@@ -445,12 +444,10 @@ export default function TestsDisplay() {
           };
 
       await apiClient.post("/test-results", payload, {
-        headers: { Authorization: `Bearer ${token}` },
       });
       await apiClient.patch(
         `/patient-test/${selectedTest!._id}/status`,
         { status: "completed" },
-        { headers: { Authorization: `Bearer ${token}` } }
       );
 
 

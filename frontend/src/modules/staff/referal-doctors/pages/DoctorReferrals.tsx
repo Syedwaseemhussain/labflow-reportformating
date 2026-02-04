@@ -38,10 +38,10 @@ export default function DoctorReferrals() {
   if (loading) return <LoadingScreen/>;
 
   return (
-    <IfHasPermission permission="view_referrals">
+  //  <IfHasPermission permission="view_doctor_referrals">
       <div className="animate-fade-in">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="font-bold text-3xl flex items-center gap-2">Doctor Referrals</h1>
+          <h1 className="font-bold text-3xl flex items-center gap-2">Panel Doctors</h1>
          <IfHasPermission permission="add_referral">
           <Button onClick={() => setIsAddDialogOpen(true)}>
             <UserPlus className="mr-2 h-4 w-4" />
@@ -52,7 +52,7 @@ export default function DoctorReferrals() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Referral Network</CardTitle>
+            <CardTitle>Panel Doctors Network</CardTitle>
           </CardHeader>
           <CardContent>
             <DoctorReferralTable
@@ -70,7 +70,7 @@ export default function DoctorReferrals() {
           initialData={editingDoctor}
         />
       </div>
-     </IfHasPermission>
+  //   </IfHasPermission>
 
   );
 }

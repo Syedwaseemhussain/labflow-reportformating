@@ -41,7 +41,7 @@ export class StockIssueService {
       this.stockModel.findOne({
         _id: batchId, labId, deleted: { $ne: true }, expiryDate: { $gt: new Date() }
       }).lean(),
-      this.inventoryItemModel.findOne({ _id: itemId, deleted: { $ne: true } }, { unit: 1 }).lean(),
+      this.inventoryItemModel.findOne({ _id: itemId, labId, deleted: { $ne: true } }, { unit: 1 }).lean(),
     ]);
     if (!batch) throw new BadRequestException('Batch not found or expired');
     if (!item) throw new BadRequestException('Item not found');
@@ -170,7 +170,7 @@ export class StockIssueService {
       batchId: Types.ObjectId;
       itemId: Types.ObjectId;
       issuedBy: Types.ObjectId;
-      
+
       labId: Types.ObjectId;
     },
     batch: any
@@ -229,7 +229,8 @@ export class StockIssueService {
 
   async addCorrection(
     stockIssueId: string,
-    dto: AddIssuedStockCorrectionDto & { correctedBy?: string }
+    dto: AddIssuedStockCorrectionDto & { correctedBy?: string },
+    labId: Types.ObjectId
   ): Promise<StockIssueDocument> {
     const MIN_QUANTITY = 0;
 
@@ -243,7 +244,10 @@ export class StockIssueService {
     }
 
     // 2. Fetch Records
-    const issue = await this.stockIssueModel.findById(stockIssueId);
+    const issue = await this.stockIssueModel.findOne({
+      _id: stockIssueId,
+      labId
+    });
     if (!issue) throw new NotFoundException('Stock issue not found');
 
     if (issue.quantity <= MIN_QUANTITY) {
@@ -256,7 +260,10 @@ export class StockIssueService {
       );
     }
 
-    const batch = await this.stockModel.findById(issue.batchId);
+    const batch = await this.stockModel.findOne({
+      _id: issue.batchId,
+      labId
+    });
     if (!batch) throw new NotFoundException('Source batch not found');
 
     // Ensure entryMode is defined and valid
@@ -293,7 +300,7 @@ export class StockIssueService {
 
     // 4. Update Batch First
     const updatedBatch = await this.stockModel.findByIdAndUpdate(
-      issue.batchId,
+      { _id: issue.batchId, labId },
       { $inc: inc },
       { new: true }
     );
@@ -342,7 +349,7 @@ export class StockIssueService {
       if (!updatedIssue) {
         // Rollback batch update
         await this.stockModel.findByIdAndUpdate(
-          issue.batchId,
+          { _id: issue.batchId, labId },
           { $inc: this.reverseIncrement(inc) }
         );
         throw new ConflictException('Stock issue update failed - changes reverted');
@@ -360,7 +367,7 @@ export class StockIssueService {
     } catch (error) {
       // If any error occurs during issue update, rollback batch
       await this.stockModel.findByIdAndUpdate(
-        issue.batchId,
+        { _id: issue.batchId, labId },
         { $inc: this.reverseIncrement(inc) }
       );
       this.logger.error(`Correction failed: ${error.message}`);
@@ -388,7 +395,7 @@ export class StockIssueService {
 
   async findAll(
     labId: Types.ObjectId,
-    pagination?: PaginationDto 
+    pagination?: PaginationDto
   ): Promise<{ data: StockIssue[]; pagination: { total: number; page: number; limit: number; totalPages: number } }> {
     const { limit = 10, page = 1 } = pagination || {};
 
@@ -453,12 +460,12 @@ export class StockIssueService {
 
   //----------- Issued Stock Approved------
   // PATCH: Approve Stock Issue
-  async approveStockIssue(issueId: string, actionBy: string): Promise<StockIssue> {
+  async approveStockIssue(issueId: string, actionBy: string, labId: Types.ObjectId): Promise<StockIssue> {
     if (!Types.ObjectId.isValid(issueId)) {
       throw new BadRequestException('Invalid Stock Issue ID');
     }
 
-    const issue = await this.stockIssueModel.findById(issueId);
+    const issue = await this.stockIssueModel.findOne({ _id: issueId, labId })
     if (!issue) throw new NotFoundException('Stock issue not found');
     if (issue.status === 'approved') throw new ConflictException('Already approved');
     if (issue.status === 'rejected') throw new ConflictException('Cannot approve a rejected record');
@@ -476,6 +483,7 @@ export class StockIssueService {
   async rejectStockIssue(
     issueId: string,
     actionBy: string,
+    labId: Types.ObjectId,
     dto?: RejectStockIssueDto,
   ): Promise<StockIssue[]> {
     if (!Types.ObjectId.isValid(issueId)) {
@@ -483,7 +491,10 @@ export class StockIssueService {
     }
 
     // 1. Get original pending issue
-    const issue = await this.stockIssueModel.findById(issueId);
+    const issue = await this.stockIssueModel.findOne({
+      _id: issueId,
+      labId
+    });
     if (!issue) throw new NotFoundException('Stock issue not found');
     if (issue.status === 'rejected') throw new ConflictException('Already rejected');
     if (issue.status === 'approved') throw new ConflictException('Already approved, cannot reject');
@@ -501,7 +512,10 @@ export class StockIssueService {
       if (issue.entryMode === 'boxes') inc.numberOfBoxes = qty;
       if (issue.entryMode === 'bottles') inc.numberOfBottles = qty;
       if (issue.entryMode === 'kits') inc.numberOfKits = qty;
-      await this.stockModel.findByIdAndUpdate(issue.batchId, { $inc: inc });
+      await this.stockModel.findOneAndUpdate(
+        { _id: issue.batchId, labId },
+        { $inc: inc }
+      );
     };
 
     // ---- PARTIAL REJECTION ----
@@ -673,10 +687,21 @@ export class StockIssueService {
       {
         $lookup: {
           from: "patients",
-          localField: "patientIdFinal",
-          foreignField: "_id",
-          as: "patient",
-        },
+          let: { pid: "$patientIdFinal", labId: "$labId" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$_id", "$$pid"] },
+                    { $eq: ["$labId", "$$labId"] }
+                  ]
+                }
+              }
+            }
+          ],
+          as: "patient"
+        }
       },
       { $unwind: { path: "$patient", preserveNullAndEmptyArrays: true } },
 
@@ -684,8 +709,19 @@ export class StockIssueService {
       {
         $lookup: {
           from: "labtests",
-          localField: "testIdFinal",
-          foreignField: "_id",
+          let: { pid: "$testIdFinal", labId: "$labId" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$_id", "$$pid"] },
+                    { $eq: ["$labId", "$$labId"] }
+                  ]
+                }
+              }
+            }
+          ],
           as: "test",
         },
       },
@@ -695,8 +731,19 @@ export class StockIssueService {
       {
         $lookup: {
           from: "users",
-          localField: "consumedByResolved",
-          foreignField: "_id",
+          let: { pid: "$consumedByResolved", labId: "$labId" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$_id", "$$pid"] },
+                    { $eq: ["$labId", "$$labId"] }
+                  ]
+                }
+              }
+            }
+          ],
           as: "consumedByUser",
         },
       },

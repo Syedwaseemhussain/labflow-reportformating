@@ -110,7 +110,7 @@ export default function CreateLabForm() {
                 description: `"${formData.labName}" added successfully — next billing will apply when invoice is generated.`,
             });
 
-            navigate("/admin/labs");
+            navigate("//labflow_admin/labs");
         } catch (err: any) {
             toast({
                 variant: "destructive",
@@ -263,7 +263,7 @@ export default function CreateLabForm() {
                         </CardContent>
 
                         <CardFooter className="flex justify-between p-6">
-                            <Button type="button" variant="outline" onClick={() => navigate("/admin/labs")}>
+                            <Button type="button" variant="outline" onClick={() => navigate("//labflow_admin/labs")}>
                                 <XCircle className="mr-2 h-4 w-4" /> Cancel
                             </Button>
                             <Button type="submit" disabled={loading}>

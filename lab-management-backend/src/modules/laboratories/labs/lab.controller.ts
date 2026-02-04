@@ -1,7 +1,7 @@
 // lab.controller.ts
 import { Controller, Patch, Body, Req, UseGuards, Get, Param, Query, Delete, } from '@nestjs/common';
 import { UpdateLabDto } from './dto/update-lab.dto';
-import { JwtAuthGuard } from '@modules/authentication/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 //import {PatientJwtAuthGuard} from '../../shared/common/guards/patient-jwt-auth.guard';
 import { LabService } from './lab.service';
 import { SuperAdminAuthGuard } from './super-admin-auth.guard';

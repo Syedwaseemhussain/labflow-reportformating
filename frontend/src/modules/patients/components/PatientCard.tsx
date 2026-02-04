@@ -65,7 +65,7 @@ export function PatientCard({ patient, onNewTest, onEdit }: PatientCardProps) {
               variant="outline"
               size="sm"
               className="text-sm px-2.5 sm:px-3 h-8"
-              onClick={() => navigate(`/patients/${patient.id}`)}
+              onClick={() => navigate(`/lab/patients/${patient.id}`)}
             >
               <User className="h-4 w-4 mr-1" />
               Profile

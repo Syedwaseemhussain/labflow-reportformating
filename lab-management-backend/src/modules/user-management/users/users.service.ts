@@ -22,17 +22,11 @@ import { MailerService } from '@modules/notifications/mailer/mailer.service';
 import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailHtml';
 import { RolesService } from 'src/modules/user-management/roles/roles.service';
 import { NurrixLogoUrl } from 'src/shared/common/NurrixLogo';
+import { ALL_PERMISSIONS } from '../roles/default-roles';
+import { AuthenticatedUser } from '@/shared/common/authenticated-user.interface';
 
 
-interface AuthenticatedUser {
-  _id: string;
-  email: string;
-  role: string;
-  permissions: string[];
-  labId: string;
-  labName?: string;
-  labShortCode: string;
-}
+
 
 @Injectable()
 export class UsersService {
@@ -177,13 +171,61 @@ export class UsersService {
     return users;
   }
 
-  async createStaff(createStaffDto: CreateStaffDto, owner: AuthenticatedUser): Promise<User> {
+  async createStaff(
+    createStaffDto: CreateStaffDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<User> {
+    if (!currentUser?.labId) {
+      throw new ForbiddenException('Lab missing in token');
+    }
+
+    const labId = new Types.ObjectId(currentUser.labId);
+
+    // ✅ 1. Check email uniqueness FIRST (fast fail)
     const existing = await this.userModel.findOne({
       email: createStaffDto.email,
-      lab: owner.labId
+      lab: labId
     });
     if (existing) throw new ConflictException('Email already in use');
 
+    // ✅ 2. Fetch fresh actor permissions (security)
+    const actor = await this.userModel
+      .findOne({
+        _id: currentUser._id,
+        lab: labId,
+        status: 'active',
+      })
+      .populate('role', 'permissions')
+      .lean() as any;
+
+    if (!actor) {
+      throw new ForbiddenException('Invalid session');
+    }
+
+    const actorPerms: string[] = Array.isArray(actor.role?.permissions)
+      ? actor.role.permissions
+      : [];
+
+    // ✅ 3. Validate role belongs to lab
+    const role = await this.roleModel.findOne({
+      _id: createStaffDto.role,
+      lab: labId,
+    }).lean();
+
+    if (!role) {
+      throw new ForbiddenException('Invalid role for this lab');
+    }
+
+    // ✅ 4. Permission ceiling enforcement
+    const exceeds = role.permissions.some(
+      (p: string) => !actorPerms.includes(p),
+    );
+
+    if (exceeds) {
+      throw new ForbiddenException('Cannot assign role with higher permissions');
+    }
+
+    // ✅ 5. Create staff
     const hashedPassword = await bcrypt.hash(createStaffDto.password, 10);
 
     const staffUser = new this.userModel({
@@ -191,21 +233,38 @@ export class UsersService {
       email: createStaffDto.email,
       password: hashedPassword,
       mobile: createStaffDto.mobile,
-      role: new Types.ObjectId(createStaffDto.role),
-      lab: new Types.ObjectId(owner.labId),
+      role: role._id,
+      lab: labId,
       status: 'active',
     });
 
     return staffUser.save();
   }
-
   async findByLab(labId: string): Promise<User[]> {
     return this.userModel.find({ lab: labId });
   }
 
-  async updateUser(id: string, dto: UpdateUserDto, labId: string): Promise<User> {
-    const updateData: any = {};
+  async updateUser(id: string, dto: UpdateUserDto, currentUser: AuthenticatedUser): Promise<User> {
+    if (!currentUser?.labId) throw new ForbiddenException('Lab missing in token');
 
+    const labId = new Types.ObjectId(currentUser.labId);
+
+    // 1) actor DB load (lab scoped) + role populated
+    const actorUser = await this.userModel
+      .findOne({ _id: currentUser._id, lab: labId, status: 'active' })
+      .populate('role', 'permissions name')
+      .lean() as any;
+
+    if (!actorUser) throw new ForbiddenException('Invalid session');
+
+    const actorPerms: string[] = Array.isArray(actorUser.role?.permissions) ? actorUser.role.permissions : [];
+
+    // 2) target user must be in same lab
+    const target = await this.userModel.findOne({ _id: id, lab: labId });
+    if (!target) throw new NotFoundException('User not found');
+
+    // 3) role assignment ceiling check (only if dto.role)
+    const updateData: any = {};
     if (dto.name) updateData.name = dto.name;
     if (dto.email) updateData.email = dto.email;
     if (dto.mobile) updateData.mobile = dto.mobile;
@@ -213,18 +272,23 @@ export class UsersService {
     if (dto.themePreference) updateData.themePreference = dto.themePreference;
 
     if (dto.role) {
-      updateData.role = new Types.ObjectId(dto.role);
+      const role = await this.roleModel.findOne({ _id: dto.role, lab: labId }).lean();
+      if (!role) throw new ForbiddenException('Invalid role for this lab');
+
+      const exceeds = role.permissions.some((p: string) => !actorPerms.includes(p));
+      if (exceeds) throw new ForbiddenException('Cannot assign role with higher permissions');
+
+      updateData.role = role._id;
     }
 
-    if (dto.password) {
-      updateData.password = await bcrypt.hash(dto.password, 10);
-    }
+    if (dto.password) updateData.password = await bcrypt.hash(dto.password, 10);
 
     const updated = await this.userModel.findOneAndUpdate(
-      { _id: id, lab: new Types.ObjectId(labId) },
+      { _id: id, lab: labId },
       updateData,
       { new: true }
     );
+
     if (!updated) throw new NotFoundException('User not found');
     return updated;
   }
@@ -279,23 +343,44 @@ export class UsersService {
   async findById(id: string, labId?: string | null, role?: string) {
     const query: any = { _id: id };
 
-    // Superadmin ko sab allowed, lab filter skip
+    // 🛡️ Multi-tenancy isolation
     if (role !== 'superadmin') {
       if (labId && Types.ObjectId.isValid(labId)) {
         query.lab = new Types.ObjectId(labId);
       } else {
-        // Agar labId nahi di, toh normal user ke liye error (ya empty result)
         query.lab = null;
       }
     }
-    // Superadmin ke liye lab ki koi restriction nahi
 
-    return this.userModel
+    const user = await this.userModel
       .findOne(query)
       .select('name email mobile jobTitle department themePreference role lab')
       .populate('role', 'name permissions')
-      .lean();
+      .lean() as any;
+
+    if (!user) return null;
+
+    const permissions = Array.isArray(user.role?.permissions)
+      ? user.role.permissions
+        .map((p: any) => typeof p === 'string' ? p : p?.key)
+        .filter(Boolean)
+      : [];
+
+    return {
+      _id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      mobile: user.mobile,
+      themePreference: user.themePreference,
+      lab: user.lab,
+      role: {
+        name: user.role?.name,
+        permissions,                  // ✅ FIX (NESTED)
+      },
+    };
   }
+
+
 
   // 📩 Step 1: Send OTP - FIXED ✅
   async sendPasswordResetOtp(email: string) {
