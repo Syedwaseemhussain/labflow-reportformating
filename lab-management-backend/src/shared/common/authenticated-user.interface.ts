@@ -1,11 +1,14 @@
 // src/shared/common/interfaces/authenticated-user.interface.ts
 
 export interface AuthenticatedUser {
-  _id: string;          // ✅ String, not ObjectId
+  _id: string;
   id: string;
-  email: string;
+
+  email?: string;        // ✅ optional
   sessionType: 'superadmin' | 'lab' | 'patient';
-  labId: string;
-  labName: string;
-  labShortCode: string;
+
+  labId?: string | null;
+  labName?: string | null;
+  labShortCode?: string | null;
 }
+

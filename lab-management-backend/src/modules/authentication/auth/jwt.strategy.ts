@@ -43,6 +43,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Invalid token payload');
     }
 
+    // ✅ SUPERADMIN: skip User model completely
+    if (payload.sessionType === 'superadmin') {
+      return {
+        _id: payload.sub,
+        id: payload.sub,
+        sessionType: 'superadmin',
+        labId: null,
+        labName: null,
+        labShortCode: null,
+      };
+    }
+
     // ✅ CRITICAL: Validate session for lab users
     if (payload.sessionType === 'lab') {
       if (!payload.sessionId) {

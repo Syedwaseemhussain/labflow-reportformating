@@ -318,6 +318,7 @@ export class AuthService {
     await this.sessionService.revokeSession(sessionId, 'user_logout');
   }
 
+  // auth.service.ts
 
   async logoutByRefreshToken(refreshToken: string) {
     // Decode first to decide admin vs lab

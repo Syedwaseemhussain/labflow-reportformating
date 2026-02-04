@@ -21,6 +21,9 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // ✅ Trust Render's proxy
+  app.set('trust proxy', 1);
+
   // ✅ Security middleware
   app.use(helmet({
     contentSecurityPolicy: false, // Disable for API, handle in frontend

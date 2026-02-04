@@ -2,7 +2,7 @@ import { Body, Controller, Post, Res, Req, UnauthorizedException, Get, Delete, P
 import { AuthService } from './auth.service';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '@/shared/common/decorators/public.decorator';
-import { Response, Request } from 'express';
+import { Response, Request, CookieOptions } from 'express';
 import { LoginDto } from '../dto/login.dto';
 import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 
@@ -25,42 +25,48 @@ export class AuthController {
   // -------------------------
   // Cookie helpers (Controller-level)
   // -------------------------
-  private setAuthCookies(
-    res: Response,
-    accessToken: string,
-    refreshToken: string,
-    isAdmin = false,
+  private setAuthCookies(res: Response, accessToken: string, refreshToken: string, isAdmin: boolean,
   ) {
     const isProd = process.env.NODE_ENV === 'production';
-    const prefix = isAdmin ? 'admin_' : '';
+    const sameSite: CookieOptions['sameSite'] = isProd ? 'none' : 'lax';
 
-    const cookieOptions = {
+    const cookieOptions: CookieOptions = {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'lax' as const,  // ✅ Strict in prod
-      domain: isProd ? process.env.COOKIE_DOMAIN : undefined,  // ✅ Set domain
+      sameSite,
+      domain: isProd ? (process.env.COOKIE_DOMAIN || '.nurrix.com') : undefined,
       path: '/',
     };
+    const prefix = isAdmin ? 'admin_' : '';
 
     res.cookie(`${prefix}accessToken`, accessToken, {
       ...cookieOptions,
-      maxAge: 15 * 60 * 1000,  // 15 minutes
+      maxAge: 15 * 60 * 1000,
     });
 
     res.cookie(`${prefix}refreshToken`, refreshToken, {
       ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000,  // 7 days
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
 
-  private clearAuthCookies(res: Response, isAdmin = false) {
+  private clearAuthCookies(res: Response, isAdmin: boolean) {
+    const isProd = process.env.NODE_ENV === 'production';
+    const sameSite: CookieOptions['sameSite'] = isProd ? 'none' : 'lax';
+
     const prefix = isAdmin ? 'admin_' : '';
-
-    res.clearCookie(`${prefix}accessToken`, { path: '/' });
-    res.clearCookie(`${prefix}refreshToken`, {
+    const clearOptions: CookieOptions = {
+      httpOnly: true,
+      secure: isProd,
+      sameSite,
+      domain: isProd ? (process.env.COOKIE_DOMAIN || '.nurrix.com') : undefined,
       path: '/',
-    });
+    };
+
+    res.clearCookie(`${prefix}accessToken`, clearOptions);
+    res.clearCookie(`${prefix}refreshToken`, clearOptions);
   }
+
 
   // -------------------------
   // LOGIN
@@ -108,28 +114,20 @@ export class AuthController {
   @Throttle({ default: { limit: 30, ttl: 60 } })
   @Public()
   @Post('refresh-token')
-  async refreshToken(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const refreshToken =
-      req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
+  async refreshToken(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const isAdmin = Boolean(req.cookies?.admin_refreshToken);
+    const refreshToken = isAdmin
+      ? req.cookies.admin_refreshToken
+      : req.cookies.refreshToken;
 
-    if (!refreshToken) {
-      throw new UnauthorizedException('Authentication required');
-    }
+    if (!refreshToken) throw new UnauthorizedException();
 
     const result = await this.authService.refreshToken(refreshToken);
 
-    this.setAuthCookies(
-      res,
-      result.accessToken,
-      result.refreshToken,
-      result.sessionType === 'superadmin',
-    );
-
+    this.setAuthCookies(res, result.accessToken, result.refreshToken, isAdmin);
     return { success: true };
   }
+
 
   // -------------------------
   // LOGOUT
@@ -139,16 +137,18 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response
   ) {
-    const refreshToken =
-      req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
+    const isAdmin = Boolean(req.cookies?.admin_refreshToken);
+    const refreshToken = isAdmin
+      ? req.cookies.admin_refreshToken
+      : req.cookies.refreshToken;
 
     if (refreshToken) {
       await this.authService.logoutByRefreshToken(refreshToken);
     }
 
-    // Clear cookies deterministically (idempotent)
-    this.clearAuthCookies(res, true);   // admin cookies
-    this.clearAuthCookies(res, false);  // lab user cookies
+    // 🔥 clear BOTH admin + lab cookies
+    this.clearAuthCookies(res, false); // lab
+    this.clearAuthCookies(res, true);  // admin
 
     // legacy cleanup (safe)
     res.clearCookie('sessionId', { path: '/' });
@@ -171,8 +171,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async getSessions(@Req() req: Request) {
     const userId = (req as AuthenticatedRequest).user._id;
+    const isAdmin = Boolean(req.cookies?.admin_refreshToken);
+    const refreshToken = isAdmin ? req.cookies.admin_refreshToken : req.cookies.refreshToken;
 
-    const refreshToken = req.cookies?.refreshToken; // lab users
+    if (!refreshToken) throw new UnauthorizedException('Authentication required');
+
     let currentSessionId: string | null = null;
 
     if (refreshToken) {
