@@ -268,7 +268,7 @@ export class UsersService {
     if (dto.name) updateData.name = dto.name;
     if (dto.email) updateData.email = dto.email;
     if (dto.mobile) updateData.mobile = dto.mobile;
-    if (dto.status) updateData.status = dto.status;
+    if (dto.status) updateData.status = dto.status.toLowerCase();
     if (dto.themePreference) updateData.themePreference = dto.themePreference;
 
     if (dto.role) {

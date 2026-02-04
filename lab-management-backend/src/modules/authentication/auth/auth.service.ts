@@ -48,10 +48,12 @@ export class AuthService {
       });
     }
 
-    if (user.status?.toLowerCase() !== 'active') {
+    if (user.status !== 'active') {
+      if (user.status === 'suspended') {
+        throw new UnauthorizedException('Account suspended. Contact support.');
+      }
       throw new UnauthorizedException('User account is inactive');
     }
-
     return user;
   }
 
@@ -273,7 +275,7 @@ export class AuthService {
     const user = await this.userModel
       .findOne({
         _id: payload.sub,
-        status: 'active',
+        status: { $regex: /^active$/i }
       })
       .populate("lab");
 

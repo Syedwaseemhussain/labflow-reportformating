@@ -21,8 +21,15 @@ export class User {
   @Prop({ type: Types.ObjectId, ref: Role.name }) // ✅ Role linked by reference
   role: Types.ObjectId;
 
-  @Prop({ default: 'active' })
-  status: 'active' | 'inactive';
+  @Prop({
+    type: String,
+    enum: ['active', 'inactive', 'suspended'],
+    default: 'active',
+    lowercase: true,
+    trim: true,
+  })
+  status: 'active' | 'inactive' | 'suspended';
+
 
   @Prop({ default: false })
   isPrimary: boolean;

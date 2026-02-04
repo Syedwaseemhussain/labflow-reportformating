@@ -30,8 +30,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
-        (req: Request) => req.cookies?.accessToken,
-        (req: Request) => ExtractJwt.fromAuthHeaderAsBearerToken()(req),
+        (req: Request) =>
+          req.cookies?.admin_accessToken ||
+          req.cookies?.accessToken ||
+          null,
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
       secretOrKey: process.env.JWT_SECRET,
@@ -73,7 +76,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const user = await this.userModel
       .findOne({
         _id: payload.sub,
-        status: 'active',
+        status: { $regex: /^active$/i }
       })
       .select('_id email lab')
       .populate('lab', 'name shortCode') // ✅ Populate lab details
