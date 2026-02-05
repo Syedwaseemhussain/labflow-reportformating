@@ -114,6 +114,22 @@ export class InvoiceController {
     );
   }
 
+
+  @Get('dailysummary/date-range')
+  @UseGuards(JwtAuthGuard)
+  async getdailysummaryByDateRange(
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @Req() req
+  ) {
+    const user = req.user;
+    return this.invoiceService.getInvoicesByDateRange(
+      user.labId,
+      new Date(startDate),
+      new Date(endDate)
+    );
+  }
+
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   async updateInvoice(

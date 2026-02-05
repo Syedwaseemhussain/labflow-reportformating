@@ -77,14 +77,14 @@ export class TestResultsController {
 
   @Get('by-patient-test/:id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(['view_tests_results'])
+  // @RequirePermissions(['view_tests_results']) (calling it multiple places)
   async getResultsByPatientTest(@Param('id') id: string, @Req() req) {
     return this.testResultsService.getByPatientTest(id, req.user.labId);
   }
 
   @Get('by-patient/:patientId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(['view_reports'])
+  // @RequirePermissions(['view_reports']) (calling it multiple places)
   async getReportsByPatient(@Param('patientId') patientId: string, @Req() req) {
     return this.testResultsService.getReportsByPatient(patientId, req.user.labId);
   }

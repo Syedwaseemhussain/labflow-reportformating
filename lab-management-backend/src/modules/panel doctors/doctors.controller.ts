@@ -40,7 +40,7 @@ export class DoctorsController {
    * Ensures data is filtered by user.labId
    */
   @Get()
-  @RequirePermissions(['view_doctor_referrals'])
+  //@RequirePermissions(['view_doctor_referrals'])
   findAll(@Req() req) {
     return this.doctorsService.findAll(req.user);
   }

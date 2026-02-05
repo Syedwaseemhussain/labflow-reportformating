@@ -13,7 +13,7 @@ export class BankCardController {
   constructor(private readonly service: BankCardService) { }
 
   @Get()
-  @RequirePermissions (['view_cards'])
+  //@RequirePermissions (['view_cards'])
   async getAll(@Req() req) {
     return this.service.findByLab(req.user.labId);
   }

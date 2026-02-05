@@ -30,7 +30,7 @@ export class RolesController {
 
 
   @Get()
-  @RequirePermissions({ permissions: ['view_roles'] })
+  //@RequirePermissions({ permissions: ['view_roles'] })
   async findAll(@Req() req: any) {
     return this.rolesService.findAll(req.user.labId);
   }

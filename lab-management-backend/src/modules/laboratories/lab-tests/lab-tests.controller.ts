@@ -184,7 +184,7 @@ export class LabTestController {
 
   // --------------Active tests----------------
   @Get("active-tests")
-  @RequirePermissions(['view_tests_catalog'])
+  //@RequirePermissions(['view_tests_catalog'])
   async getAllLabTestsForOptions(@Req() req) {
     const labId = req.user.labId;
     return this.labTestService.getAllLabTests(labId);
@@ -214,7 +214,7 @@ export class LabTestController {
   }
 
   @Get(':id')
-  @RequirePermissions(['view_tests_catalog'])
+  //@RequirePermissions(['view_tests_catalog'])
   async getLabTestById(@Req() req, @Param('id') id: string) {
     const labId = req.user.labId;
     return this.labTestService.getLabTestById(id, labId);

@@ -59,17 +59,26 @@ export class PatientAccessController {
     return { accessPin: record.accessPin };
   }
 
-  // ---- Login via Patient report
-  @Public()
+  // ---- Login via Patient report   / Access Patient on Report
+  //@Public()
   @Get('by-patient/:patientId')
-  async getAccessPinByPatient(@Param('patientId') patientId: string, @Query('labId') labId: string,) {
+  @UseGuards(JwtAuthGuard)
+  async getAccessPinByPatient(
+    @Param('patientId') patientId: string,
+    @Req() req
+  ) {
+    const labId = req.user.labId;
+
     if (!labId) {
-      throw new BadRequestException('labId is required');
-    } return this.patientAccessService.getAccessPinByPatientId(patientId, labId);
+      throw new UnauthorizedException('Lab context missing');
+    }
+
+    return this.patientAccessService.getAccessPinByPatientId(patientId, labId);
   }
 
+
   // Batch access pins endpoint
-  @Public()
+  @UseGuards(JwtAuthGuard)
   @Post('batch-access-pins')
   async getBatchAccessPins(
     @Body() dto: BatchAccessPinsDto,

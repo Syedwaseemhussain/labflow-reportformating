@@ -195,7 +195,7 @@ export class UsersService {
         lab: labId,
         status: 'active',
       })
-      .populate('role', 'permissions')
+      .populate('role', 'permissions name')
       .lean() as any;
 
     if (!actor) {
@@ -216,13 +216,17 @@ export class UsersService {
       throw new ForbiddenException('Invalid role for this lab');
     }
 
-    // ✅ 4. Permission ceiling enforcement
-    const exceeds = role.permissions.some(
-      (p: string) => !actorPerms.includes(p),
-    );
+    const actorRoleName = String(actor.role?.name || '').toLowerCase();
 
-    if (exceeds) {
-      throw new ForbiddenException('Cannot assign role with higher permissions');
+    // 🔐 Permission ceiling enforcement (skip for Owner)
+    if (actorRoleName !== 'owner') {
+      const exceeds = role.permissions.some(
+        (p: string) => !actorPerms.includes(p),
+      );
+
+      if (exceeds) {
+        throw new ForbiddenException('Cannot assign role with higher permissions');
+      }
     }
 
     // ✅ 5. Create staff
@@ -274,10 +278,19 @@ export class UsersService {
     if (dto.role) {
       const role = await this.roleModel.findOne({ _id: dto.role, lab: labId }).lean();
       if (!role) throw new ForbiddenException('Invalid role for this lab');
+      const actorRoleName = String(actorUser.role?.name || '').toLowerCase();
+      const isOwner = actorRoleName === 'owner';
 
-      const exceeds = role.permissions.some((p: string) => !actorPerms.includes(p));
-      if (exceeds) throw new ForbiddenException('Cannot assign role with higher permissions');
-
+      // 🔐 Non-owner → permission ceiling
+      if (!isOwner) {
+        const exceeds = role.permissions.some(
+          (p: string) => !actorPerms.includes(p)
+        );
+        if (exceeds) {
+          throw new ForbiddenException('Cannot assign role with higher permissions');
+        }
+      }
+      // ✅ ALWAYS assign if passed checks
       updateData.role = role._id;
     }
 

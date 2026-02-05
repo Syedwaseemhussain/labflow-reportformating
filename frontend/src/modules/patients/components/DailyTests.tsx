@@ -307,7 +307,7 @@ const DailyTests: React.FC = () => {
             endDate.setHours(23, 59, 59, 999);
 
             const [invoicesRes, testsRes] = await Promise.all([
-                apiClient.get("/invoices/by-lab/date-range", {
+                apiClient.get("/invoices/dailysummary/date-range", {
                     params: {
                         startDate: startDate.toISOString(),
                         endDate: endDate.toISOString(),

@@ -220,7 +220,7 @@ export default function TestsDisplay() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey,  location.search]);
+  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, location.search]);
 
   // Map API → TestRecord
   // Map API → TestRecord - UPDATED FOR INDIVIDUAL TESTS
@@ -325,17 +325,26 @@ export default function TestsDisplay() {
         const isDisabled = sampleCollectionEnabled && isPathology && !t.sampleNumber; // agar sample collect nahi hua
         return (
           <IfHasPermission permission="process_test">
-            <Button
-              size="sm"
-              onClick={() => !isDisabled && handleStartProcessing(t)}
-              disabled={isDisabled}
-              className={`transition ${isDisabled
-                ? "bg-blue-200 text-white cursor-not-allowed"
-                : "bg-blue-600 text-white hover:bg-blue-700"
-                }`}
-            >
-              <Play className="h-4 w-4 mr-1" /> Start
-            </Button>
+            <div className="flex flex-col items-start">
+              <Button
+                size="sm"
+                disabled={isDisabled}
+                onClick={() => !isDisabled && handleStartProcessing(t)}
+                className={`transition ${isDisabled
+                    ? "bg-blue-200 text-white cursor-not-allowed"
+                    : "bg-blue-600 text-white hover:bg-blue-700"
+                  }`}
+              >
+                <Play className="h-4 w-4 mr-1" />
+                Start
+              </Button>
+
+              {isDisabled && (
+                <span className="text-xs text-gray-500 mt-1">
+                  Please enter sample number first
+                </span>
+              )}
+            </div>
           </IfHasPermission>
         );
       case "in-progress":
@@ -632,7 +641,7 @@ export default function TestsDisplay() {
                           {groupBy === "patient" ? (
                             <div>
                               <div className="font-medium">{first.patientName}</div>
-                              
+
                               <div className="text-xs text-muted-foreground">
                                 {first.patientId}
                               </div>
@@ -875,7 +884,7 @@ export default function TestsDisplay() {
                                     {/* Test Name */}
                                     <div className="min-w-[200px] max-w-[250px]">
                                       <div className="font-semibold text-gray-900 text-sm truncate dark:text-white">
-                                        {t.name} 
+                                        {t.name}
                                       </div>
                                     </div>
 
@@ -981,7 +990,7 @@ export default function TestsDisplay() {
                 labTestId: selectedTest.testId,
                 patient: selectedTest.patient,
                 patientId: selectedTest.patient,
-                patientNo:selectedTest.patientId,
+                patientNo: selectedTest.patientId,
                 patientName: selectedTest.patientName,
                 testName: selectedTest.name,
                 visitDate: selectedTest.visitDate,

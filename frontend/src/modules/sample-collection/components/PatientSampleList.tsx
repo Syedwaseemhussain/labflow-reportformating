@@ -305,7 +305,7 @@ export function PatientSampleList() {
                             startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"),
                             endDate: dayjs().add(1, 'day').format("YYYY-MM-DD")
                           });
-                          navigate(`/tests?${params.toString()}`);
+                          navigate(`/lab/tests?${params.toString()}`);
                         }}
                         className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs dark:from-purple-900/20 dark:to-indigo-900/20 dark:text-purple-300 dark:border-purple-700/30 dark:hover:from-purple-800/30 dark:hover:to-indigo-800/30"
                       >
