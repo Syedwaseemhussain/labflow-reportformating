@@ -1,5 +1,5 @@
 // src/labflow-admin/admin_auth/admin-auth.service.ts
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
@@ -9,6 +9,8 @@ import { AdminRole, AdminRoleDocument } from './schemas/admin-role.schema';
 
 @Injectable()
 export class AdminAuthService {
+    private readonly logger = new Logger(AdminAuthService.name);
+
     constructor(
         @InjectModel('AdminUser', 'labflow_admin') private adminModel: Model<AdminUserDocument>,
         @InjectModel('AdminRole', 'labflow_admin') private adminRoleModel: Model<AdminRoleDocument>,
@@ -16,7 +18,7 @@ export class AdminAuthService {
     ) { }
 
     async validateLogin(email: string, password: string) {
-        console.log('🟡 ADMIN LOGIN ATTEMPT:', email);
+        this.logger.debug(`Admin login attempt: ${email}`);
 
         try {
             const admin = await this.adminModel
@@ -25,32 +27,27 @@ export class AdminAuthService {
                 .exec();
 
             if (!admin) {
-                console.log('❌ ADMIN NOT FOUND IN DATABASE');
+                this.logger.warn(`Admin not found: ${email}`);
                 throw new UnauthorizedException('Invalid credentials');
             }
 
-            // ✅ Password check with debug
             const match = await bcrypt.compare(password, admin.password);
-            console.log('🔍 PASSWORD COMPARISON:', {
-                providedPassword: password.substring(0, 3) + '...', // First 3 chars only
-                storedHash: admin.password.substring(0, 10) + '...', // First 10 chars
-                match: match
-            });
 
             if (!match) {
-                console.log('❌ PASSWORD MISMATCH');
+                this.logger.warn(`Password mismatch for admin: ${email}`);
                 throw new UnauthorizedException('Invalid credentials');
             }
 
             if (admin.status !== 'active') {
-                console.log('❌ ADMIN ACCOUNT INACTIVE');
+                this.logger.warn(`Inactive admin account: ${email}`);
                 throw new UnauthorizedException('Admin account is inactive');
             }
 
+            this.logger.log(`Admin login successful: ${email}`);
             return admin;
 
         } catch (error) {
-            console.log('❌ ADMIN LOGIN ERROR:', error.message);
+            this.logger.error(`Admin login error: ${error.message}`);
             throw error;
         }
     }
@@ -155,7 +152,7 @@ export class AdminAuthService {
             };
 
         } catch (e) {
-            console.log("Admin refresh token error:", e.message);
+            this.logger.warn(`Admin refresh token error: ${e.message}`);
             throw new UnauthorizedException("Invalid or expired admin refresh token");
         }
     }

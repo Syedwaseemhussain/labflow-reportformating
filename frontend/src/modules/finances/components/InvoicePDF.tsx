@@ -60,11 +60,11 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     receiptPatientSection: {
-        backgroundColor: "#f8fafc",
+        backgroundColor: "#ffffff",
         padding: 6,
         borderRadius: 4,
         borderWidth: 1,
-        borderColor: "#e2e8f0",
+        borderColor: "#ffffff",
         marginBottom: 10,
     },
     receiptTestsSection: {
@@ -96,14 +96,14 @@ const styles = StyleSheet.create({
         lineHeight: 1.2,
     },
     receiptTotalsSection: {
-        backgroundColor: "#f1f5f9",
+        backgroundColor: "#ffffff",
         padding: 8,
         borderRadius: 4,
         borderWidth: 1,
         marginBottom: 10,
     },
     receiptQrSection: {
-        backgroundColor: "#f0f9ff",
+        backgroundColor: "#ffffff",
         padding: 8,
         borderRadius: 4,
         borderWidth: 1,
@@ -292,7 +292,6 @@ function Receipt80mm(props: InvoicePDFProps) {
     } = props;
 
     const validTests = getValidTests(tests);
-    const themeColor = branding?.themeColor || "#3b82f6";
 
     // ✅ Helper function to split long text
     const splitText = (text: string, maxLength: number) => {
@@ -313,7 +312,6 @@ function Receipt80mm(props: InvoicePDFProps) {
                 alignItems: 'center',
                 marginBottom: 8,
                 borderBottomWidth: 1,
-                borderBottomColor: themeColor,
                 paddingBottom: 6,
             }}>
                 {logoBase64 && (
@@ -328,7 +326,6 @@ function Receipt80mm(props: InvoicePDFProps) {
                     fontWeight: 800,
                     textAlign: 'center',
                     marginBottom: 1,
-                    color: themeColor,
                     textTransform: 'uppercase',
                 }}>
                     {splitText(branding?.name || 'DIAGNOSTIC CENTER', 25)}
@@ -352,24 +349,24 @@ function Receipt80mm(props: InvoicePDFProps) {
                             fontSize: 4.5,
                             textAlign: 'center',
                             lineHeight: 1.2,
-                            color: '#666',
+                            color: '#000000',
                             marginBottom: 2,
                         }}
                     >
-                        {branding.address}
+                        {branding.address} - {branding.city}
                     </Text>
                 )}
 
 
                 <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-                    {branding?.phone && (
-                        <Text style={{ fontSize: 4.5, color: '#666', marginBottom: 1 }}>
-                            Phone: {branding.phone}
+                    {branding?.contact && (
+                        <Text style={{ fontSize: 4.5, color: '#000000', marginBottom: 1 }}>
+                            Phone: {branding.contact}
                         </Text>
                     )}
 
                     {branding?.email && (
-                        <Text style={{ fontSize: 4.5, color: '#666' }}>
+                        <Text style={{ fontSize: 4.5, color: '#000000' }}>
                             Email: {branding.email}
                         </Text>
                     )}
@@ -379,16 +376,14 @@ function Receipt80mm(props: InvoicePDFProps) {
 
             {/* ========== INVOICE HEADER ========== */}
             <View style={{
-                backgroundColor: themeColor,
                 padding: 4,
-                borderRadius: 3,
                 alignItems: 'center',
-                marginBottom: 8,
+                marginBottom: 4,
             }}>
-                <Text style={{ fontSize: 7, fontWeight: 800, color: '#fff', textTransform: 'uppercase' }}>
+                <Text style={{ fontSize: 7, fontWeight: 800, color: '#000000', textTransform: 'uppercase' }}>
                     INVOICE RECEIPT
                 </Text>
-                <Text style={{ fontSize: 5.5, color: '#fff' }}>
+                <Text style={{ fontSize: 5.5, color: '#000000' }}>
                     {invoice?.invoiceNumber || 'N/A'}
                 </Text>
             </View>
@@ -432,7 +427,7 @@ function Receipt80mm(props: InvoicePDFProps) {
 
             {/* ========== ALL TESTS TABLE ========== */}
             <View style={styles.receiptTestsSection}>
-                <Text style={[styles.receiptSectionTitle, { color: themeColor }]}>
+                <Text style={[styles.receiptSectionTitle]}>
                     {pricing?.isPackage ? 'HEALTH PACKAGE' : 'TESTS CONDUCTED'}
                     <Text style={{ fontSize: 6, fontWeight: 'normal' }}>
                         {' '}({validTests.length} items)
@@ -457,7 +452,7 @@ function Receipt80mm(props: InvoicePDFProps) {
             </View>
 
             {/* ========== TOTALS ========== */}
-            <View style={[styles.receiptTotalsSection, { borderColor: themeColor }]}>
+            <View style={[styles.receiptTotalsSection]}>
                 <View style={styles.receiptRow}>
                     <Text style={styles.receiptLabel}>Subtotal:</Text>
                     <Text style={styles.receiptValue}>{formatCurrency(pricing.subtotal)}</Text>
@@ -465,8 +460,8 @@ function Receipt80mm(props: InvoicePDFProps) {
 
                 {pricing.discountAmount > 0 && (
                     <View style={styles.receiptRow}>
-                        <Text style={[styles.receiptLabel, { color: 'green' }]}>Discount:</Text>
-                        <Text style={[styles.receiptValue, { color: 'green' }]}>
+                        <Text style={[styles.receiptLabel, { color: 'black' }]}>Discount:</Text>
+                        <Text style={[styles.receiptValue, { color: 'black' }]}>
                             {invoice?.discountType === 'fixed'
                                 ? `-${formatCurrency(invoice?.fixedDiscount || 0)}`
                                 : `${invoice?.discount || 0}%`
@@ -488,13 +483,13 @@ function Receipt80mm(props: InvoicePDFProps) {
                     <>
                         <View style={styles.receiptDivider} />
                         <View style={styles.receiptRow}>
-                            <Text style={{ fontSize: 6.5, color: "green" }}>✅ Paid:</Text>
+                            <Text style={{ fontSize: 6.5, color: "green" }}>Paid:</Text>
                             <Text style={{ fontSize: 6.5, color: "green" }}>
                                 {formatCurrency(invoice?.paidAmount || 0)}
                             </Text>
                         </View>
                         <View style={styles.receiptRow}>
-                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}>⚡ Due:</Text>
+                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}> Due:</Text>
                             <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}>
                                 {formatCurrency(Math.max(pricing.total - (invoice?.paidAmount || 0), 0))}
                             </Text>
@@ -505,19 +500,19 @@ function Receipt80mm(props: InvoicePDFProps) {
 
             {/* ========== QR CODE ========== */}
             {qrCodeBase64 && (
-                <View style={[styles.receiptQrSection, { borderColor: themeColor }]}>
+                <View style={[styles.receiptQrSection]}>
                     <Text style={[styles.receiptLabel, { textAlign: 'center', marginBottom: 4 }]}>
-                        📱 Scan for Online Report
+                        Scan for Online Report
                     </Text>
                     <View style={styles.receiptQrContainer}>
                         <View style={styles.receiptQrBox}>
                             <Image src={qrCodeBase64} style={{ width: 50, height: 50 }} />
                         </View>
                         <View style={{ flex: 1, marginLeft: 8 }}>
-                            <Text style={{ fontSize: 5.5, fontWeight: 700 }}>Login Credentials</Text>
-                            <Text style={{ fontSize: 5 }}>URL: {baseUrl}/patient-login</Text>
-                            <Text style={{ fontSize: 5 }}>ID: {patient?.patientId}</Text>
-                            <Text style={{ fontSize: 5 }}>PIN: {accessPin}</Text>
+                            <Text style={{ fontSize: 7.5, fontWeight: 700 }}>Login Credentials</Text>
+                            <Text style={{ fontSize: 6.5 }}>URL: {baseUrl}/patient-login</Text>
+                            <Text style={{ fontSize: 6.5 }}>ID: {patient?.patientId}</Text>
+                            <Text style={{ fontSize: 6.5 }}>PIN: {accessPin}</Text>
                         </View>
                     </View>
                 </View>
@@ -545,8 +540,8 @@ function Receipt80mm(props: InvoicePDFProps) {
                         style={{ width: 20, height: 20, opacity: 0.8 }}
                     />
 
-                    <Text style={{ fontSize: 4.5, color: '#888' }}>
-                        Powered by Nurrix
+                    <Text style={{ fontSize: 4.5, color: '#000000' }}>
+                        Powered by Labflow360
                     </Text>
                 </View>
 

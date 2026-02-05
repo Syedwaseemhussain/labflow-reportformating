@@ -1,10 +1,11 @@
 // src/mailer/mailer.service.ts
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { generateOtpEmailHtml } from '@shared/common/templates/generateOtpEmailHtml';
 
 @Injectable()
 export class MailerService {
+  private readonly logger = new Logger(MailerService.name);
   private transporter: nodemailer.Transporter;
 
   constructor() {
@@ -49,9 +50,9 @@ export class MailerService {
         html: html,
         text: 'Your daily summary report is available.',
       });
-      console.log(`✅ HTML Mail sent to ${to}`);
+      this.logger.log(`HTML Mail sent to ${to}`);
     } catch (error) {
-      console.error(`❌ HTML Mail sending failed to ${to}`, error);
+      this.logger.error(`HTML Mail sending failed to ${to}`, error.stack);
     }
   }
 
@@ -71,9 +72,9 @@ export class MailerService {
           },
         ],
       });
-      console.log(`✅ PDF Mail sent to ${to}`);
+      this.logger.log(`PDF Mail sent to ${to}`);
     } catch (error) {
-      console.error(`❌ PDF Mail sending failed to ${to}`, error);
+      this.logger.error(`PDF Mail sending failed to ${to}`, error.stack);
     }
   }
 

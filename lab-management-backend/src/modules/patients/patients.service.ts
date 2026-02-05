@@ -4,6 +4,7 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import mongoose, { Model, Types, Connection, isValidObjectId, ClientSession } from 'mongoose';
@@ -44,6 +45,8 @@ interface QuickTestBody {
 
 @Injectable()
 export class PatientService {
+  private readonly logger = new Logger(PatientService.name);
+
   constructor(
     @InjectModel(Patient.name)
     private readonly patientModel: Model<PatientDocument>,
@@ -597,7 +600,7 @@ export class PatientService {
         patient: populatedInvoice.patientId,
       };
     } catch (err) {
-      console.error("Error in quickTest:", err);
+      this.logger.error('Error in quickTest', err.stack);
       await this.performRollback(rollbackOps);
       throw new BadRequestException("Quick test creation failed and has been rolled back safely.");
     }
@@ -648,7 +651,7 @@ export class PatientService {
 
       if (exactMatch) {
         // ✅ FOUND EXACT MATCH - Return existing patient (NO EXCEPTION!)
-        console.log(`✅ Found by name+age: ${exactMatch.fullName}`);
+        this.logger.debug(`Found existing patient by name+age: ${exactMatch.fullName}`);
         return exactMatch;
       }
     }
@@ -837,7 +840,7 @@ export class PatientService {
         await this.doctorModel.bulkWrite(bulkOps);
       }
     } catch (error) {
-      console.error('Error removing doctor commissions:', error);
+      this.logger.error('Error removing doctor commissions', error.stack);
       // Don't throw - rollback should continue for other operations
     }
   }
@@ -956,7 +959,7 @@ export class PatientService {
           await op.model.findByIdAndDelete(op.id as Types.ObjectId);
         }
       } catch (err) {
-        console.error(`Rollback failed for ${op.model.modelName}:`, err);
+        this.logger.error(`Rollback failed for ${op.model?.modelName || 'unknown'}`, err.stack);
       }
     }
   }
@@ -1161,17 +1164,17 @@ export class PatientService {
 
     } catch (error) {
       // ✅ ADD ROLLBACK EXECUTION
-      console.error("Error in updateQuickTest:", error);
+      this.logger.error('Error in updateQuickTest', error.stack);
 
       if (rollbackOps.length > 0) {
-        console.log(`Rolling back ${rollbackOps.length} operations in updateQuickTest`);
+        this.logger.warn(`Rolling back ${rollbackOps.length} operations in updateQuickTest`);
         for (const op of rollbackOps.reverse()) {
           try {
             if (op?.model && op?.id) {
               await op.model.findByIdAndDelete(op.id as Types.ObjectId);
             }
           } catch (rollbackErr) {
-            console.error(`Rollback failed for ${op.model.modelName}:`, rollbackErr);
+            this.logger.error(`Rollback failed for ${op.model?.modelName || 'unknown'}`, rollbackErr.stack);
           }
         }
       }

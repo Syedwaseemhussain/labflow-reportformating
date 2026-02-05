@@ -7,7 +7,7 @@ dotenv.config({
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import helmet from 'helmet';
@@ -17,7 +17,8 @@ import { v4 as uuidv4 } from 'uuid';
 const cookieParser = require('cookie-parser');
 
 async function bootstrap() {
-  console.log("🔥 LabFlow backend starting. Current working dir:", process.cwd());
+  const logger = new Logger('Bootstrap');
+  logger.log(`LabFlow backend starting. CWD: ${process.cwd()}`);
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
@@ -58,7 +59,7 @@ async function bootstrap() {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        console.warn(`⚠️ CORS blocked: ${origin}`);
+        logger.warn(`CORS blocked: ${origin}`);
         callback(new Error('Not allowed'));
       }
     },
@@ -72,6 +73,7 @@ async function bootstrap() {
   app.use(cookieParser());
 
   // ✅ Request ID & logging
+  const httpLogger = new Logger('HTTP');
   app.use((req, res, next) => {
     const requestId = req.headers['x-request-id'] || uuidv4();
     req['id'] = requestId;
@@ -81,7 +83,7 @@ async function bootstrap() {
     res.on('finish', () => {
       const duration = Date.now() - start;
       const status = res.statusCode;
-      console.log(`[${requestId}] ${req.method} ${req.url} - ${status} (${duration}ms)`);
+      httpLogger.log(`[${requestId}] ${req.method} ${req.url} - ${status} (${duration}ms)`);
     });
     next();
   });
@@ -109,9 +111,9 @@ async function bootstrap() {
 
   // ✅ Graceful shutdown
   process.on('SIGTERM', () => {
-    console.log('SIGTERM received, shutting down...');
+    logger.warn('SIGTERM received, shutting down...');
     server.close(() => {
-      console.log('Server closed');
+      logger.log('Server closed');
       process.exit(0);
     });
   });

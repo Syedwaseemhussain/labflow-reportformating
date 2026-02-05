@@ -383,7 +383,7 @@ export class LabActiveStockService {
       counts.all += r.count;
     });
 
-      // 🔹 2. PAGINATED DATA
+    // 🔹 2. PAGINATED DATA
 
     const filter: any = {
       labId: labObjId,
@@ -539,7 +539,7 @@ export class LabActiveStockService {
 
       return result?.available ?? 0;
     } catch (error) {
-      console.error('Stock check failed:', { labId, batchId, itemId, error });
+      this.logger.error('Stock check failed', { labId, batchId, itemId, error: error.message });
       return 0; // Fail-safe
     }
   }
@@ -643,7 +643,7 @@ export class LabActiveStockService {
         issuanceId
       );
     } catch (error) {
-      console.error("Stock check by issuanceId failed:", { labId, issuanceId, error });
+      this.logger.error('Stock check by issuanceId failed', { labId, issuanceId, error: error.message });
       return 0;
     }
   }

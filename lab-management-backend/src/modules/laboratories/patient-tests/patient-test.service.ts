@@ -76,8 +76,10 @@ export class PatientTestService {
     let referredByName = testDto.referredByName;
     if (!referredByName && testDto.referredDoctorId) {
       // Doctor ki ID hai, naam nikaal lo backend se
-      const doctor = await this.doctorModel.findById(testDto.referredDoctorId).lean();
-      referredByName = doctor?.doctorName || "";
+      const doctor = await this.doctorModel.findOne({
+        _id: testDto.referredDoctorId,
+        labId: new Types.ObjectId(labId)
+      }).lean(); referredByName = doctor?.doctorName || "";
     }
 
     //console.log("🟩 Received DTO:", testDto);
@@ -210,7 +212,7 @@ export class PatientTestService {
         .populate('patient')
         .exec();
     } catch (err) {
-      console.error('❌ getTestsByLab Error:', err);
+      this.logger.error('getTestsByLab Error', err.stack);
       throw new Error('Server crash in getTestsByLab');
     }
   }
@@ -602,7 +604,7 @@ export class PatientTestService {
       };
     } catch (err) {
       // Step 7: Rollback test if invoice fails
-      console.error("Invoice update failed:", err);
+      this.logger.error('Invoice update failed', err.stack);
       await this.testModel.findByIdAndUpdate(test._id, {
         status: oldStatus,
         $unset: { cancelledBy: "", cancelledAt: "", cancelReason: "" }
@@ -746,7 +748,7 @@ export class PatientTestService {
       );
       await Promise.all(invoiceUpdatePromises);
     } catch (err) {
-      console.error('Invoice update failed:', err);
+      this.logger.error('Invoice update failed', err.stack);
       // Rollback tests to previous state if invoice update fails
       const rollbackBulk = previousStates.map(prev => ({
         updateOne: {
@@ -830,7 +832,7 @@ export class PatientTestService {
       );
 
     } catch (error) {
-      console.error('Invoice update error in multiple cancellations:', error);
+      this.logger.error('Invoice update error in multiple cancellations', error.stack);
       return null;
     }
   }

@@ -95,7 +95,7 @@ export class AuthService {
         };
       }
     } catch (error) {
-      console.log("Admin login failed, trying regular user...");
+      // Silent fallback to regular user login
     }
 
     // -------------------------

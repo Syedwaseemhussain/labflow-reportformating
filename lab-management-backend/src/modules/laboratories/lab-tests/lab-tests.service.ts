@@ -210,16 +210,16 @@ export class LabTestService {
 
 
     // 🔹0. WBC/RBC/Pus Cell special dropdown
-    // if (
-    //   testCategory?.toLowerCase() === "urinalysis" &&
-    //   (name.includes("wbc") || name.includes("rbc") || name.includes("pus"))
-    // ) {
+    if (
+      testCategory?.toLowerCase() === "urinalysis" &&
+      (name.includes("wbc") || name.includes("rbc") || name.includes("pus"))
+    ) {
 
-    //   return {
-    //     inputType: "dropdown",
-    //     options: ["Nil", "1-2", "2-4", "4-6", "6-10", "10-15", "Numerous"]
-    //   };
-    // }
+      return {
+        inputType: "text",
+        options: ["Nil", "1-2", "2-4", "4-6", "6-10", "10-15", "Numerous"]
+      };
+    }
 
     // 🔹 1. Nil / Trace / Plus grading
     if (
@@ -265,6 +265,19 @@ export class LabTestService {
         options: ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0"]
       };
     }
+    
+    // 🔹1.3 Semen
+    if (
+      testCategory?.toLowerCase() === "andrology" &&
+      (name.includes("sperm") || name.includes("count"))
+    ) {
+
+      return {
+        inputType: "text",
+      };
+    }
+
+
 
     // 🔹 2. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
     if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
@@ -945,7 +958,7 @@ export class LabTestService {
   }
 
   //--- Delete Health Package
-  async deletePackage(id: string,  labId: string) {
+  async deletePackage(id: string, labId: string) {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('Invalid health package id');
     }

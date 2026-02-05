@@ -1,5 +1,5 @@
 
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Invoice, InvoiceDocument } from './schemas/invoice.schema';
@@ -22,6 +22,8 @@ dayjs.extend(utc);
 
 @Injectable()
 export class InvoiceService {
+  private readonly logger = new Logger(InvoiceService.name);
+
   constructor(
     @InjectModel(Invoice.name)
     private invoiceModel: Model<InvoiceDocument>,
@@ -298,12 +300,12 @@ export class InvoiceService {
           );
         }
       } catch (pinError) {
-        console.error("Access pin generation failed:", pinError);
+        this.logger.warn('Access pin generation failed', pinError.stack);
       }
 
       return { invoice, tests: insertedTests };
     } catch (error: any) {
-      console.error("Invoice creation failed, rolling back:", error);
+      this.logger.error('Invoice creation failed, rolling back', error.stack);
 
       // ✅ FIX 4: Proper null checks in rollback
       // Rollback tests if inserted
@@ -312,7 +314,7 @@ export class InvoiceService {
         await this.patientTestModel
           .deleteMany({ _id: { $in: testIds } })
           .catch((rollbackError) =>
-            console.error("Rollback failed for tests:", rollbackError)
+            this.logger.error('Rollback failed for tests', rollbackError.stack)
           );
       }
 
@@ -321,7 +323,7 @@ export class InvoiceService {
         await this.invoiceModel
           .deleteOne({ _id: invoice._id })
           .catch((rollbackError) =>
-            console.error("Rollback failed for invoice:", rollbackError)
+            this.logger.error('Rollback failed for invoice', rollbackError.stack)
           );
       }
 
@@ -690,7 +692,7 @@ export class InvoiceService {
       };
 
     } catch (error: any) {
-      console.error("Invoice update failed, performing rollback:", error);
+      this.logger.error('Invoice update failed, performing rollback', error.stack);
 
       // ✅ COMPREHENSIVE ROLLBACK
       try {
@@ -705,7 +707,7 @@ export class InvoiceService {
         });
 
       } catch (rollbackError) {
-        console.error("ROLLBACK FAILED! Manual intervention required:", rollbackError);
+        this.logger.error('ROLLBACK FAILED! Manual intervention required', rollbackError.stack);
         throw new BadRequestException("Invoice update failed and rollback also failed. Manual intervention required.");
       }
 
@@ -834,7 +836,7 @@ export class InvoiceService {
 
       return invoice;
     } catch (err) {
-      console.error("❌ Failed to update invoice:", err);
+      this.logger.error('Failed to update invoice payment', err.stack);
       throw new BadRequestException("Payment failed, please try again.");
     }
   }
@@ -867,6 +869,5 @@ export class InvoiceService {
     }
     return invoice;
   }
-
 
 }

@@ -13,7 +13,7 @@ export class PermissionsGuard implements CanActivate {
   ) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    console.log('🔍 GUARD TRIGGERED');
+    this.logger.debug('Permission check triggered');
     // 1️⃣ Get required permissions
     const permOpts = this.reflector.getAllAndOverride<PermissionOptions>(
       PERMISSIONS_KEY,
