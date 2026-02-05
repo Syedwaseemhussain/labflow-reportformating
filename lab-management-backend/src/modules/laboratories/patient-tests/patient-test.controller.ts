@@ -39,8 +39,6 @@ export class PatientTestController {
 
   }
 
-
-
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
   async updateStatus(

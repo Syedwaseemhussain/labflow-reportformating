@@ -51,7 +51,7 @@ export class TestResultsController {
 
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(['write_report'])
+  @RequirePermissions(['complete_test'])
   async create(@Body() dto: CreateTestResultDto, @Req() req: any) {
     const user = req.user;
     return this.testResultsService.create(dto, user);
@@ -91,7 +91,7 @@ export class TestResultsController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(['write_report'])
+  @RequirePermissions(['complete_test'])
   async updateTestResult(
     @Param('id') id: string,
     @Body() dto: UpdateTestResultDto,
@@ -109,7 +109,7 @@ export class TestResultsController {
 
   @Post('bulk-fetch-report')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(['view_reports'])
+  //@RequirePermissions(['view_reports'])
   async bulkFetchReportsJSON(
     @Body() dto: BulkFetchReportsDto,
     @Req() req: any

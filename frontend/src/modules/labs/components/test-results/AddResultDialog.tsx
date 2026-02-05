@@ -13,6 +13,7 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { DynamicParameterInput } from "./DynamicParameterInput";
+import { IfHasPermission } from "@/components/secure/IfHasPermission";
 
 interface TestResult {
   id: string;
@@ -808,13 +809,15 @@ export function AddResultDialog({
               >
                 Cancel
               </Button>
-              <Button
-                type="button"
-                onClick={handleLabTestSave}
-                disabled={isSaving || parameters.length === 0}
-              >
-                {isSaving ? "Saving..." : "Save All Results"}
-              </Button>
+              <IfHasPermission permission="complete_test">
+                <Button
+                  type="button"
+                  onClick={handleLabTestSave}
+                  disabled={isSaving || parameters.length === 0}
+                >
+                  {isSaving ? "Saving..." : "Save All Results"}
+                </Button>
+              </IfHasPermission>
             </DialogFooter>
           </div>
         )}

@@ -41,7 +41,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Get my lab templates
     @Get('my')
-    @RequirePermissions (['view_templates'])
+    //@RequirePermissions (['view_templates'])
     async getMyTemplates(@Req() req, @Query('modality') modality?: string) {
         const labId = req.user.labId;
         if (!labId) {
@@ -53,7 +53,7 @@ export class LabTemplatesController {
 
     // ✅ NEW: Get my template detail
     @Get('my/:id')
-    @RequirePermissions (['view_templates'])
+   // @RequirePermissions (['view_templates'])
     async getMyTemplateById(@Param('id') id: string, @Req() req) {
         const labId = req.user.labId;
         if (!labId) {
