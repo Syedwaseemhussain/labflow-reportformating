@@ -370,7 +370,7 @@ export default function TestsDisplay() {
             <IfHasPermission permission="write_report">
               <Button
                 size="sm"
-                onClick={() => navigate(`/test-results/report/${t._id}`)}
+                onClick={() => navigate(`/lab/test-results/report/${t._id}`)}
               // className="bg-purple-600 text-white hover:bg-purple-700 transition"
               >
                 <FileText className="h-4 w-4 mr-1" />{" "}
@@ -655,7 +655,7 @@ export default function TestsDisplay() {
                                           endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
                                         });
 
-                                        navigate(`/reports?${params.toString()}`);
+                                        navigate(`/lab/reports?${params.toString()}`);
                                       } else {
                                         toast({
                                           title: "Report not available",
@@ -714,7 +714,7 @@ export default function TestsDisplay() {
                                           endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
                                         });
 
-                                        navigate(`/reports?${params.toString()}`);
+                                        navigate(`/lab/reports?${params.toString()}`);
                                       } else {
                                         toast({
                                           title: "Report not available",
@@ -798,7 +798,7 @@ export default function TestsDisplay() {
                                             endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
                                           });
 
-                                          navigate(`/reports?${params.toString()}`);
+                                          navigate(`/lab/reports?${params.toString()}`);
                                         } else {
                                           toast({
                                             title: "Report not available",
@@ -840,7 +840,7 @@ export default function TestsDisplay() {
                                             endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
                                           });
 
-                                          navigate(`/reports?${params.toString()}`);
+                                          navigate(`/lab/reports?${params.toString()}`);
                                         } else {
                                           toast({
                                             title: "Report not available",
@@ -903,7 +903,7 @@ export default function TestsDisplay() {
                                               startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"),
                                               endDate: dayjs().add(1, 'day').format("YYYY-MM-DD")
                                             });
-                                            navigate(`/reports?${params.toString()}`);
+                                            navigate(`/lab/reports?${params.toString()}`);
                                           } else {
                                             toast({
                                               title: "Report not available",

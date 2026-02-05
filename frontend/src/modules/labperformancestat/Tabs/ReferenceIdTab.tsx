@@ -158,7 +158,7 @@ const ReferenceIdTab: React.FC = () => {
             endDate: dayjs().endOf("month").format("YYYY-MM-DD"),
         });
 
-        navigate(`/tests?${params.toString()}`);
+        navigate(`/lab/tests?${params.toString()}`);
 
         toast({
             title: "Applying Filters",
@@ -492,7 +492,7 @@ const ReferenceIdTab: React.FC = () => {
                                                             </Button>
                                                         ) : (
                                                             <Badge
-                                                                variant="outline"
+                                                                variant="default"
                                                                 className="bg-gray-100 text-gray-500 border-gray-300 text-xs px-2 py-1"
                                                             >
                                                                 No Active Tests
