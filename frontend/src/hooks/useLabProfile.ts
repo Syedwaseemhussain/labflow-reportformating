@@ -4,6 +4,7 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { BlobOptions } from "buffer";
+import { useQueryClient } from "@tanstack/react-query";
 
 
 export interface LabProfile {
@@ -43,6 +44,7 @@ export interface LabProfile {
 
 export function useLabProfile() {
   const { user } = useAuth();
+   const qc = useQueryClient();
   const { toast } = useToast();
   const [lab, setLab] = useState<LabProfile | null>(null);
   const [loading, setLoading] = useState(true);

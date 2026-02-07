@@ -10,22 +10,12 @@ import { usePermission } from "@/hooks/usePermission";
 import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 type Action = "download" | "print" | "view" | "share";
 type PrintMode = "plain" | "letterhead";
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
-
-const printQueue = async (jobs: (() => Promise<void>)[]) => {
-  for (let i = 0; i < jobs.length; i++) {
-    await jobs[i]();
-
-    // ✅ ONLY between prints
-    if (i < jobs.length - 1) {
-      await sleep(300);
-    }
-  }
-};
 
 
 export function useReportActions() {
@@ -34,7 +24,8 @@ export function useReportActions() {
   const { branding } = useLabBranding();
   const { user } = useAuth();
   const { hasPermission } = usePermission();
-  const { doctors } = useSignatoryDoctors();
+  const { doctors: signatoryDoctors } = useSignatoryDoctors();
+  const labFormat = useLabFormat();
 
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -163,7 +154,7 @@ export function useReportActions() {
 
       const { data } = await apiClient.get(
         `/patient-access/by-patient/${patientId}`,
-        
+
       );
 
       const url = buildReportUrl(patientId, data.accessPin, reportId);
@@ -189,7 +180,7 @@ export function useReportActions() {
       const { data } = await apiClient.post(
         "/patient-access/batch-access-pins",
         { patientIds },
-       
+
       );
 
       const accessPins: Record<string, string> = data?.accessPins || {};
@@ -223,6 +214,8 @@ export function useReportActions() {
     }
   }, [buildReportUrl, fallbackLogin, qrFromUrl]);
 
+  
+
   /* ----------------- PDF HELPERS ----------------- */
 
   const printedMeta = useCallback(() => ({
@@ -246,6 +239,7 @@ export function useReportActions() {
     const qrImage = await generateQR(result);
 
     setStage(70, "Creating PDF...");
+    const finalDoctors = signatoryDoctors;
     const blob = await pdf(
       <TestResultPDF
         result={result}
@@ -253,14 +247,19 @@ export function useReportActions() {
         branding={branding}
         plainMode={options?.plainMode}
         plainSpacing={options?.plainSpacing}
-        doctors={doctors}
+        doctors={finalDoctors}
         qrImage={qrImage}
         printedMeta={printedMeta()}
+        formatters={{
+          formatDate: labFormat.formatDate,
+          formatDateTime: labFormat.formatDateTime,
+          sampleCollectionEnabled: labFormat.sampleCollectionEnabled,
+        }}
       />
     ).toBlob();
 
     return blob;
-  }, [branding, doctors, generateQR, printedMeta, setStage]);
+  }, [branding, signatoryDoctors, generateQR, printedMeta, setStage, labFormat]);
 
   const printBlobViaIframe = useCallback(async (blob: Blob) => {
     const url = URL.createObjectURL(blob);
@@ -375,7 +374,7 @@ export function useReportActions() {
           includePreviousResults: true,
           includePaymentInfo: true,
         },
-        
+
       );
 
       if (!Array.isArray(reports) || reports.length === 0) {
@@ -388,6 +387,7 @@ export function useReportActions() {
       const qrMap = await generateBulkQRMap(reports);
 
       setStage(70, "Generating PDF document...");
+      const finalDoctors = signatoryDoctors;
 
       const blob = await pdf(
         <PDFDocument>
@@ -399,9 +399,14 @@ export function useReportActions() {
               branding={branding}
               plainMode={printMode === "plain"}
               plainSpacing={plainSpacing}
-              doctors={doctors}
+              doctors={finalDoctors}
               qrImage={qrMap.get(r?._id) || ""}
               printedMeta={printedMeta()}
+              formatters={{
+                formatDate: labFormat.formatDate,
+                formatDateTime: labFormat.formatDateTime,
+                sampleCollectionEnabled: labFormat.sampleCollectionEnabled,
+              }}
             />
           ))}
         </PDFDocument>
@@ -471,9 +476,9 @@ export function useReportActions() {
       }, 800);
     }
   }, [
-    branding, doctors, ensurePermission, generateBulkQRMap,
+    branding, signatoryDoctors, ensurePermission, generateBulkQRMap,
     isLoading, printedMeta, printBlobViaIframe, safeSet,
-    setStage, toast, 
+    setStage, toast, labFormat,
   ]);
 
   /* ----------------- SINGLE ----------------- */
@@ -523,7 +528,7 @@ export function useReportActions() {
         setStage(30, "Fetching full report...");
         const { data: fullReport } = await apiClient.get(
           `/test-results/by-patient-test/${patientTestId}`,
-         
+
         );
 
         const blob = await renderSingleBlob(fullReport, fullReport.previousResults || [], options);
@@ -587,7 +592,7 @@ export function useReportActions() {
     }
   }, [
     ensurePermission, handleBulkAction, isLoading, printBlobViaIframe,
-    renderSingleBlob, safeSet, setStage, toast,
+    renderSingleBlob, safeSet, setStage, toast, lab, labFormat,
   ]);
 
   return {

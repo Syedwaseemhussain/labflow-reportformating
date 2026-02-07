@@ -1,125 +1,143 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
-import { apiClient } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLabSettings } from "@/hooks/useLabSettings";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-type LabSettings = {
-  currency: string;
-  dateFormat: string;
-  timeFormat: "12hr" | "24hr";
-  timeZone: string;
-  settingsCompleted: boolean;
-  [key: string]: any;
-};
-
+/* =========================
+   Defaults (centralized)
+========================= */
+const DEFAULTS = {
+  TIMEZONE: "Asia/Karachi",
+  DATE_FORMAT: "DD/MM/YYYY",
+  CURRENCY: "PKR",
+  TIME_24: "HH:mm",
+  TIME_12: "hh:mm A",
+} as const;
 
 export function useLabFormat() {
   const { user, hydrated: authHydrated } = useAuth();
-  const [settings, setSettings] = useState<LabSettings | null>(null);
-  const [hydrated, setHydrated] = useState(false);
+  const labId = user?.labId;
+  const qc = useQueryClient();
+
+  // 🔹 Single source of truth (TanStack)
+  const { data: settings, isFetched, isError, isLoading } = useLabSettings();
+
+  /* =========================
+     Hydration (backward compatible)
+  ========================= */
+  const hydrated =
+    !authHydrated || !labId
+      ? true
+      : (isFetched || isError) && !isLoading;
+
+  /* =========================
+     Derived config (memoized)
+  ========================= */
+  const config = useMemo(() => {
+    const is24 = settings?.timeFormat === "24hr";
+    return {
+      timeZone: settings?.timeZone || DEFAULTS.TIMEZONE,
+      dateFormat: settings?.dateFormat || DEFAULTS.DATE_FORMAT,
+      currency: settings?.currency || DEFAULTS.CURRENCY,
+      timeFormat: is24 ? DEFAULTS.TIME_24 : DEFAULTS.TIME_12,
+      is24Hour: is24,
+    };
+  }, [settings]);
+
+  /* =========================
+     Feature flags
+  ========================= */
   const inventoryEnabled = settings?.inventoryEnabled ?? false;
   const sampleCollectionEnabled = settings?.sampleCollectionEnabled ?? false;
 
-  const fetchSettings = async (cacheKey: string) => {
-    try {
-      const res = await apiClient.get("/settings");
-      setSettings(res.data);
-      localStorage.setItem(cacheKey, JSON.stringify(res.data));
-    } catch (err) {
-      console.error("❌ Failed to fetch settings", err);
-      setSettings(null);
-    } finally {
-      setHydrated(true);
-    }
+  /* =========================
+     Refresh (safe + simple)
+  ========================= */
+  const refresh = async () => {
+    if (!labId) return;
+    await qc.invalidateQueries({ queryKey: ["lab-settings", labId] });
   };
 
-  useEffect(() => {
-    const cacheKey = user?.labId
-      ? `labflow_settings_${user.labId}`
-      : "labflow_settings";
+  /* =========================
+     Formatters (stable)
+  ========================= */
+  const currencyFormatter = useMemo(
+    () =>
+      new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: config.currency,
+        minimumFractionDigits: 0,
+      }),
+    [config.currency]
+  );
 
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      try {
-        setSettings(JSON.parse(cached));
-      } catch {
-        console.warn("⚠️ Invalid cached settings");
-      }
-    }
+  const formatCurrency = (amount?: number | null) =>
+    amount == null || Number.isNaN(amount)
+      ? "-"
+      : currencyFormatter.format(amount);
 
-    if (!authHydrated || !user?.labId) {
-      setHydrated(true);
-      return;
-    }
+  const formatDate = (date?: Date | string | null) =>
+    date
+      ? dayjs(date).tz(config.timeZone).format(config.dateFormat)
+      : "-";
 
-    fetchSettings(cacheKey);
-  }, [authHydrated, user?.labId]);
+  const formatTime = (date?: Date | string | null) =>
+    date
+      ? dayjs(date).tz(config.timeZone).format(config.timeFormat)
+      : "-";
 
-  const refresh = () => {
-    if (!user?.labId) return;
+  const formatDateTime = (date?: Date | string | null) =>
+    date
+      ? dayjs(date)
+        .tz(config.timeZone)
+        .format(`${config.dateFormat}, ${config.timeFormat}`) // ✅ FIXED
+      : "-";
 
-    const cacheKey = `labflow_settings_${user.labId}`;
-    fetchSettings(cacheKey);
-  };
-
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en", {
-      style: "currency",
-      currency: settings?.currency || "PKR",
-      minimumFractionDigits: 0,
-    }).format(amount);
-
-  const formatDate = (date: Date | string) =>
-    dayjs(date)
-      .tz(settings?.timeZone || "Asia/Karachi")
-      .format(settings?.dateFormat || "DD/MM/YYYY");
-
-  const formatTime = (date: Date | string) =>
-    dayjs(date)
-      .tz(settings?.timeZone || "Asia/Karachi")
-      .format(settings?.timeFormat ? "HH:mm" : "hh:mm A");
-
-  const formatDateTime = (date: Date | string) =>
-    dayjs(date)
-      .tz(settings?.timeZone || "Asia/Karachi")
-      .format(
-        (settings?.dateFormat || "DD/MM/YYYY") +
-        ", " +
-        (settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A")
-      );
-
-  // Utils:
-  const getFullCollectionDateTime = (date, time) => {
+  /* =========================
+     Utils (kept minimal)
+  ========================= */
+  const getFullCollectionDateTime = (
+    date?: Date | string | null,
+    time?: string | null
+  ) => {
     if (!date || !time) return "-";
-    // date = "2025-09-04T00:00:00.000Z"
-    // time = "13:17"
-    // Combine to one Date object:
-    const isoString = dayjs(date).format("YYYY-MM-DD") + "T" + time + ":00";
-    return dayjs(isoString)
-      .tz(settings?.timeZone || "Asia/Karachi")
-      .format((settings?.dateFormat || "DD/MM/YYYY") + ", " +
-        (settings?.timeFormat === "24hr" ? "HH:mm" : "hh:mm A"));
+    const [h, m] = time.split(":").map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return "-";
+
+    return dayjs(date)
+      .startOf("day")
+      .add(h, "hour")
+      .add(m, "minute")
+      .tz(config.timeZone)
+      .format(`${config.dateFormat}, ${config.timeFormat}`); // ✅ FIXED
   };
-
-
 
   return {
+    // data
     settings,
     hydrated,
-    setSettings,
+
+    // actions
     refresh,
+
+    // formatters
     formatCurrency,
     formatDate,
     formatTime,
     formatDateTime,
-    inventoryEnabled,
-    sampleCollectionEnabled,
     getFullCollectionDateTime,
 
+    // feature flags
+    inventoryEnabled,
+    sampleCollectionEnabled,
+
+    // raw config (readonly usage)
+    ...config,
   };
 }

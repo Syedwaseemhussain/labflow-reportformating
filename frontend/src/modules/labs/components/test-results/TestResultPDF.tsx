@@ -9,17 +9,13 @@ import {
   Image,
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
-import { useLabFormat } from "@/hooks/useLabFormat";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { getResultIndicator } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
-import { useSignatoryDoctors } from "@/hooks/useSignatoryDoctors";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
 import LiberationSansItalic from "@/fonts/LiberationSans-Italic.ttf";
 import JameelNooriNastaleeq from "@/fonts/Jameel Noori Nastaleeq Regular.ttf";
-import { apiClient } from "@/lib/api";
-import QRCode from "qrcode";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
@@ -436,10 +432,16 @@ const groupedParameters = (parameters: any[]) => {
 };
 
 // ✅ OPTIMIZED PARAMETER TABLE
-const EnhancedParameterTable = ({ result, previousResults = [] }) => {
+const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
+  result: any;
+  previousResults?: any[];
+  formatters: { // ✅ Add type
+    formatDate: (date: Date | string) => string;
+    formatDateTime: (date: Date | string) => string;
+  };
+}) => {
   const MAX_PREVIOUS_RESULTS = 3;
-  const { formatDate, formatDateTime } = useLabFormat();
-
+  const { formatDate, formatDateTime } = formatters;
   const previousCount = Math.min(previousResults?.length || 0, MAX_PREVIOUS_RESULTS);
   const columnWidths = calculateColumnWidths(previousCount);
   const grouped = groupedParameters(result.parameters || []);
@@ -700,6 +702,11 @@ interface TestResultPDFProps {
   };
   doctors?: Array<{ name: string; qualification?: string[]; pmdcNumber?: string }>;
   showComparison?: boolean;
+  formatters: {
+    formatDate: (date: Date | string) => string;
+    formatDateTime: (date: Date | string) => string;
+    sampleCollectionEnabled: boolean;
+  };
 }
 
 export const TestResultPDFContent = ({
@@ -712,16 +719,12 @@ export const TestResultPDFContent = ({
   qrImage,
   printedMeta,
   showComparison = true,
+  formatters,
 }: TestResultPDFProps) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
-  const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
-  const { doctors: signatoryDoctors } = useSignatoryDoctors();
-
-  const finalDoctors = (doctors && doctors.length > 0
-    ? doctors
-    : (signatoryDoctors || [])
-  ).filter(doc => !!doc.showOnReport);
+  const { formatDate, formatDateTime, sampleCollectionEnabled } = formatters;
+  const finalDoctors = doctors;
 
   const safeBranding = {
     name: branding?.name || "-",
@@ -752,8 +755,8 @@ export const TestResultPDFContent = ({
     letterheadFormat: branding?.letterheadFormat || 'labflow',
     themeColor: branding?.themeColor || "#1e295b",
     accentColor: branding?.accentColor || "#0f766e",
-    affiliationLogoUrl: branding?. affiliationLogoUrl,
-    showAffiliatedLogo: branding?. showAffiliatedLogo,
+    affiliationLogoUrl: branding?.affiliationLogoUrl,
+    showAffiliatedLogo: branding?.showAffiliatedLogo,
   };
 
   const dob = patient?.dateOfBirth
@@ -957,6 +960,7 @@ export const TestResultPDFContent = ({
         <EnhancedParameterTable
           result={result}
           previousResults={previousResults}
+          formatters={formatters}
         />
       )}
 

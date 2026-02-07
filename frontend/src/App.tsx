@@ -11,20 +11,24 @@ import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
 
 import AppRoutes from "@/routes/AppRoutes";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+    },
+  },
+});
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        {/* <AuthProvider> */}
-          {/* <PatientAuthProvider> */}
-            <Toaster />
-            <OfflineIndicator />
-            <PWAInstallPrompt />
-            <AppRoutes />
-          {/* </PatientAuthProvider> */}
-        {/* </AuthProvider> */}
+        <Toaster />
+        <OfflineIndicator />
+        <PWAInstallPrompt />
+        <AppRoutes />
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -48,6 +48,13 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
 
+    affiliatedLogoSlot: {
+        height: 60,           // 🔒 reserve space for logo
+        width: 60,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+
     affiliatedLogo: {
         width: 60,
         height: 60,
@@ -195,6 +202,9 @@ export const LabFlowHeader = ({ data, theme }: { data: any; theme: any }) => {
     // ✅ SIMPLE CONDITION: Invoice par registration HIDE karo
     const shouldShowRegistration = !data?.isInvoice && data?.showClinicRegOnReport && data?.clinicRegNumber;
 
+    // ✅ SIMPLE CONDITION: Invoice par AffiliatedLogo HIDE karo
+    const shouldShowAffiliatedLogo = !data?.isInvoice && data?.showAffiliatedLogo && !!data?.affiliationLogoUrl;
+
 
     // ✅ DYNAMIC FONT SIZE FUNCTION - EXACT SAME
     const getDynamicFontSize = (text: string, isUrdu: boolean = false): number => {
@@ -339,14 +349,15 @@ export const LabFlowHeader = ({ data, theme }: { data: any; theme: any }) => {
 
             {/* ✅ RIGHT SIDE: Affiliation + Registration (locked alignment) */}
             <View style={styles.affiliatedLogoWrapper}>
-
-                {/* Affiliation Logo */}
-                {data?.showAffiliatedLogo && data?.affiliationLogoUrl && (
-                    <Image
-                        src={data.affiliationLogoUrl}
-                        style={styles.affiliatedLogo}
-                    />
-                )}
+                <View style={styles.affiliatedLogoSlot}>
+                    {/* Affiliation Logo */}
+                    {shouldShowAffiliatedLogo && (
+                        <Image
+                            src={data.affiliationLogoUrl}
+                            style={styles.affiliatedLogo}
+                        />
+                    )}
+                </View>
 
                 {/* Registration */}
                 {shouldShowRegistration && (
