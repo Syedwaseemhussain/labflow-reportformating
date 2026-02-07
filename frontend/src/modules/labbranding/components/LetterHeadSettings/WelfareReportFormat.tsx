@@ -12,6 +12,7 @@ interface WelfareReportFormatProps {
     accentColor?: string;
     watermarkUrl?: string;
     logoUrl?: string;
+    affiliatedlogoUrl?: string;
     lablogoWatermark?: boolean;
     clinicRegNumber?: string;
     showClinicReg?: boolean;
@@ -28,7 +29,7 @@ const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
   // ✅ FIX 1: Provide proper fallbacks
   const theme = data.themeColor || "#3AA1A8";
   const accent = data.accentColor; // ✅ Fallback to theme if accent is undefined
-  
+
   return (
     <div className="bg-gray-200 flex justify-center py-4 print:bg-white">
       <div
@@ -62,6 +63,17 @@ const WelfareReportFormat: React.FC<WelfareReportFormatProps> = ({ data }) => {
             className="h-32 object-contain mt-4"
           />
 
+          {/* ✅ Affiliated Logo - Top Right */}
+          {data.affiliatedlogoUrl && (
+            <div className="absolute right-6 top-6 flex flex-col items-center">
+              <img
+                src={data.affiliatedlogoUrl}
+                className="h-16"
+                alt="Affiliated Authority"
+              />
+              {/* <p className="text-[9px] text-gray-500 mt-1 font-medium">AFFILIATED</p> */}
+            </div>
+          )}
           {/* Divider + Title + Reg Number */}
           <div className="w-full flex items-center justify-center gap-4 mt-4 relative">
 

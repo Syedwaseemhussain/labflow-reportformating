@@ -120,12 +120,15 @@ export default function PatientProfile() {
   };
 
   useEffect(() => {
-    if (patientId) fetchPatient();
+    if (!patientId) return;
+    Promise.all([
+      apiClient.get(`/patients/by-patient-id/${patientId}`),
+      apiClient.get(`/test-results/by-patient/${patientId}`), // Use patientId directly
+    ]).then(([patientRes, reportsRes]) => {
+      setPatient(patientRes.data);
+      setTestReports(reportsRes.data);
+    });
   }, [patientId]);
-
-  useEffect(() => {
-    if (patient?._id) fetchPatientReports(patient._id);
-  }, [patient?._id]);
 
   const getInitials = (name: string) =>
     name
@@ -291,7 +294,7 @@ export default function PatientProfile() {
                           key={report._id}
                           report={report}
                           isSelected={false}
-                          onToggleSelection={() => {}}
+                          onToggleSelection={() => { }}
                           onAction={handleReportAction}
                           index={idx}
                           getStatusColor={getStatusColor}

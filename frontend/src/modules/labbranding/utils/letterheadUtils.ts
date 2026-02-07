@@ -18,6 +18,14 @@ export const LABFLOW_HEADER_STYLES = {
         marginRight: 15,
         alignSelf: "flex-start" as const,
     },
+
+    affiliatedlogo: {
+        width: 50,
+        height: 50,
+        marginRight: 15,
+        alignSelf: "flex-end" as const,
+    },
+
     headerTextCol: {
         flex: 3,
         flexDirection: "column" as const,
@@ -44,7 +52,7 @@ export const LABFLOW_HEADER_STYLES = {
         fontSize: 24,
         fontWeight: "bold" as const,
         color: "#1e295b",
-        fontFamily: "JameelNoori",
+        fontFamily: "Jameel Noori",
         flex: 1,
         textAlign: 'right' as const,
         direction: 'rtl' as const,
@@ -121,6 +129,7 @@ export const DEFAULT_BRANDING = {
     tagline: "Quality Diagnostic Services",
     address: "123 Medical Street, Healthcare City",
     city: "Islamabad",
+    showAffiliatedLogo: false,
     lablogoWatermark: false,
     contact: "Ph: 051-1234567 Email: info@lab.com",
     showEnglishName: true,
@@ -136,6 +145,6 @@ export const DEFAULT_BRANDING = {
     accentColor: "#0f766e",
     useWelfareFormat: false,
     ngoName: "S & T Welfare Trust",
-    projectText: "is a project of", 
-    
+    projectText: "is a project of",
+
 };

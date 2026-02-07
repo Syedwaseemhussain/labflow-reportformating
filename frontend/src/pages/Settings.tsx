@@ -14,7 +14,7 @@ import PaymentMethodsView from "@finances/components/PaymentMethodsView";
 import { BankCardManagement } from "@finances/components/BankCardManagement";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
-import { useLabProfile } from "@/hooks/useLabProfile";
+import { LabProfile, useLabProfile } from "@/hooks/useLabProfile";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
 import { useLocation } from "react-router-dom";
@@ -37,17 +37,29 @@ export default function Settings({ isOnboarding = false }) {
   const [showBanner, setShowBanner] = useState(true);
   const location = useLocation();
 
-  const [logoUploadState, setLogoUploadState] = useState<{
+
+  type UploadState = {
     isUploading: boolean;
     progress: number;
     status: 'idle' | 'uploading' | 'success' | 'error';
     message: string;
-  }>({
+  };
+  // lab logo
+  const [logoUploadState, setLogoUploadState] = useState<UploadState>({
     isUploading: false,
     progress: 0,
     status: 'idle',
     message: ''
   });
+
+  //affiliated institue logo
+  const [affiliationUploadState, setAffiliationUploadState] = useState<UploadState>({
+    isUploading: false,
+    progress: 0,
+    status: 'idle',
+    message: ''
+  });
+
 
   useEffect(() => {
     const hash = location.hash.replace('#', '');
@@ -68,14 +80,39 @@ export default function Settings({ isOnboarding = false }) {
     handleChange("departments", updated);
   };
 
-  const handleChange = (key: keyof typeof lab, value: any) => {
-    if (!lab) return;
-    setLab((prev) => ({ ...prev!, [key]: value }));
+  const handleChange = <K extends keyof LabProfile>(key: K, value: LabProfile[K]) => {
+    setLab(prev => {
+      if (!prev) return prev;
+      return { ...prev, [key]: value };
+    });
   };
 
   const handleSave = async () => {
     if (!lab) return;
     setIsSaving(true);
+    // const allowedUpdate = {
+    //   name: lab.name,
+    //   tagline: lab.tagline,
+    //   contact: lab.contact,
+    //   email: lab.email,
+    //   address: lab.address,
+    //   city: lab.city,
+    //   zip: lab.zip,
+    //   departments: lab.departments,
+    //   footerNote: lab.footerNote,
+    //   showUnverifiedWatermark: lab.showUnverifiedWatermark,
+    //   lablogoWatermark: lab.lablogoWatermark,
+    //   clinicRegNumber: lab.clinicRegNumber,
+    //   showClinicRegOnReport: lab.showClinicRegOnReport,
+    //   legalDisclaimer: lab.legalDisclaimer,
+    //   showLegalDisclaimer: lab.showLegalDisclaimer,
+    //   enableUrduSupport: lab.enableUrduSupport,
+    //   nameUrdu: lab.nameUrdu,
+    //   showUrduName: lab.showUrduName,
+    //   showEnglishName: lab.showEnglishName,
+    //   affiliationLogoUrl: lab.affiliationLogoUrl,
+    //   logoUrl: lab.logoUrl,
+    // };
     const {
       _id, uniqueId, createdAt, updatedAt, __v, shortCode,
       userCount, patientsCount, testsThisMonth, monthlyRevenue, joinDate,
@@ -99,6 +136,7 @@ export default function Settings({ isOnboarding = false }) {
     }
   };
 
+  // lab logo uplaod handler
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !lab) return;
@@ -138,6 +176,8 @@ export default function Settings({ isOnboarding = false }) {
 
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("type", "lab");
+
 
     try {
       // Simulate progress (optional - if your API supports progress events)
@@ -149,6 +189,10 @@ export default function Settings({ isOnboarding = false }) {
       }, 200);
 
       const res = await apiClient.post("/upload/logo", formData, {
+        headers: {
+          // 🔥 IMPORTANT: override JSON header
+          "Content-Type": undefined,
+        },
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
             const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -203,6 +247,7 @@ export default function Settings({ isOnboarding = false }) {
     }
   };
 
+  // lab logo remove handler
   const removeLogo = async () => {
     if (!lab?.logoUrl) return;
 
@@ -245,6 +290,146 @@ export default function Settings({ isOnboarding = false }) {
         progress: 0,
         status: 'error',
         message: 'Failed to remove logo'
+      });
+    }
+  };
+
+  //affiliated logo handler
+  const handleAffiliationLogoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !lab) return;
+
+    // ✅ File validation (same as lab logo)
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Invalid file type. Please upload JPG, JPEG, PNG, or WEBP files.'
+      });
+      e.target.value = '';
+      return;
+    }
+
+    const maxSize = 2 * 1024 * 1024; // 2MB
+    if (file.size > maxSize) {
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'File too large. Please upload an image smaller than 2MB.'
+      });
+      e.target.value = '';
+      return;
+    }
+
+    // ⏫ Start upload
+    setAffiliationUploadState({
+      isUploading: true,
+      progress: 0,
+      status: 'uploading',
+      message: 'Uploading affiliation logo...'
+    });
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", "affiliation");
+
+    try {
+      const res = await apiClient.post("/upload/logo", formData, {
+        headers: {
+          // 🔥 IMPORTANT: override JSON header
+          "Content-Type": undefined,
+        },
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const progress = Math.round(
+              (progressEvent.loaded * 100) / progressEvent.total
+            );
+            setAffiliationUploadState(prev => ({ ...prev, progress }));
+          }
+        },
+      });
+
+      const { url } = res.data;
+
+      // 🧠 Update local state
+      setLab(prev => ({
+        ...prev!,
+        affiliationLogoUrl: url
+      }));
+
+      // 💾 Persist to backend
+      await apiClient.patch("/lab/profile", {
+        affiliationLogoUrl: url
+      });
+
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 100,
+        status: 'success',
+        message: 'Affiliation logo added to reports'
+      });
+
+      toast({ title: "Affiliation logo uploaded" });
+
+      setTimeout(() => {
+        setAffiliationUploadState({
+          isUploading: false,
+          progress: 0,
+          status: 'idle',
+          message: ''
+        });
+      }, 3000);
+
+    } catch (err) {
+      console.error("Affiliation logo upload failed:", err);
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Failed to upload affiliation logo'
+      });
+
+      toast({
+        title: "Upload failed",
+        variant: "destructive"
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const removeAffiliationLogo = async () => {
+    if (!lab?.affiliationLogoUrl) return;
+
+    try {
+      setAffiliationUploadState({
+        isUploading: true,
+        progress: 0,
+        status: 'uploading',
+        message: 'Removing affiliation logo...'
+      });
+
+      await apiClient.patch("/lab/profile", { affiliationLogoUrl: '' });
+
+      setLab(prev => ({ ...prev!, affiliationLogoUrl: '' }));
+
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'success',
+        message: 'Affiliation logo removed'
+      });
+    } catch {
+      setAffiliationUploadState({
+        isUploading: false,
+        progress: 0,
+        status: 'error',
+        message: 'Failed to remove affiliation logo'
       });
     }
   };
@@ -390,7 +575,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="lab-name" className="text-sm font-medium dark:text-gray-300">Laboratory Name *</Label>
                     <Input
                       id="lab-name"
-                      value={lab.name}
+                      value={lab?.name ?? ""}
                       onChange={(e) => handleChange("name", e.target.value)}
                       placeholder="e.g. Khan Diagnostic Laboratory"
                       className="w-full dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -402,7 +587,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="tagline" className="text-sm font-medium dark:text-gray-300">Tagline</Label>
                     <Input
                       id="tagline"
-                      value={lab.tagline}
+                      value={lab?.tagline ?? ""}
                       placeholder="e.g. Trusted Results, Always"
                       onChange={(e) => handleChange("tagline", e.target.value)}
                       className="w-full dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -416,7 +601,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="shortcode" className="text-sm font-medium dark:text-gray-300">Lab Short Code</Label>
                     <Input
                       id="shortcode"
-                      value={lab.shortCode}
+                      value={lab?.shortCode ?? ""}
                       readOnly
                       className="bg-gray-50 dark:bg-gray-600 cursor-not-allowed text-gray-500 dark:text-gray-400"
                     />
@@ -457,7 +642,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="phone" className="text-sm font-medium dark:text-gray-300">Phone Number *</Label>
                     <Input
                       id="phone"
-                      value={lab.contact}
+                      value={lab?.contact ?? ""}
                       onChange={(e) => handleChange("contact", e.target.value)}
                       placeholder="+92 300 1234567"
                       className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -467,7 +652,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="email" className="text-sm font-medium dark:text-gray-300">Email Address *</Label>
                     <Input
                       id="email"
-                      value={lab.email}
+                      value={lab?.email ?? ""}
                       onChange={(e) => handleChange("email", e.target.value)}
                       placeholder="contact@lab.com"
                       type="email"
@@ -480,7 +665,7 @@ export default function Settings({ isOnboarding = false }) {
                   <Label htmlFor="address" className="text-sm font-medium dark:text-gray-300">Address (English) *</Label>
                   <Input
                     id="address"
-                    value={lab.address}
+                    value={lab?.address ?? ""}
                     onChange={(e) => handleChange("address", e.target.value)}
                     placeholder="e.g. 123 Main Street, Gulshan-e-Iqbal"
                     className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -492,7 +677,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="city" className="text-sm font-medium dark:text-gray-300">City *</Label>
                     <Input
                       id="city"
-                      value={lab.city}
+                      value={lab?.city ?? ""}
                       onChange={(e) => handleChange("city", e.target.value)}
                       placeholder="Karachi"
                       className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -502,7 +687,7 @@ export default function Settings({ isOnboarding = false }) {
                     <Label htmlFor="zip" className="text-sm font-medium dark:text-gray-300">ZIP Code</Label>
                     <Input
                       id="zip"
-                      value={lab.zip}
+                      value={lab?.zip ?? ""}
                       onChange={(e) => handleChange("zip", e.target.value)}
                       placeholder="75300"
                       className="dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -704,144 +889,297 @@ export default function Settings({ isOnboarding = false }) {
               {/* 🔹 SECTION 5: BRANDING */}
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b pb-2 dark:border-gray-600">Branding</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-                <div className="space-y-2">
-                  <Label htmlFor="logo" className="text-sm font-medium dark:text-gray-300">Lab Logo</Label>
+                  {/*------------ --------------------LEFT: Lab Logo--------------------------------------------- */}
+                  <div className="space-y-2">
+                    <Label htmlFor="lab-logo" className="text-sm font-medium dark:text-gray-300">Lab Logo</Label>
 
-                  {/* Upload Status Display */}
-                  {logoUploadState.status !== 'idle' && (
-                    <div className={`p-4 rounded-lg border ${logoUploadState.status === 'success'
+                    {/* Upload Status Display */}
+                    {logoUploadState.status !== 'idle' && (
+                      <div className={`p-4 rounded-lg border ${logoUploadState.status === 'success'
                         ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800'
                         : logoUploadState.status === 'error'
                           ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800'
                           : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
-                      }`}>
-                      <div className="flex items-center gap-3">
-                        {logoUploadState.status === 'uploading' && (
-                          <Loader2 className="h-5 w-5 text-blue-600 dark:text-blue-400 animate-spin" />
-                        )}
-                        {logoUploadState.status === 'success' && (
-                          <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
-                        )}
-                        {logoUploadState.status === 'error' && (
-                          <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-                        )}
-                        <div className="flex-1">
-                          <p className={`text-sm font-medium ${logoUploadState.status === 'success'
+                        }`}>
+                        <div className="flex items-center gap-3">
+                          {logoUploadState.status === 'uploading' && (
+                            <Loader2 className="h-5 w-5 text-blue-600 dark:text-blue-400 animate-spin" />
+                          )}
+                          {logoUploadState.status === 'success' && (
+                            <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+                          )}
+                          {logoUploadState.status === 'error' && (
+                            <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                          )}
+                          <div className="flex-1">
+                            <p className={`text-sm font-medium ${logoUploadState.status === 'success'
                               ? 'text-green-800 dark:text-green-300'
                               : logoUploadState.status === 'error'
                                 ? 'text-red-800 dark:text-red-300'
                                 : 'text-blue-800 dark:text-blue-300'
-                            }`}>
-                            {logoUploadState.message}
-                          </p>
+                              }`}>
+                              {logoUploadState.message}
+                            </p>
 
-                          {/* Progress Bar */}
-                          {logoUploadState.status === 'uploading' && (
-                            <div className="mt-2 w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
-                              <div
-                                className="bg-blue-600 dark:bg-blue-400 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${logoUploadState.progress}%` }}
-                              ></div>
-                            </div>
-                          )}
+                            {/* Progress Bar */}
+                            {logoUploadState.status === 'uploading' && (
+                              <div className="mt-2 w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                                <div
+                                  className="bg-blue-600 dark:bg-blue-400 h-2 rounded-full transition-all duration-300"
+                                  style={{ width: `${logoUploadState.progress}%` }}
+                                ></div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Close Button */}
+                          <button
+                            onClick={() => setLogoUploadState({
+                              isUploading: false,
+                              progress: 0,
+                              status: 'idle',
+                              message: ''
+                            })}
+                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
                         </div>
-
-                        {/* Close Button */}
-                        <button
-                          onClick={() => setLogoUploadState({
-                            isUploading: false,
-                            progress: 0,
-                            status: 'idle',
-                            message: ''
-                          })}
-                          className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Upload Area */}
-                  <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${logoUploadState.isUploading
+                    {/* Upload Area */}
+                    <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${logoUploadState.isUploading
                       ? 'border-blue-300 bg-blue-25 dark:border-blue-500 dark:bg-blue-900/20'
                       : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
-                    }`}>
-                    <input
-                      type="file"
-                      id="logo"
-                      onChange={handleLogoUpload}
-                      accept=".jpg,.jpeg,.png,.webp"
-                      disabled={logoUploadState.isUploading}
-                      className="hidden"
-                    />
-                    <label
-                      htmlFor="logo"
-                      className={`cursor-pointer block ${logoUploadState.isUploading ? 'pointer-events-none opacity-60' : ''}`}
-                    >
-                      <div className="flex flex-col items-center justify-center gap-3">
-                        {logoUploadState.isUploading ? (
-                          <Loader2 className="h-10 w-10 text-blue-600 dark:text-blue-400 animate-spin" />
-                        ) : (
-                          <Upload className="h-10 w-10 text-gray-400 dark:text-gray-500" />
-                        )}
-                        <div>
-                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {logoUploadState.isUploading ? 'Uploading...' : 'Click to upload logo'}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            JPG, JPEG, PNG, WEBP files only • Max 2MB
-                          </p>
-                          <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
-                            Recommended: 512×512 (App) or 1024×1024 (Print)
-                          </p>
-                        </div>
-                      </div>
-                    </label>
-                  </div>
-
-                  {/* Current Logo Preview */}
-                  {lab.logoUrl && (
-                    <div className="mt-6 p-4 border rounded-lg bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Current Logo:</p>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <img
-                            src={lab.logoUrl}
-                            alt="Lab Logo"
-                            className="h-20 w-20 rounded-lg border shadow-sm object-cover dark:border-gray-500"
-                          />
+                      }`}>
+                      <input
+                        type="file"
+                        id="lab-logo"
+                        onChange={handleLogoUpload}
+                        accept=".jpg,.jpeg,.png,.webp"
+                        disabled={logoUploadState.isUploading}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor="lab-logo"
+                        className={`cursor-pointer block ${logoUploadState.isUploading ? 'pointer-events-none opacity-60' : ''}`}
+                      >
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          {logoUploadState.isUploading ? (
+                            <Loader2 className="h-10 w-10 text-blue-600 dark:text-blue-400 animate-spin" />
+                          ) : (
+                            <Upload className="h-10 w-10 text-gray-400 dark:text-gray-500" />
+                          )}
                           <div>
-                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Logo Active</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">This logo will appear on your reports</p>
+                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                              {logoUploadState.isUploading ? 'Uploading...' : 'Click to upload logo'}
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                              JPG, JPEG, PNG, WEBP files only • Max 2MB
+                            </p>
+                            <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
+                              Recommended: 512×512 (App) or 1024×1024 (Print)
+                            </p>
                           </div>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={removeLogo}
-                          disabled={logoUploadState.isUploading}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20"
-                        >
-                          {logoUploadState.isUploading ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            'Remove Logo'
-                          )}
-                        </Button>
-                      </div>
+                      </label>
                     </div>
-                  )}
 
-                  {/* No Logo State */}
-                  {!lab.logoUrl && logoUploadState.status === 'idle' && (
-                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                      <Upload className="h-12 w-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                      <p className="text-sm">No logo uploaded yet</p>
-                      <p className="text-xs mt-1">Upload a logo to brand your laboratory reports</p>
+                    {/* Current Logo Preview */}
+                    {lab.logoUrl && (
+                      <div className="mt-6 p-4 border rounded-lg bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Current Logo:</p>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <img
+                              src={lab.logoUrl}
+                              alt="Lab Logo"
+                              className="h-12 w-12 sm:h-14 sm:w-14 rounded-md border object-contain"
+                            />
+                            <div>
+                              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Logo Active</p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">This logo will appear on your reports</p>
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={removeLogo}
+                            disabled={logoUploadState.isUploading}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20"
+                          >
+                            {logoUploadState.isUploading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              'Remove Logo'
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* No Logo State */}
+                    {!lab.logoUrl && logoUploadState.status === 'idle' && (
+                      <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                        <Upload className="h-12 w-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
+                        <p className="text-sm">No logo uploaded yet</p>
+                        <p className="text-xs mt-1">Upload a logo to brand your laboratory reports</p>
+                      </div>
+                    )}
+                  </div>
+                  {/*------------ -------------------- RIGHT: Regulatory  Logos--------------------------------------------- */}
+                  <div>
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-semibold mb-2">
+                        Affiliation / Authority Logo (For Reports)
+                      </h4>
+                      <p className="text-xs text-gray-500 mb-3">
+                        Additional logos shown on printed reports only (e.g. PHC logo).
+                      </p>
+
+
+
+                      {/* Upload Status Display */}
+                      {affiliationUploadState.status !== 'idle' && (
+                        <div className={`p-4 rounded-lg border ${affiliationUploadState.status === 'success'
+                          ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800'
+                          : affiliationUploadState.status === 'error'
+                            ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800'
+                            : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
+                          }`}>
+                          <div className="flex items-center gap-3">
+                            {affiliationUploadState.status === 'uploading' && (
+                              <Loader2 className="h-5 w-5 text-blue-600 dark:text-blue-400 animate-spin" />
+                            )}
+                            {affiliationUploadState.status === 'success' && (
+                              <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+                            )}
+                            {affiliationUploadState.status === 'error' && (
+                              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                            )}
+                            <div className="flex-1">
+                              <p className={`text-sm font-medium ${affiliationUploadState.status === 'success'
+                                ? 'text-green-800 dark:text-green-300'
+                                : affiliationUploadState.status === 'error'
+                                  ? 'text-red-800 dark:text-red-300'
+                                  : 'text-blue-800 dark:text-blue-300'
+                                }`}>
+                                {affiliationUploadState.message}
+                              </p>
+
+                              {/* Progress Bar */}
+                              {affiliationUploadState.status === 'uploading' && (
+                                <div className="mt-2 w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                                  <div
+                                    className="bg-blue-600 dark:bg-blue-400 h-2 rounded-full transition-all duration-300"
+                                    style={{ width: `${affiliationUploadState.progress}%` }}
+                                  ></div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Close Button */}
+                            <button
+                              onClick={() => setAffiliationUploadState({
+                                isUploading: false,
+                                progress: 0,
+                                status: 'idle',
+                                message: ''
+                              })}
+                              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Upload Area */}
+                      <div className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${affiliationUploadState.isUploading
+                        ? 'border-blue-300 bg-blue-25 dark:border-blue-500 dark:bg-blue-900/20'
+                        : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+                        }`}>
+                        <input
+                          type="file"
+                          id="affiliation-logo"
+                          onChange={handleAffiliationLogoUpload}
+                          accept=".jpg,.jpeg,.png,.webp"
+                          disabled={affiliationUploadState.isUploading}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor="affiliation-logo"
+                          className={`cursor-pointer block ${affiliationUploadState.isUploading ? 'pointer-events-none opacity-60' : ''}`}
+                        >
+                          <div className="flex flex-col items-center justify-center gap-3">
+                            {affiliationUploadState.isUploading ? (
+                              <Loader2 className="h-10 w-10 text-blue-600 dark:text-blue-400 animate-spin" />
+                            ) : (
+                              <Upload className="h-10 w-10 text-gray-400 dark:text-gray-500" />
+                            )}
+                            <div>
+                              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                {affiliationUploadState.isUploading ? 'Uploading...' : 'Click to upload lab affiliation logo'}
+                              </p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                JPG, JPEG, PNG, WEBP files only • Max 2MB
+                              </p>
+                              <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
+                                Recommended: 512×512 (App) or 1024×1024 (Print)
+                              </p>
+                            </div>
+                          </div>
+                        </label>
+                      </div>
+
+                      {/* Current Logo Preview */}
+                      {lab.affiliationLogoUrl && (
+                        <div className="mt-6 p-4 border rounded-lg bg-gray-50 dark:bg-gray-700 dark:border-gray-600">
+                          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Affiliation Logo:</p>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <img
+                                src={lab.affiliationLogoUrl}
+                                alt="Lab Affiliation Logo"
+                                className="h-12 w-12 sm:h-14 sm:w-14 rounded-md border object-contain"
+                              />
+                              <div>
+                                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Lab Affiliation Logo</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                  Shown on printed reports as provided by the laboratory
+                                </p>
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={removeAffiliationLogo}
+                              disabled={affiliationUploadState.isUploading}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20"
+                            >
+                              {affiliationUploadState.isUploading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                'Remove from Reports'
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* No Logo State */}
+                      {/* {!lab.affiliationLogoUrl && affiliationUploadState.status === 'idle' && (
+                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                          <Upload className="h-12 w-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
+                          <p className="text-sm">No report affiliation logos added</p>
+                          <p className="text-xs mt-1">Upload regulatory authority logo on reports</p>
+                        </div>
+                      )} */}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
 
@@ -849,7 +1187,7 @@ export default function Settings({ isOnboarding = false }) {
               <div className="pt-6 border-t dark:border-gray-700">
                 <Button
                   onClick={handleSave}
-                  disabled={isSaving || logoUploadState.isUploading}
+                  disabled={isSaving || logoUploadState.isUploading || affiliationUploadState.isUploading}
                   className="w-full sm:w-auto"
                   size="lg"
                 >
@@ -885,6 +1223,6 @@ export default function Settings({ isOnboarding = false }) {
           )}
         </TabsContent>
       </Tabs>
-    </div>
+    </div >
   );
 }

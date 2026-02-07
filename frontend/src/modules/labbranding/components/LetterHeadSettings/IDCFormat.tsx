@@ -11,6 +11,8 @@ interface LabFlowLegacyProps {
         contact: string;
         email?: string;
         logoUrl?: string;
+
+        affiliatedlogoUrl?: string;
         lablogoWatermark?: boolean;
 
         // Toggles - ✅ CORRECTED PROPERTIES
@@ -144,6 +146,18 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                                 {data.contact} {data.email ? `• ${data.email}` : ""}
                             </p>
                         </div>
+
+                        {/* Affiliated Authority Logo */}
+                        {data.affiliatedlogoUrl &&  (
+                            <div className="border-l pl-4 border-gray-300">
+                                <img
+                                    src={data.affiliatedlogoUrl}
+                                    className="h-16"
+                                    alt="Affiliated Authority"
+                                />
+                                {/* <p className="text-[10px] text-gray-500 mt-1">Affiliated</p> */}
+                            </div>
+                        )}
 
                         {/* ✅ FIXED: Registration Chip */}
                         {shouldShowClinicReg && data.clinicRegNumber && (

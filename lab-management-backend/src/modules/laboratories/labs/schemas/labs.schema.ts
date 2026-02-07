@@ -33,6 +33,14 @@ export class Lab {
   logoUrl?: string;
 
   @Prop()
+  affiliationLogoUrl?: string;
+
+  @Prop({ type: Boolean, default: false })
+  showAffiliatedLogo?: boolean;
+
+
+
+  @Prop()
   tagline?: string;
 
   @Prop()

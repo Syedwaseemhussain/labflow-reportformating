@@ -29,6 +29,12 @@ function addRefreshSubscriber(cb: () => void) {
 apiClient.interceptors.request.use(async (config) => {
   const deviceId = await getOrCreateDeviceId();
   config.headers["X-Device-Id"] = deviceId;
+
+ 
+  if (config.data instanceof FormData) {
+    delete config.headers["Content-Type"];
+  }
+
   return config;
 });
 
@@ -39,7 +45,7 @@ apiClient.interceptors.response.use(
     const status = err.response?.status;
     const originalRequest = err.config as any;
 
-     // ✅ ⛔ IMPORTANT: Never try to refresh on login request
+    // ✅ ⛔ IMPORTANT: Never try to refresh on login request
     if (originalRequest.url?.includes("/auth/login")) {
       return Promise.reject(err);
     }

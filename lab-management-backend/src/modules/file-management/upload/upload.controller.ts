@@ -46,9 +46,9 @@ export class UploadController {
     buffer: Buffer,
     destinationPath: string,
     metadata: {
-        contentType?: string;
-        metadata?: { [key: string]: string };
-      } = {}
+      contentType?: string;
+      metadata?: { [key: string]: string };
+    } = {}
   ): Promise<string> {
     const bucket = this.storage.bucket();
     const file = bucket.file(destinationPath);
@@ -71,7 +71,7 @@ export class UploadController {
   @UseInterceptors(FileInterceptor('file', {
     limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
     fileFilter: (req, file, cb) => {
-      const allowedTypes = ['image/png', 'image/jpg', 'image/jpeg'];
+      const allowedTypes = ['image/png', 'image/jpg', 'image/jpeg', 'image/webp',];
       if (!allowedTypes.includes(file.mimetype)) {
         cb(new BadRequestException('Only .png, .jpg and .jpeg files are allowed'), false);
       } else {
@@ -81,6 +81,7 @@ export class UploadController {
   }))
   async uploadLogo(
     @UploadedFile() file: Express.Multer.File, // Fixed type
+    @Body('type') type: 'lab' | 'affiliation',
     @Req() req: RequestWithUser
   ) {
     if (!file) {
@@ -92,7 +93,8 @@ export class UploadController {
     const sanitizedLabId = this.sanitizeFileName(labId);
     const timestamp = new Date().toISOString().split("T")[0];
     const sanitizedFileName = this.sanitizeFileName(file.originalname.split('.')[0]);
-    const destinationPath = `logos/${sanitizedLabId}/${timestamp}_${sanitizedFileName}${ext}`;
+    const folder = type === 'affiliation' ? 'affiliations' : 'logos';
+    const destinationPath = `${folder}/${sanitizedLabId}/${timestamp}_${sanitizedFileName}${ext}`;
 
 
     try {

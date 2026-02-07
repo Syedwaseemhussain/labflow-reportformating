@@ -56,15 +56,26 @@ export type PatientTestDocument = HydratedDocument<PatientTest>;
 // ✅ This exports the actual Mongoose schema
 export const PatientTestSchema = SchemaFactory.createForClass(PatientTest);
 
-//PatientTestSchema.index({ lab: 1, patient: 1, test: 1, visitDate: 1 }, { unique: true });
-// PatientTestSchema.index(
-//   { lab: 1, patient: 1, test: 1, visitDate: 1, status: 1 },
-//   { unique: true, partialFilterExpression: { status: { $in: ["pending", "in-progress"] } } }
-// );
-PatientTestSchema.index({ lab: 1, visitDate: 1 });
-PatientTestSchema.index({ lab: 1, patient: 1 });
-PatientTestSchema.index({ lab: 1, test: 1 });
-PatientTestSchema.index({ lab: 1, visitDate: 1, patient: 1 });
+/// 1️⃣ DASHBOARD / QUEUES (MOST IMPORTANT)
+PatientTestSchema.index(
+  { lab: 1, status: 1, visitDate: -1 },
+  { name: 'idx_lab_status_visitDate' }
+);
 
+// 2️⃣ TEST-WISE VIEWS & REPORTS
+PatientTestSchema.index(
+  { lab: 1, test: 1, visitDate: -1 },
+  { name: 'idx_lab_test_visitDate' }
+);
 
+// 3️⃣ DOCTOR REFERRALS (SPARSE - only for referred tests)
+PatientTestSchema.index(
+  { lab: 1, referredDoctorId: 1, visitDate: -1 },
+  { sparse: true, name: 'idx_lab_doctor_visitDate' }
+);
 
+// 4️⃣ GENERIC DATE TIMELINE (BACKUP)
+PatientTestSchema.index(
+  { lab: 1, visitDate: -1 },
+  { name: 'idx_lab_visitDate' }
+);

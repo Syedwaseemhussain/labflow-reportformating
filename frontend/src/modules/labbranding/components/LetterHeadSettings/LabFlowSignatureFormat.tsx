@@ -14,6 +14,8 @@ interface LabFlowLegacyProps {
         logoUrl?: string;
         lablogoWatermark?: boolean;
 
+        affiliatedlogoUrl?: string;
+
         // Toggles
         showEnglishName?: boolean;
         showUrduName?: boolean;
@@ -101,7 +103,7 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                             )}
 
                             {/* Underline */}
-                            <div className="h-0.5 mt-1 mb-2" style={{ backgroundColor: theme }} />
+                            {/* <div className="h-0.5 mt-1 mb-2" style={{ backgroundColor: theme }} /> */}
 
                             {/* Tagline */}
                             {data.tagline && (
@@ -122,6 +124,18 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                                 {data.contact} {data.email ? `• ${data.email}` : ""}
                             </p>
                         </div>
+
+                        {/* Affiliated Authority Logo */}
+                        {data.affiliatedlogoUrl &&  (
+                           <div className="border-l pl-4 border-gray-300">
+                                <img
+                                    src={data.affiliatedlogoUrl}
+                                    className="h-16"
+                                    alt="Affiliated Authority"
+                                />
+                                {/* <p className="text-[10px] text-gray-500 mt-1">Affiliated</p> */}
+                            </div>
+                        )}
 
                         {/* ✅ Registration Chip */}
                         {data.showClinicReg && data.clinicRegNumber && (
@@ -173,7 +187,7 @@ const LabFlowLegacyFormat: React.FC<LabFlowLegacyProps> = ({ data }) => {
                 <div className="absolute top-0 left-0 w-full h-1" style={{ backgroundColor: theme }} />
                 <div className="absolute bottom-0 left-0 w-full h-1" style={{ backgroundColor: theme }} />
             </div>
-        </div>
+        </div >
     );
 };
 

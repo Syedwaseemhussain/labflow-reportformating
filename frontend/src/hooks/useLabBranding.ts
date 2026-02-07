@@ -32,6 +32,8 @@ export interface LabBranding {
   useWelfareFormat?: boolean;
   ngoName?: string;
   projectText?: string;
+  affiliationLogoUrl? : string;
+  showAffiliatedLogo? : boolean;
 }
 
 const BRANDING_CACHE_KEY = "labflow_branding_cache";
@@ -67,6 +69,8 @@ export function useLabBranding(): { branding: LabBranding | null; loading: boole
           showLegalDisclaimer: !!lab.showLegalDisclaimer,
           showUnverifiedWatermark: lab.showUnverifiedWatermark,
           lablogoWatermark: lab.lablogoWatermark,
+          affiliationLogoUrl: lab.affiliationLogoUrl,
+          showAffiliatedLogo: lab.showAffiliatedLogo,
           contact: lab.contact || "",
           footerNote: lab.footerNote?.trim() ||
             "This is a system-generated report and does not require a signature.",

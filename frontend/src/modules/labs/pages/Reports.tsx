@@ -181,7 +181,7 @@ export default function Reports() {
 
   useEffect(() => {
     setPage(1); // Reset page when date range changes
-  }, [currentTab, searchQuery, startDate, endDate, rangeOption]);
+  }, [currentTab, searchQuery, startDate, endDate]);
 
   // Fetch reports from server with all filters
   useEffect(() => {
@@ -189,13 +189,15 @@ export default function Reports() {
 
       setIsLoading(true);
       try {
+        if (!startDate || !endDate) return;
+
         const params = new URLSearchParams({
           page: page.toString(),
           limit: pageSize.toString(),
           ...(currentTab !== "all" && { status: currentTab }),
           ...(searchQuery && { search: searchQuery }),
-          ...(startDate && { startDate: dayjs(startDate).startOf("day").toISOString() }), // ✅ full ISO
-          ...(endDate && { endDate: dayjs(endDate).endOf("day").toISOString() }),         // ✅ full ISO
+          ...(startDate && { startDate }), // ✅ already UTC ISO from dateUtils
+          ...(endDate && { endDate }),     // ✅ already UTC ISO from dateUtils
           includePaymentStatus: "true",
         });
 
@@ -219,7 +221,7 @@ export default function Reports() {
     };
 
     fetchReports();
-  }, [page, pageSize, currentTab, searchQuery, startDate, endDate, rangeOption]);
+  }, [page, pageSize, currentTab, searchQuery, startDate, endDate]);
 
 
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -86,24 +86,57 @@ export default function Finance() {
   );
 
   // Client-side filtering
-  const paidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Paid' || inv.paymentStatus === 'Adjusted');
-  const unpaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Unpaid');
-  const partiallyPaidInvoices = allInvoices.filter(inv => inv.paymentStatus === 'Partially Paid');
+  const paidInvoices = useMemo(() =>
+    allInvoices.filter(inv =>
+      inv.paymentStatus === 'Paid' || inv.paymentStatus === 'Adjusted'
+    ),
+    [allInvoices]
+  );
+  const unpaidInvoices = useMemo(() =>
+    allInvoices.filter(inv => inv.paymentStatus === 'Unpaid'),
+    [allInvoices]
+  );
+
+  const partiallyPaidInvoices = useMemo(() =>
+    allInvoices.filter(inv => inv.paymentStatus === 'Partially Paid'),
+    [allInvoices]
+  );
 
   // Calculations
-  const totalIncome = paidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0)
-    + partiallyPaidInvoices.reduce((sum, i) => sum + (i.paidAmount || 0), 0);
+  const totals = useMemo(() => {
+    const income =
+      paidInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0) +
+      partiallyPaidInvoices.reduce((s, i) => s + (i.paidAmount || 0), 0);
 
-  const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const unpaid =
+      unpaidInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0) +
+      partiallyPaidInvoices.reduce(
+        (s, i) => s + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0
+      );
 
-  const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0)
-    + partiallyPaidInvoices.reduce((sum, i) => sum + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0);
+    const expensesTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0);
 
-  const totalInvoiceAmount = allInvoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
-  const collectionRate = totalInvoiceAmount > 0 ? (totalIncome / totalInvoiceAmount) * 100 : 100;
-  const totalEarning = totalIncome + totalUnpaid;
-  const netProfit = totalIncome - totalExpenses;
-  const profitMargin = totalIncome > 0 ? (netProfit / totalIncome) * 100 : 0;
+    const invoiceTotal = allInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0);
+
+    return {
+      income,
+      unpaid,
+      expensesTotal,
+      invoiceTotal,
+      netProfit: income - expensesTotal,
+      collectionRate: invoiceTotal > 0 ? (income / invoiceTotal) * 100 : 100,
+    };
+  }, [paidInvoices, unpaidInvoices, partiallyPaidInvoices, expenses, allInvoices]);
+
+  const { income, unpaid, expensesTotal, invoiceTotal, netProfit, collectionRate } = totals;
+
+
+  const totalEarning = invoiceTotal; // total billed
+  const totalIncome = income;        // collected
+  const totalUnpaid = unpaid;
+  const totalExpenses = expensesTotal;
+
+  const profitMargin = income > 0 ? (netProfit / income) * 100 : 0;
 
   const totalInvoicesCount = allInvoices.length;
   const avgInvoiceValue = paidInvoices.length ? totalIncome / paidInvoices.length : 0;
@@ -121,11 +154,24 @@ export default function Finance() {
     });
   };
 
+  const paidPercent = totalInvoicesCount
+    ? (paidInvoices.length / totalInvoicesCount) * 100
+    : 0;
+
+  const partialPercent = totalInvoicesCount
+    ? (partiallyPaidInvoices.length / totalInvoicesCount) * 100
+    : 0;
+
+  const unpaidPercent = totalInvoicesCount
+    ? (unpaidInvoices.length / totalInvoicesCount) * 100
+    : 0;
+
+
   // Enhanced KPI Cards with better visual hierarchy
   const kpiCards = [
     {
-      title: "Total Revenue",
-      subtitle: "Collected + Pending",
+      title: "Total Billed",
+      subtitle: "Invoices generated",
       value: totalEarning,
       icon: TrendingUp,
       trend: totalIncome > totalExpenses ? "up" : "down",
@@ -519,7 +565,7 @@ export default function Finance() {
                         <span className="text-sm text-gray-600 dark:text-gray-400">Fully Paid</span>
                         <span className="text-sm font-semibold dark:text-white">{paidInvoices.length} invoices</span>
                       </div>
-                      <Progress value={(paidInvoices.length / totalInvoicesCount) * 100} className="h-2" />
+                      <Progress value={paidPercent} />
                     </div>
                     <div>
                       <div className="flex justify-between mb-2">

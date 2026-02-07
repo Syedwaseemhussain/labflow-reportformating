@@ -24,12 +24,13 @@ const styles = StyleSheet.create({
     headerContainer: {
         flexDirection: "row",
         alignItems: "flex-start",
-        justifyContent: "space-between",
+        //justifyContent: "space-between",
         marginBottom: 10,
         borderBottom: "1 solid #000000",
         paddingBottom: 5,
         paddingTop: 10,
         width: "100%",
+        position: "relative",
     },
 
     logo: {
@@ -38,6 +39,22 @@ const styles = StyleSheet.create({
         marginRight: 15,
         alignSelf: "flex-start",
     },
+
+    affiliatedLogoWrapper: {
+        position: "absolute",
+        right: 0,
+        top: 12,
+        width: 70,
+        alignItems: "center",
+    },
+
+    affiliatedLogo: {
+        width: 60,
+        height: 60,
+        maxHeight: 60,
+        objectFit: "contain",
+    },
+
     headerText: {
         flex: 3,
         flexDirection: "column",
@@ -62,8 +79,7 @@ const styles = StyleSheet.create({
     labNameUrdu: {
         fontSize: 24,
         fontWeight: "bold",
-
-        fontFamily: "JameelNoori",
+        fontFamily: "Jameel Noori",
         flex: 1,
         textAlign: 'right',
         direction: 'rtl',
@@ -79,7 +95,6 @@ const styles = StyleSheet.create({
     tagline: {
         fontSize: 12,
         fontStyle: "italic",
-        color: "#497ca9",
         marginBottom: 3,
         marginTop: 2,
         width: "100%",
@@ -102,20 +117,20 @@ const styles = StyleSheet.create({
 
     // ✅ CLINIC REGISTRATION - EXACT SAME
     clinicReg: {
-        marginLeft: 2,
-        backgroundColor: "#0f766e",
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 4,
-        border: "1pt solid #0d6c65",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+        minWidth: 72,              // 👈 IMPORTANT (one-line guarantee)
+        paddingVertical: 2,
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
     },
+
     clinicRegText: {
-        fontSize: 8,
+        fontSize: 9.5,
         color: "#ffffff",
         fontWeight: "bold",
         textAlign: "center",
     },
+
 
     // ✅ FOOTER STYLES - EXACT SAME
     footer: {
@@ -319,30 +334,36 @@ export const LabFlowHeader = ({ data, theme }: { data: any; theme: any }) => {
                             <Text style={{ fontSize: 8 }}> • Email: {data.email}</Text>
                         )}
                     </Text>
-
-                    {/* ✅ Registration - ONLY FOR REPORTS, NOT INVOICES */}
-                    {shouldShowRegistration && (
-                        // { data?.showClinicRegOnReport && data?.clinicRegNumber && (
-                        <View
-                            style={{
-                                position: "absolute",
-                                right: 4.25, // <-- yeh sabse important hai (cut nahi hoga)
-                                top: -2,
-                                backgroundColor: finalTheme.accentColor,
-                            }}
-                            wrap={false}
-                        >
-                            <View style={styles.clinicReg}>
-                                <Text style={styles.clinicRegText}>
-                                    Registration #: {data.clinicRegNumber}
-                                </Text>
-                            </View>
-                        </View>
-                        // )}
-                    )}
                 </View>
+            </View>
 
+            {/* ✅ RIGHT SIDE: Affiliation + Registration (locked alignment) */}
+            <View style={styles.affiliatedLogoWrapper}>
 
+                {/* Affiliation Logo */}
+                {data?.showAffiliatedLogo && data?.affiliationLogoUrl && (
+                    <Image
+                        src={data.affiliationLogoUrl}
+                        style={styles.affiliatedLogo}
+                    />
+                )}
+
+                {/* Registration */}
+                {shouldShowRegistration && (
+                    <View
+                        style={[
+                            styles.clinicReg,
+                            { backgroundColor: finalTheme.accentColor }
+                        ]}
+                    >
+                        <Text
+                            style={styles.clinicRegText}
+                            wrap={false}   // ✅ single line guaranteed
+                        >
+                            Reg#: {data.clinicRegNumber}
+                        </Text>
+                    </View>
+                )}
 
             </View>
         </View >

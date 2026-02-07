@@ -31,7 +31,7 @@ export class SampleCollection {
   @Prop({ type: String, required: true })
   sampleType: string;
 
-  @Prop({ type: String, required: true, unique: true })
+  @Prop({ type: String, required: true })
   sampleNumber: string;
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
@@ -48,9 +48,42 @@ export class SampleCollection {
 }
 
 export const SampleCollectionSchema = SchemaFactory.createForClass(SampleCollection);
-SampleCollectionSchema.index({ labId: 1, patient: 1 });
-SampleCollectionSchema.index({ testIds: 1 });
-SampleCollectionSchema.index({ collectionDate: -1 });
-SampleCollectionSchema.index({ labId: 1, sampleNumber: 1 }, { unique: true });
+
+// 0️⃣ LAB-SCOPED UNIQUE SAMPLE NUMBER (CRITICAL FIX)
+SampleCollectionSchema.index(
+  { labId: 1, sampleNumber: 1 },
+  { unique: true, name: 'idx_lab_sample_unique' }
+);
+
+// 1️⃣ DAILY COLLECTION QUEUE (MOST USED)
+SampleCollectionSchema.index(
+  { labId: 1, collectionDate: -1 },
+  { name: 'idx_lab_collection_date' }
+);
+
+// 2️⃣ PATIENT'S SAMPLE HISTORY
+SampleCollectionSchema.index(
+  { labId: 1, patient: 1, collectionDate: -1 },
+  { name: 'idx_lab_patient_history' }
+);
+
+// 3️⃣ COLLECTION SPOT FILTERING
+SampleCollectionSchema.index(
+  { labId: 1, collectionSpot: 1, collectionDate: -1 },
+  { name: 'idx_lab_spot_date' }
+);
+
+// 4️⃣ TEST-BASED SEARCH (if searching by specific test)
+SampleCollectionSchema.index(
+  { labId: 1, patientTestIds: 1 },
+  { name: 'idx_lab_patient_test_search' }
+);
+
+
+// 5️⃣ COLLECTOR/STAFF PERFORMANCE
+SampleCollectionSchema.index(
+  { labId: 1, collectedBy: 1, collectionDate: -1 },
+  { name: 'idx_lab_collector_date' }
+);
 
 

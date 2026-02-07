@@ -122,12 +122,17 @@ function inventoryValidator(items: any[]) {
 // ===== FINALIZATION =====
 export const LabTestSchema = SchemaFactory.createForClass(LabTest);
 
-LabTestSchema.index({ labId: 1, testName: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+LabTestSchema.index({ labId: 1, testName: 1 },
+  { unique: true, name: 'idx_lab_test_name_unique', collation: { locale: 'en', strength: 2 } });
 LabTestSchema.index({ labId: 1, testCategory: 1, isActive: 1 });
 LabTestSchema.index({ labId: 1, testType: 1 });
-LabTestSchema.index({ labId: 1, shortNames: 1 });
-LabTestSchema.index({ labId: 1, aliases: 1 });
+LabTestSchema.index({ labId: 1, testName: 'text', aliases: 'text' },
+  { name: 'idx_lab_test_search' }
+);
 LabTestSchema.index({ labId: 1, 'parameters.name': 1 });
-LabTestSchema.index({ labId: 1, isActive: 1, archivedAt: 1 });
-LabTestSchema.index({ 'requiredInventory.itemId': 1 });
+LabTestSchema.index({ labId: 1, archivedAt: -1 }, {
+  name: 'idx_lab_archived_date',
+  partialFilterExpression: { archivedAt: { $ne: null } }
+}); 
+LabTestSchema.index({ labId: 1,'requiredInventory.itemId': 1 });
 

@@ -11,6 +11,7 @@ export interface LabProfile {
   name: string;
   tagline?: string;
   logoUrl?: string;
+  affiliationLogoUrl?: string;
   address?: string;
   contact?: string;
   footerNote?: string;
@@ -55,6 +56,7 @@ export function useLabProfile() {
 
     try {
       const res = await apiClient.get("/lab/profile");
+      
       setLab(res.data);
     } catch {
       toast({ title: "Failed to load lab profile", variant: "destructive" });

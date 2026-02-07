@@ -21,8 +21,10 @@ const API_URL = import.meta.env.VITE_API_URL;
 
 type LetterheadFormat = "labflow" | "welfare" | "IDC";
 
+
+
 export default function LetterheadSettings() {
-    const { token, user } = useAuth();
+    const { user } = useAuth();
     const { lab, loading } = useLabProfile();
     const [themeColor, setThemeColor] = useState(DEFAULT_BRANDING.themeColor);
     const [accentColor, setAccentColor] = useState(DEFAULT_BRANDING.accentColor);
@@ -48,7 +50,6 @@ export default function LetterheadSettings() {
         async function fetchBranding() {
             try {
                 const res = await apiClient.get("/lab/profile", {
-                    headers: { Authorization: `Bearer ${token}` },
                 });
                 if (res.data) {
                     setThemeColor(res.data.themeColor || DEFAULT_BRANDING.themeColor);
@@ -64,7 +65,7 @@ export default function LetterheadSettings() {
             }
         }
         fetchBranding();
-    }, [user.labId, token]);
+    }, [user.labId]);
 
     useEffect(() => {
         if (lab) {
@@ -74,6 +75,7 @@ export default function LetterheadSettings() {
 
             setCustomization(prev => ({
                 ...prev,
+                showAffiliatedLogo: !!lab.affiliationLogoUrl,
                 showClinicRegOnReport: lab.showClinicRegOnReport,
                 showLegalDisclaimer: lab.showLegalDisclaimer,
                 lablogoWatermark: lab.lablogoWatermark,
@@ -94,6 +96,7 @@ export default function LetterheadSettings() {
                 themeColor,
                 accentColor,
                 letterheadFormat: selectedFormat,
+                showAffiliatedLogo: customization.showAffiliatedLogo,
                 showClinicRegOnReport: customization.showClinicRegOnReport,
                 showLegalDisclaimer: customization.showLegalDisclaimer,
                 lablogoWatermark: customization.lablogoWatermark,
@@ -105,9 +108,7 @@ export default function LetterheadSettings() {
             };
 
             await apiClient.patch("/lab/profile", brandingData, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
+
             });
 
             toast.success("Letterhead settings saved successfully!");
@@ -330,6 +331,9 @@ export default function LetterheadSettings() {
                                                 labName: lab?.name,
                                                 labNameUrdu: lab?.nameUrdu,
                                                 logoUrl: lab?.logoUrl,
+                                                affiliatedlogoUrl: customization.showAffiliatedLogo
+                                                    ? lab?.affiliationLogoUrl
+                                                    : undefined,
                                                 tagline: lab?.tagline,
                                                 address: lab?.address,
                                                 city: lab?.city,
@@ -369,6 +373,9 @@ export default function LetterheadSettings() {
                                                     useWelfareFormat: customization.useWelfareFormat,
                                                     projectText: customization.projectText,
                                                     ngoName: customization.ngoName,
+                                                    affiliatedlogoUrl: customization.showAffiliatedLogo
+                                                        ? lab?.affiliationLogoUrl
+                                                        : undefined,
                                                 }}
                                             />
                                         )
@@ -384,6 +391,9 @@ export default function LetterheadSettings() {
                                                     contact: lab?.contact || "",
                                                     email: lab?.email || "",
                                                     logoUrl: lab?.logoUrl,
+                                                    affiliatedlogoUrl: customization.showAffiliatedLogo
+                                                        ? lab?.affiliationLogoUrl
+                                                        : undefined,
                                                     lablogoWatermark: customization.lablogoWatermark,
 
                                                     // Toggles
@@ -459,6 +469,18 @@ export default function LetterheadSettings() {
                                             checked={customization.showUrduName}
                                             onCheckedChange={(checked) => handleSwitchChange("showUrduName", checked)}
                                             disabled={selectedFormat === "welfare"}
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                        <div>
+                                            <Label htmlFor="affiliatedlogo" className="font-medium dark:text-white">Affiliated Authority Logo</Label>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">Display Affiliated Authority Logo</p>
+                                        </div>
+                                        <Switch
+                                            id="affiliatedlogo"
+                                            checked={customization.showAffiliatedLogo}
+                                            onCheckedChange={(checked) => handleSwitchChange("showAffiliatedLogo", checked)}
                                         />
                                     </div>
 

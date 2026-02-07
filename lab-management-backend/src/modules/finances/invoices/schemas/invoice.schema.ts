@@ -87,7 +87,32 @@ export class Invoice {
 
 export const InvoiceSchema = SchemaFactory.createForClass(Invoice);
 
-InvoiceSchema.index({ labId: 1, createdAt: 1 });
-InvoiceSchema.index({ labId: 1, paymentStatus: 1 });
-InvoiceSchema.index({ labId: 1, referenceId: 1 }, { unique: true });
-InvoiceSchema.index({ patientId: 1, visitDate: 1 });
+// 1️⃣ DASHBOARD / DAILY VIEW (MOST IMPORTANT)
+InvoiceSchema.index(
+  { labId: 1, paymentStatus: 1, createdAt: -1 },
+  { name: 'idx_lab_payment_created' }
+);
+
+// 2️⃣ DATE-BASED REPORTS (FINANCIAL REPORTS)
+InvoiceSchema.index(
+  { labId: 1, visitDate: -1 },
+  { name: 'idx_lab_visitDate' }
+);
+
+// 3️⃣ PATIENT INVOICE HISTORY (PATIENT PORTAL)
+InvoiceSchema.index(
+  { labId: 1, patientId: 1, visitDate: -1 },
+  { name: 'idx_lab_patient_history' }
+);
+
+// 4️⃣ QUICK SEARCH / REFERENCE
+InvoiceSchema.index(
+  { labId: 1, invoiceNumber: 1 },
+  { name: 'idx_lab_invoice_search' }
+);
+
+// 5️⃣ PAYMENT COLLECTION VIEW
+InvoiceSchema.index(
+  { labId: 1, paymentStatus: 1, visitDate: -1 },
+  { name: 'idx_lab_payment_due' }
+);

@@ -17,24 +17,21 @@ type LabSettings = {
   [key: string]: any;
 };
 
-const SETTINGS_CACHE_KEY = "labflow_settings";
 
 export function useLabFormat() {
   const { user, hydrated: authHydrated } = useAuth();
   const [settings, setSettings] = useState<LabSettings | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const inventoryEnabled = settings?.inventoryEnabled ?? false;
-  const sampleCollectionEnabled =settings?.sampleCollectionEnabled ?? false;
+  const sampleCollectionEnabled = settings?.sampleCollectionEnabled ?? false;
 
-
-  const fetchSettings = async () => {
+  const fetchSettings = async (cacheKey: string) => {
     try {
       const res = await apiClient.get("/settings");
       setSettings(res.data);
-      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(res.data));
-    } catch (err: any) {
+      localStorage.setItem(cacheKey, JSON.stringify(res.data));
+    } catch (err) {
       console.error("❌ Failed to fetch settings", err);
-      // ⚠️ Do NOT call logout here — let interceptor handle global logout
       setSettings(null);
     } finally {
       setHydrated(true);
@@ -42,27 +39,32 @@ export function useLabFormat() {
   };
 
   useEffect(() => {
-    const cached = localStorage.getItem(SETTINGS_CACHE_KEY);
+    const cacheKey = user?.labId
+      ? `labflow_settings_${user.labId}`
+      : "labflow_settings";
+
+    const cached = localStorage.getItem(cacheKey);
     if (cached) {
       try {
         setSettings(JSON.parse(cached));
       } catch {
-        console.warn("⚠️ Invalid cached settings, ignoring.");
+        console.warn("⚠️ Invalid cached settings");
       }
     }
 
-    if (!authHydrated  || !user?.labId) {
+    if (!authHydrated || !user?.labId) {
       setHydrated(true);
       return;
     }
 
-    fetchSettings();
+    fetchSettings(cacheKey);
   }, [authHydrated, user?.labId]);
 
   const refresh = () => {
-    if (user?.labId) {
-      fetchSettings();
-    }
+    if (!user?.labId) return;
+
+    const cacheKey = `labflow_settings_${user.labId}`;
+    fetchSettings(cacheKey);
   };
 
   const formatCurrency = (amount: number) =>

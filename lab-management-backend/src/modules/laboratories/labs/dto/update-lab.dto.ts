@@ -57,6 +57,14 @@ export class UpdateLabDto {
 
   @IsOptional()
   @IsString()
+  affiliationLogoUrl?: string;
+
+  @IsOptional() @IsBoolean()
+  showAffiliatedLogo?: boolean;
+
+
+  @IsOptional()
+  @IsString()
   contact?: string;
 
   @IsOptional()

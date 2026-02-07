@@ -60,3 +60,7 @@ export class LabSettings {
 }
 
 export const LabSettingsSchema = SchemaFactory.createForClass(LabSettings);
+LabSettingsSchema.index(
+  { labId: 1 },
+  { unique: true, name: 'uniq_lab_settings' }
+);

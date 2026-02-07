@@ -34,7 +34,7 @@ Font.register({
   ],
 });
 Font.register({
-  family: "JameelNoori",
+  family: "Jameel Noori",
   src: JameelNooriNastaleeq
 });
 
@@ -752,6 +752,8 @@ export const TestResultPDFContent = ({
     letterheadFormat: branding?.letterheadFormat || 'labflow',
     themeColor: branding?.themeColor || "#1e295b",
     accentColor: branding?.accentColor || "#0f766e",
+    affiliationLogoUrl: branding?. affiliationLogoUrl,
+    showAffiliatedLogo: branding?. showAffiliatedLogo,
   };
 
   const dob = patient?.dateOfBirth

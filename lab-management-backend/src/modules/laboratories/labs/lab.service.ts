@@ -32,6 +32,8 @@ interface LabWithPopulatedOwner {
   joinDate: Date;
   expiryDate: Date;
   logoUrl?: string;
+  affiliationLogoUrl?: string;
+
   // ... other lab fields
 }
 
@@ -56,15 +58,39 @@ export class LabService {
   }
 
   async updateProfile(labId: string, updateData: UpdateLabDto): Promise<Lab> {
-    const lab = await this.labModel.findByIdAndUpdate(labId, updateData, {
-      new: true,
-      runValidators: true,
-    }).lean();
+    // 1. Immutable fields ko DTO level par hi handle karo
+    const IMMUTABLE_FIELDS = ['owner', 'createdAt', '_id'] as const;
 
-    if (!lab) throw new NotFoundException('Lab not found');
+    // 2. Class-validator decorators use karo DTO me
+    // UpdateLabDto should use @IsOptional() and exclude immutable fields
+
+    // 3. Undefined filtering (Approach B sahi hai)
+    const cleanUpdate = Object.fromEntries(
+      Object.entries(updateData).filter(([key, value]) => {
+        if (IMMUTABLE_FIELDS.includes(key as any)) return false;
+        return value !== undefined;
+      })
+    );
+
+    if (Object.keys(cleanUpdate).length === 0) {
+      throw new BadRequestException('No valid fields to update');
+    }
+
+    // 4. Optimistic locking (if needed for concurrency)
+    const lab = await this.labModel.findOneAndUpdate(
+      { _id: labId }, // better than findByIdAndUpdate for complex queries
+      { $set: cleanUpdate },
+      {
+        new: true,
+        runValidators: true,
+        lean: true
+      }
+    );
+
+    if (!lab) throw new NotFoundException(`Lab ${labId} not found`);
+
     return lab;
   }
 
 
-  
 }

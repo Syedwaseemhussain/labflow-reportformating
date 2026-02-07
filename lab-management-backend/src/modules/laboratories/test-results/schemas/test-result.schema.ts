@@ -78,7 +78,26 @@ export class TestResult {
 export type TestResultDocument = TestResult & Document;
 export const TestResultSchema = SchemaFactory.createForClass(TestResult);
 
-TestResultSchema.index({ lab: 1, createdAt: -1 });
-TestResultSchema.index({ patientTest: 1 });
-TestResultSchema.index({ status: 1 });
-TestResultSchema.index({ patient: 1, test: 1 });
+// 1️⃣ Dashboard / queues (MOST IMPORTANT)
+TestResultSchema.index(
+  { lab: 1, status: 1, createdAt: -1 },
+  { name: 'idx_lab_status_created' }
+);
+
+// 2️⃣ Patient report history
+TestResultSchema.index(
+  { lab: 1, patient: 1, createdAt: -1 },
+  { name: 'idx_lab_patient_history' }
+);
+
+// 3️⃣ PatientTest → Result lookup (workflow critical)
+TestResultSchema.index(
+  { lab: 1, patientTest: 1 },
+  { unique: true, name: 'uniq_lab_patientTest_result' }
+);
+
+// 4️⃣ Test-based analytics (optional but useful)
+TestResultSchema.index(
+  { lab: 1, test: 1, createdAt: -1 },
+  { name: 'idx_lab_test_created' }
+);
