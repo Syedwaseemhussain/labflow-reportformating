@@ -26,7 +26,7 @@ export interface LabBranding {
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
   lablogoWatermark?: boolean;
-  letterheadFormat?: "labflow" | "welfare" | "IDC";
+  letterheadFormat?: "labflow" | "welfare" | "IDC" | "traditional";
   themeColor?: string;
   accentColor?: string;
   useWelfareFormat?: boolean;

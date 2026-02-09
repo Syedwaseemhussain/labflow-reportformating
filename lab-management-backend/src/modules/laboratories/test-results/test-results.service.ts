@@ -154,7 +154,7 @@ export class TestResultsService {
             path: 'patient', select:
               'fullName patientId mrNo gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
           },
-          { path: 'test', select: 'testName testType domain testCategory' },
+          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml' },
           { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' }
         ],
       })
@@ -336,7 +336,7 @@ export class TestResultsService {
         path: 'patientTest',
         populate: [
           { path: 'patient', select: 'fullName patientId' },
-          { path: 'test', select: 'testName testType testCategory' },
+          { path: 'test', select: 'testName testType testCategory clinicalInterpretationHtml' },
         ],
       })
       .populate('reportedBy', 'name role email')
@@ -618,7 +618,11 @@ export class TestResultsService {
                 foreignField: "_id",
                 as: "test",
                 pipeline: [
-                  { $project: { testName: 1, testType: 1, testCategory: 1 } },
+                  {
+                    $project: {
+                      testName: 1, testType: 1, testCategory: 1, clinicalInterpretationHtml: 1
+                    }
+                  },
                 ],
               },
             },
@@ -940,7 +944,8 @@ export class TestResultsService {
                     testName: 1,
                     testType: 1,
                     domain: 1,
-                    testCategory: 1
+                    testCategory: 1,
+                    clinicalInterpretationHtml: 1
                   }
                 }],
               },

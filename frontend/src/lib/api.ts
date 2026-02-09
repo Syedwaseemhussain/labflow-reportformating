@@ -30,7 +30,7 @@ apiClient.interceptors.request.use(async (config) => {
   const deviceId = await getOrCreateDeviceId();
   config.headers["X-Device-Id"] = deviceId;
 
- 
+
   if (config.data instanceof FormData) {
     delete config.headers["Content-Type"];
   }
@@ -45,6 +45,10 @@ apiClient.interceptors.response.use(
     const status = err.response?.status;
     const originalRequest = err.config as any;
 
+    // Check if request was already cancelled due to redirect
+    if (originalRequest.__redirected) {
+      return Promise.reject(new Error('Request cancelled due to authentication failure'));
+    }
     // ✅ ⛔ IMPORTANT: Never try to refresh on login request
     if (originalRequest.url?.includes("/auth/login")) {
       return Promise.reject(err);
@@ -60,8 +64,16 @@ apiClient.interceptors.response.use(
       return Promise.reject(err);
     }
 
+    // Determine if the error is a token expiration
+    const message = err.response?.data?.message;
+    const isExpiredToken =
+      message === "jwt expired" ||
+      message === "TokenExpiredError";
+
+
     // 2. Handle expired access token (auto-refresh via cookies)
-    if (status === 401 && !originalRequest._retry && !isOnLoginPage) {
+    // Only attempt refresh if it's strictly an expiration error
+    if (status === 401 && isExpiredToken && !originalRequest._retry && !isOnLoginPage) {
       originalRequest._retry = true;
 
       if (!isRefreshing) {
@@ -78,6 +90,11 @@ apiClient.interceptors.response.use(
           onRefreshed();
         } catch (refreshError) {
           isRefreshing = false;
+
+          // 🛑 CRITICAL FIX: Reject all queued requests so they don't hang
+          refreshSubscribers.forEach((cb) => cb(refreshError));
+          refreshSubscribers = [];
+
           if (!isOnLoginPage) {
             window.location.replace("/login");
           }
@@ -85,14 +102,18 @@ apiClient.interceptors.response.use(
         }
       }
 
-      return new Promise((resolve) => {
-        addRefreshSubscriber(() => {
-          resolve(apiClient(originalRequest));
+      return new Promise((resolve, reject) => {
+        addRefreshSubscriber((error?: any) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(apiClient(originalRequest));
+          }
         });
       });
     }
 
-    // 3. Handle other 401 errors
+    // 3. Handle other 401 errors (like "invalid signature", "invalid token", etc.)
     if (status === 401 && !isOnLoginPage) {
       window.location.replace("/login");
       return Promise.reject(err);

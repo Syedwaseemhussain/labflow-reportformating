@@ -4,9 +4,12 @@ import React, {
   useEffect,
   useState,
   ReactNode,
+  useCallback,
+  useMemo,
 } from "react";
 import { apiClient } from "@/lib/api";
 import { normalizeUser } from "@/lib/normalizeUser";
+import { useNavigate } from "react-router-dom";
 
 interface User {
   _id: string;
@@ -34,6 +37,7 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -43,6 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const res = await apiClient.get("/users/me");
         setUser(normalizeUser(res.data) as User);
       } catch {
+        // ✅ ANY failure = unauth (simple & safe)
         setUser(null);
       } finally {
         setHydrated(true);
@@ -52,21 +57,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     checkAuth();
   }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await apiClient.post("/auth/logout");
-    } catch (error) {
-      console.error("Logout error:", error);
     } finally {
       setUser(null);
       localStorage.removeItem("labflow_settings");
       localStorage.removeItem("labflow_branding_cache");
-      window.location.href = "/login";
+      navigate("/login", { replace: true });
     }
-  };
+  }, [navigate]);
+
+  const authValue = useMemo(
+    () => ({ user, hydrated, setUser, logout }),
+    [user, hydrated, logout]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, hydrated, setUser, logout }}>
+    <AuthContext.Provider value={authValue}>
       {children}
     </AuthContext.Provider>
   );

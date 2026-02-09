@@ -308,7 +308,7 @@ export default function LabTemplateEditorPage() {
                                 </Select>
                             </div>
 
-                            
+
                         </div>
                     </Card>
 

@@ -33,7 +33,7 @@ export interface LabProfile {
   showUrduAddress?: boolean;
   showEnglishName?: boolean;
   showEnglishAddress?: boolean;
-  letterheadFormat?: "labflow" | "welfare" | "IDC";
+  letterheadFormat?: "labflow" | "welfare" | "IDC" | "traditional";
   themeColor?: string;
   accentColor?: string;
   lablogoWatermark?: boolean;

@@ -7,12 +7,6 @@ export const useAppReady = () => {
 
   const isLabUser = !!user && user.role?.name !== "superadmin";
 
-  const ready = !user
-    ? authHydrated
-    : isLabUser
-      ? authHydrated && settingsHydrated
-      : authHydrated;
-
   const needsOnboarding =
     isLabUser &&
     settingsHydrated &&
@@ -20,9 +14,11 @@ export const useAppReady = () => {
     settings.settingsCompleted === false;
 
   return {
-    ready,
     user,
     settings,
     needsOnboarding,
+    authHydrated,
+    settingsHydrated,
+    isLabUser,
   };
 };

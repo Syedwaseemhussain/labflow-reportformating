@@ -19,6 +19,8 @@ import JameelNooriNastaleeq from "@/fonts/Jameel Noori Nastaleeq Regular.ttf";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
+import traditionalPDF, { TraditionalHeader, TraditionalFooter } from "@/modules/labbranding/pdf/traditionalPDF";
+import { Footer } from "react-day-picker";
 
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
@@ -365,7 +367,8 @@ export const styles = StyleSheet.create({
 const formatRegistry = {
   labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
   welfare: { Header: WelfareHeader, Footer: WelfareFooter },
-  IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter }
+  IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
+  traditional: { Header: TraditionalHeader, Footer: TraditionalFooter },
 };
 
 const formatNormalRange = (range: string): string => {
@@ -596,6 +599,9 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
   );
 };
 
+
+
+
 const WatermarkLogo = ({ plainMode }) => (
   <Image
     src={NurrixLogoBase64}
@@ -725,6 +731,8 @@ export const TestResultPDFContent = ({
   const test = result?.patientTest?.test || {};
   const { formatDate, formatDateTime, sampleCollectionEnabled } = formatters;
   const finalDoctors = doctors;
+
+  console.log("TEST OBJECT IN PDF:", test);
 
   const safeBranding = {
     name: branding?.name || "-",
@@ -963,6 +971,16 @@ export const TestResultPDFContent = ({
           formatters={formatters}
         />
       )}
+
+      {/* Clinical Interpretation */}
+      {
+        test?.clinicalInterpretationHtml && (
+          <View style={[styles.section, { marginTop: 4 }]}>
+            <Text style={styles.sectionTitle}>Clinical Interpretation</Text>
+            {htmlToPdfElements(test.clinicalInterpretationHtml)}
+          </View>
+        )
+      }
 
       {/* Remarks */}
       {mainRemark && (

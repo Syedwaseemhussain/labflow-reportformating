@@ -21,6 +21,7 @@ import { useLocation } from "react-router-dom";
 import { BulkActionsBar } from "../components/reports/BulkActionsBar";
 import { getStatusIcon, getStatusColor } from "../utils/reportStatus";
 import PatientGroupReportRow from "../components/reports/PatientGroupReportRow";
+import { useReportsQuery } from "../hooks/useReportsQuery";
 
 interface Report {
   _id: string;
@@ -45,6 +46,20 @@ interface GroupedReports {
   reports: Report[];
   isExpanded: boolean;
 }
+
+function useDebounce<T>(value: T, delay = 400): T {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(id);
+  }, [value]);
+
+  return debounced;
+}
+
+
+
 
 // Group reports by patient and date
 const groupReportsByPatientAndDate = (reports: Report[]): GroupedReports[] => {
@@ -81,11 +96,13 @@ type ViewMode = "flat" | "grouped";
 export default function Reports() {
   const { user } = useAuth();
   const location = useLocation();
+
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 400);
+
+
   const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
   const [selectedReports, setSelectedReports] = useState<string[]>([]);
-  const [reports, setReports] = useState<Report[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [bulkPrintIds, setBulkPrintIds] = useState<string[] | null>(null);
@@ -96,14 +113,28 @@ export default function Reports() {
   const [rangeOption, setRangeOption] = useState("today");
   const [startDate, setStartDate] = useState(dayjs().startOf("day").format("YYYY-MM-DD"));
   const [endDate, setEndDate] = useState(dayjs().endOf("day").format("YYYY-MM-DD"));
-  const [totalCount, setTotalCount] = useState(0);
-  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [processingActions, setProcessingActions] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const saved = localStorage.getItem("reports-view-mode");
     return (saved as ViewMode) || "flat";
   });
+
+  const {
+    data,
+    isLoading,
+    isFetching,
+  } = useReportsQuery({
+    page,
+    pageSize,
+    status: currentTab,
+    search: debouncedSearch,
+    startDate,
+    endDate,
+  });
+  const reports: Report[] = data?.data ?? [];
+  const totalCount = data?.totalCount ?? 0;
+  const statusCounts = data?.statusCounts ?? {};
 
   const [plainMode, setPlainMode] = useState(false);
   const [plainSpacing, setPlainSpacing] = useState<
@@ -130,6 +161,10 @@ export default function Reports() {
     );
   }, [reports, selectedReports]);
 
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   //for view 
   useEffect(() => {
@@ -178,50 +213,6 @@ export default function Reports() {
   const groupedReports = useMemo(() => {
     return groupReportsByPatientAndDate(reports);
   }, [reports]);
-
-  useEffect(() => {
-    setPage(1); // Reset page when date range changes
-  }, [currentTab, searchQuery, startDate, endDate]);
-
-  // Fetch reports from server with all filters
-  useEffect(() => {
-    const fetchReports = async () => {
-
-      setIsLoading(true);
-      try {
-        if (!startDate || !endDate) return;
-
-        const params = new URLSearchParams({
-          page: page.toString(),
-          limit: pageSize.toString(),
-          ...(currentTab !== "all" && { status: currentTab }),
-          ...(searchQuery && { search: searchQuery }),
-          ...(startDate && { startDate }), // ✅ already UTC ISO from dateUtils
-          ...(endDate && { endDate }),     // ✅ already UTC ISO from dateUtils
-          includePaymentStatus: "true",
-        });
-
-        //  console.log("🔍 API URL:", `/test-results/reports?${params.toString()}`);
-
-        const res = await apiClient.get(`/test-results/reports?${params.toString()}`);
-
-        setReports(res.data.data || []);
-        setTotalCount(res.data.totalCount || 0);
-        setStatusCounts(res.data.statusCounts || {});
-      } catch (err) {
-        console.error("❌ API Error:", err);
-        toast({
-          title: "Failed to load reports",
-          description: "Please try again later",
-          variant: "destructive"
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchReports();
-  }, [page, pageSize, currentTab, searchQuery, startDate, endDate]);
 
 
 
@@ -887,16 +878,14 @@ export default function Reports() {
 
             {/* Enhanced Loading State */}
             {isLoading ? (
-              <Card className="shadow-sm">
-                <CardContent className="flex flex-col items-center justify-center py-16">
-                  <div className="relative">
-                    <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
-                    <FileText className="absolute inset-0 m-auto h-6 w-6 text-blue-600" />
-                  </div>
-                  <p className="mt-4 text-gray-600 dark:text-gray-400 font-medium">Loading reports...</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-500">Please wait while we fetch your data</p>
-                </CardContent>
-              </Card>
+              <div className="space-y-4">
+                {Array.from({ length: pageSize }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-20 bg-muted/50 rounded-lg animate-pulse"
+                  />
+                ))}
+              </div>
             ) : (
               <TabsContent value={currentTab} className="space-y-6">
                 <Card className="border-0 shadow-lg overflow-hidden">

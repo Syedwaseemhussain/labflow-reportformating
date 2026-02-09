@@ -1,12 +1,13 @@
-// src/contexts/PatientAuthContext.tsx
 import React, {
   createContext,
   useContext,
   useState,
   useEffect,
   ReactNode,
-} from 'react';
-import { patientApiClient } from '@/lib/patientApi';
+  useCallback,
+  useMemo,
+} from "react";
+import { patientApiClient } from "@/lib/patientApi";
 
 interface PatientInfo {
   patientId: string;
@@ -17,93 +18,94 @@ interface PatientInfo {
 
 interface PatientAuthContextType {
   patient: PatientInfo | null;
-  loading: boolean;
-  login: (patientId: string, pin: string) => Promise<PatientInfo>; // ✅ Return patient info
+  hydrated: boolean;
+  login: (patientId: string, pin: string) => Promise<PatientInfo>;
   logout: () => void;
 }
 
-const PatientAuthContext = createContext<PatientAuthContextType | undefined>(undefined);
+const PatientAuthContext =
+  createContext<PatientAuthContextType | undefined>(undefined);
 
 export const usePatientAuth = (): PatientAuthContextType => {
   const ctx = useContext(PatientAuthContext);
-  if (!ctx) throw new Error('usePatientAuth must be used within PatientAuthProvider');
+  if (!ctx) {
+    throw new Error("usePatientAuth must be used within PatientAuthProvider");
+  }
   return ctx;
 };
 
-export const PatientAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const PatientAuthProvider = ({ children }: { children: ReactNode }) => {
   const [patient, setPatient] = useState<PatientInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
 
-  // ✅ On mount, restore from localStorage
+  // Restore from localStorage
   useEffect(() => {
-    const info = localStorage.getItem('patientInfo');
+    const info = localStorage.getItem("patientInfo");
     if (info) {
       try {
         const parsed: PatientInfo = JSON.parse(info);
         setPatient(parsed);
+        patientApiClient.defaults.headers.common.Authorization =
+          `Bearer ${parsed.token}`;
       } catch {
-        localStorage.removeItem('patientInfo');
+        localStorage.removeItem("patientInfo");
       }
     }
-    setLoading(false);
+    setHydrated(true);
   }, []);
 
-  // ✅ Listen for session expired events
+  const logout = useCallback(() => {
+    setPatient(null);
+    localStorage.removeItem("patientInfo");
+    delete patientApiClient.defaults.headers.common.Authorization;
+  }, []); // ✅ Empty deps = stable function
+
+  // Listen for backend-driven session expiry
   useEffect(() => {
-    const handleExpire = () => {
-      logout();
-    };
-    window.addEventListener('patientSessionExpired', handleExpire);
-    return () => window.removeEventListener('patientSessionExpired', handleExpire);
-  }, []);
+    const handleExpire = () => logout();
+    window.addEventListener(
+      "labflow:patient-session-expired",
+      handleExpire
+    );
+    return () =>
+      window.removeEventListener(
+        "labflow:patient-session-expired",
+        handleExpire
+      );
+  }, [logout]); // ✅ Safe because logout is stable
 
-  // ✅ Login function - NO navigation here!
-  const login = async (patientId: string, pin: string): Promise<PatientInfo> => {
-    try {
-      const res = await patientApiClient.post('/patient-access/login-slip', {
-        patientId,
-        pin,
-      });
+  const login = useCallback(
+    async (patientId: string, pin: string): Promise<PatientInfo> => {
+      const res = await patientApiClient.post(
+        "/patient-access/login-slip",
+        { patientId, pin }
+      );
 
-      // ✅ Extract tokens from response
-      const token: string = res.data.token;
-      const refreshToken: string | undefined = res.data.refreshToken; // Optional
-
-      // ✅ Create patient info object
       const info: PatientInfo = {
         patientId: res.data.patientId,
         name: res.data.name,
-        token: token,
-        refreshToken: refreshToken, // ✅ Store if available
+        token: res.data.token,
+        refreshToken: res.data.refreshToken,
       };
 
-      // ✅ Persist in localStorage
-      localStorage.setItem('patientInfo', JSON.stringify(info));
+      localStorage.setItem("patientInfo", JSON.stringify(info));
+      patientApiClient.defaults.headers.common.Authorization =
+        `Bearer ${info.token}`;
 
-      // ✅ Update state
       setPatient(info);
-
-      // ✅ Return patient info for component to handle navigation
       return info;
+    },
+    []
+  );
 
-    } catch (err) {
-      console.error('Patient login failed:', err);
-      throw err; // Let component handle error
-    }
-  };
-
-  // ✅ Logout - clear state only
-  const logout = () => {
-    setPatient(null);
-    localStorage.removeItem('patientInfo');
-    // ❌ NO navigation here - component will handle
-  };
+  const value = useMemo(
+    () => ({ patient, hydrated, login, logout }),
+    [patient, hydrated, login, logout]
+  );
 
   return (
-    <PatientAuthContext.Provider value={{ patient, login, logout, loading }}>
+    <PatientAuthContext.Provider value={value}>
       {children}
     </PatientAuthContext.Provider>
   );
 };
-
-

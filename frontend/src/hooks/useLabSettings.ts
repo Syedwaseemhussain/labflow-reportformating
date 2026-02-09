@@ -22,10 +22,10 @@ export function useLabSettings() {
             const { data } = await apiClient.get("/settings");
             return data;
         },
-        staleTime: 5 * 60 * 1000,    // ✅ 5 min fresh (tuneable)
+        staleTime: 15 * 60 * 1000,    // ✅ 15 min fresh (tuneable)
         gcTime: 30 * 60 * 1000,      // ✅ 30 min cache in memory (TanStack v5)
         retry: 1,
-        refetchOnWindowFocus: true,
-        refetchOnReconnect: true,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
     });
 }

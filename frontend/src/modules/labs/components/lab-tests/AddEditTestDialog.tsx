@@ -40,6 +40,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { apiClient } from "@/lib/api";
 import { useLabProfile } from "@/hooks/useLabProfile";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import RichTextEditor from "@/components/RichTextEditor";
+import QuillContentView from "@/components/RichTextEditor/QuillContentView";
 
 
 
@@ -183,7 +185,7 @@ export function AddEditTestDialog({
 
   const { lab } = useLabProfile();
   const departments = lab?.departments || [];
-  const { inventoryEnabled } = useLabFormat();
+  const { inventoryEnabled = false } = useLabFormat();
   const [aliases, setAliases] = useState<string[]>([]);
   const [aliasSuggestions, setAliasSuggestions] = useState<string[]>([]);
   const selectedDept = form.watch("testType");
@@ -195,6 +197,9 @@ export function AddEditTestDialog({
   const [sampleItems, setSampleItems] = useState<{ itemId: string, quantity: number, phase?: string }[]>([]);
   const [reagentItems, setReagentItems] = useState<{ itemId: string, quantity: number, phase?: string }[]>([]);
   const [sampleSearchQuery, setSampleSearchQuery] = useState("");
+  const [hasClinicalInterpretation, setHasClinicalInterpretation] = useState(false);
+  const [clinicalInterpretationHtml, setClinicalInterpretationHtml] = useState("");
+
 
   // --- Inventory Filtering ---
   const sampleOptions = useMemo(
@@ -223,7 +228,7 @@ export function AddEditTestDialog({
   ] as const;
 
   interface CleanParam {
-    name?: string; unit?: string; normalRange?: string; valueType?: string; group?: string; 
+    name?: string; unit?: string; normalRange?: string; valueType?: string; group?: string;
     min?: string | number; max?: string | number;
     maleMin?: string | number; maleMax?: string | number;
     femaleMin?: string | number; femaleMax?: string | number;
@@ -281,8 +286,7 @@ export function AddEditTestDialog({
     if (!open) return;
 
     if (editingTest) {
-      //if (editingTest) {
-      // Reset form fields
+      // ---- Reset form ----
       form.reset({
         testType: editingTest.testType || "",
         testCategory: editingTest.testCategory || "",
@@ -293,12 +297,27 @@ export function AddEditTestDialog({
         isActive: editingTest.isActive ?? true,
       });
 
-      setAliases(Array.from(new Set([
-        ...(editingTest.shortNames || []),
-        ...(editingTest.aliases || [])
-      ])));
+      // ---- Clinical Interpretation ----
+      const html = editingTest.clinicalInterpretationHtml?.trim();
+      if (html && html !== "<p><br></p>") {
+        setHasClinicalInterpretation(true);
+        setClinicalInterpretationHtml(html);
+      } else {
+        setHasClinicalInterpretation(false);
+        setClinicalInterpretationHtml("");
+      }
 
-      // Process parameters to ensure all range fields are properly formatted
+      // ---- Aliases ----
+      setAliases(
+        Array.from(
+          new Set([
+            ...(editingTest.shortNames || []),
+            ...(editingTest.aliases || []),
+          ])
+        )
+      );
+
+      // ---- Parameters ----
       const processedParameters = (editingTest.parameters || []).map(
         ({ _id, property_id, ...rest }) => ({
           ...rest,
@@ -311,11 +330,9 @@ export function AddEditTestDialog({
           options: rest.options || [],
         })
       );
-
-
-      // Always strip _id/property_id from parameters for safety
       setParameters(processedParameters);
 
+      // ---- Inventory ----
       if (inventoryEnabled && inventoryList.length > 0) {
         const inv = editingTest.requiredInventory || [];
 
@@ -328,8 +345,8 @@ export function AddEditTestDialog({
                 itemId: item.itemId,
                 quantity: item.quantity,
                 unit: item.unit || info.unit || "pieces",
-                phase: item.phase || "sample-collection"
-              }
+                phase: item.phase || "sample-collection",
+              };
             })
         );
 
@@ -342,19 +359,24 @@ export function AddEditTestDialog({
                 itemId: item.itemId,
                 quantity: item.quantity,
                 unit: item.unit || info.unit || "pieces",
-                phase: item.phase || "test-perform"
-              }
+                phase: item.phase || "test-perform",
+              };
             })
         );
       }
     } else {
+      // ---- Add mode reset ----
       form.reset();
+      setHasClinicalInterpretation(false);
+      setClinicalInterpretationHtml("");
       setAliases([]);
       setParameters([]);
       setSampleItems([]);
       setReagentItems([]);
     }
   }, [editingTest, inventoryList, open, form]);
+
+
 
   // -- Alias Suggestions --
   const fetchAliasSuggestions = async (input: string) => {
@@ -437,6 +459,9 @@ export function AddEditTestDialog({
     const samplePayload = buildInventoryPayload(sampleItems, inventoryList, "sample-collection");
     const reagentPayload = buildInventoryPayload(reagentItems, inventoryList, "test-perform");
 
+
+
+
     // ---- Prepare payload with DTO cleanliness ----
     const payload = {
       ...values,
@@ -446,6 +471,9 @@ export function AddEditTestDialog({
       parameters: cleanParameters,
       aliases,
       requiredInventory: [...samplePayload, ...reagentPayload],
+      ...(hasClinicalInterpretation && {
+        clinicalInterpretationHtml: clinicalInterpretationHtml
+      }),
     };
 
     try {
@@ -679,6 +707,11 @@ export function AddEditTestDialog({
                   )}
                 </CardHeader>
                 <CardContent>
+                  {sampleItems.length === 0 && (
+                    <div className="text-sm text-muted-foreground mb-2">
+                      No sample items added yet
+                    </div>
+                  )}
                   {sampleItems.map((item, idx) => {
                     const info = sampleOptions.find(x => x._id === item.itemId) || {};
                     return (
@@ -838,6 +871,43 @@ export function AddEditTestDialog({
                 </CardContent>
               </Card>
             )}
+
+            {/* Clinical Interpretation */}
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Clinical Interpretation</CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-medium">Add Clinical Interpretation</div>
+                    <div className="text-xs text-muted-foreground">
+                      Optional explanatory notes shown on patient report
+                    </div>
+                  </div>
+                  <Switch
+                    checked={hasClinicalInterpretation}
+                    onCheckedChange={(checked) => {
+                      setHasClinicalInterpretation(checked);
+                      if (!checked) setClinicalInterpretationHtml("");
+                    }}
+                  />
+                </div>
+
+                {hasClinicalInterpretation && (
+                  <div className="border rounded-md bg-white">
+                    <RichTextEditor
+                      value={clinicalInterpretationHtml}
+                      onChange={setClinicalInterpretationHtml}
+                      placeholder="Paste or write clinical interpretation here..."
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
             <DialogFooter>
               <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>
             </DialogFooter>

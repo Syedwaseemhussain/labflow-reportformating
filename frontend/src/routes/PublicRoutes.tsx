@@ -21,7 +21,7 @@ export default function PublicRoutes() {
             <Route path="signup" element={<Signup />} />
 
             {/* Catch-all → absolute redirect */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to="/patient-login" replace />} />
         </Routes>
     );
 }

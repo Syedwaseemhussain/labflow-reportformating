@@ -86,48 +86,43 @@ export default function PatientProfile() {
   const { showError } = useErrorToast();
   const { handleReportAction } = useReportActions();
 
-  const fetchPatient = async () => {
+  const loadData = async () => {
+    if (!patientId) return;
+    setLoading(true);
     try {
-      const res = await apiClient.get(`/patients/by-patient-id/${patientId}`);
-      const data = res.data;
+      // 1. Pehle patient fetch karo
+      const patientRes = await apiClient.get(`/patients/by-patient-id/${patientId}`);
+      const data = patientRes.data;
 
+      // 2. Patient ka _id nikalo
+      const patientMongoId = data._id;
+
+      // 3. Ab reports fetch karo using _id
+      const reportsRes = await apiClient.get(`/test-results/by-patient/${patientMongoId}`);
+
+      // 4. Format patient
       const normalizedDob = normalizeDob(data.dateOfBirth);
-
       const formattedPatient: Patient = {
         ...data,
         dateOfBirth: normalizedDob ? normalizedDob.toISOString() : undefined,
-        age: computeAgeLabel(data.dateOfBirth, data.birthYear), // ← label with units
+        age: computeAgeLabel(data.dateOfBirth, data.birthYear),
         allTests: data.allTests || [],
         medicalHistory: data.medicalHistory || [],
         doctorReferrals: data.doctorReferrals || [],
       };
 
       setPatient(formattedPatient);
+      setTestReports(reportsRes.data);
     } catch (error) {
-      showError("Error loading patient", error);
+      showError("Error loading patient data", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchPatientReports = async (id: string) => {
-    try {
-      const res = await apiClient.get(`/test-results/by-patient/${id}`);
-      setTestReports(res.data);
-    } catch (err) {
-      showError("Error loading reports", err);
-    }
-  };
 
   useEffect(() => {
-    if (!patientId) return;
-    Promise.all([
-      apiClient.get(`/patients/by-patient-id/${patientId}`),
-      apiClient.get(`/test-results/by-patient/${patientId}`), // Use patientId directly
-    ]).then(([patientRes, reportsRes]) => {
-      setPatient(patientRes.data);
-      setTestReports(reportsRes.data);
-    });
+    loadData();
   }, [patientId]);
 
   const getInitials = (name: string) =>
@@ -316,8 +311,7 @@ export default function PatientProfile() {
                     patient={patient}
                     onBack={() => setIsTestDialogOpen(false)}
                     onSuccess={() => {
-                      fetchPatient();
-                      if (patient?._id) fetchPatientReports(patient._id);
+                      loadData();
                       setIsTestDialogOpen(false);
                     }}
                   />

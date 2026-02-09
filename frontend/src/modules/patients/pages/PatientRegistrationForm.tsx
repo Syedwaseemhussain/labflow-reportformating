@@ -110,7 +110,7 @@ export default function PatientRegistrationForm({
 
   const handleSubmit = async (values: PatientFormValues) => {
     const submissionData: any = { ...values };
-    console.log(values);
+    //console.log(values);
 
     if (values.dobMode === "age") {
       if (!values.ageYears || values.ageYears <= 0) {

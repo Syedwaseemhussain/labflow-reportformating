@@ -129,4 +129,8 @@ export class CreateLabTestDto {
   @ValidateNested({ each: true })
   @Type(() => RequiredInventoryDto)
   requiredInventory?: RequiredInventoryDto[];
+
+  @IsOptional()
+  @IsString()
+  clinicalInterpretationHtml?: string;
 }

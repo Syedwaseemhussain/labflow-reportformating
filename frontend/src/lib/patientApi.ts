@@ -1,154 +1,151 @@
-// src/lib/patientApi.ts
 import axios, {
   AxiosError,
   AxiosInstance,
   AxiosRequestConfig,
   InternalAxiosRequestConfig,
-} from 'axios';
+} from "axios";
 
-// ✅ Updated Helpers to read/write tokens - PatientAuthContext compatible
+/* =======================
+   Token helpers
+======================= */
+
 const getPatientInfo = () => {
-  if (typeof window !== 'undefined') {
-    const patientInfo = localStorage.getItem('patientInfo');
-    if (patientInfo) {
-      try {
-        return JSON.parse(patientInfo);
-      } catch {
-        return null;
-      }
-    }
+  const raw = localStorage.getItem("patientInfo");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
-  return null;
 };
 
-const getAccessToken = (): string | null => {
-  const patientInfo = getPatientInfo();
-  return patientInfo?.token || null;
-};
-
-const getRefreshToken = (): string | null => {
-  // Agar refresh token patientInfo mein hai to wahan se lein, warna alag se
-  const patientInfo = getPatientInfo();
-  return patientInfo?.refreshToken || localStorage.getItem('patientRefreshToken');
-};
+const getAccessToken = () => getPatientInfo()?.token ?? null;
+const getRefreshToken = () => getPatientInfo()?.refreshToken ?? null;
 
 const setAccessToken = (token: string) => {
-  const patientInfo = getPatientInfo();
-  if (patientInfo) {
-    const updatedInfo = { ...patientInfo, token };
-    localStorage.setItem('patientInfo', JSON.stringify(updatedInfo));
-  } else {
-    // Fallback: agar patientInfo nahi hai to direct store karein
-    localStorage.setItem('patientToken', token);
-  }
+  const info = getPatientInfo();
+  if (!info) return;
+  localStorage.setItem("patientInfo", JSON.stringify({ ...info, token }));
 };
 
 const setRefreshToken = (refreshToken: string) => {
-  const patientInfo = getPatientInfo();
-  if (patientInfo) {
-    const updatedInfo = { ...patientInfo, refreshToken };
-    localStorage.setItem('patientInfo', JSON.stringify(updatedInfo));
-  } else {
-    // Fallback
-    localStorage.setItem('patientRefreshToken', refreshToken);
-  }
+  const info = getPatientInfo();
+  if (!info) return;
+  localStorage.setItem(
+    "patientInfo",
+    JSON.stringify({ ...info, refreshToken })
+  );
 };
 
 const clearTokens = () => {
-  localStorage.removeItem('patientInfo');
-  localStorage.removeItem('patientToken');
-  localStorage.removeItem('patientRefreshToken');
+  localStorage.removeItem("patientInfo");
 };
 
-const API_BASE_URL = "http://localhost:3000";
+/* =======================
+   Axios instance
+======================= */
 
 export const patientApiClient: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000",
 });
 
-// Attach access token to every request
+/* =======================
+   REQUEST interceptor
+======================= */
+
 patientApiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = getAccessToken();
-    if (token && config.headers) {
-      config.headers['Authorization'] = `Bearer ${token}`;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
-  },
-  (error: AxiosError) => Promise.reject(error),
+  }
 );
 
-// ---- Refresh logic ----
+/* =======================
+   REFRESH LOGIC
+======================= */
+
 let isRefreshing = false;
 let retryQueue: ((token: string) => void)[] = [];
 
-function onRefreshed(token: string) {
+const onRefreshed = (token: string) => {
   retryQueue.forEach(cb => cb(token));
   retryQueue = [];
-}
+};
 
-function addRetryCallback(cb: (token: string) => void) {
+const addRetryCallback = (cb: (token: string) => void) => {
   retryQueue.push(cb);
-}
+};
 
-// Response interceptor: handle 401
+/* =======================
+   RESPONSE interceptor
+======================= */
+
 patientApiClient.interceptors.response.use(
-  response => response,
+  res => res,
   async (error: AxiosError) => {
     const originalReq = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalReq._retry) {
-      originalReq._retry = true;
-      const refreshToken = getRefreshToken();
-
-      if (refreshToken) {
-        if (!isRefreshing) {
-          isRefreshing = true;
-          try {
-            const { data } = await axios.post(
-              `${import.meta.env.VITE_API_URL}/patient-access/refresh`,
-              { refreshToken },
-            );
-
-            // ✅ Updated token storage
-            setAccessToken(data.access_token);
-            if (data.refresh_token) {
-              setRefreshToken(data.refresh_token);
-            }
-
-            onRefreshed(data.access_token);
-          } catch {
-            clearTokens();
-            // Notify your auth context to logout & navigate
-            window.dispatchEvent(new Event('patientSessionExpired'));
-            return Promise.reject(error);
-          } finally {
-            isRefreshing = false;
-          }
-        }
-
-        // Queue up the retry until the token is refreshed
-        return new Promise((resolve, reject) => {
-          addRetryCallback((token: string) => {
-            if (originalReq.headers) {
-              originalReq.headers['Authorization'] = `Bearer ${token}`;
-            }
-            resolve(patientApiClient(originalReq));
-          });
-        });
-      }
-
-      // No refresh token: force logout
-      clearTokens();
-      window.dispatchEvent(new Event('patientSessionExpired'));
+    if (error.response?.status !== 401 || originalReq._retry) {
+      return Promise.reject(error);
     }
 
-    // Other errors: bubble up so UI can show toast or inline error
-    return Promise.reject(error);
-  },
+    originalReq._retry = true;
+    const refreshToken = getRefreshToken();
+
+    if (!refreshToken) {
+      clearTokens();
+      window.dispatchEvent(
+        new Event("labflow:patient-session-expired")
+      );
+      return Promise.reject(error);
+    }
+
+    if (!isRefreshing) {
+      isRefreshing = true;
+      try {
+        const { data } = await axios.post(
+          `${import.meta.env.VITE_API_URL}/patient-access/refresh`,
+          { refreshToken }
+        );
+
+        const newToken = data.token || data.access_token;
+        const newRefresh = data.refreshToken || data.refresh_token;
+
+        setAccessToken(newToken);
+        if (newRefresh) setRefreshToken(newRefresh);
+
+        patientApiClient.defaults.headers.common.Authorization =
+          `Bearer ${newToken}`;
+
+        onRefreshed(newToken);
+      } catch {
+        clearTokens();
+        window.dispatchEvent(
+          new Event("labflow:patient-session-expired")
+        );
+        return Promise.reject(error);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    return new Promise(resolve => {
+      addRetryCallback((token: string) => {
+        originalReq.headers = {
+          ...originalReq.headers,
+          Authorization: `Bearer ${token}`,
+        };
+        resolve(patientApiClient(originalReq));
+      });
+    });
+  }
 );
 
-// ✅ Additional helper for usePatientReportActions
-export const getPatientToken = (): string | null => {
-  return getAccessToken();
-};
+/* =======================
+   Helper
+======================= */
+
+export const getPatientToken = () => getAccessToken();

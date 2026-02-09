@@ -15,8 +15,10 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      refetchOnWindowFocus: true,
-      refetchOnReconnect: true,
+      refetchOnWindowFocus: false, // Manual only
+      refetchOnReconnect: false, // Manual only
+      staleTime: 5 * 60 * 1000, // 5 minutes stale time
+      gcTime: 10 * 60 * 1000, // 10 minutes cache
     },
   },
 });

@@ -4,9 +4,11 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
 export interface SignatoryDoctor {
+  _id?: string;
   name: string;
   qualification?: string[];
   pmdcNumber?: string;
+  showOnReport?: boolean;
 }
 
 export function useSignatoryDoctors() {
@@ -15,17 +17,26 @@ export function useSignatoryDoctors() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    
+    if (!user) return;
+
     let mounted = true;
     setLoading(true);
+
     apiClient
-      .get("/labstaff-doctors", {
+      .get("/labstaff-doctors")
+      .then(res => {
+        if (!mounted) return;
+
+        const raw = Array.isArray(res.data) ? res.data : [];
+        const visible = raw.filter(d => d?.showOnReport === true);
+
+        setDoctors(visible);
       })
-      .then(res => { if (mounted) setDoctors(res.data || []); })
-      .catch(() => { if (mounted) setDoctors([]); })
+      .catch(() => mounted && setDoctors([]))
       .finally(() => mounted && setLoading(false));
+
     return () => { mounted = false; };
-  }, []);
+  }, [user]);
 
   return { doctors, loading };
 }

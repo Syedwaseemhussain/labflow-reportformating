@@ -93,11 +93,15 @@ export class LabTest {
     phase: TestPhase;
   }>;
 
+  @Prop({ type: [String], default: [] })
+  aliases: string[];
+
+
   @Prop({ type: Types.ObjectId, ref: 'GlobalTest' })
   globalTestId?: Types.ObjectId;
 
-  @Prop({ type: [String], default: [] })
-  aliases: string[];
+  @Prop({ type: String, default: null })
+  clinicalInterpretationHtml?: string;
 
   @Prop({ default: true })
   isActive: boolean;
@@ -133,6 +137,6 @@ LabTestSchema.index({ labId: 1, 'parameters.name': 1 });
 LabTestSchema.index({ labId: 1, archivedAt: -1 }, {
   name: 'idx_lab_archived_date',
   partialFilterExpression: { archivedAt: { $ne: null } }
-}); 
-LabTestSchema.index({ labId: 1,'requiredInventory.itemId': 1 });
+});
+LabTestSchema.index({ labId: 1, 'requiredInventory.itemId': 1 });
 
