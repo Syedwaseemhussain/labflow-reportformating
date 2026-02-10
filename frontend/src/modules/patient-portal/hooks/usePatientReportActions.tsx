@@ -13,8 +13,11 @@ export function usePatientReportActions() {
   const { branding } = useLabBranding();
   const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
 
-  const baseUrl = import.meta.env.VITE_FRONTEND_URL || "http://localhost:8080";
-  const fallbackLogin = `${baseUrl}/patient-login`;
+  const patientPortalUrl = import.meta.env.VITE_PATIENT_PORTAL_URL as string | undefined;
+  const baseUrl =
+    (import.meta.env.VITE_FRONTEND_URL as string | undefined) ||
+    (patientPortalUrl ? patientPortalUrl.replace(/\/patient-login\/?$/, "") : "http://localhost:8080");
+  const fallbackLogin = patientPortalUrl || `${baseUrl}/patient-login`;
 
   const qrFromUrl = (url: string) => {
     return QRCode.toDataURL(url, { width: 180, margin: 1 });

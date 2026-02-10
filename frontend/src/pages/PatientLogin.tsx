@@ -29,9 +29,14 @@ const PatientLogin: React.FC = () => {
   // ✅ 1️⃣ CHECK IF ALREADY LOGGED IN - REDIRECT
   useEffect(() => {
     if (patient) {
-      navigate("/patient/profile", { replace: true });
+      const redirectTo = searchParams.get("redirectTo");
+      const safeRedirect =
+        redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+          ? redirectTo
+          : "/patient/profile";
+      navigate(safeRedirect, { replace: true });
     }
-  }, [patient, navigate]);
+  }, [patient, navigate, searchParams]);
 
   // ✅ Auto-login from QR code
   useEffect(() => {
@@ -81,7 +86,12 @@ const PatientLogin: React.FC = () => {
       await login(loginId, loginPin);
 
       // ✅ Navigate after successful login
-      navigate("/patient/profile", { replace: true });
+      const redirectTo = searchParams.get("redirectTo");
+      const safeRedirect =
+        redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+          ? redirectTo
+          : "/patient/profile";
+      navigate(safeRedirect, { replace: true });
 
     } catch (err: any) {
       console.error("Login error:", err);

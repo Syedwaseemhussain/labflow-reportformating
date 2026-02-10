@@ -77,7 +77,10 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const [printed, setPrinted] = useState(false);
   const [showCloseConfirmDialog, setShowCloseConfirmDialog] = useState(false);
   const API_BASE_URL = "http://localhost:8080";
-  const baseUrl = import.meta.env.VITE_FRONTEND_URL || API_BASE_URL;
+  const patientPortalUrl = import.meta.env.VITE_PATIENT_PORTAL_URL as string | undefined;
+  const baseUrl =
+    (import.meta.env.VITE_FRONTEND_URL as string | undefined) ||
+    (patientPortalUrl ? patientPortalUrl.replace(/\/patient-login\/?$/, "") : API_BASE_URL);
   const PATIENT_PORTAL_URL = import.meta.env.VITE_PATIENT_PORTAL_URL;
 
   const isValidContactNumber = (contact: string): boolean => {
