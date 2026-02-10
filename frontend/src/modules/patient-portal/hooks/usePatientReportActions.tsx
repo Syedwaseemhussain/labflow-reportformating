@@ -24,7 +24,7 @@ export function usePatientReportActions() {
   };
 
   const buildReportUrl = (patientId: string, pin: string, reportId: string) => {
-    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/test-results/${reportId}`;
+    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/patient/report/${reportId}`;
   };
 
   const generatePatientQR = async (report: any) => {

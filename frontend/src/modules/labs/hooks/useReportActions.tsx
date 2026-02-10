@@ -144,7 +144,7 @@ export function useReportActions() {
   }, []);
 
   const buildReportUrl = useCallback((patientId: string, pin: string, reportId: string) => {
-    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/test-results/${reportId}`;
+    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/patient/report/${reportId}`;
   }, [baseUrl]);
 
   // Single QR: keeps your old behavior

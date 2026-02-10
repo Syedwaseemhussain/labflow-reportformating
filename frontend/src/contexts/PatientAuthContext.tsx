@@ -27,18 +27,33 @@ export const PatientAuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  const setPatientToken = useCallback((token: string | null) => {
+    if (token) {
+      sessionStorage.setItem("patient_access_token", token);
+      patientApiClient.defaults.headers.common.Authorization = `Bearer ${token}`;
+    } else {
+      sessionStorage.removeItem("patient_access_token");
+      delete patientApiClient.defaults.headers.common.Authorization;
+    }
+  }, []);
+
   const checkSession = useCallback(async () => {
     setLoading(true);
     try {
+      const cachedToken = sessionStorage.getItem("patient_access_token");
+      if (cachedToken) {
+        patientApiClient.defaults.headers.common.Authorization = `Bearer ${cachedToken}`;
+      }
       const res = await patientApiClient.get("/patients/self");
       setPatient(res.data);
     } catch {
+      setPatientToken(null);
       setPatient(null);
     } finally {
       setLoading(false);
       setHydrated(true);
     }
-  }, []);
+  }, [setPatientToken]);
 
   useEffect(() => {
     checkSession();
@@ -47,9 +62,13 @@ export const PatientAuthProvider = ({ children }: { children: ReactNode }) => {
   const login = async (patientId: string, pin: string) => {
     setLoading(true);
     try {
-      await patientApiClient.post("/patient-access/login-slip", { patientId, pin });
-      const res = await patientApiClient.get("/patients/self");
-      setPatient(res.data);
+      const loginRes = await patientApiClient.post("/patient-access/login-slip", { patientId, pin });
+      const token = loginRes?.data?.token as string | undefined;
+      if (token) {
+        setPatientToken(token);
+      }
+      const selfRes = await patientApiClient.get("/patients/self");
+      setPatient(selfRes.data);
     } finally {
       setLoading(false);
       setHydrated(true);
@@ -58,6 +77,7 @@ export const PatientAuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await patientApiClient.post("/patient-access/logout");
+    setPatientToken(null);
     setPatient(null);
   };
 

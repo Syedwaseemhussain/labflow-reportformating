@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity } from "lucide-react";
 import { usePatientAuth } from '@/contexts/PatientAuthContext';
@@ -26,50 +26,8 @@ const PatientLogin: React.FC = () => {
   const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
 
 
-  // ✅ 1️⃣ CHECK IF ALREADY LOGGED IN - REDIRECT
-  useEffect(() => {
-    if (patient) {
-      const redirectTo = searchParams.get("redirectTo");
-      const safeRedirect =
-        redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
-          ? redirectTo
-          : "/patient/profile";
-      navigate(safeRedirect, { replace: true });
-    }
-  }, [patient, navigate, searchParams]);
-
-  // ✅ Auto-login from QR code
-  useEffect(() => {
-    const urlPatientId = searchParams.get('patientId');
-    const urlPin = searchParams.get('pin');
-
-    if (urlPatientId && urlPin && !autoLoginAttempted) {
-      setPatientId(urlPatientId);
-      setPin(urlPin);
-      handleLogin(urlPatientId, urlPin);
-      setAutoLoginAttempted(true);
-    }
-  }, [searchParams, autoLoginAttempted]);
-
-  // ✅ 2️⃣ SHOW LOADING WHILE HYDRATING
-  if (!hydrated) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center">
-          <Activity className="mx-auto h-12 w-12 animate-pulse text-lab-blue" />
-          <p className="mt-4 text-lg">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // ✅ 3️⃣ IF ALREADY LOGGED IN, DON'T SHOW FORM
-  if (patient) {
-    return null;
-  }
-
   // ✅ Login handler with proper navigation
-  const handleLogin = async (id?: string, p?: string) => {
+  const handleLogin = useCallback(async (id?: string, p?: string) => {
     const loginId = id || patientId;
     const loginPin = p || pin;
 
@@ -105,7 +63,50 @@ const PatientLogin: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [login, navigate, patientId, pin, searchParams]);
+
+
+  // ✅ 1️⃣ CHECK IF ALREADY LOGGED IN - REDIRECT
+  useEffect(() => {
+    if (patient) {
+      const redirectTo = searchParams.get("redirectTo");
+      const safeRedirect =
+        redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+          ? redirectTo
+          : "/patient/profile";
+      navigate(safeRedirect, { replace: true });
+    }
+  }, [patient, navigate, searchParams]);
+
+  // ✅ Auto-login from QR code
+  useEffect(() => {
+    const urlPatientId = searchParams.get('patientId');
+    const urlPin = searchParams.get('pin');
+
+    if (urlPatientId && urlPin && !autoLoginAttempted) {
+      setPatientId(urlPatientId);
+      setPin(urlPin);
+      handleLogin(urlPatientId, urlPin);
+      setAutoLoginAttempted(true);
+    }
+  }, [searchParams, autoLoginAttempted, handleLogin]);
+
+  // ✅ 2️⃣ SHOW LOADING WHILE HYDRATING
+  if (!hydrated) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <Activity className="mx-auto h-12 w-12 animate-pulse text-lab-blue" />
+          <p className="mt-4 text-lg">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ 3️⃣ IF ALREADY LOGGED IN, DON'T SHOW FORM
+  if (patient) {
+    return null;
+  }
 
   // ✅ Loading state during auto-login
   if (loading && autoLoginAttempted) {

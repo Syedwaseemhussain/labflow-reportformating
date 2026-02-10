@@ -50,6 +50,7 @@ export class PatientAccessController {
       message: 'Access granted',
       patientId,
       name,
+      token, // header fallback for environments where cookies are blocked
     });
   }
 
