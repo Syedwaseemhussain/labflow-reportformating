@@ -13,7 +13,9 @@ import { registerPDFFonts } from "@/lib/pdfFonts";
 import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
 import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
+import { TraditionalFooter, TraditionalHeader } from "@/modules/labbranding/pdf/traditionalPDF";
 import { InvoiceCalculationResult } from "../hooks/invoiceCalculations";
+import { Footer } from "react-day-picker";
 
 registerPDFFonts();
 
@@ -44,6 +46,7 @@ const formatRegistry = {
     labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
     welfare: { Header: WelfareHeader, Footer: WelfareFooter },
     IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
+    traditional: { Header: TraditionalHeader, Footer: TraditionalFooter },
 };
 
 /* ================= UPDATED STYLES ================= */
