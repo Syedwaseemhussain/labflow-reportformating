@@ -40,7 +40,7 @@ import { OwnerDashboardService } from '@modules/dashboards/owner_dashboard/owner
 
 import { AccessController } from '@modules/access/access.controller';
 import { AccessModule } from '@modules/access/access.module';
-import { PatientAccessModule } from '@modules/patient-access/patient-access.module';
+import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
 
 //  InventoryModule
 import { InventoryModule } from '@modules/inventory/inventory.module';
@@ -58,6 +58,7 @@ import { RadiologyTemplatesModule } from './labflow-admin/radiology-templates/ra
 import { TenantModule } from './shared/common/tenant/tenant.module';
 import { PermissionMode } from './shared/common/decorators/require-permission.decorator';
 import { PermissionsModule } from './modules/user-management/permissions/permissions.module';
+import { PatientReportsModule } from '@modules/patient-reports/patient-reports/patient-reports.module';
 
 
 @Module({
@@ -121,6 +122,7 @@ import { PermissionsModule } from './modules/user-management/permissions/permiss
     OwnerDashboardModule,
     AccessModule,
     PatientAccessModule,
+    PatientReportsModule,
 
     //LabflowInventoryModule
     LabflowInventoryItemsModule,

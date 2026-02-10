@@ -145,9 +145,14 @@ export const PatientReportItem: React.FC<ReportItemProps> = ({
 
         <div className="flex flex-col gap-1 w-full">
           <div className="font-semibold text-foreground flex items-center gap-2">
-            {report.patientTest?.test?.testName || "Unnamed"}
+            {report.testName || report.patientTest?.test?.testName || "Unnamed"}
             <PaymentStatusBadge />
           </div>
+          {(report.testCategory || report.patientTest?.test?.testCategory) && (
+            <div className="text-xs text-muted-foreground">
+              {report.testCategory || report.patientTest?.test?.testCategory}
+            </div>
+          )}
 
           {/* ✅ Show payment warning message */}
           {!isReportAccessible && (

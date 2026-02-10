@@ -24,29 +24,38 @@ export interface PatientRequestUser {
 
 @Injectable()
 export class PatientJwtAuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly jwtService: JwtService) { }
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest();
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
 
-    const header = req.headers?.authorization;
-    if (!header || typeof header !== 'string' || !header.startsWith('Bearer ')) {
-      throw new UnauthorizedException('Authorization header missing or malformed');
+    // 1️⃣ Prefer cookie
+    const cookieToken = req.cookies?.patient_access;
+
+    // 2️⃣ Fallback: header token (QR / first visit only)
+    const headerToken =
+      typeof req.headers?.authorization === 'string' &&
+        req.headers.authorization.startsWith('Bearer ')
+        ? req.headers.authorization.slice(7)
+        : null;
+
+    const token = cookieToken || headerToken;
+
+    if (!token) {
+      throw new UnauthorizedException('Patient session missing');
     }
-
-    const token = header.slice(7);
 
     let payload: PatientJwtPayload;
     try {
-      payload = this.jwtService.verify<PatientJwtPayload>(token, {
-        secret: process.env.PATIENT_JWT_SECRET,   // ✅ separate secret
+      payload = this.jwtService.verify(token, {
+        secret: process.env.PATIENT_JWT_SECRET,
         ignoreExpiration: false,
       });
     } catch {
-      throw new UnauthorizedException('Invalid or expired patient token');
+      throw new UnauthorizedException('Invalid patient session');
     }
 
-    // ✅ STRICT claim checks
+    // 🔒 strict claims
     if (
       payload.typ !== 'patient' ||
       payload.aud !== 'labflow_patient' ||
@@ -57,10 +66,10 @@ export class PatientJwtAuthGuard implements CanActivate {
     }
 
     req.user = {
-      id: payload.sub,        // patientId
+      id: payload.sub,
       labId: payload.labId,
       role: 'patient',
-    } satisfies PatientRequestUser;
+    };
 
     return true;
   }

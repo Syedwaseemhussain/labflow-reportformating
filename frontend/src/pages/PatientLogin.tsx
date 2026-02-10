@@ -15,17 +15,23 @@ import {
 } from "@/components/ui/card";
 
 const PatientLogin: React.FC = () => {
-  const { login } = usePatientAuth();
+  const { login, patient, hydrated } = usePatientAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [patientId, setPatientId] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
   const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
+
+
+  // ✅ 1️⃣ CHECK IF ALREADY LOGGED IN - REDIRECT
+  useEffect(() => {
+    if (patient) {
+      navigate("/patient/profile", { replace: true });
+    }
+  }, [patient, navigate]);
 
   // ✅ Auto-login from QR code
   useEffect(() => {
@@ -39,6 +45,23 @@ const PatientLogin: React.FC = () => {
       setAutoLoginAttempted(true);
     }
   }, [searchParams, autoLoginAttempted]);
+
+  // ✅ 2️⃣ SHOW LOADING WHILE HYDRATING
+  if (!hydrated) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <Activity className="mx-auto h-12 w-12 animate-pulse text-lab-blue" />
+          <p className="mt-4 text-lg">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ 3️⃣ IF ALREADY LOGGED IN, DON'T SHOW FORM
+  if (patient) {
+    return null;
+  }
 
   // ✅ Login handler with proper navigation
   const handleLogin = async (id?: string, p?: string) => {
@@ -57,7 +80,7 @@ const PatientLogin: React.FC = () => {
       // ✅ Login via context
       await login(loginId, loginPin);
 
-      // ✅ UNCOMMENTED - Navigate after successful login
+      // ✅ Navigate after successful login
       navigate("/patient/profile", { replace: true });
 
     } catch (err: any) {

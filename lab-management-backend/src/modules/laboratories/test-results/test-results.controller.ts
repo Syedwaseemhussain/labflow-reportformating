@@ -27,25 +27,7 @@ export class TestResultsController {
   constructor(private readonly testResultsService: TestResultsService) { }
 
 
-  @UseGuards(PatientJwtAuthGuard)
-  @Get('by-patient-self')
-  async getPatientOwnResults(@Req() req) {
-    //console.log("Decoded patient user:", req.user);
-    return this.testResultsService.getReportsSelfPatient(req.user.id, req.user.labId);
-  }
-
-  @UseGuards(PatientJwtAuthGuard)
-  @Get('self/:id')
-  async getSelfReportById(
-    @Param('id') reportId: string,
-    @Req() req: any
-  ) {
-    return this.testResultsService.getSelfReportById(
-      reportId,
-      req.user.id,
-      req.user.labId
-    );
-  }
+  
 
   // ==================== 🔒 STAFF/ADMIN ROUTES (With Permissions) =======================
 

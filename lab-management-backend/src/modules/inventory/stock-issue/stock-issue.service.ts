@@ -738,7 +738,7 @@ export class StockIssueService {
                 $expr: {
                   $and: [
                     { $eq: ["$_id", "$$pid"] },
-                    { $eq: ["$labId", "$$labId"] }
+                    { $eq: ["$lab", "$$labId"] }
                   ]
                 }
               }

@@ -234,7 +234,6 @@ export function TestPerformDialog({ open, onClose, test, onTestStarted }) {
               testId: test.testId,
               batchNo: r.batchNo || "",
               patientTestId: test._id,
-              //patientId: test.patientId || test.patient?._id,
             };
           })
         };

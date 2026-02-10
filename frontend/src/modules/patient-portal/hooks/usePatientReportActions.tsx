@@ -3,15 +3,49 @@ import { useToast } from "@/components/ui/use-toast";
 import { patientApiClient } from "@/lib/patientApi";
 import { pdf } from "@react-pdf/renderer";
 import { saveAs } from "file-saver";
-import { TestResultPDF } from "@labs/components/test-results/TestResultPDF";
+import { TestResultPDF } from "@/modules/labs/components/test-results/TestResultPDF";
 import { useLabBranding } from "@/hooks/useLabBranding";
-import { usePatientAuth } from "@/contexts/PatientAuthContext";
+import { useLabFormat } from "@/hooks/useLabFormat";
+import QRCode from "qrcode";
 
 export function usePatientReportActions() {
   const { toast } = useToast();
   const { branding } = useLabBranding();
-  const { patient } = usePatientAuth();
-  const token = patient?.token;
+  const { formatDate, formatDateTime, sampleCollectionEnabled } = useLabFormat();
+
+  const baseUrl = import.meta.env.VITE_FRONTEND_URL || "http://localhost:8080";
+  const fallbackLogin = `${baseUrl}/patient-login`;
+
+  const qrFromUrl = (url: string) => {
+    return QRCode.toDataURL(url, { width: 180, margin: 1 });
+  };
+
+  const buildReportUrl = (patientId: string, pin: string, reportId: string) => {
+    return `${baseUrl}/patient-login?patientId=${patientId}&pin=${pin}&redirectTo=/test-results/${reportId}`;
+  };
+
+  const generatePatientQR = async (report: any) => {
+    try {
+      const reportId = report?.testResultId || report?._id;
+      if (!reportId) return qrFromUrl(fallbackLogin);
+
+      const { data } = await patientApiClient.get("/patient-access/my-access");
+      const patientId = data?.patientId;
+      const pin = data?.accessPin;
+
+      if (!patientId || !pin) return qrFromUrl(fallbackLogin);
+      const url = buildReportUrl(patientId, pin, reportId);
+      return qrFromUrl(url);
+    } catch {
+      return qrFromUrl(fallbackLogin);
+    }
+  };
+
+  const toSafeFilePart = (value?: string) =>
+    (value || "")
+      .trim()
+      .replace(/\s+/g, "_")
+      .replace(/[^a-zA-Z0-9_-]/g, "");
 
 
   // 🟢 Helper: Fetch branding by labId
@@ -35,9 +69,7 @@ export function usePatientReportActions() {
       return;
     }
     try {
-      const res = await patientApiClient.get(`/test-results/self/${testResultId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await patientApiClient.get(`/patient-reports/self/${testResultId}`);
       return res.data;
     } catch (err) {
       toast({
@@ -50,19 +82,32 @@ export function usePatientReportActions() {
   };
 
 
-  const generateAndDownloadPDF = async (result: any, fileName: string, branding: any, printMode?: "plain" | "letterhead") => {
+  const generateAndDownloadPDF = async (
+    result: any,
+    fileName: string,
+    branding: any,
+    qrImage?: string,
+    printMode?: "plain" | "letterhead"
+  ) => {
     const blob = await pdf(
       <TestResultPDF
         result={result}
         branding={branding}
         plainMode={printMode === "plain"}
         previousResults={result.previousResults}
+        qrImage={qrImage}
+        formatters={{ formatDate, formatDateTime, sampleCollectionEnabled }}
       />
     ).toBlob();
     saveAs(blob, fileName);
   };
 
-  const generateAndOpenPDF = async (result: any, branding: any, printMode?: "plain" | "letterhead") => {
+  const generateAndOpenPDF = async (
+    result: any,
+    branding: any,
+    qrImage?: string,
+    printMode?: "plain" | "letterhead"
+  ) => {
     if (typeof window === "undefined") return;
     // console.log("[PatientPortal] TestResultPDF call", { result, branding });
 
@@ -88,6 +133,8 @@ export function usePatientReportActions() {
         branding={branding}
         plainMode={printMode === "plain"}
         previousResults={result.previousResults}
+        qrImage={qrImage}
+        formatters={{ formatDate, formatDateTime, sampleCollectionEnabled }}
       />
     ).toBlob();
 
@@ -96,13 +143,20 @@ export function usePatientReportActions() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
-  const generateAndSharePDF = async (result: any, branding: any, printMode?: "plain" | "letterhead") => {
+  const generateAndSharePDF = async (
+    result: any,
+    branding: any,
+    qrImage?: string,
+    printMode?: "plain" | "letterhead"
+  ) => {
     const blob = await pdf(
       <TestResultPDF
         result={result}
         branding={branding}
         plainMode={printMode === "plain"}
         previousResults={result.previousResults}
+        qrImage={qrImage}
+        formatters={{ formatDate, formatDateTime, sampleCollectionEnabled }}
       />
     ).toBlob();
 
@@ -132,7 +186,10 @@ export function usePatientReportActions() {
     report: any,
     printMode?: "plain" | "letterhead"
   ) => {
-    const testResultId = report?._id; // Use TestResult._id not PatientTest._id
+    const testResultId =
+      report?.testResultId ||
+      report?._id ||
+      report?.patientTest?._id;
     if (!testResultId) {
       toast({
         title: "Invalid report",
@@ -172,21 +229,35 @@ export function usePatientReportActions() {
 
     const computedStatus = fullReportData.status || "pending";
     const finalReportPayload = { ...fullReportData, status: computedStatus };
+    const qrImage = await generatePatientQR(finalReportPayload);
+
+    const patientName =
+      finalReportPayload?.patientTest?.patient?.fullName ||
+      finalReportPayload?.patient?.fullName ||
+      "Patient";
+    const labShortCode =
+      branding?.shortCode ||
+      branding?.labShortCode ||
+      "LAB";
+    const filePrefix = `${toSafeFilePart(labShortCode)}-${toSafeFilePart(patientName)}`;
+    const fileName = `${filePrefix}.pdf`;
 
     switch (action) {
       case "download":
         await generateAndDownloadPDF(
           finalReportPayload,
-          `Report-${report._id}.pdf`, branding,
+          fileName,
+          branding,
+          qrImage,
           printMode
         );
         break;
       case "print":
       case "view":
-        await generateAndOpenPDF(finalReportPayload, branding, printMode);
+        await generateAndOpenPDF(finalReportPayload, branding, qrImage, printMode);
         break;
       case "share":
-        await generateAndSharePDF(finalReportPayload, branding, printMode);
+        await generateAndSharePDF(finalReportPayload, branding, qrImage, printMode);
         break;
     }
   };

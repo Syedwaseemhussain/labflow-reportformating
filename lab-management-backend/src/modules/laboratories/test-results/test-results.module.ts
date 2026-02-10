@@ -27,5 +27,6 @@ import { TenantModule } from '@/shared/common/tenant/tenant.module';
   ],
   controllers: [TestResultsController],
   providers: [TestResultsService], // ✅ Add guard if used as provider
+  exports: [TestResultsService],
 })
 export class TestResultsModule {}

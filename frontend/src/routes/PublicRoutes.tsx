@@ -9,6 +9,8 @@ import Signup from "@/pages/Signup";
 export default function PublicRoutes() {
     return (
         <Routes>
+            <Route index element={<Navigate to="/login" replace />} />
+
             {/* Main login for lab users & superadmin */}
             <Route path="login" element={<Login />} />
 
@@ -20,8 +22,8 @@ export default function PublicRoutes() {
             <Route path="forgot-password" element={<ForgetPassword />} />
             <Route path="signup" element={<Signup />} />
 
-            {/* Catch-all → absolute redirect */}
-            <Route path="*" element={<Navigate to="/patient-login" replace />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
+
         </Routes>
     );
 }

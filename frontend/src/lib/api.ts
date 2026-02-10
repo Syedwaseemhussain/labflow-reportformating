@@ -9,7 +9,7 @@ export const apiClient = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  withCredentials: true, // ✅ COOKIES AUTOMATICALLY SENT
+  withCredentials: true,
 });
 
 
@@ -30,7 +30,6 @@ apiClient.interceptors.request.use(async (config) => {
   const deviceId = await getOrCreateDeviceId();
   config.headers["X-Device-Id"] = deviceId;
 
-
   if (config.data instanceof FormData) {
     delete config.headers["Content-Type"];
   }
@@ -47,18 +46,34 @@ apiClient.interceptors.response.use(
 
     // Check if request was already cancelled due to redirect
     if (originalRequest.__redirected) {
-      return Promise.reject(new Error('Request cancelled due to authentication failure'));
+      return Promise.reject(new Error("Request cancelled due to authentication failure"));
     }
-    // ✅ ⛔ IMPORTANT: Never try to refresh on login request
+
+    // Never try to refresh on login request
     if (originalRequest.url?.includes("/auth/login")) {
       return Promise.reject(err);
     }
-    const isOnLoginPage = window.location.pathname === "/login";
+
+    // ✅ FIX: Sab public pages jahan lab auth redirect NAHI karna
+    // Pehle sirf "/login" tha — "/patient-login" miss ho raha tha
+    // Isiliye patient /patient-login pe jaata tha aur /login pe redirect ho jaata tha
+    const PUBLIC_PATHS = [
+      "/login",
+      "/patient-login",
+      "/patient",
+      "/signup",
+      "/forgot-password",
+      "/verify-email",
+    ];
+    const isOnPublicPage = PUBLIC_PATHS.some((p) =>
+      window.location.pathname.startsWith(p)
+    );
+
     const isRefreshRequest = originalRequest.url?.includes("/auth/refresh-token");
 
     // 1. Handle refresh token failure
     if (isRefreshRequest && status === 401) {
-      if (!isOnLoginPage) {
+      if (!isOnPublicPage) {
         window.location.replace("/login");
       }
       return Promise.reject(err);
@@ -70,16 +85,13 @@ apiClient.interceptors.response.use(
       message === "jwt expired" ||
       message === "TokenExpiredError";
 
-
     // 2. Handle expired access token (auto-refresh via cookies)
-    // Only attempt refresh if it's strictly an expiration error
-    if (status === 401 && isExpiredToken && !originalRequest._retry && !isOnLoginPage) {
+    if (status === 401 && isExpiredToken && !originalRequest._retry && !isOnPublicPage) {
       originalRequest._retry = true;
 
       if (!isRefreshing) {
         isRefreshing = true;
         try {
-          // ✅ NO TOKEN NEEDED - COOKIES AUTOMATICALLY SENT
           await axios.post(
             `${import.meta.env.VITE_API_URL || API_BASE_URL}/auth/refresh-token`,
             {},
@@ -91,11 +103,10 @@ apiClient.interceptors.response.use(
         } catch (refreshError) {
           isRefreshing = false;
 
-          // 🛑 CRITICAL FIX: Reject all queued requests so they don't hang
           refreshSubscribers.forEach((cb) => cb(refreshError));
           refreshSubscribers = [];
 
-          if (!isOnLoginPage) {
+          if (!isOnPublicPage) {
             window.location.replace("/login");
           }
           return Promise.reject(refreshError);
@@ -113,8 +124,8 @@ apiClient.interceptors.response.use(
       });
     }
 
-    // 3. Handle other 401 errors (like "invalid signature", "invalid token", etc.)
-    if (status === 401 && !isOnLoginPage) {
+    // 3. Handle other 401 errors
+    if (status === 401 && !isOnPublicPage) {
       window.location.replace("/login");
       return Promise.reject(err);
     }
@@ -135,7 +146,8 @@ apiClient.interceptors.response.use(
 
     // 5. Show error toasts for other errors
     if (status && status >= 400 && status !== 401) {
-      let message = err.response?.data?.message ||
+      let message =
+        err.response?.data?.message ||
         err.response?.data?.error ||
         err.message ||
         "Something went wrong";

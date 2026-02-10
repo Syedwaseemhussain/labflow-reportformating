@@ -85,7 +85,8 @@ export class PatientAccessService {
       },
       {
         secret: process.env.PATIENT_JWT_SECRET,
-        expiresIn: process.env.PATIENT_JWT_EXPIRES || '15m',
+        // Keep in sync with patient_access cookie maxAge (24h) unless overridden
+        expiresIn: process.env.PATIENT_JWT_EXPIRES || '24h',
       }
     );
 

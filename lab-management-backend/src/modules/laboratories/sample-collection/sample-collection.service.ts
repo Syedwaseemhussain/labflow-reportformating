@@ -1109,7 +1109,7 @@ export class SampleCollectionService {
       const foundPatientTest = item.patientTestId
         ? await this.patientTestModel.findOne({
           _id: item.patientTestId,
-          labId,
+          lab: new Types.ObjectId(labId),
         }).lean()
         : null;
       const patientId = foundPatientTest?.patient?.toString?.() || undefined;

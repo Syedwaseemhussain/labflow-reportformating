@@ -1,15 +1,7 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  ReactNode,
-  useCallback,
-  useMemo,
-} from "react";
+// AuthContext.tsx (LAB AUTH ONLY)
+import React, { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { apiClient } from "@/lib/api";
 import { normalizeUser } from "@/lib/normalizeUser";
-import { useNavigate } from "react-router-dom";
 
 interface User {
   _id: string;
@@ -20,61 +12,78 @@ interface User {
   sessionType: "lab" | "superadmin";
 }
 
-interface AuthContextType {
+interface AuthContextValue {
   user: User | null;
+  loading: boolean;
   hydrated: boolean;
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  token: string | null;
+  setUser: (user: User | null) => void;
   logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({
+const AuthContext = createContext<AuthContextValue>({
   user: null,
+  loading: true,
   hydrated: false,
-  setUser: () => { },
-  logout: async () => { },
+  token: null,
+  setUser: () => {},
+  logout: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const [hydrated, setHydrated] = useState(false);
+  const [token, setToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("labflow_token");
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await apiClient.get("/users/me");
-        setUser(normalizeUser(res.data) as User);
-      } catch {
-        // ✅ ANY failure = unauth (simple & safe)
-        setUser(null);
-      } finally {
-        setHydrated(true);
-      }
-    };
+    const isPatientRoute =
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/patient") ||
+        window.location.pathname.startsWith("/patient-login"));
 
-    checkAuth();
+    if (isPatientRoute) {
+      setLoading(false);
+      setHydrated(true);
+      return;
+    }
+
+    apiClient
+      .get("/users/me")
+      .then((res) => setUser(normalizeUser(res.data) as User))
+      .catch(() => setUser(null))
+      .finally(() => {
+        setLoading(false);
+        setHydrated(true);
+      });
   }, []);
 
   const logout = useCallback(async () => {
     try {
       await apiClient.post("/auth/logout");
+    } catch {
+      // Best-effort logout
     } finally {
       setUser(null);
-      localStorage.removeItem("labflow_settings");
-      localStorage.removeItem("labflow_branding_cache");
-      navigate("/login", { replace: true });
+      setToken(null);
+      try {
+        localStorage.removeItem("labflow_token");
+      } catch {
+        // ignore storage errors
+      }
     }
-  }, [navigate]);
-
-  const authValue = useMemo(
-    () => ({ user, hydrated, setUser, logout }),
-    [user, hydrated, logout]
-  );
+  }, []);
 
   return (
-    <AuthContext.Provider value={authValue}>
+    <AuthContext.Provider value={{ user, loading, hydrated, token, setUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

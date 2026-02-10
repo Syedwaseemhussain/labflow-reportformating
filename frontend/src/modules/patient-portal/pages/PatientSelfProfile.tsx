@@ -34,9 +34,12 @@ interface Patient {
 
 interface LabBranding {
   name: string;
-  logoUrl: string;
+  logoUrl?: string;
   tagline?: string;
+  address?: string;
+  contact?: string;
 }
+
 
 interface Report {
   _id: string;
@@ -54,20 +57,25 @@ interface Report {
 
 export default function PatientSelfProfile() {
   const { patient, logout } = usePatientAuth();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<Patient | null>(null);
   const [labBranding, setLabBranding] = useState<LabBranding | null>(null);
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<Report[]>([]);
   const { handleReportAction } = usePatientReportActions();
   const { toast } = useToast(); // ✅ Toast hook
-  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/patient-login", { replace: true });
+  };
 
   // ✅ Improved payment check function (case insensitive)
   const isReportAccessible = (report: Report): boolean => {
     return report.paymentStatus?.toLowerCase() === 'paid';
   };
 
-  
+
 
   // ✅ Modified report action handler with payment check
   const handleReportActionWithPaymentCheck = async (action: string, report: Report) => {
@@ -87,12 +95,11 @@ export default function PatientSelfProfile() {
 
   //----------------------- Lab & Patient Profile-----------------------------
   useEffect(() => {
+    if (!patient || profile) return;
+
     const fetchProfile = async () => {
       try {
-        if (!patient?.token) return;
-        const res = await patientApiClient.get(`/patients/self`, {
-          headers: { Authorization: `Bearer ${patient.token}` },
-        });
+        const res = await patientApiClient.get(`/patients/self`);
         setProfile(res.data);
         // 2. Fetch lab branding after patient profile is loaded
         if (res.data?.labId) {
@@ -105,24 +112,22 @@ export default function PatientSelfProfile() {
         setLoading(false);
       }
     };
-    if (patient?.patientId && patient?.token) fetchProfile();
+    if (patient) fetchProfile();
   }, [patient]);
 
   //---------------------------------Reports---------------------
   useEffect(() => {
     const fetchReports = async () => {
-      if (!patient?.token) return;
+
       try {
-        const res = await patientApiClient.get(`/test-results/by-patient-self`, {
-          headers: { Authorization: `Bearer ${patient.token}` },
-        });
-      //  console.log("📊 Reports fetched:", res.data); // ✅ Debug log
+        const res = await patientApiClient.get(`/patient-reports/self`);
+        //  console.log("📊 Reports fetched:", res.data); // ✅ Debug log
         setReports(res.data);
       } catch (error) {
         console.error("Error fetching reports", error);
       }
     };
-    if (patient?.patientId && patient?.token) fetchReports();
+    if (patient) fetchReports();
   }, [patient]);
 
   if (loading) {
@@ -138,7 +143,7 @@ export default function PatientSelfProfile() {
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-red-50 to-rose-50 gap-4">
         <AlertCircle className="h-16 w-16 text-red-500" />
         <h1 className="text-2xl font-bold">Profile Not Found</h1>
-        <Button onClick={logout}>Logout</Button>
+        <Button onClick={handleLogout}>Logout</Button>
       </div>
     );
   }
@@ -162,7 +167,7 @@ export default function PatientSelfProfile() {
   }) => {
     // ✅ Case insensitive check
     const normalizedStatus = paymentStatus?.toLowerCase();
-    
+
     if (normalizedStatus === 'paid') {
       return null;
     }
@@ -205,25 +210,51 @@ export default function PatientSelfProfile() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100">
       {/* Static Header */}
-      <header className="w-full flex items-center px-4 sm:px-8 py-4 bg-white/80 shadow sticky top-0 z-20">
-        {labBranding?.logoUrl && (
-          <img
-            src={labBranding.logoUrl}
-            alt="Lab Logo"
-            className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded-full mr-3"
-          />
-        )}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-wide mr-2">
-          {labBranding?.name || "Lab Name"}
-        </h1>
-        <div className="flex-1" />
-        <Button
-          variant="outline"
-          className="rounded-full"
-          onClick={logout}
-        >
-          Logout
-        </Button>
+      <header className="w-full sticky top-0 z-20 bg-white/80 backdrop-blur shadow">
+        <div className="flex items-center gap-3 px-4 sm:px-8 py-4">
+          {labBranding?.logoUrl && (
+            <img
+              src={labBranding.logoUrl}
+              alt="Lab Logo"
+              className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded-full"
+            />
+          )}
+
+          {/* Lab Info */}
+          <div className="flex flex-col min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-primary tracking-wide truncate">
+              {labBranding?.name || "Lab Name"}
+            </h1>
+
+            {(labBranding?.address || labBranding?.contact) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-muted-foreground mt-0.5">
+                {labBranding?.address && (
+                  <span className="flex items-center gap-1 truncate max-w-[300px]">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    {labBranding.address}
+                  </span>
+                )}
+                {labBranding?.contact && (
+                  <span className="flex items-center gap-1 whitespace-nowrap">
+                    <Phone className="h-3.5 w-3.5" />
+                    {labBranding.contact}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1" />
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={handleLogout}
+          >
+            Logout
+          </Button>
+        </div>
       </header>
 
       <div className="flex-1 w-full max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 px-2 sm:px-8 pt-6 pb-10 min-h-[calc(100vh-90px)]">
@@ -321,7 +352,10 @@ export default function PatientSelfProfile() {
                   {reports.length > 0 ? (
                     <div className="space-y-4">
                       {reports.map((report, idx) => (
-                        <div key={report._id} className="relative">
+                        <div
+                          key={report._id || `${report.patientTest?.test?.testName ?? "report"}-${idx}`}
+                          className="relative"
+                        >
                           {/* ✅ Payment Status Badge */}
                           <PaymentStatusBadge
                             paymentStatus={report.paymentStatus}

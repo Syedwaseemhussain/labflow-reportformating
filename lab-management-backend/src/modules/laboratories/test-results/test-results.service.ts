@@ -435,9 +435,15 @@ export class TestResultsService {
       const resultAny = result as any;
       const patientTestId = resultAny.patientTest?._id?.toString() || resultAny.patientTest?.toString();
       const invoiceData = paymentMap.get(patientTestId);
+      const test = resultAny.patientTest?.test;
 
       return {
         ...resultAny,
+        labId: labId,
+        testResultId: resultAny._id?.toString(),
+        testName: test?.testName,
+        testCategory: test?.testCategory,
+        testType: test?.testType,
         paymentStatus: invoiceData?.paymentStatus || 'unpaid',
         paidAmount: invoiceData?.paidAmount || 0,
         totalAmount: invoiceData?.totalAmount || 0
@@ -511,22 +517,43 @@ export class TestResultsService {
 
     if (!patientDoc) throw new NotFoundException("Patient not found");
 
-    // 2. Find the report
-    const report = await this.resultModel.findOne({
-      _id: new Types.ObjectId(reportId),
-      lab: new Types.ObjectId(labId),
-      patient: patientDoc._id,
-    })
-      .populate({
-        path: 'patientTest',
-        populate: [
-          { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId mrNo' },
-          { path: 'test', select: 'testName testType' },
-        ],
-      })
-      .populate('reportedBy', 'name email')
-      .lean();
+    // 2. Find the report (by TestResult._id)
+    const reportObjectId = Types.ObjectId.isValid(reportId)
+      ? new Types.ObjectId(reportId)
+      : null;
 
+    const populateReport = (query: any) =>
+      query
+        .populate({
+          path: 'patientTest',
+          populate: [
+            { path: 'patient', select: 'fullName gender dateOfBirth dobPrecision birthYear patientId mrNo' },
+            { path: 'test', select: 'testName testType' },
+          ],
+        })
+        .populate('reportedBy', 'name email')
+        .lean();
+
+    let report = reportObjectId
+      ? await populateReport(
+          this.resultModel.findOne({
+            _id: reportObjectId,
+            lab: new Types.ObjectId(labId),
+            patient: patientDoc._id,
+          })
+        )
+      : null;
+
+    // Fallback: some clients send PatientTest._id instead of TestResult._id
+    if (!report && reportObjectId) {
+      report = await populateReport(
+        this.resultModel.findOne({
+          patientTest: reportObjectId,
+          lab: new Types.ObjectId(labId),
+          patient: patientDoc._id,
+        })
+      );
+    }
     if (!report) throw new NotFoundException("Report not found");
 
     // ✅ FIXED: Invoice table se payment status fetch karein
@@ -562,10 +589,16 @@ export class TestResultsService {
     }
 
     const computedReport = this.computeStatuses([report])[0];
+    const test = reportAny.patientTest?.test;
 
     // ✅ Payment fields add karein response mein
     return {
       ...computedReport,
+      labId: labId,
+      testResultId: reportAny._id?.toString(),
+      testName: test?.testName,
+      testCategory: test?.testCategory,
+      testType: test?.testType,
       paymentStatus: paymentStatus,
       paidAmount: invoice?.paidAmount,
       totalAmount: invoice?.totalAmount,
