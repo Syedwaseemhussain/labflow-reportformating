@@ -79,14 +79,21 @@ apiClient.interceptors.response.use(
       return Promise.reject(err);
     }
 
-    // Determine if the error is a token expiration
-    const message = err.response?.data?.message;
-    const isExpiredToken =
-      message === "jwt expired" ||
-      message === "TokenExpiredError";
+    // Determine request type for refresh policy
+    const isLoginRequest = originalRequest.url?.includes("/auth/login");
+    const isLogoutRequest = originalRequest.url?.includes("/auth/logout");
+
+    // try refresh for most 401s on protected pages
+    const shouldTryRefresh =
+      status === 401 &&
+      !originalRequest._retry &&
+      !isOnPublicPage &&
+      !isRefreshRequest &&
+      !isLoginRequest &&
+      !isLogoutRequest;
 
     // 2. Handle expired access token (auto-refresh via cookies)
-    if (status === 401 && isExpiredToken && !originalRequest._retry && !isOnPublicPage) {
+    if (shouldTryRefresh) {
       originalRequest._retry = true;
 
       if (!isRefreshing) {

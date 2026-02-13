@@ -58,8 +58,7 @@ import { RadiologyTemplatesModule } from './labflow-admin/radiology-templates/ra
 import { TenantModule } from './shared/common/tenant/tenant.module';
 import { PermissionMode } from './shared/common/decorators/require-permission.decorator';
 import { PermissionsModule } from './modules/user-management/permissions/permissions.module';
-import { PatientReportsModule } from '@modules/patient-reports/patient-reports/patient-reports.module';
-
+import { PatientReportsModule } from './modules/patient-portal/patient-reports/patient-reports.module';
 
 @Module({
   imports: [

@@ -1,5 +1,5 @@
 import { usePWAInstallPrompt } from '../../hooks/usePWAInstallPrompt';
-import { useState } from 'react'; // Added for local state
+import { useEffect, useState } from 'react'; // Added for local state
 
 export function PWAInstallPrompt() {
   const {
@@ -14,9 +14,9 @@ export function PWAInstallPrompt() {
   const [showInstructions, setShowInstructions] = useState(showManualInstructions);
 
   // Sync with hook state
-  if (showManualInstructions !== showInstructions) {
+  useEffect(() => {
     setShowInstructions(showManualInstructions);
-  }
+  }, [showManualInstructions]);
 
   if (!isInstallable) return null;
 

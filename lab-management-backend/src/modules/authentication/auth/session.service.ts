@@ -6,6 +6,7 @@ import { RefreshSession, RefreshSessionDocument } from '../schemas/refresh-sessi
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { UAParser } from 'ua-parser-js';
+import { ConfigService } from '@nestjs/config';
 
 
 export interface CreateSessionDto {
@@ -23,6 +24,7 @@ export class SessionService {
     constructor(
         @InjectModel(RefreshSession.name)
         private sessionModel: Model<RefreshSessionDocument>,
+        private configService: ConfigService,
     ) { }
 
     // ✅ Create new session on login
@@ -77,7 +79,8 @@ export class SessionService {
             throw new UnauthorizedException('Session expired');
         }
 
-        if (session.rotationCount >= 50) {
+        const maxRotations = this.configService.get<number>('SESSION_MAX_ROTATIONS', 500,);
+        if (session.rotationCount >= maxRotations) {
             await this.revokeSession(session.sessionId, 'rotation_limit');
             throw new Error('Session rotation limit exceeded');
         }

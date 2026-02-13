@@ -55,19 +55,15 @@ const styles = StyleSheet.create({
     /* -------- 80mm RECEIPT IMPROVED -------- */
     receiptPage: {
         padding: 10,
-        fontSize: 7,
-        fontFamily: "Helvetica",
-        backgroundColor: "#fff",
+        fontSize: 8,
+        fontFamily: "Courier",
+
     },
     receiptHeaderSection: {
         marginBottom: 10,
     },
     receiptPatientSection: {
-        backgroundColor: "#ffffff",
-        padding: 6,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: "#ffffff",
+        padding: 4,
         marginBottom: 10,
     },
     receiptTestsSection: {
@@ -87,7 +83,7 @@ const styles = StyleSheet.create({
         marginBottom: 2,
     },
     receiptTableHeaderText: {
-        fontSize: 6.5,
+        fontSize: 7.5,
         fontWeight: 700,
     },
     receiptTestRow: {
@@ -95,20 +91,20 @@ const styles = StyleSheet.create({
         paddingVertical: 2,
     },
     receiptTestCell: {
-        fontSize: 6,
-        lineHeight: 1.2,
+        fontSize: 9,
+        lineHeight: 1.25,
+        wordBreak: "break-word" as any,
     },
     receiptTotalsSection: {
-        backgroundColor: "#ffffff",
         padding: 8,
-        borderRadius: 4,
-        borderWidth: 1,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
         marginBottom: 10,
     },
     receiptQrSection: {
-        backgroundColor: "#ffffff",
         padding: 8,
-        borderRadius: 4,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
         borderWidth: 1,
         marginBottom: 10,
     },
@@ -120,7 +116,6 @@ const styles = StyleSheet.create({
         marginTop: 8,
         paddingTop: 6,
         borderTopWidth: 1,
-        borderTopColor: '#e2e8f0',
     },
     receiptRow: {
         flexDirection: 'row',
@@ -128,27 +123,28 @@ const styles = StyleSheet.create({
         marginBottom: 2,
     },
     receiptLabel: {
-        fontSize: 6.5,
+        fontSize: 9,
         fontWeight: 700,
-        color: '#374151',
+        color: '#000000',
     },
     receiptValue: {
-        fontSize: 6.5,
-        color: '#111827',
+        fontSize: 9,
+        color: '#000000',
     },
 
     // ✅ ADD THESE MISSING STYLES
     receiptDivider: {
         marginVertical: 4,
-        borderTopWidth: 0.5,
+        borderTopWidth: 1,
         borderTopStyle: 'dashed',
-        borderTopColor: '#cbd5e1',
+        borderTopColor: '#000000',
     },
     receiptQrBox: {
         backgroundColor: '#fff',
         padding: 4,
         borderRadius: 3,
         borderWidth: 1,
+
         borderColor: '#ddd',
     },
 
@@ -336,11 +332,10 @@ function Receipt80mm(props: InvoicePDFProps) {
 
                 {branding?.tagline && (
                     <Text style={{
-                        fontSize: 4.5,
+                        fontSize: 6,
                         textAlign: 'center',
                         marginBottom: 2,
-                        color: '#666',
-                        fontStyle: 'italic',
+                        color: '#020202',
                     }}>
                         {splitText(branding.tagline, 35)}
                     </Text>
@@ -349,9 +344,9 @@ function Receipt80mm(props: InvoicePDFProps) {
                 {branding?.address && (
                     <Text
                         style={{
-                            fontSize: 4.5,
+                            fontSize: 7,
                             textAlign: 'center',
-                            lineHeight: 1.2,
+                            lineHeight: 1.3,
                             color: '#000000',
                             marginBottom: 2,
                         }}
@@ -361,20 +356,20 @@ function Receipt80mm(props: InvoicePDFProps) {
                 )}
 
 
-                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-                    {branding?.contact && (
-                        <Text style={{ fontSize: 4.5, color: '#000000', marginBottom: 1 }}>
-                            Phone: {branding.contact}
-                        </Text>
-                    )}
+                {/* <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}> */}
+                {branding?.contact && (
+                    <Text style={{ fontSize: 7, color: '#000000', marginBottom: 1 }}>
+                        Phone: {branding.contact}
+                    </Text>
+                )}
 
-                    {branding?.email && (
-                        <Text style={{ fontSize: 4.5, color: '#000000' }}>
-                            Email: {branding.email}
-                        </Text>
-                    )}
+                {branding?.email && (
+                    <Text style={{ fontSize: 7, color: '#000000' }}>
+                        Email: {branding.email}
+                    </Text>
+                )}
 
-                </View>
+                {/* </View> */}
             </View>
 
             {/* ========== INVOICE HEADER ========== */}
@@ -383,10 +378,10 @@ function Receipt80mm(props: InvoicePDFProps) {
                 alignItems: 'center',
                 marginBottom: 4,
             }}>
-                <Text style={{ fontSize: 7, fontWeight: 800, color: '#000000', textTransform: 'uppercase' }}>
+                <Text style={{ fontSize: 8, fontWeight: 800, color: '#000000', textTransform: 'uppercase' }}>
                     INVOICE RECEIPT
                 </Text>
-                <Text style={{ fontSize: 5.5, color: '#000000' }}>
+                <Text style={{ fontSize: 6.5, color: '#000000' }}>
                     {invoice?.invoiceNumber || 'N/A'}
                 </Text>
             </View>
@@ -432,7 +427,7 @@ function Receipt80mm(props: InvoicePDFProps) {
             <View style={styles.receiptTestsSection}>
                 <Text style={[styles.receiptSectionTitle]}>
                     {pricing?.isPackage ? 'HEALTH PACKAGE' : 'TESTS CONDUCTED'}
-                    <Text style={{ fontSize: 6, fontWeight: 'normal' }}>
+                    <Text style={{ fontSize: 7, fontWeight: '700' }}>
                         {' '}({validTests.length} items)
                     </Text>
                 </Text>
@@ -446,7 +441,13 @@ function Receipt80mm(props: InvoicePDFProps) {
                 {validTests.map((test, index) => (
                     <View key={index} style={[styles.receiptTestRow,]}>
                         <Text style={[styles.receiptTestCell, { flex: 0.5 }]}>{index + 1}</Text>
-                        <Text style={[styles.receiptTestCell, { flex: 4 }]}>{test.name}</Text>
+                        <Text
+                            style={[styles.receiptTestCell, { flex: 4 }]}
+                            wrap
+                        >
+                            {test?.name || "-"}
+                        </Text>
+
                         <Text style={[styles.receiptTestCell, { flex: 1.5, textAlign: 'right' }]}>
                             {pricing.isPackage || test.isFromPackage ? '-' : formatCurrency(test.price)}
                         </Text>
@@ -486,14 +487,14 @@ function Receipt80mm(props: InvoicePDFProps) {
                     <>
                         <View style={styles.receiptDivider} />
                         <View style={styles.receiptRow}>
-                            <Text style={{ fontSize: 6.5, color: "green" }}>Paid:</Text>
-                            <Text style={{ fontSize: 6.5, color: "green" }}>
+                            <Text style={{ fontSize: 7.5, color: "green" }}>Paid:</Text>
+                            <Text style={{ fontSize: 7.5, color: "green" }}>
                                 {formatCurrency(invoice?.paidAmount || 0)}
                             </Text>
                         </View>
                         <View style={styles.receiptRow}>
-                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}> Due:</Text>
-                            <Text style={{ fontSize: 6.5, color: "red", fontWeight: 700 }}>
+                            <Text style={{ fontSize: 7.5, color: "red", fontWeight: 700 }}> Due:</Text>
+                            <Text style={{ fontSize: 7.5, color: "red", fontWeight: 700 }}>
                                 {formatCurrency(Math.max(pricing.total - (invoice?.paidAmount || 0), 0))}
                             </Text>
                         </View>
@@ -513,9 +514,9 @@ function Receipt80mm(props: InvoicePDFProps) {
                         </View>
                         <View style={{ flex: 1, marginLeft: 8 }}>
                             <Text style={{ fontSize: 7.5, fontWeight: 700 }}>Login Credentials</Text>
-                            <Text style={{ fontSize: 6.5 }}>URL: {baseUrl}/patient-login</Text>
-                            <Text style={{ fontSize: 6.5 }}>ID: {patient?.patientId}</Text>
-                            <Text style={{ fontSize: 6.5 }}>PIN: {accessPin}</Text>
+                            <Text style={{ fontSize: 7.5 }}>URL: {baseUrl}/patient-login</Text>
+                            <Text style={{ fontSize: 7.5 }}>ID: {patient?.patientId}</Text>
+                            <Text style={{ fontSize: 7.5 }}>PIN: {accessPin}</Text>
                         </View>
                     </View>
                 </View>
@@ -543,7 +544,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                         style={{ width: 20, height: 20, opacity: 0.8 }}
                     />
 
-                    <Text style={{ fontSize: 4.5, color: '#000000' }}>
+                    <Text style={{ fontSize: 7, color: '#000000' }}>
                         Powered by Labflow360
                     </Text>
                 </View>
