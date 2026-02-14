@@ -8,12 +8,12 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { PatientAuthProvider } from "./contexts/PatientAuthContext";
 import { BrowserRouter } from "react-router-dom";
 
-registerSW({
+const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    // Show non-intrusive toast
-    const update = confirm("Update available. Refresh?");
-    if (update) window.location.reload();
+    if (confirm("Update available. Refresh?")) {
+      updateSW(true);
+    }
   },
   onOfflineReady() {
     console.log("✅ PWA ready for offline use");
