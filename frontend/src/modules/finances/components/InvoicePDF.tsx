@@ -16,6 +16,7 @@ import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pd
 import { TraditionalFooter, TraditionalHeader } from "@/modules/labbranding/pdf/traditionalPDF";
 import { InvoiceCalculationResult } from "../hooks/invoiceCalculations";
 import { Footer } from "react-day-picker";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 registerPDFFonts();
 
@@ -30,11 +31,14 @@ export interface InvoicePDFProps {
     accessPin?: string;
     formatCurrency: (n: number) => string;
     formatDate: (d: Date | string) => string;
+    formatDateTime: (d: Date | string) => string;
     layout?: "A4" | "A5" | "A4Half" | "80mm";
     hideLabCopy?: boolean; // ✅ A4Half patient-only
     logoBase64?: string | null;
     qrCodeBase64?: string | null;
     baseUrl: string;
+    printedBy?: string;
+    printedAt?: Date | string;
 }
 
 /* ================= HELPERS ================= */
@@ -56,6 +60,7 @@ const styles = StyleSheet.create({
     receiptPage: {
         padding: 10,
         fontSize: 8,
+        fontWeight: 800,
         fontFamily: "Courier",
 
     },
@@ -167,7 +172,7 @@ const styles = StyleSheet.create({
     },
     regularFooter: {
         position: "absolute",
-        bottom: 15,
+        bottom: 10,
         left: 20,
         right: 20,
         height: 30,
@@ -284,6 +289,7 @@ function Receipt80mm(props: InvoicePDFProps) {
         branding,
         formatCurrency,
         formatDate,
+        formatDateTime,
         qrCodeBase64,
         accessPin,
         baseUrl,
@@ -321,7 +327,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                 )}
 
                 <Text style={{
-                    fontSize: 8,
+                    fontSize: 14,
                     fontWeight: 800,
                     textAlign: 'center',
                     marginBottom: 1,
@@ -529,13 +535,24 @@ function Receipt80mm(props: InvoicePDFProps) {
                 borderTopWidth: 1,
                 borderTopColor: '#e2e8f0',
             }}>
+
+                {/* Print Info */}
+                {/* <View style={{ marginTop: 6 }}> */}
+                <Text style={{ fontSize: 6 }}>
+                    Printed By: {props.printedBy || "System"}
+                </Text>
+                <Text style={{ fontSize: 6 }}>
+                    Printed At: {formatDateTime(props.printedAt || new Date())}
+                </Text>
+                {/* </View> */}
+
                 <View style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     marginBottom: 4,
                 }}>
-                    <Text style={{ fontSize: 5, color: '#666' }}>
+                    <Text style={{ fontSize: 5, color: '#000000' }}>
                         Thank you for your visit!
                     </Text>
 
@@ -545,18 +562,9 @@ function Receipt80mm(props: InvoicePDFProps) {
                     />
 
                     <Text style={{ fontSize: 7, color: '#000000' }}>
-                        Powered by Labflow360
+                        Powered by LabFlow360
                     </Text>
                 </View>
-
-                <Text style={{
-                    fontSize: 4,
-                    color: '#aaa',
-                    textAlign: 'center',
-                    marginTop: 2,
-                }}>
-                    {new Date().getFullYear()} • All Rights Reserved
-                </Text>
             </View>
         </Page>
     );
@@ -578,6 +586,7 @@ function renderA4HalfContent(
         branding,
         formatCurrency,
         formatDate,
+        formatDateTime,
         qrCodeBase64,
         accessPin,
         baseUrl,
@@ -732,6 +741,16 @@ function renderA4HalfContent(
                     </View>
                 ) : null}
 
+                {/* Print Info */}
+                <View style={{ marginTop: 4 }}>
+                    <Text style={{ fontSize: 6 }}>
+                        Printed By: {props.printedBy || "System"}
+                    </Text>
+                    <Text style={{ fontSize: 6 }}>
+                        Printed At: {formatDateTime(props.printedAt || new Date())}
+                    </Text>
+                </View>
+
                 {/* Nurrix mark */}
                 <View style={{ alignItems: "flex-end", marginTop: 8 }}>
                     <Image src={NurrixLogoBase64} style={{ width: 30, height: 30 }} />
@@ -759,6 +778,7 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
         branding,
         formatCurrency,
         formatDate,
+        formatDateTime,
         qrCodeBase64,
         accessPin,
         baseUrl,
@@ -922,6 +942,16 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
                         </View>
                     </View>
                 ) : null}
+
+                {/* Print Info */}
+                {/* <View style={{ marginTop: 4 }}> */}
+                    <Text style={{ fontSize: 6 }}>
+                        Printed By: {props.printedBy || "System"}
+                    </Text>
+                    <Text style={{ fontSize: 6 }}>
+                        Printed At: {formatDateTime(props.printedAt || new Date())}
+                    </Text>
+                {/* </View> */}
 
                 {/* Nurrix mark */}
                 <View style={{ alignItems: "flex-end", marginTop: 10 }}>

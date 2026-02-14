@@ -16,7 +16,7 @@ import { CacheModule } from '@nestjs/cache-manager';
             { name: Role.name, schema: RoleSchema },
         ]),
         CacheModule.register({
-            ttl: 600, // 10 minutes default
+            ttl: 3600, // 10 minutes default
             max: 1000, // max 1000 items in cache
         }),
     ],

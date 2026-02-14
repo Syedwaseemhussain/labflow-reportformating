@@ -12,9 +12,13 @@ import { SessionService } from './session.service';
 
 export interface JwtSessionPayload {
   sub: string;
-  sessionType: "superadmin" | "lab" | "patient";
+  sessionType: "superadmin" | "lab";
   sessionId?: string;
   labId?: string | null;
+  labName?: string | null;
+  labShortCode?: string | null;
+  role?: string;
+  typ: "access" | "refresh";
   aud: string;
   iat?: number;
   exp?: number;
@@ -37,70 +41,58 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET,
+      secretOrKeyProvider: (request, rawJwtToken, done) => {
+        try {
+          const decoded: any = JSON.parse(
+            Buffer.from(rawJwtToken.split('.')[1], 'base64').toString()
+          );
+
+          if (decoded.sessionType === 'superadmin') {
+            done(null, process.env.ADMIN_JWT_SECRET);
+          } else {
+            done(null, process.env.JWT_SECRET);
+          }
+        } catch (err) {
+          done(err, null);
+        }
+      },
     } as StrategyOptions);
+
   }
 
   async validate(payload: JwtSessionPayload): Promise<AuthenticatedUser> {
-    if (!payload.sub || !payload.sessionType) {
-      throw new UnauthorizedException('Invalid token payload');
-    }
+  if (!payload.sub || !payload.sessionType) {
+    throw new UnauthorizedException('Invalid token payload');
+  }
 
-    // ✅ SUPERADMIN: skip User model completely
-    if (payload.sessionType === 'superadmin') {
-      return {
-        _id: payload.sub,
-        id: payload.sub,
-        sessionType: 'superadmin',
-        labId: null,
-        labName: null,
-        labShortCode: null,
-      };
-    }
+  if (payload.typ !== 'access') {
+    throw new UnauthorizedException('Invalid access token type');
+  }
 
-    // ✅ CRITICAL: Validate session for lab users
-    if (payload.sessionType === 'lab') {
-      if (!payload.sessionId) {
-        throw new UnauthorizedException('Session ID missing in token');
-      }
-
-      const session = await this.sessionService.verifySession(payload.sessionId);
-      if (!session) {
-        throw new UnauthorizedException('Session revoked or expired');
-      }
-
-      // ✅ Update last used timestamp
-      await this.sessionService.updateLastUsed(payload.sessionId);
-    }
-
-    const user = await this.userModel
-      .findOne({
-        _id: payload.sub,
-        status: { $regex: /^active$/i }
-      })
-      .select('_id email lab')
-      .populate('lab', 'name shortCode') // ✅ Populate lab details
-      .lean();
-
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
-
-    if (payload.sessionType === 'lab' && !user.lab) {
-      throw new UnauthorizedException('User not assigned to lab');
-    }
-
-    // ✅ Extract lab details
-    const lab = user.lab as any;
+  if (payload.sessionType === 'superadmin') {
     return {
-      _id: user._id.toString(),
-      id: user._id.toString(),
-      email: user.email,
-      sessionType: payload.sessionType,
-      labId: lab?._id?.toString() || null,
-      labName: lab?.name || null,
-      labShortCode: lab?.shortCode || null,
+      _id: payload.sub,
+      id: payload.sub,
+      sessionType: 'superadmin',
+      labId: null,
+      labName: null,
+      labShortCode: null,
     };
   }
+
+  if (payload.sessionType === 'lab') {
+    return {
+      _id: payload.sub,
+      id: payload.sub,
+      sessionType: 'lab',
+      labId: payload.labId || null,
+      labName: payload.labName || null,
+      labShortCode: payload.labShortCode || null,
+    };
+  }
+
+  throw new UnauthorizedException('Invalid session type');
+}
+
 }
 

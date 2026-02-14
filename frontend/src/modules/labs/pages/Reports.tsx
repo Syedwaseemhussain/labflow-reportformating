@@ -102,7 +102,7 @@ export default function Reports() {
 
 
   const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
-  const [selectedReports, setSelectedReports] = useState<string[]>([]);
+  const [selectedReports, setSelectedReports] = useState<Set<string>>(new Set());
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [bulkPrintIds, setBulkPrintIds] = useState<string[] | null>(null);
@@ -155,16 +155,17 @@ export default function Reports() {
 
   const readySelectedReports = useMemo(() => {
     return reports.filter(
-      r =>
-        selectedReports.includes(r._id) &&
+      (r) =>
+        selectedReports.has(r._id) &&
         (r.status === "completed" || r.status === "approved")
     );
   }, [reports, selectedReports]);
 
 
+
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [currentTab]);
 
   //for view 
   useEffect(() => {
@@ -217,7 +218,7 @@ export default function Reports() {
 
 
   useEffect(() => {
-    setShowBulkBar(selectedReports.length > 0);
+    setShowBulkBar(selectedReports.size > 0);
   }, [selectedReports]);
 
 
@@ -263,7 +264,7 @@ export default function Reports() {
       setPrintDialogOpen(false);
       setSelectedReport(null);
       setBulkPrintIds(null);
-      setSelectedReports([]);
+      setSelectedReports(new Set());
 
       setPlainMode(isPlain);
       setPlainSpacing(spacing)
@@ -281,21 +282,29 @@ export default function Reports() {
   };
 
   const toggleReportSelection = (id: string) => {
-    setSelectedReports(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
+    setSelectedReports((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
+
 
   const toggleGroupSelection = (group: GroupedReports) => {
-    const groupReportIds = group.reports.map(r => r._id);
-    const allSelected = groupReportIds.every(id => selectedReports.includes(id));
+    const groupIds = group.reports.map((r) => r._id);
 
-    if (allSelected) {
-      setSelectedReports(prev => prev.filter(id => !groupReportIds.includes(id)));
-    } else {
-      setSelectedReports(prev => [...new Set([...prev, ...groupReportIds])]);
-    }
+    setSelectedReports((prev) => {
+      const next = new Set(prev);
+      const allSelected = groupIds.every((id) => next.has(id));
+
+      if (allSelected) groupIds.forEach((id) => next.delete(id));
+      else groupIds.forEach((id) => next.add(id));
+
+      return next;
+    });
   };
+
 
   const toggleGroupExpansion = (groupKey: string) => {
     setExpandedGroups(prev => {
@@ -312,17 +321,15 @@ export default function Reports() {
   const handleTogglePage = () => {
     if (reports.length === 0) return;
 
-    const allReportIds = viewMode === "grouped"
-      ? groupedReports.flatMap(group => group.reports.map(r => r._id))
-      : reports.map(report => report._id);
+    const allIds =
+      viewMode === "grouped"
+        ? groupedReports.flatMap((g) => g.reports.map((r) => r._id))
+        : reports.map((r) => r._id);
 
-    const allSelected = allReportIds.every(id => selectedReports.includes(id));
-
-    if (allSelected) {
-      setSelectedReports([]);
-    } else {
-      setSelectedReports(allReportIds);
-    }
+    setSelectedReports((prev) => {
+      const allSelected = allIds.every((id) => prev.has(id));
+      return allSelected ? new Set() : new Set(allIds);
+    });
   };
 
   // Payment Status Badge Component
@@ -503,7 +510,7 @@ export default function Reports() {
 
       // ✅ DOWNLOAD/SHARE: Keep existing logic
       const processingToast = toast({
-        title: `Processing ${selectedReports.length} report(s)`,
+        title: `Processing ${selectedReports.size} report(s)`,
         description: "Please wait while we prepare your documents."
       });
 
@@ -583,7 +590,7 @@ export default function Reports() {
         <ReportItem
           key={report._id}
           report={report}
-          isSelected={selectedReports.includes(report._id)}
+          isSelected={selectedReports.has(report._id)}
           onToggleSelection={toggleReportSelection}
           onAction={handleActionWithPrintDialog}
           index={index}
@@ -600,12 +607,9 @@ export default function Reports() {
         const groupKey = `${group.patientId}-${group.date}`;
         const groupReportIds = group.reports.map(r => r._id);
 
-        const allSelected = groupReportIds.every(id =>
-          selectedReports.includes(id)
-        );
-        const someSelected = groupReportIds.some(id =>
-          selectedReports.includes(id)
-        );
+        const allSelected = groupReportIds.every((id) => selectedReports.has(id));
+        const someSelected = groupReportIds.some((id) => selectedReports.has(id));
+
         const readyGroupReports = group.reports.filter(
           r => r.status === "completed" || r.status === "approved"
         );
@@ -655,7 +659,7 @@ export default function Reports() {
                   <PatientGroupReportRow
                     key={report._id}
                     report={report}
-                    isSelected={selectedReports.includes(report._id)}
+                    isSelected={selectedReports.has(report._id)}
                     onToggleSelection={toggleReportSelection}
                     onAction={handleActionWithPrintDialog}
                   />
@@ -786,9 +790,9 @@ export default function Reports() {
 
                 {/* Action Buttons */}
                 <div className="flex gap-3 items-center">
-                  {selectedReports.length > 0 && (
+                  {selectedReports.size > 0 && (
                     <Badge variant="secondary" className="px-3 py-1">
-                      {selectedReports.length} selected
+                      {selectedReports.size} selected
                     </Badge>
                   )}
 
@@ -906,9 +910,7 @@ export default function Reports() {
                       <div className="flex items-center gap-3">
                         <Checkbox
                           id="select-page"
-                          checked={reports.length > 0 && reports.every(r =>
-                            selectedReports.includes(r._id)
-                          )}
+                          checked={reports.length > 0 && reports.every((r) => selectedReports.has(r._id))}
                           onCheckedChange={handleTogglePage}
                           disabled={reports.length === 0}
                           className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"

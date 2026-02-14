@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/contexts/AuthContext";
 import { QRCodeCanvas } from "qrcode.react";
 import { pdf } from "@react-pdf/renderer";
 import { useLabFormat } from "@/hooks/useLabFormat";
@@ -68,13 +69,15 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   appliedPackage = null,
   selectionMode = "tests",
 }) => {
+  const { user } = useAuth();
   const { branding } = useLabBranding();
-  const { formatCurrency, formatDate } = useLabFormat();
+  const { formatCurrency, formatDate, formatDateTime } = useLabFormat();
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [selectedLayout, setSelectedLayout] = useState<"80mm" | "A5" | "A4" | "A4Half">("A4Half");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
   const [accessPin, setAccessPin] = useState("");
   const [printed, setPrinted] = useState(false);
+  const [printedAt, setPrintedAt] = useState<Date | null>(null);
   const [showCloseConfirmDialog, setShowCloseConfirmDialog] = useState(false);
   const API_BASE_URL = "http://localhost:8080";
   const patientPortalUrl = import.meta.env.VITE_PATIENT_PORTAL_URL as string | undefined;
@@ -193,6 +196,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
   const handlePrint = async (layout: "80mm" | "A5" | "A4" | "A4Half") => {
     try {
+      const printTime = new Date();
       const blob = await pdf(
         <InvoicePDF
           patient={patient}
@@ -202,11 +206,14 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           pricing={pricing}
           formatCurrency={formatCurrency}
           formatDate={formatDate}
+          formatDateTime={formatDateTime}
           layout={layout}
           logoBase64={logoBase64}
           branding={branding}
           qrCodeBase64={qrBase64}
           baseUrl={baseUrl}
+          printedBy={user?.name || user?.email || "System"}
+          printedAt={printTime}
         />
       ).toBlob();
 
@@ -215,7 +222,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       if (win) {
         win.focus();
         setPrinted(true); // Mark as printed
-
+        setPrintedAt(printTime);
         // Try to print
         try {
           win.print();
@@ -225,7 +232,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         }
 
         // Auto-close after a delay
-        
+
       }
     } catch (error) {
       console.error("PDF generation failed:", error);
@@ -235,6 +242,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
   const handleDownload = async () => {
     try {
+      const printTime = new Date();
       const blob = await pdf(
         <InvoicePDF
           patient={patient}
@@ -244,11 +252,14 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           pricing={pricing}
           formatCurrency={formatCurrency}
           formatDate={formatDate}
+          formatDateTime={formatDateTime}
           layout={selectedLayout}
           logoBase64={logoBase64}
           branding={branding}
           qrCodeBase64={qrBase64}
           baseUrl={baseUrl}
+          printedBy={user?.fullName || user?.email || "System"}
+          printedAt={printTime}
         />
       ).toBlob();
 
@@ -261,6 +272,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       URL.revokeObjectURL(link.href);
 
       setPrinted(true);
+      setPrintedAt(printTime);
     } catch (error) {
       console.error("Download failed:", error);
       alert("Unable to download invoice. Please try again.");

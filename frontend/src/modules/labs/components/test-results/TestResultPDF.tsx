@@ -732,8 +732,6 @@ export const TestResultPDFContent = ({
   const { formatDate, formatDateTime, sampleCollectionEnabled } = formatters;
   const finalDoctors = doctors;
 
-  console.log("TEST OBJECT IN PDF:", test);
-
   const safeBranding = {
     name: branding?.name || "-",
     labName: branding?.name || "-",

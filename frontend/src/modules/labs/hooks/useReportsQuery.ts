@@ -46,8 +46,10 @@ export const useReportsQuery = ({
 
     // ✅ v5 replacement for keepPreviousData
     placeholderData: keepPreviousData,
-
     staleTime: 30 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 1,
   });
 };
 

@@ -60,7 +60,7 @@ apiClient.interceptors.response.use(
     const PUBLIC_PATHS = [
       "/login",
       "/patient-login",
-      "/patient",
+      //"/patient",
       "/signup",
       "/forgot-password",
       "/verify-email",

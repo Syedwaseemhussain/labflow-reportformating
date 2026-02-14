@@ -51,212 +51,214 @@ interface ReportItemProps {
   getStatusColor: (status?: string) => string;
 }
 
-export const ReportItem: React.FC<ReportItemProps> = ({
-  report,
-  isSelected,
-  onToggleSelection,
-  onAction,
-  index,
-  getStatusColor,
-}) => {
-  const { formatDate } = useLabFormat();
-  const isMobile = useIsMobile();
+export const ReportItem = React.memo(
+  ({
+    report,
+    isSelected,
+    onToggleSelection,
+    onAction,
+    index,
+    getStatusColor,
+  }: ReportItemProps) => {
+    const { formatDate } = useLabFormat();
+    const isMobile = useIsMobile();
 
-  const patientName = report.patientTest?.patient?.fullName ?? "Unnamed";
-  const patientId = report.patientTest?.patient?.patientId ?? "ID-Unknown";
-  const testName = report.patientTest?.test?.testName ?? "Unknown Test";
-  const testType = report.patientTest?.test?.testType ?? "No Type";
+    const patientName = report.patientTest?.patient?.fullName ?? "Unnamed";
+    const patientId = report.patientTest?.patient?.patientId ?? "ID-Unknown";
+    const testName = report.patientTest?.test?.testName ?? "Unknown Test";
+    const testType = report.patientTest?.test?.testType ?? "No Type";
 
-  const reportedByName =
-    report.reportedBy?.role?.name === "doctor" && report.reportedBy?.name
-      ? `Dr. ${report.reportedBy.name}`
-      : report.reportedBy?.name || report.reportedBy?.email || " ";
+    const reportedByName =
+      report.reportedBy?.role?.name === "doctor" && report.reportedBy?.name
+        ? `Dr. ${report.reportedBy.name}`
+        : report.reportedBy?.name || report.reportedBy?.email || " ";
 
-  const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
-  const commonDropdownItemClass = "flex items-center gap-2 cursor-pointer";
-  const isReady =
-    report.status === "completed" || report.status === "approved";
+    const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
+    const commonDropdownItemClass = "flex items-center gap-2 cursor-pointer";
+    const isReady =
+      report.status === "completed" || report.status === "approved";
 
 
-  const actionButtons = (
-    <>
-      <IfHasPermission permission="view_reports">
-        <Button
-          variant="ghost"
-          size="icon"
-          className={commonButtonClass}
-          onClick={() => isReady && onAction("view", report)}
-          title="View Report"
-          disabled={!isReady}
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
-      </IfHasPermission>
+    const actionButtons = (
+      <>
+        <IfHasPermission permission="view_reports">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={commonButtonClass}
+            onClick={() => isReady && onAction("view", report)}
+            title="View Report"
+            disabled={!isReady}
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+        </IfHasPermission>
 
-      <IfHasPermission permission="download_report">
-        <Button
-          variant="ghost"
-          size="icon"
-          className={commonButtonClass}
-          onClick={() => isReady && onAction("download", report)}
-          title="Download Report"
-          disabled={!isReady}
-        >
-          <ArrowDownToLine className="h-4 w-4" />
-        </Button>
-      </IfHasPermission>
+        <IfHasPermission permission="download_report">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={commonButtonClass}
+            onClick={() => isReady && onAction("download", report)}
+            title="Download Report"
+            disabled={!isReady}
+          >
+            <ArrowDownToLine className="h-4 w-4" />
+          </Button>
+        </IfHasPermission>
 
-      <IfHasPermission permission="print_report">
-        <Button
-          variant="ghost"
-          size="icon"
-          className={commonButtonClass}
-          onClick={() => isReady && onAction("print", report)}
-          title="Print Report"
-          disabled={!isReady}
-        >
-          <Printer className="h-4 w-4" />
-        </Button>
-      </IfHasPermission>
+        <IfHasPermission permission="print_report">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={commonButtonClass}
+            onClick={() => isReady && onAction("print", report)}
+            title="Print Report"
+            disabled={!isReady}
+          >
+            <Printer className="h-4 w-4" />
+          </Button>
+        </IfHasPermission>
 
-      <IfHasPermission permission="share_report">
-        <Button
-          variant="ghost"
-          size="icon"
-          className={commonButtonClass}
-          onClick={() => isReady && onAction("share", report)}
-          title="Share Report"
-          disabled={!isReady}
-        >
-          <Share2 className="h-4 w-4" />
-        </Button>
-      </IfHasPermission>
-    </>
-  );
+        <IfHasPermission permission="share_report">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={commonButtonClass}
+            onClick={() => isReady && onAction("share", report)}
+            title="Share Report"
+            disabled={!isReady}
+          >
+            <Share2 className="h-4 w-4" />
+          </Button>
+        </IfHasPermission>
+      </>
+    );
 
-  const actionDropdown = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={commonButtonClass}
-          aria-label="More actions"
-          title="More actions"
-        >
-          <MoreVertical className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
+    const actionDropdown = (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={commonButtonClass}
+            aria-label="More actions"
+            title="More actions"
+          >
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          className={commonDropdownItemClass}
-          onClick={() => onAction("view", report)}
-          disabled={!isReady}
-        >
-          <Eye className="h-4 w-4" /> View
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className={commonDropdownItemClass}
-          onClick={() => onAction("download", report)}
-          disabled={!isReady}
-        >
-          <ArrowDownToLine className="h-4 w-4" /> Download
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className={commonDropdownItemClass}
-          onClick={() => onAction("print", report)}
-          disabled={!isReady}
-        >
-          <Printer className="h-4 w-4" /> Print
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className={commonDropdownItemClass}
-          onClick={() => onAction("share", report)}
-          disabled={!isReady}
-        >
-          <Share2 className="h-4 w-4" /> Share
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            className={commonDropdownItemClass}
+            onClick={() => onAction("view", report)}
+            disabled={!isReady}
+          >
+            <Eye className="h-4 w-4" /> View
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={commonDropdownItemClass}
+            onClick={() => onAction("download", report)}
+            disabled={!isReady}
+          >
+            <ArrowDownToLine className="h-4 w-4" /> Download
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={commonDropdownItemClass}
+            onClick={() => onAction("print", report)}
+            disabled={!isReady}
+          >
+            <Printer className="h-4 w-4" /> Print
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={commonDropdownItemClass}
+            onClick={() => onAction("share", report)}
+            disabled={!isReady}
+          >
+            <Share2 className="h-4 w-4" /> Share
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
 
-  return (
-    <div
-      className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 ${index % 2 === 0 ? "bg-card" : "bg-muted"
-        }`}
-    >
-      {/* Patient Info + Test */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
-        <div className="flex items-start sm:items-center gap-3 shrink-0">
-          <Checkbox
-            checked={isSelected}
-            onCheckedChange={() => onToggleSelection(report._id)}
-            className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
-          />
-          <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white shrink-0">
-            <FileText className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1 w-full">
-          <div className="font-semibold text-foreground">{patientName}</div>
-          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            <span className="text-lab-blue">{patientId}</span>
-
-            {/* ✅ REFERENCE ID */}
-            {report.referenceId && (
-              <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs border border-purple-200 dark:border-purple-700 font-medium">
-                Ref: {report.referenceId}
-              </span>
-            )}
-
-            {/* ✅ PAYMENT STATUS - Sirf unpaid/partial mein show hoga */}
-            <PaymentStatusBadge
-              paymentStatus={report.paymentStatus}
-              paidAmount={report.paidAmount}
-              totalAmount={report.totalAmount}
+    return (
+      <div
+        className={`flex flex-col md:flex-row md:items-center md:justify-between px-4 py-3 transition-colors hover:bg-muted/50 ${index % 2 === 0 ? "bg-card" : "bg-muted"
+          }`}
+      >
+        {/* Patient Info + Test */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
+          <div className="flex items-start sm:items-center gap-3 shrink-0">
+            <Checkbox
+              checked={isSelected}
+              onCheckedChange={() => onToggleSelection(report._id)}
+              className="data-[state=checked]:bg-lab-blue data-[state=checked]:border-lab-blue"
             />
-
-            <Badge
-              variant="outline"
-              className="border-blue-300 text-blue-800 text-[11px]"
-            >
-              {testName}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="border-teal-300 text-teal-800 text-[11px]"
-            >
-              {testType}
-            </Badge>
+            <div className="bg-gradient-to-br from-lab-blue to-lab-teal p-3 rounded-lg text-white shrink-0">
+              <FileText className="h-5 w-5" />
+            </div>
           </div>
-          {report.reportedBy && (
-            <span className="text-xs text-muted-foreground">Reported by: {reportedByName}</span>
-          )}
+
+          <div className="flex flex-col gap-1 w-full">
+            <div className="font-semibold text-foreground">{patientName}</div>
+            <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+              <span className="text-lab-blue">{patientId}</span>
+
+              {/* ✅ REFERENCE ID */}
+              {report.referenceId && (
+                <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-1 rounded text-xs border border-purple-200 dark:border-purple-700 font-medium">
+                  Ref: {report.referenceId}
+                </span>
+              )}
+
+              {/* ✅ PAYMENT STATUS - Sirf unpaid/partial mein show hoga */}
+              <PaymentStatusBadge
+                paymentStatus={report.paymentStatus}
+                paidAmount={report.paidAmount}
+                totalAmount={report.totalAmount}
+              />
+
+              <Badge
+                variant="outline"
+                className="border-blue-300 text-blue-800 text-[11px]"
+              >
+                {testName}
+              </Badge>
+              <Badge
+                variant="outline"
+                className="border-teal-300 text-teal-800 text-[11px]"
+              >
+                {testType}
+              </Badge>
+            </div>
+            {report.reportedBy && (
+              <span className="text-xs text-muted-foreground">Reported by: {reportedByName}</span>
+            )}
+          </div>
+        </div>
+
+        {/* Date, Status, Actions */}
+        <div className="flex flex-col sm:flex-row flex-wrap items-center gap-2 mt-3 sm:mt-0 w-full sm:w-auto">
+          <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
+            <CalendarRange className="mr-1.5 h-4 w-4" />
+            {formatDate(report.createdAt)}
+          </div>
+
+          <Badge
+            variant="outline"
+            className={`${getStatusColor(
+              report.status
+            )} px-3 py-1 uppercase text-xs font-semibold tracking-wider`}
+          >
+            {report.status}
+          </Badge>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {actionButtons}
+          </div>
         </div>
       </div>
-
-      {/* Date, Status, Actions */}
-      <div className="flex flex-col sm:flex-row flex-wrap items-center gap-2 mt-3 sm:mt-0 w-full sm:w-auto">
-        <div className="flex items-center text-sm text-muted-foreground whitespace-nowrap">
-          <CalendarRange className="mr-1.5 h-4 w-4" />
-          {formatDate(report.createdAt)}
-        </div>
-
-        <Badge
-          variant="outline"
-          className={`${getStatusColor(
-            report.status
-          )} px-3 py-1 uppercase text-xs font-semibold tracking-wider`}
-        >
-          {report.status}
-        </Badge>
-
-        <div className="flex flex-wrap items-center gap-1">
-          {actionButtons}
-        </div>
-      </div>
-    </div>
-  );
-};
+    );
+  }
+);

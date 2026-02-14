@@ -148,40 +148,42 @@ export class AuthService {
 
   // ✅ IMPROVED: generateTokens with token type
   private generateTokens(payload: any, isAdmin = false, sessionId?: string) {
-    const basePayload: any = {
+    const common = {
       sub: payload._id,
       sessionType: isAdmin ? "superadmin" : "lab",
-      tenantId: isAdmin ? null : payload.labId,
       aud: isAdmin ? "labflow_admin" : "labflow_app",
     };
 
-    // ✅ Only add sessionId for lab users
-    if (!isAdmin && sessionId) {
-      basePayload.sessionId = sessionId;
-    }
+    const accessPayload = {
+      ...common,
+      labId: payload.labId || null,
+      labName: payload.labName || null,
+      labShortCode: payload.labShortCode || null,
+      role: payload.role || null,
+      typ: "access",
+    };
 
-    // ✅ ACCESS TOKEN with 'typ'
-    const accessToken = this.jwtService.sign(
-      { ...basePayload, typ: "access" },
-      {
-        secret: isAdmin ? process.env.ADMIN_JWT_SECRET : process.env.JWT_SECRET,
-        expiresIn: process.env.JWT_ACCESS_EXPIRES || "15m",
-      }
-    );
+    const refreshPayload = {
+      ...common,
+      sessionId: isAdmin ? undefined : sessionId,
+      typ: "refresh",
+    };
 
-    // ✅ REFRESH TOKEN with 'typ'
-    const refreshToken = this.jwtService.sign(
-      { ...basePayload, typ: "refresh" },
-      {
-        secret: isAdmin
-          ? process.env.ADMIN_JWT_REFRESH_SECRET
-          : process.env.JWT_REFRESH_SECRET,
-        expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
-      }
-    );
+    const accessToken = this.jwtService.sign(accessPayload, {
+      secret: isAdmin ? process.env.ADMIN_JWT_SECRET : process.env.JWT_SECRET,
+      expiresIn: process.env.JWT_ACCESS_EXPIRES || "30m",
+    });
+
+    const refreshToken = this.jwtService.sign(refreshPayload, {
+      secret: isAdmin
+        ? process.env.ADMIN_JWT_REFRESH_SECRET
+        : process.env.JWT_REFRESH_SECRET,
+      expiresIn: process.env.JWT_REFRESH_EXPIRES || "7d",
+    });
 
     return { accessToken, refreshToken };
   }
+
 
   // ✅ IMPROVED: Refresh Token with ALL security checks
   async refreshToken(refreshToken: string) {
@@ -277,20 +279,25 @@ export class AuthService {
         _id: payload.sub,
         status: { $regex: /^active$/i }
       })
-      .populate("lab");
+      .populate("lab")
+      .populate('role')
+      .lean();
 
     if (!user) {
       throw new UnauthorizedException("User not found");
     }
 
     // Tenant check
-    if (payload.tenantId && String(user.lab?._id) !== String(payload.tenantId)) {
+    if (payload.labId && String(user.lab?._id) !== String(payload.labId)) {
       throw new UnauthorizedException("Tenant mismatch");
     }
 
     const userPayload = {
       _id: String(user._id),
-      labId: user.lab?._id || null,
+      labId: (user.lab as any)?._id || null,
+      labName: (user.lab as any)?.name || null,
+      labShortCode: (user.lab as any)?.shortCode || null,
+      role: (user.role as any)?.name || null,
     };
 
     const newTokens = this.generateTokens(
