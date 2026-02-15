@@ -14,6 +14,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { DynamicParameterInput } from "./DynamicParameterInput";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
+import { buildGraphData } from "../../utils/graph-utils";
+import { ProfileGraph, TrendGraph } from "../graph/GraphComponents";
+
 
 interface TestResult {
   id: string;
@@ -103,6 +106,8 @@ export function AddResultDialog({
   const [uploading, setUploading] = useState(false);
   const [submissionMode, setSubmissionMode] = useState<{ [testId: string]: string }>({});
   const currentMode = test?.id ? submissionMode[test.id] || "print" : "print";
+  const [previousResults, setPreviousResults] = useState<any[]>([]);
+  const [currentResult, setCurrentResult] = useState<any>(null);
 
   const isRadiology = test?.testType?.toLowerCase() === "radiology";
 
@@ -127,6 +132,7 @@ export function AddResultDialog({
     )
     .map(p => p.value)
     .join("|");
+
 
   useEffect(() => {
     if (!wbcValue) return;
@@ -190,6 +196,9 @@ export function AddResultDialog({
         const savedResult = resultRes.data;
         const gender = test.patientGender || "male";
 
+        // ✅ SET CURRENT RESULT AND PREVIOUS RESULTS
+        setCurrentResult(savedResult);
+        setPreviousResults(savedResult?.previousResults || []);
         setTestResultId(savedResult?._id || null);
 
         // Set submission mode for radiology
@@ -555,6 +564,11 @@ export function AddResultDialog({
     }
   };
 
+  // ✅ GRAPH DATA PREPARATION (SAHI JAGAH)
+  const graphResult = currentResult && previousResults.length > 0
+    ? buildGraphData(currentResult, previousResults, test?.testName)
+    : null;
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -785,12 +799,9 @@ export function AddResultDialog({
                         {/* Range */}
                         <div className="space-y-1">
                           <Label className="text-xs font-medium">Normal Range</Label>
-                          <Input
-                            value={param.normalRange}
-                            onChange={(e) =>
-                              handleChange(globalIndex, "normalRange", e.target.value)
-                            }
-                          />
+                          <div className="px-3 py-2 border rounded-md bg-gray-50 text-sm">
+                            {param.normalRange || "-"}
+                          </div>
                         </div>
 
                       </div>
@@ -799,6 +810,29 @@ export function AddResultDialog({
                 })}
               </div>
             ))}
+
+            {/* ✅ Graphs section - properly placed */}
+            {graphResult && (
+              <div className="mt-6 space-y-4">
+                <h3 className="text-lg font-semibold">Trend Analysis</h3>
+
+                {graphResult.mode === 'profile' && (
+                  <div className="border rounded-lg p-4">
+                    <ProfileGraph data={graphResult.graphs[0]} />
+                  </div>
+                )}
+
+                {graphResult.mode === 'trend' && (
+                  <div className="space-y-4">
+                    {graphResult.graphs.map(g => (
+                      <div key={g.label} className="border rounded-lg p-4">
+                        <TrendGraph data={g} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
 
             <DialogFooter className="pt-4">

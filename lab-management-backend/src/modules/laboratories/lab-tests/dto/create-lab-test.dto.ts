@@ -133,4 +133,8 @@ export class CreateLabTestDto {
   @IsOptional()
   @IsString()
   clinicalInterpretationHtml?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  showGraph?: boolean;
 }

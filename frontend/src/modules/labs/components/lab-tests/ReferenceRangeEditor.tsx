@@ -227,10 +227,11 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
             }}
             animation={200}
             handle=".drag-handle"
+            filter="textarea, input"
+            preventOnFilter={false}
             className="space-y-4"
           >
-            {localParams.map((param) => {
-              const index = localParams.findIndex(p => p.id === param.id);
+            {localParams.map((param, index) => {
               const inputType = detectInputType(param);
 
               return (
@@ -283,15 +284,37 @@ const ReferenceRangeEditor: React.FC<Props> = ({ parameters, onChange }) => {
                     )}
 
                     {/* RANGE */}
-                    <div className="col-span-3">
+                    <div className="col-span-4">
                       <Label>Normal Range</Label>
-                      <Input
-                        value={param.normalRange || ""}
-                        onChange={(e) =>
-                          updateParam(index, "normalRange", e.target.value)
-                        }
+                      <Textarea
+                        rows={4}
+                        className="font-mono text-sm"
+                        value={
+                          param.normalRange
+                            ? param.normalRange
+                              .replace(/\s*,\s*(?=[A-Za-z]+\s*:)/g, "; ") // convert comma to semicolon
+                              .split(";")
+                              .map((s) => s.trim())
+                              //.filter(Boolean)
+                              .join("\n")
+                            : ""
+                        } // show each rule on new line
+                        onChange={(e) => {
+                          const formatted = e.target.value
+                            .split("\n")
+                            .map((s) => s.trim())
+                            //.filter(Boolean)
+                            .join("; "); // store internally as semicolon separated
+                          updateParam(index, "normalRange", formatted);
+                        }}
+                        placeholder={`Example:
+Male: 10-20
+Female: 8-18
+New Born: 2-10
+Kids (1-10 years): 4-14`}
                       />
                     </div>
+
 
                     {/* DELETE */}
                     <div className="col-span-1">

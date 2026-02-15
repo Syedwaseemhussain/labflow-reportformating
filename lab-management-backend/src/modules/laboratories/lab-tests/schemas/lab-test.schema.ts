@@ -106,6 +106,9 @@ export class LabTest {
   @Prop({ default: true })
   isActive: boolean;
 
+  @Prop({ default: false })
+  showGraph: boolean;
+
   @Prop({ type: Date, default: null })
   archivedAt: Date | null;
 }

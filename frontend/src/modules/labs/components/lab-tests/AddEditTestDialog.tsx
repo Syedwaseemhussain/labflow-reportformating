@@ -199,6 +199,8 @@ export function AddEditTestDialog({
   const [sampleSearchQuery, setSampleSearchQuery] = useState("");
   const [hasClinicalInterpretation, setHasClinicalInterpretation] = useState(false);
   const [clinicalInterpretationHtml, setClinicalInterpretationHtml] = useState("");
+  const [showGraph, setShowGraph] = useState(false);
+
 
 
   // --- Inventory Filtering ---
@@ -295,625 +297,652 @@ export function AddEditTestDialog({
         timeRequired: editingTest.timeRequired || "",
         instructions: editingTest.instructions || "",
         isActive: editingTest.isActive ?? true,
-      });
+    });
+      setShowGraph(editingTest.showGraph ?? false);
 
-      // ---- Clinical Interpretation ----
-      const html = editingTest.clinicalInterpretationHtml?.trim();
-      if (html && html !== "<p><br></p>") {
-        setHasClinicalInterpretation(true);
-        setClinicalInterpretationHtml(html);
-      } else {
-        setHasClinicalInterpretation(false);
-        setClinicalInterpretationHtml("");
-      }
+  // ---- Clinical Interpretation ----
+  const html = editingTest.clinicalInterpretationHtml?.trim();
+  if (html && html !== "<p><br></p>") {
+    setHasClinicalInterpretation(true);
+    setClinicalInterpretationHtml(html);
+  } else {
+    setHasClinicalInterpretation(false);
+    setClinicalInterpretationHtml("");
+  }
 
-      // ---- Aliases ----
-      setAliases(
-        Array.from(
-          new Set([
-            ...(editingTest.shortNames || []),
-            ...(editingTest.aliases || []),
-          ])
-        )
-      );
+  // ---- Aliases ----
+  setAliases(
+    Array.from(
+      new Set([
+        ...(editingTest.shortNames || []),
+        ...(editingTest.aliases || []),
+      ])
+    )
+  );
 
-      // ---- Parameters ----
-      const processedParameters = (editingTest.parameters || []).map(
-        ({ _id, property_id, ...rest }) => ({
-          ...rest,
-          min: rest.min || "",
-          max: rest.max || "",
-          maleMin: rest.maleMin || "",
-          maleMax: rest.maleMax || "",
-          femaleMin: rest.femaleMin || "",
-          femaleMax: rest.femaleMax || "",
-          options: rest.options || [],
+  // ---- Parameters ----
+  const processedParameters = (editingTest.parameters || []).map(
+    ({ _id, property_id, ...rest }) => ({
+      ...rest,
+      min: rest.min || "",
+      max: rest.max || "",
+      maleMin: rest.maleMin || "",
+      maleMax: rest.maleMax || "",
+      femaleMin: rest.femaleMin || "",
+      femaleMax: rest.femaleMax || "",
+      options: rest.options || [],
+    })
+  );
+  setParameters(processedParameters);
+
+  // ---- Inventory ----
+  if (inventoryEnabled && inventoryList.length > 0) {
+    const inv = editingTest.requiredInventory || [];
+
+    setSampleItems(
+      inv
+        .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type === "Sample Item")
+        .map(item => {
+          const info = inventoryList.find(ii => ii._id === item.itemId) || {};
+          return {
+            itemId: item.itemId,
+            quantity: item.quantity,
+            unit: item.unit || info.unit || "pieces",
+            phase: item.phase || "sample-collection",
+          };
         })
-      );
-      setParameters(processedParameters);
+    );
 
-      // ---- Inventory ----
-      if (inventoryEnabled && inventoryList.length > 0) {
-        const inv = editingTest.requiredInventory || [];
-
-        setSampleItems(
-          inv
-            .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type === "Sample Item")
-            .map(item => {
-              const info = inventoryList.find(ii => ii._id === item.itemId) || {};
-              return {
-                itemId: item.itemId,
-                quantity: item.quantity,
-                unit: item.unit || info.unit || "pieces",
-                phase: item.phase || "sample-collection",
-              };
-            })
-        );
-
-        setReagentItems(
-          inv
-            .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type !== "Sample Item")
-            .map(item => {
-              const info = inventoryList.find(ii => ii._id === item.itemId) || {};
-              return {
-                itemId: item.itemId,
-                quantity: item.quantity,
-                unit: item.unit || info.unit || "pieces",
-                phase: item.phase || "test-perform",
-              };
-            })
-        );
-      }
-    } else {
-      // ---- Add mode reset ----
-      form.reset();
-      setHasClinicalInterpretation(false);
-      setClinicalInterpretationHtml("");
-      setAliases([]);
-      setParameters([]);
-      setSampleItems([]);
-      setReagentItems([]);
-    }
+    setReagentItems(
+      inv
+        .filter(i => inventoryList.find(ii => ii._id === i.itemId)?.type !== "Sample Item")
+        .map(item => {
+          const info = inventoryList.find(ii => ii._id === item.itemId) || {};
+          return {
+            itemId: item.itemId,
+            quantity: item.quantity,
+            unit: item.unit || info.unit || "pieces",
+            phase: item.phase || "test-perform",
+          };
+        })
+    );
+  }
+} else {
+  // ---- Add mode reset ----
+  form.reset();
+  setShowGraph(false);
+  setHasClinicalInterpretation(false);
+  setClinicalInterpretationHtml("");
+  setAliases([]);
+  setParameters([]);
+  setSampleItems([]);
+  setReagentItems([]);
+}
   }, [editingTest, inventoryList, open, form]);
 
 
 
-  // -- Alias Suggestions --
-  const fetchAliasSuggestions = async (input: string) => {
-    if (!input) return;
-    try {
-      const [labRes, globalRes] = await Promise.all([
-        apiClient.get(`/lab-tests/aliases?search=${input}`),
-        apiClient.get(`/global-tests/suggest-aliases?search=${input}`),
-      ]);
-      setAliasSuggestions([...new Set([...(labRes.data || []), ...(globalRes.data || [])])]);
-    } catch {
-      setAliasSuggestions([]);
+// -- Alias Suggestions --
+const fetchAliasSuggestions = async (input: string) => {
+  if (!input) return;
+  try {
+    const [labRes, globalRes] = await Promise.all([
+      apiClient.get(`/lab-tests/aliases?search=${input}`),
+      apiClient.get(`/global-tests/suggest-aliases?search=${input}`),
+    ]);
+    setAliasSuggestions([...new Set([...(labRes.data || []), ...(globalRes.data || [])])]);
+  } catch {
+    setAliasSuggestions([]);
+  }
+};
+
+// --- Parameters validation (use your schema) ---
+const validateParameters = (params: any[]) => {
+  const errors: { [key: number]: string[] } = {};
+
+  params.forEach((param, index) => {
+    const paramErrors: string[] = [];
+
+    if (!param.name?.trim()) {
+      paramErrors.push("Parameter name is required");
     }
+
+    if (!param.unit?.trim()) {
+      paramErrors.push("Unit is required");
+    }
+
+    // number type
+    if (param.valueType === "number") {
+      if (!param.min && !param.max && !param.normalRange) {
+        paramErrors.push("Numeric parameters require range values");
+      }
+    }
+
+    // qualitative/categorical
+    if (
+      ["qualitative", "categorical"].includes(param.valueType) &&
+      (!param.options || param.options.length === 0) &&
+      !param.normalRange
+    ) {
+      paramErrors.push("Qualitative parameters require options or a normal range");
+    }
+
+    // boolean
+    if (param.valueType === "boolean" && !param.normalRange) {
+      paramErrors.push("Boolean parameters require a normal value");
+    }
+
+    if (paramErrors.length > 0) {
+      errors[index] = paramErrors;
+    }
+  });
+
+  return errors;
+};
+
+
+// --- STRIP _id from requiredInventory array (for DTO validation) ---
+const stripIds = (array: any[] = []) =>
+  array.map(({ _id, ...rest }) => rest);
+const cleanParameters = sanitizeParameters(stripIds(parameters));
+
+
+const handleSubmit = async (values: TestFormValues) => {
+  const hasInvalid = (arr: any[]) => arr.some(item => !item.itemId || item.quantity < 1);
+  if (hasInvalid(sampleItems) || hasInvalid(reagentItems)) {
+    toast({ title: "Please select valid sample/reagent items and quantity.", variant: "destructive" });
+    return;
+  }
+  const paramErrors = validateParameters(parameters);
+  setParamErrors(paramErrors);
+  if (Object.keys(paramErrors).length > 0) {
+    toast({ title: "Validation failed", description: "Please fix the highlighted reference range errors.", variant: "destructive" });
+    return;
+  }
+
+  const samplePayload = buildInventoryPayload(sampleItems, inventoryList, "sample-collection");
+  const reagentPayload = buildInventoryPayload(reagentItems, inventoryList, "test-perform");
+
+
+
+
+  // ---- Prepare payload with DTO cleanliness ----
+  const payload = {
+    ...values,
+    testCategory: values.testCategory,
+    price: Number(values.price),
+    //parameters: stripIds(parameters),
+    parameters: cleanParameters,
+    aliases,
+    requiredInventory: [...samplePayload, ...reagentPayload],
+    showGraph,
+    ...(hasClinicalInterpretation && {
+      clinicalInterpretationHtml: clinicalInterpretationHtml
+    }),
   };
 
-  // --- Parameters validation (use your schema) ---
-  const validateParameters = (params: any[]) => {
-    const errors: { [key: number]: string[] } = {};
-
-    params.forEach((param, index) => {
-      const paramErrors: string[] = [];
-
-      if (!param.name?.trim()) {
-        paramErrors.push("Parameter name is required");
-      }
-
-      if (!param.unit?.trim()) {
-        paramErrors.push("Unit is required");
-      }
-
-      // number type
-      if (param.valueType === "number") {
-        if (!param.min && !param.max && !param.normalRange) {
-          paramErrors.push("Numeric parameters require range values");
-        }
-      }
-
-      // qualitative/categorical
-      if (
-        ["qualitative", "categorical"].includes(param.valueType) &&
-        (!param.options || param.options.length === 0) &&
-        !param.normalRange
-      ) {
-        paramErrors.push("Qualitative parameters require options or a normal range");
-      }
-
-      // boolean
-      if (param.valueType === "boolean" && !param.normalRange) {
-        paramErrors.push("Boolean parameters require a normal value");
-      }
-
-      if (paramErrors.length > 0) {
-        errors[index] = paramErrors;
-      }
+  try {
+    if (editingTest?._id) {
+      await apiClient.patch(`/lab-tests/${editingTest._id}`, payload);
+    } else {
+      await apiClient.post(`/lab-tests`, payload);
+    }
+    toast({ title: "Test Saved Successfully" });
+    fetchTests();
+    onOpenChange(false);
+  } catch (err: any) {
+    toast({
+      title: "Failed to Save Test!",
+      description: err?.response?.data?.message || "Something went wrong.",
+      variant: "destructive",
     });
+  }
+};
 
-    return errors;
-  };
-
-
-  // --- STRIP _id from requiredInventory array (for DTO validation) ---
-  const stripIds = (array: any[] = []) =>
-    array.map(({ _id, ...rest }) => rest);
-  const cleanParameters = sanitizeParameters(stripIds(parameters));
-
-
-  const handleSubmit = async (values: TestFormValues) => {
-    const hasInvalid = (arr: any[]) => arr.some(item => !item.itemId || item.quantity < 1);
-    if (hasInvalid(sampleItems) || hasInvalid(reagentItems)) {
-      toast({ title: "Please select valid sample/reagent items and quantity.", variant: "destructive" });
-      return;
-    }
-    const paramErrors = validateParameters(parameters);
-    setParamErrors(paramErrors);
-    if (Object.keys(paramErrors).length > 0) {
-      toast({ title: "Validation failed", description: "Please fix the highlighted reference range errors.", variant: "destructive" });
-      return;
-    }
-
-    const samplePayload = buildInventoryPayload(sampleItems, inventoryList, "sample-collection");
-    const reagentPayload = buildInventoryPayload(reagentItems, inventoryList, "test-perform");
-
-
-
-
-    // ---- Prepare payload with DTO cleanliness ----
-    const payload = {
-      ...values,
-      testCategory: values.testCategory,
-      price: Number(values.price),
-      //parameters: stripIds(parameters),
-      parameters: cleanParameters,
-      aliases,
-      requiredInventory: [...samplePayload, ...reagentPayload],
-      ...(hasClinicalInterpretation && {
-        clinicalInterpretationHtml: clinicalInterpretationHtml
-      }),
-    };
-
-    try {
-      if (editingTest?._id) {
-        await apiClient.patch(`/lab-tests/${editingTest._id}`, payload);
-      } else {
-        await apiClient.post(`/lab-tests`, payload);
-      }
-      toast({ title: "Test Saved Successfully" });
-      fetchTests();
-      onOpenChange(false);
-    } catch (err: any) {
-      toast({
-        title: "Failed to Save Test!",
-        description: err?.response?.data?.message || "Something went wrong.",
-        variant: "destructive",
+return (
+  <Dialog open={open} onOpenChange={isOpen => {
+    onOpenChange(isOpen);
+    if (!isOpen) {
+      form.reset({
+        testType: "",
+        testCategory: "",
+        testName: "",
+        price: NaN,
+        timeRequired: "",
+        instructions: "",
+        isActive: true,
       });
+      setAliases([]);
+      setParameters([]);
+      setSampleItems([]);
+      setReagentItems([]);
+      setShowGraph(false);
     }
-  };
+  }}>
+    <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{editingTest ? "Edit Test" : "Add New Test"}</DialogTitle>
+        <DialogDescription>
+          {editingTest ? "Update the test details and ranges." : "Create a new test."}
+        </DialogDescription>
+      </DialogHeader>
 
-  return (
-    <Dialog open={open} onOpenChange={isOpen => {
-      onOpenChange(isOpen);
-      if (!isOpen) {
-        form.reset({
-          testType: "",
-          testCategory: "",
-          testName: "",
-          price: NaN,
-          timeRequired: "",
-          instructions: "",
-          isActive: true,
-        });
-        setAliases([]);
-        setParameters([]);
-        setSampleItems([]);
-        setReagentItems([]);
-      }
-    }}>
-      <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{editingTest ? "Edit Test" : "Add New Test"}</DialogTitle>
-          <DialogDescription>
-            {editingTest ? "Update the test details and ranges." : "Create a new test."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
-            {/* Department and Category */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="testType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Department</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select department" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="testCategory"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Test Category</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value} disabled={!selectedDept}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {(categoryMap[selectedDept] || []).map(cat =>
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            {/* Test Name, Aliases */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="testName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Test Name</FormLabel>
-                    <FormControl>
-                      <>
-                        <Input {...field} list="testNameSuggestions" placeholder="Enter test name" />
-                        <datalist id="testNameSuggestions">
-                          {testNameSuggestions.map(name => (
-                            <option key={name} value={name} />
-                          ))}
-                        </datalist>
-                      </>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormItem>
-                <FormLabel>Aliases</FormLabel>
-                <div className="border border-gray-300 dark:border-gray-600 rounded-md text-black dark:text-white">                  <Autocomplete
-                  multiple
-                  freeSolo
-                  filterSelectedOptions
-                  options={aliasSuggestions}
-                  value={aliases}
-                  onInputChange={(_, value) => fetchAliasSuggestions(value)}
-                  onChange={(_, value) => setAliases(value as string[])}
-                  renderInput={params => (
-                    <TextField {...params} placeholder="Add or select aliases" variant="outlined"
-                    />
-                  )}
-                />
-                </div>
-              </FormItem>
-            </div>
-            {/* Price and Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="price"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Price</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        placeholder="Enter test price"
-                        value={isNaN(field.value) || field.value === 0 ? "" : field.value}
-                        onChange={e => {
-                          const val = e.target.value;
-                          field.onChange(val === "" ? NaN : Number(val));
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="timeRequired"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Time Required</FormLabel>
-                    <FormControl>
-                      <Input {...field} list="timeRequiredSuggestions" placeholder="e.g. 24 hours" />
-                    </FormControl>
-                    <datalist id="timeRequiredSuggestions">
-                      <option value="1 hour" />
-                      <option value="2 hours" />
-                      <option value="4 hours" />
-                      <option value="6 hours" />
-                      <option value="24 hours" />
-                      <option value="48 hours" />
-                    </datalist>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            {/* Instructions */}
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
+          {/* Department and Category */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField
               control={form.control}
-              name="instructions"
+              name="testType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Instructions</FormLabel>
+                  <FormLabel>Department</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select department" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="testCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Test Category</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value} disabled={!selectedDept}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select category" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {(categoryMap[selectedDept] || []).map(cat =>
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+          {/* Test Name, Aliases */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="testName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Test Name</FormLabel>
                   <FormControl>
-                    <Textarea {...field} placeholder="Optional test instructions" />
+                    <>
+                      <Input {...field} list="testNameSuggestions" placeholder="Enter test name" />
+                      <datalist id="testNameSuggestions">
+                        {testNameSuggestions.map(name => (
+                          <option key={name} value={name} />
+                        ))}
+                      </datalist>
+                    </>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            {/* Status */}
+            <FormItem>
+              <FormLabel>Aliases</FormLabel>
+              <div className="border border-gray-300 dark:border-gray-600 rounded-md text-black dark:text-white">                  <Autocomplete
+                multiple
+                freeSolo
+                filterSelectedOptions
+                options={aliasSuggestions}
+                value={aliases}
+                onInputChange={(_, value) => fetchAliasSuggestions(value)}
+                onChange={(_, value) => setAliases(value as string[])}
+                renderInput={params => (
+                  <TextField {...params} placeholder="Add or select aliases" variant="outlined"
+                  />
+                )}
+              />
+              </div>
+            </FormItem>
+          </div>
+          {/* Price and Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField
               control={form.control}
-              name="isActive"
+              name="price"
               render={({ field }) => (
-                <FormItem className="flex items-center justify-between border p-3 rounded-md">
-                  <div>
-                    <FormLabel>Status</FormLabel>
-                    <div className="text-xs">{field.value ? "Active" : "Inactive"}</div>
-                  </div>
+                <FormItem>
+                  <FormLabel>Price</FormLabel>
                   <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    <Input
+                      type="number"
+                      placeholder="Enter test price"
+                      value={isNaN(field.value) || field.value === 0 ? "" : field.value}
+                      onChange={e => {
+                        const val = e.target.value;
+                        field.onChange(val === "" ? NaN : Number(val));
+                      }}
+                    />
                   </FormControl>
+                  <FormMessage />
                 </FormItem>
               )}
             />
-            {/* Reference Ranges */}
-            {selectedDept && selectedDept !== "Radiology" && (
-              <Card>
-                <CardHeader><CardTitle>Reference Ranges</CardTitle></CardHeader>
-                <CardContent>
-                  <ReferenceRangeEditor
-                    parameters={parameters}
-                    onChange={setParameters}
-                    testCategory={selectedCategory}
-                    errors={paramErrors}
-                  />
-                </CardContent>
-              </Card>
+            <FormField
+              control={form.control}
+              name="timeRequired"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Time Required</FormLabel>
+                  <FormControl>
+                    <Input {...field} list="timeRequiredSuggestions" placeholder="e.g. 24 hours" />
+                  </FormControl>
+                  <datalist id="timeRequiredSuggestions">
+                    <option value="1 hour" />
+                    <option value="2 hours" />
+                    <option value="4 hours" />
+                    <option value="6 hours" />
+                    <option value="24 hours" />
+                    <option value="48 hours" />
+                  </datalist>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+          {/* Instructions */}
+          <FormField
+            control={form.control}
+            name="instructions"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Instructions</FormLabel>
+                <FormControl>
+                  <Textarea {...field} placeholder="Optional test instructions" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
             )}
-            {/* Sample Collection Items */}
-            {selectedDept === "Pathology" && inventoryEnabled && (
-              <Card className="mb-4">
-                <CardHeader>
-                  <CardTitle>Sample Collection Items</CardTitle>
-                  {inventoryLoading && (
-                    <div className="text-sm text-muted-foreground">Loading inventory...</div>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  {sampleItems.length === 0 && (
-                    <div className="text-sm text-muted-foreground mb-2">
-                      No sample items added yet
-                    </div>
-                  )}
-                  {sampleItems.map((item, idx) => {
-                    const info = sampleOptions.find(x => x._id === item.itemId) || {};
-                    return (
-                      <div key={idx} className="flex gap-2 items-center mb-2">
-                        <Select
-                          value={item.itemId}
-                          onValueChange={val =>
-                            setSampleItems(items =>
-                              items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
-                            )
-                          }
-                        >
-                          <SelectTrigger className="w-64">
-                            <SelectValue placeholder="Select item" />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-60 overflow-y-auto">
-                            <div className="px-3 py-2 border-b">
-                              <Input
-                                placeholder="Search sample items..."
-                                className="pl-2"
-                                value={sampleSearchQuery}
-                                onChange={e => setSampleSearchQuery(e.target.value)}
-                                autoFocus
-                              />
-                            </div>
-                            {filteredSampleOptions.map(opt => (
-                              <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
-                            ))}
-                            {filteredSampleOptions.length === 0 && (
-                              <div className="py-3 text-center text-sm text-muted-foreground">
-                                No items found
-                              </div>
-                            )}
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          type="number"
-                          className="w-24"
-                          min={1}
-                          value={item.quantity}
-                          onChange={e => {
-                            const val = Number(e.target.value);
-                            if (!isNaN(val)) {
-                              setSampleItems(items =>
-                                items.map((it, i) =>
-                                  i === idx ? { ...it, quantity: val } : it
-                                )
-                              );
-                            }
-                          }}
-                        />
-                        <span>
-                          {info.unit || ""}
-                          {info.unit && info.size ? " / " : ""}
-                          {info.size || ""}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setSampleItems(items => items.filter((_, i) => i !== idx))}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    );
-                  })}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setSampleItems(items => [...items, { itemId: "", quantity: 1, phase: "sample-collection" }])}
-                    className="mt-2"
-                    disabled={inventoryLoading || sampleOptions.length === 0}
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Sample Item
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-            {/* Chemical / Reagent Usage Section */}
-            {inventoryEnabled && (
-              <Card className="mb-4">
-                <CardHeader>
-                  <CardTitle>
-                    {selectedDept === "Radiology"
-                      ? "Radiology Supplies / Consumables"
-                      : "Chemical / Reagent Usage"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {reagentItems.map((item, idx) => {
-                    const info = reagentOptions.find(x => x._id === item.itemId) || {};
-                    return (
-                      <div key={idx} className="flex gap-2 items-center mb-2">
-                        <Select
-                          value={item.itemId}
-                          onValueChange={val =>
-                            setReagentItems(items =>
-                              items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
-                            )
-                          }
-                        >
-                          <SelectTrigger className="w-64">
-                            <SelectValue placeholder="Select item" />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-60 overflow-y-auto">
-                            {reagentOptions.map(opt => (
-                              <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
-                            ))}
-                            {reagentOptions.length === 0 && (
-                              <div className="py-3 text-center text-sm text-muted-foreground">
-                                No items found
-                              </div>
-                            )}
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          type="number"
-                          className="w-24"
-                          min={0.01}
-                          step="any"
-                          value={item.quantity || ""}
-                          onChange={e =>
-                            setReagentItems(items =>
-                              items.map((it, i) =>
-                                i === idx ? { ...it, quantity: Number(e.target.value) } : it
-                              )
-                            )
-                          }
-                        />
-                        <span>
-                          {info.unit || ""}
-                          {info.unit && info.size ? " / " : ""}
-                          {info.size || ""}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          className="text-destructive"
-                          type="button"
-                          onClick={() => setReagentItems(items => items.filter((_, i) => i !== idx))}
-                        >
-                          ×
-                        </Button>
-                      </div>
-                    );
-                  })}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setReagentItems(items => [...items, { itemId: "", quantity: 1, phase: "test-perform" }])}
-                    className="mt-2"
-                  >
-                    {selectedDept === "Radiology"
-                      ? "+ Add Supply Item"
-                      : "+ Add Chemical/Reagent"}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Clinical Interpretation */}
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Clinical Interpretation</CardTitle>
-              </CardHeader>
-
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">Add Clinical Interpretation</div>
-                    <div className="text-xs text-muted-foreground">
-                      Optional explanatory notes shown on patient report
-                    </div>
-                  </div>
-                  <Switch
-                    checked={hasClinicalInterpretation}
-                    onCheckedChange={(checked) => {
-                      setHasClinicalInterpretation(checked);
-                      if (!checked) setClinicalInterpretationHtml("");
-                    }}
-                  />
+          />
+          {/* Status */}
+          <FormField
+            control={form.control}
+            name="isActive"
+            render={({ field }) => (
+              <FormItem className="flex items-center justify-between border p-3 rounded-md">
+                <div>
+                  <FormLabel>Status</FormLabel>
+                  <div className="text-xs">{field.value ? "Active" : "Inactive"}</div>
                 </div>
-
-                {hasClinicalInterpretation && (
-                  <div className="border rounded-md bg-white">
-                    <RichTextEditor
-                      value={clinicalInterpretationHtml}
-                      onChange={setClinicalInterpretationHtml}
-                      placeholder="Paste or write clinical interpretation here..."
-                    />
-                  </div>
-                )}
+                <FormControl>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+          {/* Reference Ranges */}
+          {selectedDept && selectedDept !== "Radiology" && (
+            <Card>
+              <CardHeader><CardTitle>Reference Ranges</CardTitle></CardHeader>
+              <CardContent>
+                <ReferenceRangeEditor
+                  parameters={parameters}
+                  onChange={setParameters}
+                  testCategory={selectedCategory}
+                  errors={paramErrors}
+                />
               </CardContent>
             </Card>
+          )}
+          {/* Sample Collection Items */}
+          {selectedDept === "Pathology" && inventoryEnabled && (
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle>Sample Collection Items</CardTitle>
+                {inventoryLoading && (
+                  <div className="text-sm text-muted-foreground">Loading inventory...</div>
+                )}
+              </CardHeader>
+              <CardContent>
+                {sampleItems.length === 0 && (
+                  <div className="text-sm text-muted-foreground mb-2">
+                    No sample items added yet
+                  </div>
+                )}
+                {sampleItems.map((item, idx) => {
+                  const info = sampleOptions.find(x => x._id === item.itemId) || {};
+                  return (
+                    <div key={idx} className="flex gap-2 items-center mb-2">
+                      <Select
+                        value={item.itemId}
+                        onValueChange={val =>
+                          setSampleItems(items =>
+                            items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
+                          )
+                        }
+                      >
+                        <SelectTrigger className="w-64">
+                          <SelectValue placeholder="Select item" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60 overflow-y-auto">
+                          <div className="px-3 py-2 border-b">
+                            <Input
+                              placeholder="Search sample items..."
+                              className="pl-2"
+                              value={sampleSearchQuery}
+                              onChange={e => setSampleSearchQuery(e.target.value)}
+                              autoFocus
+                            />
+                          </div>
+                          {filteredSampleOptions.map(opt => (
+                            <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
+                          ))}
+                          {filteredSampleOptions.length === 0 && (
+                            <div className="py-3 text-center text-sm text-muted-foreground">
+                              No items found
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        type="number"
+                        className="w-24"
+                        min={1}
+                        value={item.quantity}
+                        onChange={e => {
+                          const val = Number(e.target.value);
+                          if (!isNaN(val)) {
+                            setSampleItems(items =>
+                              items.map((it, i) =>
+                                i === idx ? { ...it, quantity: val } : it
+                              )
+                            );
+                          }
+                        }}
+                      />
+                      <span>
+                        {info.unit || ""}
+                        {info.unit && info.size ? " / " : ""}
+                        {info.size || ""}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setSampleItems(items => items.filter((_, i) => i !== idx))}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  );
+                })}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSampleItems(items => [...items, { itemId: "", quantity: 1, phase: "sample-collection" }])}
+                  className="mt-2"
+                  disabled={inventoryLoading || sampleOptions.length === 0}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Sample Item
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+          {/* Chemical / Reagent Usage Section */}
+          {inventoryEnabled && (
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle>
+                  {selectedDept === "Radiology"
+                    ? "Radiology Supplies / Consumables"
+                    : "Chemical / Reagent Usage"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {reagentItems.map((item, idx) => {
+                  const info = reagentOptions.find(x => x._id === item.itemId) || {};
+                  return (
+                    <div key={idx} className="flex gap-2 items-center mb-2">
+                      <Select
+                        value={item.itemId}
+                        onValueChange={val =>
+                          setReagentItems(items =>
+                            items.map((it, i) => i === idx ? { ...it, itemId: val } : it)
+                          )
+                        }
+                      >
+                        <SelectTrigger className="w-64">
+                          <SelectValue placeholder="Select item" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60 overflow-y-auto">
+                          {reagentOptions.map(opt => (
+                            <SelectItem key={opt._id} value={opt._id}>{opt.name}</SelectItem>
+                          ))}
+                          {reagentOptions.length === 0 && (
+                            <div className="py-3 text-center text-sm text-muted-foreground">
+                              No items found
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        type="number"
+                        className="w-24"
+                        min={0.01}
+                        step="any"
+                        value={item.quantity || ""}
+                        onChange={e =>
+                          setReagentItems(items =>
+                            items.map((it, i) =>
+                              i === idx ? { ...it, quantity: Number(e.target.value) } : it
+                            )
+                          )
+                        }
+                      />
+                      <span>
+                        {info.unit || ""}
+                        {info.unit && info.size ? " / " : ""}
+                        {info.size || ""}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        className="text-destructive"
+                        type="button"
+                        onClick={() => setReagentItems(items => items.filter((_, i) => i !== idx))}
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  );
+                })}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setReagentItems(items => [...items, { itemId: "", quantity: 1, phase: "test-perform" }])}
+                  className="mt-2"
+                >
+                  {selectedDept === "Radiology"
+                    ? "+ Add Supply Item"
+                    : "+ Add Chemical/Reagent"}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
-            <DialogFooter>
-              <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
+          {/* Display Graph */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Report Graph</CardTitle>
+            </CardHeader>
+
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-medium">Show graph on report</div>
+                  <div className="text-xs text-muted-foreground">
+                    System will automatically generate graph if applicable
+                  </div>
+                </div>
+
+                <Switch
+                  checked={showGraph}
+                  onCheckedChange={setShowGraph}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Clinical Interpretation */}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Clinical Interpretation</CardTitle>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-medium">Add Clinical Interpretation</div>
+                  <div className="text-xs text-muted-foreground">
+                    Optional explanatory notes shown on patient report
+                  </div>
+                </div>
+                <Switch
+                  checked={hasClinicalInterpretation}
+                  onCheckedChange={(checked) => {
+                    setHasClinicalInterpretation(checked);
+                    if (!checked) setClinicalInterpretationHtml("");
+                  }}
+                />
+              </div>
+
+              {hasClinicalInterpretation && (
+                <div className="border rounded-md bg-white">
+                  <RichTextEditor
+                    value={clinicalInterpretationHtml}
+                    onChange={setClinicalInterpretationHtml}
+                    placeholder="Paste or write clinical interpretation here..."
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <DialogFooter>
+            <Button type="submit">{editingTest ? "Update Test" : "Add Test"}</Button>
+          </DialogFooter>
+        </form>
+      </Form>
+    </DialogContent>
+  </Dialog>
+);
 }

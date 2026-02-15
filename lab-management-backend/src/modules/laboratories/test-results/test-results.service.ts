@@ -154,7 +154,7 @@ export class TestResultsService {
             path: 'patient', select:
               'fullName patientId mrNo gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
           },
-          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml' },
+          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml showGraph' },
           { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' }
         ],
       })

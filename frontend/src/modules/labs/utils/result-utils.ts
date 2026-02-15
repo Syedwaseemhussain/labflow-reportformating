@@ -1,52 +1,15 @@
-interface ResultIndicator {
+// result-utils.ts
+
+export interface ResultIndicator {
   direction: "up" | "down" | "normal";
   showArrow: boolean;
   arrow: string;
   isOutOfRange: boolean;
+  severity: "normal" | "borderline" | "abnormal" | "critical";
+  label?: string;
   arrowStyle?: any;
   valueStyle?: any;
-  label?: string;
-  severity: "normal" | "borderline" | "abnormal" | "critical";
 }
-
-// ==================== TEST CATEGORY CONFIGURATION ====================
-
-const TEST_CATEGORIES = {
-  ANTIBODY: {
-    patterns: [/Anti.*TG|DGP|EMA|Celiac|Gliadin|Transglutaminase|HBsAg|Anti.*HCV|HIV|Syphilis|Rubella/i],
-    rules: { showArrowFor: ["positive"] }
-  },
-  FLUID: {
-    patterns: [/Albumin.*Fluid|Fluid.*Albumin|Pleural|Ascitic|CSF|Synovial/i],
-    rules: { customHandler: "fluid" }
-  },
-  QUALITATIVE: {
-    patterns: [/Qualitative|Genotype|Blood Group|Color|Appearance|Culture|Reactive/i],
-    rules: { type: "qualitative" }
-  },
-  TUMOR_MARKERS: {
-    patterns: [/AFP|CEA|CA.*125|CA.*19.*9|CA.*15.*3|PSA/i],
-    rules: { showArrowFor: ["high"], criticalHigh: true }
-  },
-  CARDIAC: {
-    patterns: [/Troponin|BNP|CK.*MB|Cardiac/i],
-    rules: { showArrowFor: ["high"], criticalHigh: true }
-  },
-  DIABETES: {
-    patterns: [/HbA1c|Glucose|Blood Sugar|HOMA.*IR/i],
-    rules: { showArrowFor: ["high", "low"] }
-  },
-  VITAMINS: {
-    patterns: [/Vitamin.*D|Vitamin.*B12|Folate/i],
-    rules: { showArrowFor: ["low"] }
-  },
-  DEFAULT: {
-    patterns: [/.*/],
-    rules: { showArrowFor: ["high", "low"] }
-  }
-};
-
-// ==================== MAIN PRODUCTION FUNCTION ====================
 
 export function getResultIndicator(
   value: string,
@@ -54,333 +17,203 @@ export function getResultIndicator(
   parameterName?: string,
   patientContext?: { gender?: "male" | "female"; age?: number }
 ): ResultIndicator {
-  // Step 1: Clean and parse input
-  const { cleanValue, numValue, isNumeric } = cleanAndParseValue(value);
-
-  if (!isNumeric || !normalRange?.trim()) {
-    return handleNonNumericOrInvalid(cleanValue, normalRange, parameterName);
+  if (!value?.trim() || !normalRange?.trim()) {
+    return makeResult("normal", false, "Normal", "normal");
   }
-
-  // Step 2: Get test category and rules
-  const category = getTestCategory(parameterName);
-
-  // Step 3: Apply category-specific logic
-  return evaluateWithCategoryRules(numValue, normalRange, category, parameterName, patientContext);
+  const cleanedValue = value.replace(/[↑↓]\s*/g, "").trim();
+  const num = parseFloat(cleanedValue.replace(/[<>=]/g, "").trim());
+  if (isNaN(num)) return evaluateQualitative(cleanedValue, normalRange);
+  const range = normalizeRange(normalRange);
+  return evaluateNumeric(num, range, parameterName, patientContext);
 }
 
-// ==================== MISSING FUNCTIONS ADDED ====================
-
-function cleanAndParseValue(value: string): { cleanValue: string; numValue: number; isNumeric: boolean } {
-  const cleanValue = value
-    .replace(/[↑↓]\s*/g, '')
-    .replace(/(\d)\s+(\d)/g, '$1$2')
-    .replace(/[<>=]/g, '')
-    .trim();
-
-  const numValue = parseFloat(cleanValue);
-  const isNumeric = !isNaN(numValue) && isFinite(numValue);
-
-  return { cleanValue, numValue, isNumeric };
+function evaluateQualitative(value: string, normalRange: string): ResultIndicator {
+  const v = value.toLowerCase();
+  const r = normalRange.toLowerCase();
+  const isNormal = v.includes("negative") || v.includes("absent") || v.includes("normal") || r.includes(v);
+  const isAbnormal = v.includes("positive") || v.includes("present") || v.includes("abnormal");
+  if (isNormal) return makeResult("normal", false, "Normal", "normal");
+  if (isAbnormal) return makeResult("up", true, "Abnormal", "abnormal");
+  return makeResult("normal", false, "Normal", "normal");
 }
 
-function handleNonNumericOrInvalid(cleanValue: string, normalRange: string, parameterName?: string): ResultIndicator {
-  // Handle qualitative results
-  if (cleanValue && normalRange) {
-    return handleQualitativeTests(cleanValue, normalRange);
-  }
-  return createResult("normal", false, "", "normal");
-}
-
-function handleQualitativeTests(cleanValue: string, normalRange: string): ResultIndicator {
-  const cleanValueLower = cleanValue.toLowerCase();
-  const normalRangeLower = normalRange.toLowerCase();
-
-  if (normalRangeLower.includes(cleanValueLower) ||
-    cleanValueLower.includes('negative') ||
-    cleanValueLower.includes('absent') ||
-    cleanValueLower.includes('normal')) {
-    return createResult("normal", false, cleanValue, "normal");
-  } else if (cleanValueLower.includes('positive') ||
-    cleanValueLower.includes('present') ||
-    cleanValueLower.includes('abnormal')) {
-    return createResult("up", true, cleanValue, "abnormal");
-  }
-
-  return createResult("normal", false, cleanValue, "normal");
-}
-
-function getTestCategory(parameterName?: string): keyof typeof TEST_CATEGORIES {
-  if (!parameterName) return "DEFAULT";
-
-  for (const [category, config] of Object.entries(TEST_CATEGORIES)) {
-    if (category === "DEFAULT") continue;
-
-    for (const pattern of config.patterns) {
-      if (pattern.test(parameterName)) {
-        return category as keyof typeof TEST_CATEGORIES;
-      }
-    }
-  }
-
-  return "DEFAULT";
-}
-
-function extractNumericRanges(normalRange: string): { low: number; mid: number; high: number } {
-  const numbers = normalRange.match(/(\d+(?:\.\d+)?)/g)?.map(Number) || [];
-  return {
-    low: numbers[0] || 0,
-    mid: numbers[1] || numbers[0] || 0,
-    high: numbers[2] || numbers[1] || numbers[0] || 0
-  };
-}
-
-// ==================== CATEGORY-SPECIFIC HANDLERS ====================
-
-function evaluateWithCategoryRules(
-  numValue: number,
-  normalRange: string,
-  category: keyof typeof TEST_CATEGORIES,
-  parameterName?: string,
-  patientContext?: { gender?: "male" | "female"; age?: number }
+function evaluateNumeric(
+  num: number,
+  range: string,
+  paramName?: string,
+  context?: { gender?: "male" | "female"; age?: number }
 ): ResultIndicator {
-  const rules = TEST_CATEGORIES[category].rules;
+  const name = paramName?.toLowerCase() || "";
 
-  switch (category) {
-    case "ANTIBODY":
-      return handleAntibodyTests(numValue, normalRange, parameterName);
-    case "FLUID":
-      return handleFluidTests(numValue, normalRange, parameterName);
-    case "QUALITATIVE":
-      return handleQualitativeTests(numValue.toString(), normalRange);
-    case "TUMOR_MARKERS":
-    case "CARDIAC":
-      return handleCriticalHighTests(numValue, normalRange, rules.criticalHigh);
-    case "VITAMINS":
-      return handleVitaminTests(numValue, normalRange);
-    case "DIABETES":
-      return handleDiabetesTests(numValue, normalRange, parameterName);
-    default:
-      return handleDefaultTests(numValue, normalRange, patientContext);
+  // FIX #3: WHO fixed thresholds — comment preserved so future devs don't remove
+  if (name.includes("hba1c")) {
+    if (num < 5.7) return makeResult("normal", false, "Normal", "normal");
+    if (num <= 6.4) return makeResult("normal", false, "Prediabetes", "borderline");
+    return makeResult("up", true, "Diabetes", "critical");
   }
+
+  // Labeled ranges — handles compound AND single-part
+  // e.g. "<100 (Normal) 100-125 (Impaired), >=126 (Diabetes)"  or  "<5 (Acceptable)"
+  if (range.includes("(")) {
+    const result = matchLabeledParts(num, splitIntoParts(range));
+    if (result) return result;
+    // null means value is outside all defined labeled segments
+    // fall through to comparative fallback below
+  }
+
+  // Gender-specific  e.g. "Male: 13.5-17.5, Female: 12-16"
+  if (context?.gender) {
+    const result = matchGenderRange(num, range, context.gender);
+    if (result) return result;
+  }
+
+  // Plain X-Y
+  const simple = range.match(/([\d.]+)\s*-\s*([\d.]+)/);
+  if (simple) {
+    const lo = parseFloat(simple[1]);
+    const hi = parseFloat(simple[2]);
+    if (num < lo) return makeResult("down", true, "Low", "abnormal");
+    if (num > hi) return makeResult("up", true, "High", "abnormal");
+    return makeResult("normal", false, "Normal", "normal");
+  }
+
+  // Single comparative  <X  <=X  >X  >=X
+  // Safe: if labeled range matched above we already returned.
+  // This only fires when value is outside all labeled segments (e.g. "8" with "<5 (Acceptable)").
+  const lt = range.match(/<=?\s*([\d.]+)/);
+  if (lt) {
+    const t = parseFloat(lt[1]);
+    if (num > t) return makeResult("up", true, "High", "abnormal");
+    return makeResult("normal", false, "Normal", "normal");
+  }
+  const gt = range.match(/>=?\s*([\d.]+)/);
+  if (gt) {
+    const t = parseFloat(gt[1]);
+    if (num < t) return makeResult("down", true, "Low", "abnormal");
+    return makeResult("normal", false, "Normal", "normal");
+  }
+
+  return makeResult("normal", false, "Normal", "normal");
 }
 
-function handleAntibodyTests(numValue: number, normalRange: string, parameterName?: string): ResultIndicator {
-  const ranges = extractNumericRanges(normalRange);
-
-  if (numValue < ranges.low) {
-    return createResult("normal", false, "Negative", "normal");
-  } else if (numValue >= ranges.low && numValue <= ranges.mid) {
-    return createResult("normal", false, "Borderline", "borderline");
-  } else {
-    return createResult("up", true, "Positive", "abnormal");
+// Splits "<100 (Normal) 100-125 (Impaired), >=126 (Diabetes)"
+// into ["<100 (Normal)", "100-125 (Impaired)", ">=126 (Diabetes)"]
+function splitIntoParts(range: string): string[] {
+  const byComma = range.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  const result: string[] = [];
+  for (const chunk of byComma) {
+    const sub = chunk.split(/(?<=\))\s+(?=[<>]|\d)/).map(s => s.trim()).filter(Boolean);
+    result.push(...sub);
   }
+  return result;
 }
 
-function handleFluidTests(numValue: number, normalRange: string, parameterName?: string): ResultIndicator {
-  if (parameterName?.includes("Albumin")) {
-    if (numValue < 1.2) {
-      return createResult("down", true, "Transudate", "normal");
-    } else {
-      return createResult("up", true, "Exudate", "abnormal");
+function matchLabeledParts(num: number, parts: string[]): ResultIndicator | null {
+  for (const part of parts) {
+    const labelMatch = part.match(/\(([^)]+)\)/);
+    const label = labelMatch?.[1]?.trim() || "";
+    const numeric = part.replace(/\([^)]*\)/g, "").trim();
+
+    // X - Y
+    const rangeMatch = numeric.match(/([\d.]+)\s*-\s*([\d.]+)/);
+    if (rangeMatch) {
+      const lo = parseFloat(rangeMatch[1]);
+      const hi = parseFloat(rangeMatch[2]);
+      if (num >= lo && num <= hi) {
+        const sev = labelToSeverity(label);
+        // FIX #1: direction from label, not severity
+        const dir = sev === "normal" ? "normal" : labelToDirection(label);
+        return makeResult(dir, dir !== "normal", label || "In Range", sev);
+      }
+      continue;
+    }
+
+    // < X or <= X
+    const ltMatch = numeric.match(/^<=?\s*([\d.]+)/);
+    if (ltMatch) {
+      const threshold = parseFloat(ltMatch[1]);
+      const inRange = numeric.startsWith("<=") ? num <= threshold : num < threshold;
+      if (inRange) {
+        const sev = labelToSeverity(label);
+        const dir = sev === "normal" ? "normal" : labelToDirection(label, "down");
+        return makeResult(dir, dir !== "normal", label || "Normal", sev);
+      }
+      continue;
+    }
+
+    // > X or >= X
+    const gtMatch = numeric.match(/^>=?\s*([\d.]+)/);
+    if (gtMatch) {
+      const threshold = parseFloat(gtMatch[1]);
+      const inRange = numeric.startsWith(">=") ? num >= threshold : num > threshold;
+      if (inRange) {
+        const sev = labelToSeverity(label);
+        // FIX #1: >=126 (Diabetes) → always UP
+        const dir = sev === "normal" ? "normal" : labelToDirection(label, "up");
+        return makeResult(dir, dir !== "normal", label || "High", sev);
+      }
+      continue;
     }
   }
-  return handleDefaultTests(numValue, normalRange);
+  return null;
 }
 
-function handleCriticalHighTests(numValue: number, normalRange: string, isCritical: boolean = true): ResultIndicator {
-  const result = handleDefaultTests(numValue, normalRange);
-  if (result.direction === "up" && isCritical) {
-    return { ...result, severity: "critical" };
-  }
-  return result;
+function matchGenderRange(num: number, range: string, gender: "male" | "female"): ResultIndicator | null {
+  const regex = new RegExp(`${gender}[:\\s]+([\\d.]+)\\s*-\\s*([\\d.]+)`, "i");
+  const match = range.match(regex);
+  if (!match) return null;
+  const lo = parseFloat(match[1]);
+  const hi = parseFloat(match[2]);
+  if (num < lo) return makeResult("down", true, "Low", "abnormal");
+  if (num > hi) return makeResult("up", true, "High", "abnormal");
+  return makeResult("normal", false, "Normal", "normal");
 }
 
-function handleVitaminTests(numValue: number, normalRange: string): ResultIndicator {
-  const ranges = extractNumericRanges(normalRange);
-  if (numValue < ranges.low) {
-    return createResult("down", true, "Deficient", "abnormal");
-  } else if (numValue >= ranges.low && numValue <= ranges.high) {
-    return createResult("normal", false, "Sufficient", "normal");
-  } else {
-    return createResult("up", true, "High", "abnormal");
-  }
+// FIX #2: Unknown label → "normal" (not "abnormal")
+// Rationale: false red flags ("Acceptable" flagged as abnormal) are worse than silent unknowns.
+function labelToSeverity(label: string): "normal" | "borderline" | "abnormal" | "critical" {
+  const l = label.toLowerCase();
+  if (l.includes("diabetes") || l.includes("critical") || l.includes("toxic") || l.includes("severe")) return "critical";
+  if (l.includes("impaired") || l.includes("borderline") || l.includes("prediabetes") || l.includes("equivocal")) return "borderline";
+  if (l.includes("normal") || l.includes("negative") || l.includes("adequate") || l.includes("sufficient") ||
+    l.includes("acceptable") || l.includes("optimal") || l.includes("reference")) return "normal";
+  if (l.includes("high") || l.includes("low") || l.includes("abnormal") || l.includes("positive") ||
+    l.includes("deficient") || l.includes("elevated")) return "abnormal";
+  return "normal"; // FIX #2: unknown → normal
 }
 
-function handleDiabetesTests(numValue: number, normalRange: string, parameterName?: string): ResultIndicator {
-  if (parameterName?.includes("HbA1c")) {
-    if (numValue < 5.7) return createResult("normal", false, "Normal", "normal");
-    if (numValue <= 6.4) return createResult("normal", false, "Prediabetes", "borderline");
-    return createResult("up", true, "Diabetes", "critical");
-  }
-  return handleDefaultTests(numValue, normalRange);
+// FIX #1: Direction from label semantics
+// fallback: "up" for >X patterns, "down" for <X patterns (passed by caller)
+// Neutral labels (Impaired, Borderline) use the fallback
+function labelToDirection(label: string, fallback: "up" | "down" = "up"): "up" | "down" | "normal" {
+  const l = label.toLowerCase();
+  if (l.includes("low") || l.includes("deficient") || l.includes("insufficient") || l.includes("hypoglycemia")) return "down";
+  if (l.includes("high") || l.includes("elevated") || l.includes("diabetes") || l.includes("positive") ||
+    l.includes("abnormal") || l.includes("critical") || l.includes("toxic")) return "up";
+  return fallback;
 }
 
-// ==================== YOUR EXISTING FUNCTIONS ====================
-
-function handleDefaultTests(numValue: number, normalRange: string, patientContext?: any): ResultIndicator {
-  const cleanedRange = cleanRangeString(normalRange);
-  const result =
-    tryMultipleRangesWithLabels(cleanedRange, numValue) ||
-    tryGenderAgeSpecificRanges(cleanedRange, numValue, patientContext) ||
-    trySimpleRange(cleanedRange, numValue) ||
-    tryComparativeRanges(cleanedRange, numValue) ||
-    createResult("normal", false, "", "normal");
-  return result;
+function normalizeRange(range: string): string {
+  return range
+    .replace(/≥/g, ">=").replace(/≤/g, "<=")
+    .replace(/[–—]/g, "-")
+    .replace(/\s*to\s*/gi, " - ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-function createResult(
+function makeResult(
   direction: "up" | "down" | "normal",
   showArrow: boolean,
   label: string,
   severity: "normal" | "borderline" | "abnormal" | "critical"
 ): ResultIndicator {
-  const severityStyles = {
-    normal: { color: "#16a34a" },
-    borderline: { color: "#ca8a04" },
-    abnormal: { color: "#dc2626" },
-    critical: { color: "#7f1d1d", fontWeight: "bold" }
-  };
-
   const arrow = direction === "up" ? "↑" : direction === "down" ? "↓" : "";
-  const style = severityStyles[severity];
-  const isOutOfRange = severity === "abnormal" || severity === "critical";
-
   return {
-    direction,
-    showArrow,
-    arrow,
-    isOutOfRange,
-    arrowStyle: showArrow ? { fontSize: 5, ...style } : undefined,
+    direction, showArrow, arrow,
+    isOutOfRange: severity === "abnormal" || severity === "critical",
+    severity, label,
+    arrowStyle: showArrow ? { fontSize: 5, color: "#000000" } : undefined,
     valueStyle: { color: "#000000" },
-    label: label || (isOutOfRange ? "Abnormal" : "Normal"),
-    severity
   };
-}
-
-// ==================== ADD YOUR EXISTING HELPER FUNCTIONS HERE ====================
-
-// Copy all your existing functions here:
-// cleanRangeString, tryMultipleRangesWithLabels, tryGenderAgeSpecificRanges, 
-// trySimpleRange, tryComparativeRanges, splitRangeParts, extractLabelAndNumeric, 
-// getSeverityLevel
-
-function cleanRangeString(range: string): string {
-  return range
-    .replace(/≥/g, ">=")
-    .replace(/≤/g, "<=")
-    .replace(/[–—]/g, "-")
-    .replace(/\s*(U\/mL|mg\/dL|g\/dL|ng\/mL|pg\/mL|IU\/mL|mIU\/mL|μIU\/mL|AU\/mL|S\/CO|ratio|%|mEq\/L|mg\/L|pg\/dL|μg\/dL|ng\/dL|U\/L|mm\/hr|cells\/µL|\/hpf|×10\^9\/L|×10\^12\/L|fL|pg|sec|min|mmHg|mg\/24h|mEq\/24h|µg\/24h)\s*/gi, " ")
-    .replace(/\s*-\s*/g, ' - ')
-    .replace(/\s*to\s*/gi, ' - ')
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function tryMultipleRangesWithLabels(range: string, value: number): ResultIndicator | null {
-  const parts = splitRangeParts(range);
-  for (const part of parts) {
-    const { numericPart, label } = extractLabelAndNumeric(part);
-    const rangeMatch = numericPart.match(/([\d.]+)\s*-\s*([\d.]+)/);
-    if (rangeMatch) {
-      const low = parseFloat(rangeMatch[1]);
-      const high = parseFloat(rangeMatch[2]);
-      if (value >= low && value <= high) {
-        const severity = getSeverityLevel(label, value, low, high);
-        return createResult("normal", false, label, severity);
-      }
-    }
-    // "< x"  → sirf HIGH abnormal
-    const lessMatch = numericPart.match(/<=\s*([\d.]+)/) || numericPart.match(/<\s*([\d.]+)/);
-    if (lessMatch && value > parseFloat(lessMatch[1])) {
-      const severity = getSeverityLevel(label || "High", value);
-      return createResult("up", true, label || "High", severity);
-    }
-
-    // "> x" → sirf LOW abnormal
-    const greaterMatch = numericPart.match(/>=\s*([\d.]+)/) || numericPart.match(/>\s*([\d.]+)/);
-    if (greaterMatch && value < parseFloat(greaterMatch[1])) {
-      const severity = getSeverityLevel(label || "Low", value);
-      return createResult("down", true, label || "Low", severity);
-    }
-
-  }
-  return null;
-}
-
-function tryGenderAgeSpecificRanges(range: string, value: number, context?: any): ResultIndicator | null {
-  if (!context?.gender) return null;
-  const parts = splitRangeParts(range);
-  const genderKey = context.gender.toLowerCase();
-  for (const part of parts) {
-    const genderMatch = part.match(new RegExp(`(${genderKey}):?\\s*([\\d.-]+)`, 'i'));
-    if (genderMatch) {
-      const numericPart = genderMatch[2];
-      const rangeMatch = numericPart.match(/([\d.]+)\s*-\s*([\d.]+)/);
-      if (rangeMatch) {
-        const low = parseFloat(rangeMatch[1]);
-        const high = parseFloat(rangeMatch[2]);
-        if (value < low) return createResult("down", true, "Low", "abnormal");
-        if (value > high) return createResult("up", true, "High", "abnormal");
-        return createResult("normal", false, "Normal", "normal");
-      }
-    }
-  }
-  return null;
-}
-
-function trySimpleRange(range: string, value: number): ResultIndicator | null {
-  const simpleRange = range.match(/([\d.]+)\s*-\s*([\d.]+)/);
-  if (simpleRange) {
-    const low = parseFloat(simpleRange[1]);
-    const high = parseFloat(simpleRange[2]);
-    if (value < low) return createResult("down", true, "Low", "abnormal");
-    if (value > high) return createResult("up", true, "High", "abnormal");
-    return createResult("normal", false, "Normal", "normal");
-  }
-  return null;
-}
-
-function tryComparativeRanges(range: string, value: number): ResultIndicator | null {
-  const lessThan = range.match(/<=\s*([\d.]+)/) || range.match(/<\s*([\d.]+)/);
-  if (lessThan && value > parseFloat(lessThan[1])) {
-    return createResult("up", true, "High", "abnormal");
-  }
-  const greaterThan = range.match(/>=\s*([\d.]+)/) || range.match(/>\s*([\d.]+)/);
-  if (greaterThan && value < parseFloat(greaterThan[1])) {
-    return createResult("down", true, "Low", "abnormal");
-  }
-  return null;
-}
-
-function splitRangeParts(range: string): string[] {
-  return range.split(/[,;|/]|\.\s/).map(part => part.trim()).filter(part => part);
-}
-
-function extractLabelAndNumeric(part: string): { numericPart: string; label: string } {
-  const parenthesesMatch = part.match(/([^(]+)\s*\(([^)]+)\)/);
-  if (parenthesesMatch) {
-    return { numericPart: parenthesesMatch[1].trim(), label: parenthesesMatch[2].trim() };
-  }
-  const colonMatch = part.match(/([^:]+):\s*(.+)/);
-  if (colonMatch) {
-    return { numericPart: colonMatch[2].trim(), label: colonMatch[1].trim() };
-  }
-  return { numericPart: part, label: "" };
-}
-
-function getSeverityLevel(label: string, value?: number, low?: number, high?: number): "normal" | "borderline" | "abnormal" | "critical" {
-  const labelLower = label.toLowerCase();
-  if (labelLower.includes('critical') || labelLower.includes('toxic') || labelLower.includes('septic') || labelLower.includes('severe') || labelLower.includes('diabetes')) {
-    return "critical";
-  }
-  if (labelLower.includes('borderline') || labelLower.includes('equivocal') || labelLower.includes('indeterminate') || labelLower.includes('prediabetes')) {
-    return "borderline";
-  }
-  if (labelLower.includes('deficient') || labelLower.includes('insufficient') || labelLower.includes('elevated') || labelLower.includes('high') || labelLower.includes('low') || labelLower.includes('positive') || labelLower.includes('abnormal')) {
-    return "abnormal";
-  }
-  if (labelLower.includes('normal') || labelLower.includes('negative') || labelLower.includes('sufficient') || labelLower.includes('adequate')) {
-    return "normal";
-  }
-  return "normal";
 }

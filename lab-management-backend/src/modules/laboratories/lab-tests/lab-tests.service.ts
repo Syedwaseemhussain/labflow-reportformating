@@ -265,7 +265,7 @@ export class LabTestService {
         options: ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0"]
       };
     }
-    
+
     // 🔹1.3 Semen
     if (
       testCategory?.toLowerCase() === "andrology" &&
@@ -397,10 +397,9 @@ export class LabTestService {
       ];
 
       const isConflict = [normalizedTestName, ...normalizedAliases].some(name =>
-        existingNames.some(existing =>
-          name.includes(existing) || existing.includes(name)
-        )
+        existingNames.some(existing => name === existing)
       );
+
 
       if (isConflict) {
         throw new BadRequestException("A test with this name or alias already exists in your lab.");

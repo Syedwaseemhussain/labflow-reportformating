@@ -21,6 +21,8 @@ import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfareP
 import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
 import traditionalPDF, { TraditionalHeader, TraditionalFooter } from "@/modules/labbranding/pdf/traditionalPDF";
 import { Footer } from "react-day-picker";
+import { PDFTrendGraph, PDFProfileGraph } from "../graph/PDFGraphComponents";
+import { buildGraphData, GraphPoint } from "../../utils/graph-utils";
 
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
@@ -330,6 +332,36 @@ export const styles = StyleSheet.create({
     borderTop: "1 solid #eee",
   },
 
+  interpretationSection: {
+    marginTop: 6,
+    paddingTop: 4,
+    borderTop: "0.5 solid #000",
+  },
+
+  interpretationTitle: {
+    fontSize: 10,
+    fontWeight: "bold",
+    marginBottom: 3,
+  },
+
+  interpretationContent: {
+    fontSize: 9,
+    lineHeight: 1.3,
+    marginBottom: 2,
+  },
+
+  technicalLine: {
+    fontSize: 7.5,
+    color: "#555",
+    marginTop: 2,
+  },
+  graphsSection: {
+    marginTop: 10,
+    marginBottom: 10,
+    padding: 5,
+    borderTop: "0.5 solid #ddd",
+  },
+
   footer: {
     position: "absolute",
     left: 20,
@@ -371,30 +403,7 @@ const formatRegistry = {
   traditional: { Header: TraditionalHeader, Footer: TraditionalFooter },
 };
 
-const formatNormalRange = (range: string): string => {
-  if (!range) return "-";
-  return range
-    .replace(/\s*-\s*/g, ' - ')
-    .replace(/\s*to\s*/gi, ' - ')
-    .replace(/\s*–\s*/g, ' - ')
-    .replace(/\s*—\s*/g, ' - ')
-    .replace(/,\s*/g, ', ')
-    .trim();
-};
 
-const formatGenderRanges = (range: string): string => {
-  const maleMatch = range.match(/male:?\s*([><=≤≥\d.\-–— to]+)/i);
-  const femaleMatch = range.match(/female:?\s*([><=≤≥\d.\-–— to]+)/i);
-  let result = '';
-  if (maleMatch) {
-    result += `Male: ${formatNormalRange(maleMatch[1])}`;
-  }
-  if (femaleMatch) {
-    if (result) result += '\n';
-    result += `Female: ${formatNormalRange(femaleMatch[1])}`;
-  }
-  return result || formatNormalRange(range);
-};
 
 const calculateColumnWidths = (previousResultsCount: number) => {
   if (previousResultsCount === 0) {
@@ -497,7 +506,7 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
 
             {params.map((param: any, idx: number) => {
               const { arrow, isOutOfRange, showArrow } = getResultIndicator(param.value, param.normalRange);
-              const hasGenderRanges = /male.*female|female.*male/i.test(param.normalRange);
+              // const hasGenderRanges = /male.*female|female.*male/i.test(param.normalRange);
               const isLastRow = idx === params.length - 1;
 
               return (
@@ -580,14 +589,15 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
 
                   {/* Normal Range */}
                   <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
-                    {(hasGenderRanges ? formatGenderRanges(param.normalRange) : formatNormalRange(param.normalRange))
-                      .split(/[,;]/)
+                    {(param.normalRange || "-")
+                      .split(/[\n;]+|,\s*(?=[A-Za-z])/)
+                      .map(line => line.trim())
+                      .filter(Boolean)
                       .map((line, index) => (
                         <Text key={index} style={styles.normalRangeText}>
                           {line}
                         </Text>
-                      ))
-                    }
+                      ))}
                   </View>
                 </View>
               );
@@ -731,6 +741,10 @@ export const TestResultPDFContent = ({
   const test = result?.patientTest?.test || {};
   const { formatDate, formatDateTime, sampleCollectionEnabled } = formatters;
   const finalDoctors = doctors;
+  const graphResult = test?.showGraph
+    ? buildGraphData(result, previousResults, result?.patientTest?.test?.testName)
+    : null;
+
 
   const safeBranding = {
     name: branding?.name || "-",
@@ -764,6 +778,7 @@ export const TestResultPDFContent = ({
     affiliationLogoUrl: branding?.affiliationLogoUrl,
     showAffiliatedLogo: branding?.showAffiliatedLogo,
   };
+  
 
   const dob = patient?.dateOfBirth
     ? patient.dateOfBirth
@@ -970,16 +985,6 @@ export const TestResultPDFContent = ({
         />
       )}
 
-      {/* Clinical Interpretation */}
-      {
-        test?.clinicalInterpretationHtml && (
-          <View style={[styles.section, { marginTop: 4 }]}>
-            <Text style={styles.sectionTitle}>Clinical Interpretation</Text>
-            {htmlToPdfElements(test.clinicalInterpretationHtml)}
-          </View>
-        )
-      }
-
       {/* Remarks */}
       {mainRemark && (
         <View >
@@ -998,6 +1003,36 @@ export const TestResultPDFContent = ({
           </Text>
         )}
 
+
+
+      {/* Graphs in PDF */}
+      {graphResult && (
+        <View style={styles.graphsSection}>
+          {graphResult.mode === 'profile' && (
+            <PDFProfileGraph data={graphResult.graphs[0]} />
+          )}
+
+          {graphResult.mode === 'trend' && (
+            graphResult.graphs.map(g => (
+              <PDFTrendGraph key={g.label} data={g} />
+            ))
+          )}
+        </View>
+      )}
+
+      {/* Clinical Interpretation */}
+
+      {test?.clinicalInterpretationHtml && (
+        <View style={styles.interpretationSection}>
+          <Text style={styles.interpretationTitle}>
+            Clinical Interpretation
+          </Text>
+
+          <View style={styles.interpretationContent}>
+            {htmlToPdfElements(test.clinicalInterpretationHtml)}
+          </View>
+        </View>
+      )}
       {/* Reported By */}
       <View>
         <Text>
