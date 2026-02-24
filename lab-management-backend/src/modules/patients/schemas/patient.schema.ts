@@ -26,7 +26,7 @@ export class Patient {
   labId: Types.ObjectId;
 
   // Unique patient code (e.g. AL-1234)
-  @Prop({ required: true, unique: true, trim: true })
+  @Prop({ required: true, trim: true })
   patientId: string;
 
   // Hospital generated Mr no
@@ -124,6 +124,7 @@ PatientSchema.index(
 PatientSchema.index({ labId: 1, createdAt: -1 });
 PatientSchema.index({ labId: 1, fullName: 1 });
 PatientSchema.index({ labId: 1, patientId: 1 }, { unique: true });
+PatientSchema.index({ labId: 1, contactNumber: 1, normalizedFullName: 1 });
 
 // ------------ Virtual for display ID (optional) ------------
 PatientSchema.virtual('displayId').get(function (this: any) {

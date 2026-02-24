@@ -20,13 +20,6 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
   const [selectedDoctor, setSelectedDoctor] = useState<DoctorReferral | null>(null);
   const { formatCurrency, formatDate } = useLabFormat();
 
-
-  const calculateTotalCommission = (commission: number, totalReferrals: number) => {
-
-    //return (commission * totalReferrals * 100).toFixed(2); // You can replace this with actual logic later
-    return (commission * totalReferrals).toFixed(2);
-  };
-
   return (
     <>
       <Table>
@@ -56,25 +49,24 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
               </TableCell>
               <TableCell>
                 <Badge variant="outline">
-                  <Users className="h-3 w-3 mr-1" /> {doctor.totalReferrals}
+                  <Users className="h-3 w-3 mr-1" /> {doctor.totalReferrals || 0}
                 </Badge>
               </TableCell>
-              <TableCell>
-               {/* {formatCurrency(calculateTotalCommission(doctor.commission, doctor.totalReferrals))} */}
-                {formatCurrency(doctor.pendingAmount)}
-                </TableCell>
+              <TableCell className="font-bold">
+                {formatCurrency(doctor.pendingAmount || 0)}
+              </TableCell>
               <TableCell>
                 <div className="flex gap-2">
-                <IfHasPermission permission="view_profile">
-                  <Button size="sm" variant="outline" onClick={() => setSelectedDoctor(doctor)}>
-                    <Eye className="h-4 w-4 mr-1" /> View
-                  </Button>
-                </IfHasPermission>
+                  <IfHasPermission permission="view_profile">
+                    <Button size="sm" variant="outline" onClick={() => setSelectedDoctor(doctor)}>
+                      <Eye className="h-4 w-4 mr-1" /> View
+                    </Button>
+                  </IfHasPermission>
 
                   <IfHasPermission permission="edit_referral">
-                  <Button size="sm" onClick={() => onEdit?.(doctor)}>
-                    <Edit className="h-4 w-4 mr-1" /> Edit
-                  </Button>
+                    <Button size="sm" onClick={() => onEdit?.(doctor)}>
+                      <Edit className="h-4 w-4 mr-1" /> Edit
+                    </Button>
                   </IfHasPermission>
                 </div>
               </TableCell>

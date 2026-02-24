@@ -18,25 +18,39 @@ export class PatientAccessService {
   // 🔐 Generate and store a new PIN for a patient
   async generateAccessPin(patientId: string, labId: string, invoiceId?: string) {
 
-    let patient = await this.patientModel.findOne({ patientId, labId });
+    const labObjectId = new Types.ObjectId(labId);
 
-    if (!patient && Types.ObjectId.isValid(patientId)) {
-      patient = await this.patientModel.findById(patientId, labId);
+     let patient: PatientDocument | null = null;
+
+    // 1️⃣ If valid ObjectId → lookup by _id + labId
+    if (Types.ObjectId.isValid(patientId)) {
+      patient = await this.patientModel.findOne({
+        _id: new Types.ObjectId(patientId),
+        labId: labObjectId,
+      });
+    }
+
+    // 2️⃣ If not found → try business patientId
+    if (!patient) {
+      patient = await this.patientModel.findOne({
+        patientId,
+        labId: labObjectId,
+      });
     }
 
     if (!patient) {
       throw new NotFoundException("Patient not found");
     }
+
     const plainPin = this.createRandomPin();
-    //const hashed = await bcrypt.hash(plainPin, 10);
 
     const expiryDays = parseInt(process.env.PATIENT_PIN_EXPIRY_DAYS || "30", 10);
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + expiryDays); // Valid for 7 days
+    expiresAt.setDate(expiresAt.getDate() + expiryDays);
 
     await this.accessModel.create({
       patientId: patient._id,
-      labId: new Types.ObjectId(labId),
+      labId: labObjectId,
       accessPin: plainPin,
       createdByInvoiceId: invoiceId || null,
       expiresAt,

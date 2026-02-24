@@ -2,19 +2,17 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Search, ShoppingCart, TestTube, UserPlus, X, Loader2 } from "lucide-react";
+import { Search, ShoppingCart, TestTube, UserPlus, X, Loader2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import BillingPaymentSection from "./BillingPaymentSection";
 import PatientRegistrationForm from "@patients/pages/PatientRegistrationForm";
 import InvoiceDialog from "@finances/components/InvoiceDialog";
-import { useAuth } from "@/contexts/AuthContext";
 import { useTestOptions } from "@labs/hooks/useTestOptions";
 import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useBankCards } from "@finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
-import { apiClient } from "@/lib/api";
+import { useQuickTestRegistration } from "../hooks/useQuickTestRegistration";
 
 export default function PatientAndTestDialog({
     open,
@@ -25,57 +23,55 @@ export default function PatientAndTestDialog({
     setOpen: (val: boolean) => void;
     onSuccess?: (data: any) => void;
 }) {
-    const { toast } = useToast();
-    const { user } = useAuth();
-    const safeSetOpen = (val: boolean) => setOpen?.(val);
-
-    /** ---------------------- Patient State ---------------------- */
-    const [patientForm, setPatientForm] = useState<any>(null);
-    const [patientError, setPatientError] = useState<any>({});
-
-    /** ---------------------- Test Selection ---------------------- */
+    // External data hooks
     const { testTypes, testNames } = useTestOptions();
-    const [selectedTests, setSelectedTests] = useState<any[]>([]);
-    const [testError, setTestError] = useState<string | null>(null);
-    const [search, setSearch] = useState("");
-    const inputRef = useRef<HTMLInputElement>(null);
-    const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
-    const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const [isDropdownVisible, setIsDropdownVisible] = useState(false);
-
-    /** ---------------------- Billing State ---------------------- */
-    const [billing, setBilling] = useState({
-        status: "",
-        paidAmount: 0,
-        paymentMethod: "",
-        bankName: "",
-        discountType: "percentage",
-        discount: 0,                   // % discount
-        fixedDiscount: 0,
-        referralDoctor: "",
-        searchDoctor: "",
-        showSuggestions: false,
-    });
-    const [billingError, setBillingError] = useState({});
-    const [isPaymentMethodDialogOpen, setIsPaymentMethodDialogOpen] = useState(false);
-    const [showPaymentMethod, setShowPaymentMethod] = useState(false);
-
-    /** ---------------------- External Data (hooks) ---------------------- */
     const { methods = [], fetchMethods } = usePaymentMethods();
     const { cards = [] } = useBankCards();
-    const [searchDoctor, setSearchDoctor] = useState("");
     const { referrals: doctors } = useDoctorReferrals();
-    const [selectedDoctorId, setSelectedDoctorId] = useState<string | undefined>();
 
-    /** ---------------------- Invoice State ---------------------- */
-    const [generatedInvoice, setGeneratedInvoice] = useState<any>(null);
-    const [showInvoice, setShowInvoice] = useState(false);
+    // Business logic hook
+    const {
+        isEditMode,
+        patientForm,
+        setPatientForm,
+        patientError,
+        selectedTests,
+        testError,
+        addTest,
+        removeTest,
+        billing,
+        setBilling,
+        billingError,
+        selectedDoctorId,
+        setSelectedDoctorId,
+        searchDoctor,
+        setSearchDoctor,
+        isPaymentMethodDialogOpen,
+        setIsPaymentMethodDialogOpen,
+        showPaymentMethod,
+        setShowPaymentMethod,
+        generatedInvoice,
+        showInvoice,
+        setShowInvoice,
+        isLoading,
+        subtotal,
+        totalPrice,
+        handleSubmit,
+        resetAll,
+        updateBillingField,
+    } = useQuickTestRegistration();
 
-    // Mobile state for tabs
+    // -------------------- UI‑only state --------------------
+    const [search, setSearch] = useState("");
+    const [highlightedIndex, setHighlightedIndex] = useState(-1);
+    const [isDropdownVisible, setIsDropdownVisible] = useState(false);
     const [activeTab, setActiveTab] = useState<"patient" | "tests">("patient");
-    const [isLoading, setIsLoading] = useState(false);
+    const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
-    /** ---------------------- Derived Data ---------------------- */
+    const inputRef = useRef<HTMLInputElement>(null);
+    const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+    // -------------------- Derived data --------------------
     const allTests = useMemo(
         () =>
             testTypes.flatMap((type) =>
@@ -103,41 +99,34 @@ export default function PatientAndTestDialog({
         [doctors, searchDoctor]
     );
 
-    /* ------- Discount Calculatiosn--------------*/
-
-    const subtotal = selectedTests.reduce(
-        (sum, t) => sum + (Number(t.price) || 0),
-        0
+    const hasUnsavedData = useMemo(
+        () => patientForm?.fullName || selectedTests.length > 0 || billing.status,
+        [patientForm, selectedTests, billing.status]
     );
 
-    let discountAmount = 0;
-
-    if (billing.discountType === "percentage") {
-        discountAmount = subtotal * (Number(billing.discount || 0) / 100);
-    }
-
-    if (billing.discountType === "fixed") {
-        discountAmount = Math.min(
-            Number(billing.fixedDiscount || 0),
-            subtotal
-        );
-    }
-
-    const totalPrice = Math.max(subtotal - discountAmount, 0);
-
-
-    /** ---------------------- Utility Functions ---------------------- */
-    const addTest = (test: any) => {
-        setSelectedTests((prev) => [...prev, test]);
-        setSearch("");
-        setTestError(null);
-        setHighlightedIndex(-1);
-        setIsDropdownVisible(false);
-        setTimeout(() => inputRef.current?.focus(), 100);
+    // -------------------- UI Handlers --------------------
+    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearch(e.target.value);
+        setHighlightedIndex(0);
+        if (e.target.value.trim() && filteredTests.length > 0) {
+            setIsDropdownVisible(true);
+        } else {
+            setIsDropdownVisible(false);
+        }
     };
 
-    const handleRemoveTest = (id: string) =>
-        setSelectedTests((prev) => prev.filter((t) => t._id !== id));
+    const handleInputFocus = () => {
+        if (search && filteredTests.length > 0) {
+            setIsDropdownVisible(true);
+        }
+    };
+
+    const handleInputBlur = () => {
+        setTimeout(() => {
+            setIsDropdownVisible(false);
+            setHighlightedIndex(-1);
+        }, 200);
+    };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "ArrowDown") {
@@ -150,50 +139,22 @@ export default function PatientAndTestDialog({
             setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
         } else if (e.key === "Enter") {
             e.preventDefault();
-            // FIX: Only add test if dropdown is visible and there are filtered tests
             if (isDropdownVisible && filteredTests.length > 0) {
-                if (highlightedIndex >= 0 && highlightedIndex < filteredTests.length) {
-                    addTest(filteredTests[highlightedIndex]);
-                } else if (filteredTests[0]) {
-                    addTest(filteredTests[0]);
+                const test =
+                    highlightedIndex >= 0 && highlightedIndex < filteredTests.length
+                        ? filteredTests[highlightedIndex]
+                        : filteredTests[0];
+                if (test) {
+                    addTest(test);
+                    setSearch("");
+                    setIsDropdownVisible(false);
                 }
             }
-            // If dropdown is not visible, do nothing on Enter press
         } else if (e.key === "Escape") {
-            // NEW: Close dropdown on Escape
             setIsDropdownVisible(false);
             setHighlightedIndex(-1);
         }
     };
-
-    // NEW: Handle input focus to show dropdown
-    const handleInputFocus = () => {
-        if (search && filteredTests.length > 0) {
-            setIsDropdownVisible(true);
-        }
-    };
-
-    // NEW: Handle input blur with delay to allow click events
-    const handleInputBlur = () => {
-        setTimeout(() => {
-            setIsDropdownVisible(false);
-            setHighlightedIndex(-1);
-        }, 200);
-    };
-
-    // Update search handler to manage dropdown visibility
-    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setSearch(e.target.value);
-        setHighlightedIndex(0);
-
-        // Show dropdown only when there's search text and filtered results
-        if (e.target.value.trim() && filteredTests.length > 0) {
-            setIsDropdownVisible(true);
-        } else {
-            setIsDropdownVisible(false);
-        }
-    };
-
 
     useEffect(() => {
         if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
@@ -204,229 +165,43 @@ export default function PatientAndTestDialog({
         }
     }, [highlightedIndex]);
 
-
-
-    const handleBillingFieldChange = (field: string, value: any) => {
-        setBilling((prev) => ({
-            ...prev,
-            [field]: value,
-        }));
-    };
-
-    /** ---------------------- Validation ---------------------- */
-    function validatePatient(form: any) {
-        const err: any = {};
-
-        // Required fields
-        if (!form?.fullName?.trim()) err.fullName = "Full Name required";
-        if (!form?.gender) err.gender = "Gender required";
-        if (!form?.dateOfBirth && !form?.ageYears) err.dateOfBirth = "DOB or Age required";
-
-        // Manual MR No validation
-        if (form?.isManualPatientId && !form?.patientId?.trim()) {
-            err.patientId = "Patient ID / MR No required if manual entry is enabled";
-        }
-
-
-        // Contact number validation
-        const hasNoMobile = form?.noMobile === true;
-        const contactNumber = form?.contactNumber?.trim();
-
-        if (!hasNoMobile) {
-            // Patient SHOULD have mobile number
-            if (!contactNumber) {
-                err.contactNumber = "Contact number required";
-            } else if (!/^03\d{9}$/.test(contactNumber)) {
-                err.contactNumber = "Must be 03XXXXXXXXX format";
-            }
-        }
-        // If hasNoMobile is true, skip contact number validation
-
-        return err;
-    }
-
-    function validateBilling(billing: any) {
-        const err: any = {};
-        if (billing.status === "Paid" && Number(billing.paidAmount) !== totalPrice) {
-            err.paidAmount = `Full payment required (Rs. ${totalPrice})`;
-        }
-        if (
-            billing.status === "Partially Paid" &&
-            (!billing.paidAmount ||
-                Number(billing.paidAmount) <= 0 ||
-                Number(billing.paidAmount) >= totalPrice)
-        ) {
-            err.paidAmount = `Enter partial amount less than Rs. ${totalPrice}`;
-        }
-        if (!billing.status) {
-            err.status = "Payment status is required";
-        }
-        return err;
-    }
-
-    /** ---------------------- Effects ---------------------- */
-    useEffect(() => {
-        if (billing.status === "Paid") {
-            setBilling((prev) => ({ ...prev, paidAmount: totalPrice }));
-        } else if (billing.status === "Unpaid") {
-            setBilling((prev) => ({ ...prev, paidAmount: 0 }));
-        }
-    }, [billing.status, totalPrice]);
-
-    const cleanPatientData = (patientData: any) => {
-        const cleanedData = { ...patientData };
-        if (patientData.dobMode === "age" && patientData.ageYears) {
-            const birthYear = new Date().getFullYear() - Math.floor(patientData.ageYears);
-            cleanedData.dateOfBirth = new Date(birthYear, 0, 1);
-        }
-        return cleanedData;
-    };
-
-    /** ---------------------- Submit Handler ---------------------- */
-    const handleRegisterAndCreateTests = async () => {
-        const pErr = patientForm ? validatePatient(patientForm) : { fullName: "Enter patient details" };
-        setPatientError(pErr);
-
-        if (!selectedTests.length) setTestError("Select at least one test");
-        else setTestError(null);
-
-        const bErr = validateBilling(billing);
-        setBillingError(bErr);
-
-        if (!billing.status || Object.keys(pErr).length || testError || Object.keys(bErr).length) {
-            toast({ title: "Please fill required fields!", variant: "destructive" });
-            return;
-        }
-
-        setIsLoading(true);
-
-        const cleanedPatientData = cleanPatientData(patientForm);
-        const { noMobile, ...patientDataForBackend } = cleanedPatientData;
-
-        if (patientForm?.isManualPatientId) {
-            patientDataForBackend.patientId = patientForm.patientId;
-        }
-
-        try {
-            // ✅ PRODUCTION FIX: Check if same patient (mobile + name)
-            const isSamePatient = generatedInvoice?.patient &&
-                generatedInvoice.patient.contactNumber === patientForm?.contactNumber &&
-                generatedInvoice.patient.fullName === patientForm?.fullName;
-
-            const shouldUpdate = !!generatedInvoice?._id && isSamePatient;
-
-            const res = await apiClient.post("/patients/quick-test", {
-                patient: {
-                    ...patientDataForBackend,
-                    patientType: patientForm?.patientType || "normal",
-                    defaultDiscount: patientForm?.defaultDiscount || 0,
-                },
-                tests: selectedTests.map((t) => ({
-                    test: t._id,
-                    testName: t.testName,
-                    price: t.price,
-                    referredDoctorId: selectedDoctorId,
-                    referredByName: searchDoctor || "",
-                })),
-                invoice: {
-                    ...billing,
-                    discountType: billing.discountType,
-                    discount: billing.discountType === "percentage" ? billing.discount : 0,
-                    fixedDiscount: billing.discountType === "fixed" ? billing.fixedDiscount : 0,
-                    totalAmount: totalPrice,
-                    createdBy: user?._id || user?.id,
-                    visitDate: new Date(),
-                },
-                isUpdate: shouldUpdate,
-                existingInvoiceId: shouldUpdate ? generatedInvoice?._id : undefined,
-            });
-
-            toast({
-                title: shouldUpdate ? "Invoice Updated!" : "Patient & Tests Registered!",
-                description: `Invoice #${res.data?.invoice?.invoiceNumber || ""}`,
-            });
-
-            onSuccess?.(res.data);
-
-            // ✅ SMART INVOICE MANAGEMENT
-            if (shouldUpdate) {
-                // Same patient - update existing invoice
-                setGeneratedInvoice({
-                    ...res.data.invoice,
-                    patient: res.data.patient,
-                });
-            } else {
-                // Different patient - create new invoice
-                setGeneratedInvoice({
-                    ...res.data.invoice,
-                    patient: res.data.patient,
-                });
-            }
-
-            // Update patient form with latest data
-            if (res.data.patient) {
-                setPatientForm(res.data.patient);
-            }
-
-            setShowInvoice(true);
-
-        } catch (err: any) {
-            toast({
-                title: "Registration Failed",
-                description: err?.response?.data?.message || err.message || "Unknown error",
-                variant: "destructive",
-            });
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    /**---------------------------Accedental Dialog CLose Prevention--------------------------------------- */
-    const hasUnsavedData = useMemo(() => {
-        return patientForm?.fullName || selectedTests.length > 0 || billing.status;
-    }, [patientForm, selectedTests, billing.status]);
-
-    const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-
-    // Dialog close handler
+    // -------------------- Dialog close handling --------------------
     const handleDialogClose = (val: boolean) => {
         if (!val && hasUnsavedData) {
             setShowCloseConfirm(true);
         } else {
-            safeSetOpen(val);
+            setOpen(val);
+            if (!val) resetAll();
         }
     };
 
-    // Button close handler
     const handleCloseButton = () => {
         if (hasUnsavedData) {
             setShowCloseConfirm(true);
         } else {
-            safeSetOpen(false);
+            setOpen(false);
+            resetAll();
         }
     };
 
-    // Confirm close
     const confirmClose = () => {
-        safeSetOpen(false);
+        setOpen(false);
         setShowCloseConfirm(false);
+        resetAll();
     };
 
-    // Cancel close
-    const cancelClose = () => {
-        setShowCloseConfirm(false);
-    };
+    const cancelClose = () => setShowCloseConfirm(false);
 
-    /** ---------------------- Normalized Patient ---------------------- */
     const normalizedPatient = generatedInvoice?.patient || patientForm;
 
-    /** ---------------------- Mobile Tabs ---------------------- */
+    // -------------------- Mobile Tabs Component --------------------
     const MobileTabs = () => (
         <div className="flex border-b border-gray-200 dark:border-gray-700 mb-4 lg:hidden">
             <button
                 className={`flex-1 py-3 px-4 text-center font-medium ${activeTab === "patient"
                     ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-500 dark:text-gray-400"}`}
+                    : "text-gray-500 dark:text-gray-400"
+                    }`}
                 onClick={() => setActiveTab("patient")}
             >
                 <UserPlus className="h-4 w-4 mx-auto mb-1" />
@@ -435,7 +210,8 @@ export default function PatientAndTestDialog({
             <button
                 className={`flex-1 py-3 px-4 text-center font-medium ${activeTab === "tests"
                     ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
-                    : "text-gray-500 dark:text-gray-400"}`}
+                    : "text-gray-500 dark:text-gray-400"
+                    }`}
                 onClick={() => setActiveTab("tests")}
             >
                 <TestTube className="h-4 w-4 mx-auto mb-1" />
@@ -449,12 +225,11 @@ export default function PatientAndTestDialog({
         </div>
     );
 
-    /** ---------------------- UI ---------------------- */
+    // -------------------- Render --------------------
     return (
         <>
             <Dialog open={open} onOpenChange={handleDialogClose}>
                 <DialogContent className="animate-fade-in p-0 max-w-[95vw] w-[95vw] lg:w-[78vw] h-[90dvh] lg:max-h-[90vh] overflow-hidden flex flex-col">
-
                     {/* Loading Overlay */}
                     {isLoading && (
                         <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center animate-fade-in">
@@ -487,15 +262,16 @@ export default function PatientAndTestDialog({
                         </Button>
                     </div>
 
-                    {/* Scrollable Content Area */}
+                    {/* Scrollable Content */}
                     <div className="flex-1 overflow-auto">
                         <div className="flex flex-col lg:flex-row gap-4 w-full px-4 py-2 lg:py-4 mx-auto min-h-0">
-                            {/* Mobile Tabs */}
                             <MobileTabs />
 
-                            {/* LEFT: Patient Registration */}
-                            <Card className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "patient" ? "hidden lg:block" : "block"
-                                }`}>
+                            {/* Left: Patient Registration */}
+                            <Card
+                                className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "patient" ? "hidden lg:block" : "block"
+                                    }`}
+                            >
                                 <CardContent className="pt-4 lg:pt-6 px-4 lg:px-7">
                                     <div className="flex items-center justify-between mb-4 lg:hidden">
                                         <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -528,9 +304,11 @@ export default function PatientAndTestDialog({
                                 </CardContent>
                             </Card>
 
-                            {/* RIGHT: Tests + Billing */}
-                            <Card className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "tests" ? "hidden lg:block" : "block"
-                                }`}>
+                            {/* Right: Tests + Billing */}
+                            <Card
+                                className={`w-full lg:flex-1 lg:min-w-[340px] lg:max-w-[570px] shadow-lg rounded-xl border border-border bg-white dark:bg-gray-900 dark:border-gray-700 ${activeTab !== "tests" ? "hidden lg:block" : "block"
+                                    }`}
+                            >
                                 <CardHeader className="border-b border-muted pb-3 px-4 lg:px-7 pt-4 lg:pt-6 bg-gradient-to-r from-blue-100 to-transparent dark:from-gray-800 dark:to-transparent dark:border-gray-700 flex-shrink-0">
                                     <div className="flex items-center gap-2">
                                         <TestTube className="h-6 w-6 lg:h-7 lg:w-7 text-sky-500" />
@@ -566,19 +344,18 @@ export default function PatientAndTestDialog({
                                         </div>
                                     </div>
 
-                                    {/* Test Search + Add */}
+                                    {/* Test Search */}
                                     <div className="flex gap-3 items-center flex-shrink-0">
                                         <div className="flex-1 relative">
                                             <Input
                                                 ref={inputRef}
                                                 placeholder="Search tests..."
                                                 value={search}
-                                                onChange={handleSearchChange} // UPDATED
+                                                onChange={handleSearchChange}
                                                 onKeyDown={handleKeyDown}
-                                                onFocus={handleInputFocus} // NEW
-                                                onBlur={handleInputBlur} // NEW
+                                                onFocus={handleInputFocus}
+                                                onBlur={handleInputBlur}
                                                 autoFocus
-
                                                 className="h-12 pl-10 text-base dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
                                             />
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground dark:text-gray-400" />
@@ -594,7 +371,11 @@ export default function PatientAndTestDialog({
                                                                 : "hover:bg-gray-100 dark:hover:bg-gray-700"
                                                                 }`}
                                                             onMouseEnter={() => setHighlightedIndex(idx)}
-                                                            onClick={() => addTest(test)}
+                                                            onClick={() => {
+                                                                addTest(test);
+                                                                setSearch("");
+                                                                setIsDropdownVisible(false);
+                                                            }}
                                                         >
                                                             <div className="flex-1 min-w-0">
                                                                 <span className="font-medium dark:text-white truncate block">
@@ -667,7 +448,7 @@ export default function PatientAndTestDialog({
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                onClick={() => handleRemoveTest(test._id)}
+                                                                onClick={() => removeTest(test._id)}
                                                                 className="text-destructive flex-shrink-0 ml-2"
                                                             >
                                                                 <Trash2 className="h-4 w-4" />
@@ -679,7 +460,9 @@ export default function PatientAndTestDialog({
                                         ) : (
                                             <div className="rounded-xl border-2 border-dashed border-muted-foreground/25 bg-white/50 dark:bg-gray-800/50 dark:border-gray-600 p-6 text-center">
                                                 <TestTube className="h-8 w-8 lg:h-12 lg:w-12 mx-auto mb-2 lg:mb-4 text-muted-foreground/50 dark:text-gray-500" />
-                                                <p className="text-muted-foreground dark:text-gray-400 text-sm">No tests selected yet</p>
+                                                <p className="text-muted-foreground dark:text-gray-400 text-sm">
+                                                    No tests selected yet
+                                                </p>
                                                 <p className="text-xs text-muted-foreground/75 dark:text-gray-500 mt-1">
                                                     Search above to add tests
                                                 </p>
@@ -698,8 +481,9 @@ export default function PatientAndTestDialog({
                                     {/* Billing Section */}
                                     <div className="border-t pt-4 lg:pt-6 flex-shrink-0">
                                         <BillingPaymentSection
-                                            value={billing}
-                                            onChange={setBilling}
+                                            // Pass billing state and setters
+                                           // value={billing}
+                                            //onChange={setBilling}
                                             errors={billingError}
                                             doctors={doctors}
                                             methods={methods}
@@ -708,39 +492,56 @@ export default function PatientAndTestDialog({
                                             setIsPaymentMethodDialogOpen={setIsPaymentMethodDialogOpen}
                                             fetchMethods={fetchMethods}
                                             filteredDoctors={filteredDoctors}
+
+                                            // Status with showPaymentMethod sync
                                             status={billing.status}
-                                            setStatus={(val) => handleBillingFieldChange("status", val)}
+                                            setStatus={(val) => {
+                                                updateBillingField("status", val);
+                                                const showPayment = val === "Paid" || val === "Partially Paid";
+                                                setShowPaymentMethod(showPayment);
+                                                if (showPayment && !billing.paymentMethod) {
+                                                    updateBillingField("paymentMethod", "Cash");
+                                                }
+                                            }}
+
                                             paidAmount={billing.paidAmount}
-                                            setPaidAmount={(val) => handleBillingFieldChange("paidAmount", val)}
+                                            setPaidAmount={(val) => updateBillingField("paidAmount", val)}
+
                                             paymentMethod={billing.paymentMethod}
-                                            setPaymentMethod={(val) => handleBillingFieldChange("paymentMethod", val)}
+                                            setPaymentMethod={(val) => {
+                                                updateBillingField("paymentMethod", val);
+                                                if (val !== "Bank") updateBillingField("bankName", "");
+                                            }}
+
                                             bankName={billing.bankName}
-                                            setBankName={(val) => handleBillingFieldChange("bankName", val)}
+                                            setBankName={(val) => updateBillingField("bankName", val)}
+
                                             discountType={billing.discountType}
-                                            setDiscountType={(val) =>
-                                                handleBillingFieldChange("discountType", val)
-                                            }
+                                            setDiscountType={(val) => updateBillingField("discountType", val)}
+
                                             discount={billing.discount}
-                                            setDiscount={(val) => handleBillingFieldChange("discount", val)}
+                                            setDiscount={(val) => updateBillingField("discount", val)}
+
                                             fixedDiscount={billing.fixedDiscount}
-                                            setFixedDiscount={(val) =>
-                                                handleBillingFieldChange("fixedDiscount", val)
-                                            }
+                                            setFixedDiscount={(val) => updateBillingField("fixedDiscount", val)}
+
                                             subtotal={subtotal}
+
                                             referralDoctor={selectedDoctorId}
                                             setReferralDoctor={(val) => {
                                                 setSelectedDoctorId(val);
-                                                handleBillingFieldChange("referralDoctor", val);
+                                                updateBillingField("referralDoctor", val);
                                             }}
+
                                             searchDoctor={searchDoctor}
                                             setSearchDoctor={(val) => {
                                                 setSearchDoctor(val);
-                                                handleBillingFieldChange("searchDoctor", val);
+                                                updateBillingField("searchDoctor", val);
                                             }}
+
                                             showSuggestions={billing.showSuggestions}
-                                            setShowSuggestions={(val) =>
-                                                handleBillingFieldChange("showSuggestions", val)
-                                            }
+                                            setShowSuggestions={(val) => updateBillingField("showSuggestions", val)}
+
                                             showPaymentMethod={showPaymentMethod}
                                             setShowPaymentMethod={setShowPaymentMethod}
                                         />
@@ -761,16 +562,15 @@ export default function PatientAndTestDialog({
                                             variant="outline"
                                             size="lg"
                                             className="w-full lg:w-auto order-2 lg:order-1"
-                                            onClick={() => safeSetOpen(false)}
+                                            onClick={handleCloseButton}
                                         >
                                             Close
                                         </Button>
-
                                         <Button
                                             size="lg"
                                             className="w-full lg:w-auto order-1 lg:order-2 relative"
-                                            onClick={handleRegisterAndCreateTests}
-                                            disabled={isLoading} // Disable when loading
+                                            onClick={handleSubmit}
+                                            disabled={isLoading}
                                         >
                                             {isLoading ? (
                                                 <>
@@ -778,7 +578,7 @@ export default function PatientAndTestDialog({
                                                     Processing...
                                                 </>
                                             ) : (
-                                                "Register & Create Invoice"
+                                                isEditMode ? "Update Invoice" : "Register & Create Invoice"
                                             )}
                                         </Button>
                                     </div>
@@ -789,7 +589,7 @@ export default function PatientAndTestDialog({
                 </DialogContent>
             </Dialog>
 
-            {/* --------------- Close Confirmation Dialog-------------- **/}
+            {/* Close Confirmation Dialog */}
             <Dialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
                 <DialogContent className="sm:max-w-md">
                     <DialogTitle>Unsaved Changes</DialogTitle>
@@ -814,21 +614,8 @@ export default function PatientAndTestDialog({
                     open={showInvoice}
                     onClose={() => {
                         setShowInvoice(false);
-                        safeSetOpen(false);
-                        setPatientForm(null);
-                        setSelectedTests([]);
-                        setBilling({
-                            status: "",
-                            paidAmount: 0,
-                            paymentMethod: "",
-                            bankName: "",
-                            discountType: "percentage",
-                            discount: 0,
-                            fixedDiscount: 0,
-                            referralDoctor: "",
-                            searchDoctor: "",
-                            showSuggestions: false,
-                        });
+                        setOpen(false);
+                        resetAll();
                         onSuccess?.();
                     }}
                     onBackToEdit={() => {
@@ -837,24 +624,13 @@ export default function PatientAndTestDialog({
                     }}
                     onSuccess={() => {
                         setShowInvoice(false);
-                        safeSetOpen(false);
-                        setPatientForm(null);
-                        setSelectedTests([]);
-                        setBilling({
-                            status: "",
-                            paidAmount: 0,
-                            paymentMethod: "",
-                            bankName: "",
-                            discount: 0,
-                            referralDoctor: "",
-                            searchDoctor: "",
-                            showSuggestions: false,
-                        });
+                        setOpen(false);
+                        resetAll();
                         onSuccess?.();
                     }}
                     patient={{
                         ...normalizedPatient,
-                        patientType: normalizedPatient?.patientType
+                        patientType: normalizedPatient?.patientType,
                     }}
                     tests={selectedTests.map((t) => ({
                         name: t.testName || t.name,
@@ -870,28 +646,4 @@ export default function PatientAndTestDialog({
             )}
         </>
     );
-}
-
-/** ---------------------- Helper Functions ---------------------- */
-function normalizeDob(dob: any): Date | undefined {
-    if (!dob) return undefined;
-    if (typeof dob === "string") return new Date(dob);
-    if (dob && typeof dob === "object" && "$date" in dob) return new Date(dob.$date);
-    return undefined;
-}
-
-function computeAgeLabel(dobLike?: any, birthYear?: number): string {
-    const dob = normalizeDob(dobLike);
-    if (dob) {
-        const today = new Date();
-        let years = today.getFullYear() - dob.getFullYear();
-        const m = today.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) years--;
-        if (years >= 0) return `${years} ${years === 1 ? "year" : "years"}`;
-    }
-    if (typeof birthYear === "number" && birthYear > 0) {
-        const years = new Date().getFullYear() - birthYear;
-        return `${years} ${years === 1 ? "year" : "years"}`;
-    }
-    return "N/A";
 }

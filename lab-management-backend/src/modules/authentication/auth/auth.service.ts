@@ -166,6 +166,7 @@ export class AuthService {
     const refreshPayload = {
       ...common,
       sessionId: isAdmin ? undefined : sessionId,
+      labId: isAdmin ? null : (payload.labId || null),
       typ: "refresh",
     };
 
@@ -288,7 +289,7 @@ export class AuthService {
     }
 
     // Tenant check
-    if (payload.labId && String(user.lab?._id) !== String(payload.labId)) {
+    if (payload.labId && String((user.lab as any)?._id) !== String(payload.labId)) {
       throw new UnauthorizedException("Tenant mismatch");
     }
 
@@ -306,14 +307,25 @@ export class AuthService {
       session.sessionId
     );
 
+    // ✅ Call rotateToken and handle graceHit
+    let graceHit = false;
     try {
-      await this.sessionService.rotateToken(
+      const result = await this.sessionService.rotateToken(
         session.sessionId,
         refreshToken,
         newTokens.refreshToken,
       );
+      graceHit = result.graceHit;
     } catch (error) {
       throw new UnauthorizedException(error.message);
+    }
+    if (graceHit) {
+      // Parallel refresh - return ONLY access token
+      return {
+        accessToken: newTokens.accessToken,
+        sessionType: 'lab',
+        // No refresh token!
+      };
     }
 
     return {

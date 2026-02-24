@@ -778,7 +778,7 @@ export const TestResultPDFContent = ({
     affiliationLogoUrl: branding?.affiliationLogoUrl,
     showAffiliatedLogo: branding?.showAffiliatedLogo,
   };
-  
+
 
   const dob = patient?.dateOfBirth
     ? patient.dateOfBirth
@@ -1022,7 +1022,7 @@ export const TestResultPDFContent = ({
 
       {/* Clinical Interpretation */}
 
-      {test?.clinicalInterpretationHtml && (
+      {(test?.hasClinicalInterpretation ?? true) && test?.clinicalInterpretationHtml && (
         <View style={styles.interpretationSection}>
           <Text style={styles.interpretationTitle}>
             Clinical Interpretation

@@ -11,6 +11,8 @@ import { Cache } from 'cache-manager';
 export class PermissionsService {
     private readonly logger = new Logger(PermissionsService.name);
 
+    private permissionPromiseMap = new Map<string, Promise<string[]>>();
+
     constructor(
         @InjectModel(User.name) private userModel: Model<UserDocument>,
         @Inject(CACHE_MANAGER) private cacheManager: Cache,
@@ -30,7 +32,27 @@ export class PermissionsService {
             return cached;
         }
 
-        // 2️⃣ Fetch from DB with proper field names
+        // 2️⃣ ✅ SINGLEFLIGHT: Check for in-flight requests
+        if (this.permissionPromiseMap.has(cacheKey)) {
+            this.logger.debug(`Collapsing parallel request for user ${userId}`);
+            return this.permissionPromiseMap.get(cacheKey)!;
+        }
+
+        // 3️⃣ Fetch from DB (Wrapped in a promise to memoize)
+        const permissionPromise = (async () => {
+            try {
+                return await this.fetchPermissionsFromDb(userId, labId, cacheKey);
+            } finally {
+                this.permissionPromiseMap.delete(cacheKey);
+            }
+        })();
+
+        this.permissionPromiseMap.set(cacheKey, permissionPromise);
+        return permissionPromise;
+    }
+
+    private async fetchPermissionsFromDb(userId: string, labId: string, cacheKey: string): Promise<string[]> {
+        // Fetch from DB with proper field names
         const user = await this.userModel
             .findOne({
                 _id: new Types.ObjectId(userId),

@@ -349,19 +349,49 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                                     key={u._id}
                                                     className="flex items-center justify-between p-3 rounded-md border bg-white shadow-sm hover:shadow transition-all"
                                                 >
-                                                    <div className="flex flex-col leading-tight">
-                                                        <span className="font-medium text-sm">{u.name}</span>
+                                                    {/* Left side - User Info with Active Dot */}
+                                                    <div className="flex flex-col leading-tight flex-1">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-medium text-sm">{u.name}</span>
+                                                            {/* 🟢 Active Status Dot */}
+                                                            <div className={`
+                    w-2 h-2 rounded-full 
+                    ${u.isActive ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}
+                  `} />
+                                                        </div>
+
 
                                                         <span className="text-xs text-muted-foreground">{u.email}</span>
 
                                                         {u.mobile && (
                                                             <span className="text-xs text-muted-foreground">{u.mobile}</span>
                                                         )}
-                                                    </div>
 
-                                                    <Badge className="text-xs px-2 py-0.5">
-                                                        {u.role?.name || "No Role"}
-                                                    </Badge>
+                                                        {/* Last Seen Info */}
+                                                        {u.lastSeenAt && (
+                                                            <span className="text-xs text-gray-400 mt-1">
+                                                                Last active: {new Date(u.lastSeenAt).toLocaleString()}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {/* Right side - Version & Role */}
+                                                    <div className="flex items-center gap-3">
+                                                        {/* Version Badge */}
+                                                        {u.version && u.version !== 'Not tracked' ? (
+                                                            <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                                                                v-{u.version}
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="outline" className="bg-gray-50 text-gray-400">
+                                                                Not tracked
+                                                            </Badge>
+                                                        )}
+
+                                                        {/* Role Badge */}
+                                                        <Badge className="text-xs px-2 py-0.5">
+                                                            {u.role?.name || "No Role"}
+                                                        </Badge>
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>

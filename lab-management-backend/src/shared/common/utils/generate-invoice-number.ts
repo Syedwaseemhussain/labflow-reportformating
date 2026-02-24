@@ -1,4 +1,4 @@
-import { Model } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema'; // adjust path if needed
 import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice-counter.schema';
 
@@ -10,16 +10,25 @@ import { InvoiceCounterSchema } from '@modules/finances/invoices/schemas/invoice
 // src/shared/common/utils/generate-invoice-number.ts
 export async function generateInvoiceNumber(
   labShortCode: string,
-  labId: string,
-  invoiceCounterModel: Model<any>
+  labId: Types.ObjectId,
+  invoiceCounterModel: Model<any>,
+  session?: ClientSession
 ) {
   const date = new Date();
   const dateStr = date.toISOString().slice(0, 10).replace(/-/g, ""); // YYYYMMDD
-  const counterId = `${labShortCode}-${dateStr}`;
+  const counterId = `${labShortCode}-${labId.toString()}-${dateStr}`;
   const counter = await invoiceCounterModel.findOneAndUpdate(
     { _id: counterId },
-    { $inc: { seq: 1 } },
-    { upsert: true, new: true }
+    {
+      $inc: { seq: 1 },
+      $setOnInsert: {
+        labShortCode,
+        labId: labId.toString(),
+        date: dateStr,
+        createdAt: new Date()
+      }
+    },
+    { upsert: true, new: true, session }
   );
   const padded = (counter.seq);
   return `${labShortCode}-INV-${dateStr}-${padded}`;

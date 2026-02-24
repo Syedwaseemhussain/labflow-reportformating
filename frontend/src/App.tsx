@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { PWAInstallPrompt } from './components/pwa/PWAInstallPrompt';
 import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
+import { useVersionTracking } from './hooks/useVersionTracking';
 
 import AppRoutes from "@/routes/AppRoutes";
 
@@ -23,6 +24,7 @@ const queryClient = new QueryClient({
 });
 
 export default function App() {
+  useVersionTracking();
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

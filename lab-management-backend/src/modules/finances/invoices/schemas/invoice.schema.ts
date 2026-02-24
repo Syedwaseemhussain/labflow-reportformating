@@ -116,3 +116,9 @@ InvoiceSchema.index(
   { labId: 1, paymentStatus: 1, visitDate: -1 },
   { name: 'idx_lab_payment_due' }
 );
+
+// 6️⃣ TEST-BASED LOOKUPS (For Test Management Reference IDs)
+InvoiceSchema.index(
+  { testIds: 1 },
+  { name: 'idx_invoice_testIds' }
+);

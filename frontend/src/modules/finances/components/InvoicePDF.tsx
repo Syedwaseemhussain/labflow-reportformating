@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
         padding: 10,
         fontSize: 8,
         fontWeight: 800,
-        fontFamily: "Courier",
+        fontFamily: "Helvetica",
 
     },
     receiptHeaderSection: {

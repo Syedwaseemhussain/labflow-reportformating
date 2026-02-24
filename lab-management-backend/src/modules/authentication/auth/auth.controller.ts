@@ -22,6 +22,18 @@ interface AuthenticatedRequest extends Request {
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
+  private parseExpiryToMs(expiry: string): number {
+    const unit = expiry.slice(-1);
+    const value = parseInt(expiry.slice(0, -1), 10);
+
+    switch (unit) {
+      case 'm': return value * 60 * 1000;
+      case 'h': return value * 60 * 60 * 1000;
+      case 'd': return value * 24 * 60 * 60 * 1000;
+      default: return 150 * 60 * 1000; // default 150 min
+    }
+  }
+
   // -------------------------
   // Cookie helpers (Controller-level)
   // -------------------------
@@ -29,6 +41,8 @@ export class AuthController {
   ) {
     const isProd = process.env.NODE_ENV === 'production';
     const sameSite: CookieOptions['sameSite'] = isProd ? 'none' : 'lax';
+    const accessExpiryMs = this.parseExpiryToMs(process.env.JWT_ACCESS_EXPIRES || '150m');
+    const refreshExpiryMs = this.parseExpiryToMs(process.env.JWT_REFRESH_EXPIRES || '7d');
 
     const cookieOptions: CookieOptions = {
       httpOnly: true,
@@ -41,12 +55,12 @@ export class AuthController {
 
     res.cookie(`${prefix}accessToken`, accessToken, {
       ...cookieOptions,
-      maxAge: 15 * 60 * 1000,
+      maxAge: accessExpiryMs,
     });
 
     res.cookie(`${prefix}refreshToken`, refreshToken, {
       ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: refreshExpiryMs,
     });
   }
 
@@ -120,11 +134,33 @@ export class AuthController {
       ? req.cookies.admin_refreshToken
       : req.cookies.refreshToken;
 
+    const accessExpiryMs = this.parseExpiryToMs(process.env.JWT_ACCESS_EXPIRES || '150m');
+
+
     if (!refreshToken) throw new UnauthorizedException();
 
     const result = await this.authService.refreshToken(refreshToken);
 
-    this.setAuthCookies(res, result.accessToken, result.refreshToken, isAdmin);
+    if ('refreshToken' in result && result.refreshToken) {
+      this.setAuthCookies(res, result.accessToken, result.refreshToken, isAdmin);
+    } else {
+      // Grace case → only update access token
+      const isProd = process.env.NODE_ENV === 'production';
+      const sameSite: CookieOptions['sameSite'] = isProd ? 'none' : 'lax';
+
+      const cookieOptions: CookieOptions = {
+        httpOnly: true,
+        secure: isProd,
+        sameSite,
+        domain: isProd ? (process.env.COOKIE_DOMAIN || '.nurrix.com') : undefined,
+        path: '/',
+      };
+
+      res.cookie(`${isAdmin ? 'admin_' : ''}accessToken`, result.accessToken, {
+        ...cookieOptions,
+        maxAge: accessExpiryMs,
+      });
+    }
     return { success: true };
   }
 
@@ -180,10 +216,9 @@ export class AuthController {
 
     if (refreshToken) {
       try {
-        const payload = this.authService['jwtService'].verify(refreshToken, {
-          secret: process.env.JWT_REFRESH_SECRET,
-        }) as any;
-
+        const secret = isAdmin ? process.env.ADMIN_JWT_REFRESH_SECRET : process.env.JWT_REFRESH_SECRET;
+        const payload = this.authService['jwtService'].verify(refreshToken, { secret }) as any;
+        
         if (payload?.typ === 'refresh' && payload?.sessionId) {
           currentSessionId = payload.sessionId;
         }

@@ -18,6 +18,12 @@ export class RefreshSession {
     @Prop({ type: String, required: true })
     refreshTokenHash: string; // Bcrypt hash of current refresh token
 
+    @Prop({ type: String })
+    lastRefreshTokenHash: string; // Bcrypt hash of previous refresh token for grace period
+
+    @Prop({ type: Date })
+    lastRotatedAt: Date; // Timestamp of last rotation
+
     @Prop({ type: Number, default: 1 })
     rotationCount: number; // How many times rotated in this session
 
@@ -54,7 +60,7 @@ export class RefreshSession {
 export const RefreshSessionSchema = SchemaFactory.createForClass(RefreshSession);
 
 // Indexes for performance
-RefreshSessionSchema.index({ userId: 1, isRevoked: 1 });
-RefreshSessionSchema.index({ sessionId: 1 });
+RefreshSessionSchema.index({ sessionId: 1, isRevoked: 1 });
+RefreshSessionSchema.index({ userId: 1, isRevoked: 1, expiresAt: 1 });
 RefreshSessionSchema.index({ tokenFamily: 1 });
 RefreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // Auto-delete expired

@@ -1,16 +1,26 @@
 export interface PatientReferral {
-  name: string;
-  testType: string;
-  date: string;
+  patient: any;
+  test: any;
+  testName: string;
+  patientName: string;
+  visitDate: string;
+  price: number;
+  commissionEarned: number;
 }
 
 export interface DoctorReferral {
-  _id?: string; // comes from MongoDB
+  _id?: string;
+  id?: string;
+  doctorId?: string;
   doctorName: string;
   specialization: string;
-  contact: string;
+  mobile_number: string;
   hospital: string;
   commission: number;
   totalReferrals?: number;
+  totalCommissionEarned?: number;
+  totalCommissionPaid?: number;
+  pendingAmount?: number;
   patients?: PatientReferral[];
+  payments?: any[];
 }

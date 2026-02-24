@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, PipelineStage } from 'mongoose';
 import { PatientTest, PatientTestDocument } from './schemas/patient-test.schema';
 import { CreatePatientTestDto } from './dto/create-patient-test.dto';
-import { Doctor, DoctorDocument } from '@/modules/panel doctors/schemas/doctor.schema';
+import { Doctor, DoctorDocument } from '@/modules/panel_doctors/schemas/doctor.schema';
 import { TestResult, TestResultDocument } from '@modules/laboratories/test-results/schemas/test-result.schema';
 import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 import { Invoice, InvoiceDocument } from '@/modules/finances/invoices/schemas/invoice.schema';
@@ -300,6 +300,7 @@ export class PatientTestService {
     page: number = 1,
     limit: number = 20
   ) {
+    limit = Math.min(limit, 200); // 🛡️ Safeguard against massive payloads
     if (!Types.ObjectId.isValid(labId)) throw new BadRequestException("Invalid labId");
 
     // ✅ 1. Lab timezone fetch karo

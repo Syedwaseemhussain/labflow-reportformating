@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types, } from 'mongoose';
 import mongoose from 'mongoose';
-import { Doctor } from '@/modules/panel doctors/schemas/doctor.schema';
+import { Doctor } from '@/modules/panel_doctors/schemas/doctor.schema';
 
 @Schema({ timestamps: true, minimize: true, toJSON: { virtuals: true }, toObject: { virtuals: true }, })
 export class PatientTest {
@@ -58,7 +58,7 @@ export const PatientTestSchema = SchemaFactory.createForClass(PatientTest);
 
 /// 1️⃣ DASHBOARD / QUEUES (MOST IMPORTANT)
 PatientTestSchema.index(
-  { lab: 1, status: 1, visitDate: -1 },
+  { lab: 1, visitDate: -1, status: 1 },
   { name: 'idx_lab_status_visitDate' }
 );
 
@@ -78,4 +78,20 @@ PatientTestSchema.index(
 PatientTestSchema.index(
   { lab: 1, visitDate: -1 },
   { name: 'idx_lab_visitDate' }
+);
+// Hard duplicate prevention
+PatientTestSchema.index(
+  { lab: 1, patient: 1, test: 1, visitDate: 1 },
+  { unique: true, name: 'uniq_lab_patient_test_visitDate' }
+);
+
+// Patient history
+PatientTestSchema.index(
+  { lab: 1, patient: 1, visitDate: -1 },
+  { name: 'idx_lab_patient_visitDate' }
+);
+
+PatientTestSchema.index(
+  { lab: 1, patient: 1, test: 1, visitDate: 1, status: 1 },
+  { name: 'idx_dup_check_with_status' }
 );

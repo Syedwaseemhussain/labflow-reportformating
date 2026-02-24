@@ -100,6 +100,9 @@ export class LabTest {
   @Prop({ type: Types.ObjectId, ref: 'GlobalTest' })
   globalTestId?: Types.ObjectId;
 
+  @Prop({ default: false })
+  hasClinicalInterpretation: boolean;
+
   @Prop({ type: String, default: null })
   clinicalInterpretationHtml?: string;
 

@@ -154,7 +154,7 @@ export class TestResultsService {
             path: 'patient', select:
               'fullName patientId mrNo gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
           },
-          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml showGraph' },
+          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml hasClinicalInterpretation showGraph' },
           { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' }
         ],
       })
@@ -336,7 +336,7 @@ export class TestResultsService {
         path: 'patientTest',
         populate: [
           { path: 'patient', select: 'fullName patientId' },
-          { path: 'test', select: 'testName testType testCategory clinicalInterpretationHtml' },
+          { path: 'test', select: 'testName testType testCategory clinicalInterpretationHtml hasClinicalInterpretation' },
         ],
       })
       .populate('reportedBy', 'name role email')
@@ -536,12 +536,12 @@ export class TestResultsService {
 
     let report = reportObjectId
       ? await populateReport(
-          this.resultModel.findOne({
-            _id: reportObjectId,
-            lab: new Types.ObjectId(labId),
-            patient: patientDoc._id,
-          })
-        )
+        this.resultModel.findOne({
+          _id: reportObjectId,
+          lab: new Types.ObjectId(labId),
+          patient: patientDoc._id,
+        })
+      )
       : null;
 
     // Fallback: some clients send PatientTest._id instead of TestResult._id
@@ -653,7 +653,7 @@ export class TestResultsService {
                 pipeline: [
                   {
                     $project: {
-                      testName: 1, testType: 1, testCategory: 1, clinicalInterpretationHtml: 1
+                      testName: 1, testType: 1, testCategory: 1, clinicalInterpretationHtml: 1, hasClinicalInterpretation: 1
                     }
                   },
                 ],
@@ -978,7 +978,8 @@ export class TestResultsService {
                     testType: 1,
                     domain: 1,
                     testCategory: 1,
-                    clinicalInterpretationHtml: 1
+                    clinicalInterpretationHtml: 1,
+                    hasClinicalInterpretation: 1
                   }
                 }],
               },

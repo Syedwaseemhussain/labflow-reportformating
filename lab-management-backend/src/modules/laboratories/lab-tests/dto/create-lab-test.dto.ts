@@ -131,6 +131,10 @@ export class CreateLabTestDto {
   requiredInventory?: RequiredInventoryDto[];
 
   @IsOptional()
+  @IsBoolean()
+  hasClinicalInterpretation?: boolean;
+
+  @IsOptional()
   @IsString()
   clinicalInterpretationHtml?: string;
 

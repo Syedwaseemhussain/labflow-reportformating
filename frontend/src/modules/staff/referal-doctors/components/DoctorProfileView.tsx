@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { DoctorReferral } from "@/types/doctor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DollarSign, Banknote ,Calendar, Users, Clock, Plus } from "lucide-react";
+import { DollarSign, Banknote, Calendar, Users, Clock, Plus } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiClient } from "@/lib/api";
 import { toast } from "@/components/ui/use-toast";
@@ -22,23 +23,12 @@ import { getLabDayRange } from "@/lib/dateUtils";
 dayjs.extend(isBetween);
 
 interface DoctorProfileProps {
-  doctor: {
-    id: string;
-    doctorId: string;
-    doctorName: string;
-    specialization: string;
-    hospital: string;
-    contact: string;
-    commission: number;
-    totalReferrals: number;
-    totalCommissionEarned: number;
-    totalCommissionPaid: number;
-  };
+  doctor: Partial<DoctorReferral>;
 }
 
 export function DoctorProfileView({ doctor }: DoctorProfileProps) {
-  const doctorId = doctor.id || doctor.doctorId;
-  const [fullDoctor, setFullDoctor] = useState<any>(null);
+  const doctorId = doctor.doctorId || doctor._id || doctor.id;
+  const [fullDoctor, setFullDoctor] = useState<DoctorReferral | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
@@ -63,8 +53,6 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
       });
 
       setFullDoctor(res.data);
-     // console.log("fullDoctor raw:", res.data);
-
     } catch (error) {
       toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
     } finally {
@@ -74,16 +62,16 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
 
   useEffect(() => {
     if (doctorId) fetchDoctorDetails();
-  }, [doctorId, startDate, endDate]); // ✅ Now refetches when date range changes
+  }, [doctorId, startDate, endDate]);
 
 
-  if (loading || !fullDoctor) return <div className="p-6">Loading Doctor Details...</div>;
+  if (loading || !fullDoctor) return <div className="p-6 text-center">Loading Doctor Details...</div>;
 
   const totalReferrals = fullDoctor.totalReferrals ?? 0;
   const commissionRate = fullDoctor.commission ?? 0;
   const totalCommissionEarned = fullDoctor.totalCommissionEarned ?? 0;
   const totalCommissionPaid = fullDoctor.totalCommissionPaid ?? 0;
-  const pendingAmount = totalCommissionEarned - totalCommissionPaid;
+  const pendingAmount = fullDoctor.pendingAmount ?? (totalCommissionEarned - totalCommissionPaid);
 
   const handleAddPayment = async () => {
     try {
@@ -103,13 +91,6 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
     }
   };
 
-  /*console.log(
-    "Patient count:", fullDoctor?.patients?.length,
-    "Payment count:", fullDoctor?.payments?.length,
-    "Sample Patient:", fullDoctor?.patients?.[0],
-    "Sample Payment:", fullDoctor?.payments?.[0]
-  );*/
-
 
   return (
     <div className="space-y-6">
@@ -117,16 +98,17 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
       <Card>
         <CardHeader>
           <div className="flex items-start space-x-6">
-            <Avatar className="h-20 w-20">
-              <span className="text-2xl">{fullDoctor?.doctorName?.[0] || "?"}</span>
+            <Avatar className="h-20 w-20 flex items-center justify-center bg-primary/10 text-primary">
+              <span className="text-2xl font-bold">{fullDoctor?.doctorName?.[0] || "?"}</span>
             </Avatar>
             <div className="space-y-2">
               <CardTitle className="text-2xl">{fullDoctor?.doctorName || "Unnamed Doctor"}</CardTitle>
-              <div className="space-x-2">
+              <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">{fullDoctor?.specialization || "Specialization N/A"}</Badge>
                 <Badge variant="outline">{fullDoctor?.hospital || "Hospital N/A"}</Badge>
+                <Badge variant="outline" className="text-xs">{fullDoctor?.doctorId}</Badge>
               </div>
-              <p className="text-sm text-muted-foreground">{fullDoctor?.contact|| fullDoctor?.mobile_number || "No Contact Info"}</p>
+              <p className="text-sm text-muted-foreground">{fullDoctor?.mobile_number || "No Contact Info"}</p>
             </div>
           </div>
         </CardHeader>
@@ -162,8 +144,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
             {[
               { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
               { title: "Incentive Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Incentive", value: formatCurrency(totalCommissionEarned), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
-              { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote  className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Incentive", value: formatCurrency(totalCommissionEarned), icon: <Banknote className="h-4 w-4 text-muted-foreground" /> },
+              { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote className="h-4 w-4 text-muted-foreground" /> },
               { title: "Pending Amount", value: formatCurrency(pendingAmount), icon: <Clock className="h-4 w-4 text-muted-foreground" />, textColor: "text-red-500" }
             ].map((metric, idx) => (
 
@@ -202,27 +184,18 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
 
                   {fullDoctor?.patients?.length > 0 ? (
                     [...fullDoctor.patients]
-                      .filter(entry =>
-                        dayjs(entry.visitDate).utc().isBetween(
-                          dayjs(startDate).utc(),
-                          dayjs(endDate).utc(),
-                          null,
-                          '[]'
-                        )
-                      )
-
-                      .sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
+                      .sort((a, b) => new Date(b.visitDate).getTime() - new Date(a.visitDate).getTime())
                       .map((entry, idx) => (
                         <TableRow key={idx}>
-                          <TableCell>{entry.patient?.fullName || entry.patient || 'N/A'}</TableCell>
-                          <TableCell>{entry.test?.testName || entry.test || 'N/A'}</TableCell>
+                          <TableCell>{entry.patientName || 'N/A'}</TableCell>
+                          <TableCell>{entry.testName || 'N/A'}</TableCell>
                           <TableCell>{entry.visitDate ? formatDate(entry.visitDate) : 'N/A'}</TableCell>
                           <TableCell>{formatCurrency(entry.commissionEarned ?? 0)}</TableCell>
                         </TableRow>
                       ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-muted-foreground">No referral history found</TableCell>
+                      <TableCell colSpan={4} className="text-center text-muted-foreground p-8">No referral history found for this period</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -252,25 +225,25 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {fullDoctor.payments
-                    ?.filter(payment =>
-                       payment.date &&
-                       dayjs(payment.date).utc().isBetween(
-                         dayjs(startDate).utc(),
-                         dayjs(endDate).utc(),
-                         null,
-                         '[]'
-                       )
-                     )
-                    .map((payment, index) => (
-                      <TableRow key={index}>
-                        <TableCell>{"PAY-" + payment.paymentId.slice(-6).toUpperCase()}</TableCell>
-                        <TableCell>{payment.date ? formatDate(payment.date) : '-'}</TableCell>
-                        <TableCell>{formatCurrency(payment.amount)}</TableCell>
-                        <TableCell><Badge variant="outline">{payment.paymentMethod}</Badge></TableCell>
-                        <TableCell>{payment.notes || '-'}</TableCell>
-                      </TableRow>
-                    ))}
+                  {fullDoctor.payments?.length > 0 ? (
+                    [...fullDoctor.payments]
+                      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                      .map((payment, index) => (
+                        <TableRow key={index}>
+                          <TableCell className="font-mono text-xs">
+                            {payment?.paymentId || "N/A"}
+                          </TableCell>
+                          <TableCell>{payment.date ? formatDate(payment.date) : '-'}</TableCell>
+                          <TableCell className="font-bold">{formatCurrency(payment.amount)}</TableCell>
+                          <TableCell><Badge variant="outline">{payment.paymentMethod}</Badge></TableCell>
+                          <TableCell className="max-w-[200px] truncate">{payment.notes || '-'}</TableCell>
+                        </TableRow>
+                      ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground p-8">No payment records found for this period</TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </CardContent>

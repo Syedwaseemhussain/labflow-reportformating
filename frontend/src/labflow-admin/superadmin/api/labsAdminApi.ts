@@ -50,7 +50,7 @@ export async function deleteLab(labId: string) {
 export async function getLabWithUsers(labId: string) {
   console.log("API HIT");
   const res = await apiClient.get(`/billing/labflow/lab/${labId}`);
-  console.log(res.data);
+ // console.log(res.data);
   return res.data;
 }
 

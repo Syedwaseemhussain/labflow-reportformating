@@ -2,9 +2,20 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
+import { execSync } from "child_process";
+import pkg from './package.json';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+
+  let commit = 'dev';
+  let date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+
+  try {
+    commit = execSync('git rev-parse --short HEAD')
+      .toString()
+      .trim();
+  } catch { }
 
   // Safe URL parsing with warning
   const getSafeOrigin = (url: string): string => {
@@ -21,7 +32,15 @@ export default defineConfig(({ mode }) => {
   const apiBase = env.VITE_API_URL || "http://localhost:3000";
   const apiOrigin = getSafeOrigin(apiBase);
 
+
+
   return {
+
+    define: {
+      __APP_VERSION__: JSON.stringify(`${pkg.version}-${commit}-${date}`),
+      // Result: "1.0.0-a1b2c3d-20240115"
+    },
+
     server: {
       host: "::",
       port: 8080,

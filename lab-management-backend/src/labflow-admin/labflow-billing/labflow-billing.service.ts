@@ -13,6 +13,7 @@ import { Invoice, InvoiceDocument } from './schema/invoice.schema';
 import { InvoiceStatus } from './enums/invoice-status.enum';
 import { generateLabFlowInvoiceNumber } from '@/shared/common/utils/labflow-invoice-number';
 import { LabFlowInvoiceCounter } from './schema/laflow-invoice-counter.schema';
+import { VersionTracking } from '../version-tracking/schema/version-tracking.schema';
 
 
 @Injectable()
@@ -28,6 +29,9 @@ export class LabflowBillingService {
 
         @InjectModel(Invoice.name, 'labflow_admin')
         private readonly invoiceModel: Model<Invoice>,
+
+        @InjectModel(VersionTracking.name, 'labflow_admin')
+        private versionModel: Model<VersionTracking>,
 
         @InjectModel(User.name)
         private readonly userModel: Model<User>,
@@ -223,7 +227,7 @@ export class LabflowBillingService {
 
 
     //------------------ For Lab Activation on lab side----------------
-     async findBillingSummaryForLab(labId: string) {
+    async findBillingSummaryForLab(labId: string) {
         const billing = await this.billingModel
             .findOne({ lab: labId, deletedAt: { $exists: false } })
             .lean();
@@ -266,24 +270,49 @@ export class LabflowBillingService {
             .populate('role', 'name')
             .lean();
 
-        // 4) Combine data
+        // 4) 🔥 NEW: Version tracking data for users
+        const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+
+        const versions = await this.versionModel.find({  // 👈 Inject versionModel in constructor
+            labId: new Types.ObjectId(labId)
+        }).lean();
+
+        // Create version map
+        const versionMap = new Map();
+        versions.forEach(v => {
+            versionMap.set(v.userId.toString(), {
+                version: v.appVersion,
+                lastSeenAt: v.lastSeenAt,
+                isActive: v.lastSeenAt > fifteenMinsAgo
+            });
+        });
+
+        // 5) Merge version data with users
+        const usersWithVersion = users.map(user => ({
+            ...user,
+            version: versionMap.get(user._id.toString())?.version || 'Not tracked',
+            isActive: versionMap.get(user._id.toString())?.isActive || false,
+            lastSeenAt: versionMap.get(user._id.toString())?.lastSeenAt || null
+        }));
+
+        // 6) Combine data
         if (billing) {
             return {
                 ...billing,
                 lab: labData,  // ✅ CORRECT
-                labUsers: users,
+                labUsers: usersWithVersion,
                 hasBilling: true
             };
         }
 
         return {
             lab: labData,  // ✅ CORRECT
-            labUsers: users,
+            labUsers: usersWithVersion,
             hasBilling: false,
             message: "No billing record found"
         };
     }
-   
+
 
 
 

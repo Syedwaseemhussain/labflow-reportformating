@@ -12,7 +12,7 @@ import { MailerModule } from '@modules/notifications/mailer/mailer.module'; // �
 
 // 🧪 Laboratory Modules
 import { PatientsModule } from '@modules/patients/patients.module'; // ✅ Suggested move to /clinic
-import { DoctorsModule } from '@/modules/panel doctors/doctors.module';
+import { DoctorsModule } from '@/modules/panel_doctors/doctors.module';
 import { PatientTestModule } from '@modules/laboratories/patient-tests/patient-test.module';
 import { GlobalTestsModule } from '@modules/laboratories/global-tests/global-tests.module';
 import { LabTestsModule } from '@modules/laboratories/lab-tests/lab-tests.module';
@@ -59,6 +59,9 @@ import { TenantModule } from './shared/common/tenant/tenant.module';
 import { PermissionMode } from './shared/common/decorators/require-permission.decorator';
 import { PermissionsModule } from './modules/user-management/permissions/permissions.module';
 import { PatientReportsModule } from './modules/patient-portal/patient-reports/patient-reports.module';
+
+// Version Module
+import { VersionTrackingModule } from './labflow-admin/version-tracking/version-tracking.module';
 
 @Module({
   imports: [
@@ -130,6 +133,9 @@ import { PatientReportsModule } from './modules/patient-portal/patient-reports/p
     LabsDataModule,
     CompanySettingsModule,
     RadiologyTemplatesModule,
+
+    //Version Tracking
+    VersionTrackingModule,
 
 
   ],

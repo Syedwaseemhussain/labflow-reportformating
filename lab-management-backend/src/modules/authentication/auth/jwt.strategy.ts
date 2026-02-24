@@ -61,38 +61,47 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtSessionPayload): Promise<AuthenticatedUser> {
-  if (!payload.sub || !payload.sessionType) {
-    throw new UnauthorizedException('Invalid token payload');
-  }
+    if (!payload.sub || !payload.sessionType) {
+      throw new UnauthorizedException('Invalid token payload');
+    }
 
-  if (payload.typ !== 'access') {
-    throw new UnauthorizedException('Invalid access token type');
-  }
+    if (payload.typ !== 'access') {
+      throw new UnauthorizedException('Invalid access token type');
+    }
 
-  if (payload.sessionType === 'superadmin') {
-    return {
-      _id: payload.sub,
-      id: payload.sub,
-      sessionType: 'superadmin',
-      labId: null,
-      labName: null,
-      labShortCode: null,
-    };
-  }
+    if (payload.sessionType === 'superadmin' && payload.aud !== 'labflow_admin') {
+      throw new UnauthorizedException('Invalid audience for admin');
+    }
+    if (payload.sessionType === 'lab' && payload.aud !== 'labflow_app') {
+      throw new UnauthorizedException('Invalid audience for lab user');
+    }
 
-  if (payload.sessionType === 'lab') {
-    return {
-      _id: payload.sub,
-      id: payload.sub,
-      sessionType: 'lab',
-      labId: payload.labId || null,
-      labName: payload.labName || null,
-      labShortCode: payload.labShortCode || null,
-    };
-  }
+    if (payload.sessionType === 'superadmin') {
+      return {
+        _id: payload.sub,
+        id: payload.sub,
+        sessionType: 'superadmin',
+        labId: null,
+        labName: null,
+        labShortCode: null,
+      };
+    }
 
-  throw new UnauthorizedException('Invalid session type');
-}
+    if (payload.sessionType === 'lab') {
+
+      
+      return {
+        _id: payload.sub,
+        id: payload.sub,
+        sessionType: 'lab',
+        labId: payload.labId || null,
+        labName: payload.labName || null,
+        labShortCode: payload.labShortCode || null,
+      };
+    }
+
+    throw new UnauthorizedException('Invalid session type');
+  }
 
 }
 

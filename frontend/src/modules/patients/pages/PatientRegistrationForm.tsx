@@ -52,7 +52,7 @@ type Props = {
   onChange?: (values: PatientFormValues) => void;
 };
 
-export default function PatientRegistrationForm({
+const PatientRegistrationForm = React.memo(({
   submitTrigger,
   onSubmitSuccess,
   defaultValues,
@@ -61,7 +61,7 @@ export default function PatientRegistrationForm({
   isSubmitting = false,
   showSubmitButton = true,
   onChange,
-}: Props) {
+}: Props) => {
   const { token } = useAuth();
   const { registerPatient, isLoading, resolver } = usePatientRegistration();
   const { toast } = useToast();
@@ -78,7 +78,7 @@ export default function PatientRegistrationForm({
       fullName: "",
       dobMode: "age",
       dateOfBirth: undefined,
-      ageYears: undefined, // ✅ number, not string
+      ageYears: undefined,
       gender: "" as any,
       contactNumber: "",
       noMobile: false,
@@ -90,27 +90,55 @@ export default function PatientRegistrationForm({
       ...defaultValues,
     },
     shouldUnregister: false,
+    mode: "onBlur", // ✅ Performance: sirf blur par validate
   });
 
-  const formValues = form.watch();
+  // ✅ Performance: onChange with debounce
   useEffect(() => {
-    if (onChange) onChange(formValues);
-  }, [formValues, onChange]);
+    if (!onChange) return;
+
+    let timeoutId: NodeJS.Timeout;
+    const subscription = form.watch((values) => {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        onChange(values as PatientFormValues);
+      }, 300); // 300ms debounce
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      clearTimeout(timeoutId);
+    };
+  }, [form, onChange]);
 
   const idType = form.watch("idType");
   const dobMode = form.watch("dobMode");
-  const isCnicLike = idType === "cnic" || idType === "bform";
+  const noMobile = form.watch("noMobile");
+  const patientType = form.watch("patientType");
+  const isManualPatientId = form.watch("isManualPatientId");
+  const isManualmrNo = form.watch("isManualmrNo");
+
+  // ✅ Performance: memoized values
+  const isCnicLike = React.useMemo(() =>
+    idType === "cnic" || idType === "bform",
+    [idType]
+  );
+
+  const idPlaceholder = React.useMemo(() => {
+    if (idType === "bform") return "B-Form Number";
+    if (idType === "cnic") return "CNIC Number";
+    return "ID Number";
+  }, [idType]);
 
   // external trigger
   useEffect(() => {
     if (submitTrigger && submitTrigger > 0) {
       form.handleSubmit(handleSubmit)();
     }
-  }, [submitTrigger]);
+  }, [submitTrigger, form]);
 
   const handleSubmit = async (values: PatientFormValues) => {
     const submissionData: any = { ...values };
-    //console.log(values);
 
     if (values.dobMode === "age") {
       if (!values.ageYears || values.ageYears <= 0) {
@@ -189,17 +217,21 @@ export default function PatientRegistrationForm({
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter patient's full name"
+                    <Input
+                      placeholder="Enter patient's full name"
                       {...field}
                       onChange={(e) => {
-                        // Auto-capitalize first letter of each word
-                        const capitalized = e.target.value
-                          .toLowerCase()
-                          .split(' ')
-                          .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-                          .join(' ');
-
-                        field.onChange(capitalized);
+                        // ✅ Performance: debounce heavy operation
+                        const value = e.target.value;
+                        const timeoutId = setTimeout(() => {
+                          const capitalized = value
+                            .toLowerCase()
+                            .split(' ')
+                            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                            .join(' ');
+                          field.onChange(capitalized);
+                        }, 100);
+                        return () => clearTimeout(timeoutId);
                       }}
                     />
                   </FormControl>
@@ -357,20 +389,13 @@ export default function PatientRegistrationForm({
                   <FormItem>
                     <FormLabel>
                       Contact Number{" "}
-                      {!form.watch("noMobile") && <span className="text-red-500">*</span>}
+                      {!noMobile && <span className="text-red-500">*</span>}
                     </FormLabel>
                     <FormControl>
                       <Input
                         placeholder="03XXXXXXXXX"
                         {...field}
-                        disabled={form.watch("noMobile")}
-                        {...form.register("contactNumber", {
-                          required: !form.watch("noMobile") ? "03XXXXXXXXX required" : false,
-                          pattern: {
-                            value: /^03\d{9}$/,
-                            message: "Invalid format. Must be 03XXXXXXXXX",
-                          },
-                        })}
+                        disabled={noMobile}
                       />
                     </FormControl>
                     <FormMessage />
@@ -383,7 +408,7 @@ export default function PatientRegistrationForm({
                 <input
                   type="checkbox"
                   id="noMobile"
-                  checked={form.watch("noMobile")}
+                  checked={noMobile}
                   onChange={(e) => {
                     form.setValue("noMobile", e.target.checked);
                     if (e.target.checked) form.setValue("contactNumber", "");
@@ -395,7 +420,6 @@ export default function PatientRegistrationForm({
                 </label>
               </div>
             </div>
-
 
             {/* Email */}
             <FormField
@@ -412,20 +436,18 @@ export default function PatientRegistrationForm({
               )}
             />
 
-            {/* ✅ Patient ID / MR Number */}
+            {/* Patient ID */}
             <FormField
               control={form.control}
               name="patientId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>
-                    Patient ID (System / Old MR No)
-                  </FormLabel>
+                  <FormLabel>Patient ID (System / Old MR No)</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Auto-generated or Enter manually"
                       {...field}
-                      disabled={!form.watch("isManualPatientId")} // disable if not manual
+                      disabled={!isManualPatientId}
                     />
                   </FormControl>
                   <FormMessage />
@@ -433,15 +455,15 @@ export default function PatientRegistrationForm({
               )}
             />
 
-            {/* ✅ Checkbox to enable manual ID */}
+            {/* Checkbox for manual ID */}
             <div className="flex items-center space-x-2">
               <input
                 type="checkbox"
                 id="isManualPatientId"
-                checked={form.watch("isManualPatientId")}
+                checked={isManualPatientId}
                 onChange={(e) => {
                   form.setValue("isManualPatientId", e.target.checked);
-                  if (!e.target.checked) form.setValue("patientId", ""); // clear field if unchecked
+                  if (!e.target.checked) form.setValue("patientId", "");
                 }}
                 className="h-4 w-4"
               />
@@ -450,20 +472,18 @@ export default function PatientRegistrationForm({
               </label>
             </div>
 
-            {/* ✅ Patient ID / MR Number */}
+            {/* Hospital MR No */}
             <FormField
               control={form.control}
               name="mrNo"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>
-                    Hospital MR No (Optional)
-                  </FormLabel>
+                  <FormLabel>Hospital MR No (Optional)</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="Enter Hospital MR No"
                       {...field}
-                      disabled={!form.watch("isManualmrNo")} // disable if not manual
+                      disabled={!isManualmrNo}
                     />
                   </FormControl>
                   <FormMessage />
@@ -471,15 +491,15 @@ export default function PatientRegistrationForm({
               )}
             />
 
-            {/* ✅ Checkbox to enable Hospital MR No */}
+            {/* Checkbox for MR No */}
             <div className="flex items-center space-x-2">
               <input
                 type="checkbox"
                 id="isManualmrNo"
-                checked={form.watch("isManualmrNo")}
+                checked={isManualmrNo}
                 onChange={(e) => {
                   form.setValue("isManualmrNo", e.target.checked);
-                  if (!e.target.checked) form.setValue("mrNo", ""); // clear field if unchecked
+                  if (!e.target.checked) form.setValue("mrNo", "");
                 }}
                 className="h-4 w-4"
               />
@@ -512,16 +532,15 @@ export default function PatientRegistrationForm({
               )}
             />
 
-
-            {/* Discount Field (conditional) */}
-            {form.watch("patientType") !== "normal" && (
+            {/* Discount Field */}
+            {patientType !== "normal" && (
               <FormField
                 control={form.control}
                 name="defaultDiscount"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      {form.watch("patientType") === "charity"
+                      {patientType === "charity"
                         ? "Charity Discount (%)"
                         : "Subsidized Discount (%)"}
                     </FormLabel>
@@ -542,8 +561,6 @@ export default function PatientRegistrationForm({
                 )}
               />
             )}
-
-
 
             {/* ID Type */}
             <FormField
@@ -583,28 +600,14 @@ export default function PatientRegistrationForm({
                 name="idNumber"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>
-                      {idType === "bform"
-                        ? "B-Form Number"
-                        : idType === "cnic"
-                          ? "CNIC Number"
-                          : "ID Number"}
-                    </FormLabel>
+                    <FormLabel>{idPlaceholder}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={
-                          isCnicLike ? "12345-1234567-1" : "Enter ID Number"
-                        }
-                        value={
-                          isCnicLike
-                            ? formatCnic(field.value || "")
-                            : field.value || ""
-                        }
+                        placeholder={isCnicLike ? "12345-1234567-1" : "Enter ID Number"}
+                        value={isCnicLike ? formatCnic(field.value || "") : field.value || ""}
                         onChange={(e) =>
                           field.onChange(
-                            isCnicLike
-                              ? formatCnic(e.target.value)
-                              : e.target.value
+                            isCnicLike ? formatCnic(e.target.value) : e.target.value
                           )
                         }
                         maxLength={isCnicLike ? 15 : 50}
@@ -644,9 +647,7 @@ export default function PatientRegistrationForm({
                   name="guardianName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
-                        Guardian Name (if no Parent CNIC)
-                      </FormLabel>
+                      <FormLabel>Guardian Name (if no Parent CNIC)</FormLabel>
                       <FormControl>
                         <Input placeholder="Guardian full name" {...field} />
                       </FormControl>
@@ -669,4 +670,6 @@ export default function PatientRegistrationForm({
       </Form>
     </div>
   );
-}
+});
+
+export default PatientRegistrationForm;

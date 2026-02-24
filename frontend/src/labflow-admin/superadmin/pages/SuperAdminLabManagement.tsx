@@ -22,6 +22,7 @@ import { LabManagementModal } from "@superadmin/components/LabManagementModal";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { getVersionStats, getLabVersionUsage, getActiveNow } from "../api/versionApi";
 
 export default function SuperAdminLabManagement() {
   const navigate = useNavigate();
@@ -38,6 +39,13 @@ export default function SuperAdminLabManagement() {
 
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isManagementModalOpen, setIsManagementModalOpen] = useState(false);
+
+  const [versionStats, setVersionStats] = useState<any[]>([]);
+
+  const [labVersions, setLabVersions] = useState<Record<string, any[]>>({});
+  const [versionLoading, setVersionLoading] = useState(false);
+
+  const [activeNowMap, setActiveNowMap] = useState<Record<string, number>>({});
 
   const { formatCurrency } = useLabFormat();
 
@@ -112,10 +120,64 @@ export default function SuperAdminLabManagement() {
     }
   };
 
+
+
+  // Stats once
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  // Labs when filter changes
   useEffect(() => {
     fetchLabs();
-    fetchStats();
   }, [searchTerm, statusFilter]);
+
+  // ✅ Version data fetch
+  useEffect(() => {
+    const fetchVersionData = async () => {
+      try {
+        setVersionLoading(true);
+
+        // 1. Version stats
+        const statsData = await getVersionStats();
+        setVersionStats(statsData.versions || []);
+
+        // 2. Lab version usage
+        const usageData = await getLabVersionUsage();
+        const usageMap: Record<string, any[]> = {};
+
+        if (Array.isArray(usageData)) {
+          usageData.forEach((item: any) => {
+            if (item?.labId && Array.isArray(item?.versions)) {
+              usageMap[item.labId] = item.versions;
+            }
+          });
+        }
+
+        setLabVersions(usageMap);
+
+        // 3. Active now data - with validation
+        const activeNowData = await getActiveNow();
+        const activeMap: Record<string, number> = {};
+
+        if (Array.isArray(activeNowData)) {
+          activeNowData.forEach((item: any) => {
+            if (item?.labId && typeof item.activeNow === 'number') {
+              activeMap[item.labId] = item.activeNow;
+            }
+          });
+        }
+        setActiveNowMap(activeMap);
+
+      } catch (error) {
+        console.error("Failed to fetch version data:", error);
+      } finally {
+        setVersionLoading(false);
+      }
+    };
+
+    fetchVersionData();
+  }, []);
 
   // Modal handlers - UPDATED
   const handleViewDetails = async (lab: any) => {
@@ -310,11 +372,23 @@ export default function SuperAdminLabManagement() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold text-[#FFD700]">
-              ${stats.totalRevenue?.toLocaleString() ?? "0"}
-            </p>
-            <p className="text-sm text-gray-600">Total Revenue</p>
+          <CardHeader>
+            <h3 className="text-lg font-semibold">Platform Version Status</h3>
+          </CardHeader>
+          <CardContent className="space-y-3">
+
+
+            <div>
+              <p className="text-sm text-gray-500">Active Versions (Last 24h)</p>
+              <div className="space-y-1 mt-2">
+                {versionStats.map(v => (
+                  <div key={v._id} className="flex justify-between text-sm">
+                    <span className="font-mono">{v._id}</span>
+                    <span>{v.count} users</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -343,6 +417,7 @@ export default function SuperAdminLabManagement() {
                       </div>
                     </div>
                   </div>
+
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm">
@@ -381,6 +456,41 @@ export default function SuperAdminLabManagement() {
                   <Badge className={getStatusColor(lab.status)}>
                     {lab.status}
                   </Badge>
+
+                </div>
+
+                {/* ✅ Version Distribution with Active Now on Right */}
+                <div className="border-t pt-2 mt-2">
+                  <div className="flex justify-between items-center mb-1">
+                    <p className="text-xs font-medium text-gray-500">Version Distribution:</p>
+
+                    {/* 🟢 Active Now - Right Side of Version Distribution */}
+                    {activeNowMap[lab._id || lab.id] > 0 ? (
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative">
+                          <div className="absolute inset-0 rounded-full bg-green-400 animate-ping" />
+                          <div className="relative w-2 h-2 rounded-full bg-green-500" />
+                        </div>
+                        <span className="text-xs font-medium text-green-600">
+                          {activeNowMap[lab._id || lab.id]} active now
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-400">Inactive</span>
+                    )}
+                  </div>
+
+                  {/* Version badges */}
+                  <div className="flex flex-wrap gap-1">
+                    {labVersions[lab._id || lab.id]?.map((v, i) => (
+                      <Badge key={i} variant="outline" className="text-xs bg-blue-50">
+                        {v.version} ({v.users})
+                      </Badge>
+                    ))}
+                    {!labVersions[lab._id || lab.id] && (
+                      <span className="text-xs text-gray-400">No active users</span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-2 text-sm">
@@ -402,7 +512,7 @@ export default function SuperAdminLabManagement() {
                     <Calendar className="h-4 w-4 text-gray-400" />
                     <span className="text-gray-600">
                       <span className="text-gray-600">
-                        Expires: {lab.expiry 
+                        Expires: {lab.expiry
                           ? new Date(lab.expiry).toLocaleDateString('en-GB')
                           : "N/A"
                         }

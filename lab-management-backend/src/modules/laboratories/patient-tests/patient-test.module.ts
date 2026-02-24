@@ -1,10 +1,10 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PatientTest, PatientTestSchema } from './schemas/patient-test.schema';
-import { Doctor, DoctorSchema } from '@/modules/panel doctors/schemas/doctor.schema';
+import { Doctor, DoctorSchema } from '@/modules/panel_doctors/schemas/doctor.schema';
 import { PatientTestService } from './patient-test.service';
 import { PatientTestController } from './patient-test.controller';
-import { DoctorsModule } from '@/modules/panel doctors/doctors.module';
+import { DoctorsModule } from '@/modules/panel_doctors/doctors.module';
 import { TestResult, TestResultSchema } from '@modules/laboratories/test-results/schemas/test-result.schema';
 import { SampleCollection, SampleCollectionSchema } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 import { Invoice, InvoiceSchema } from '@/modules/finances/invoices/schemas/invoice.schema';

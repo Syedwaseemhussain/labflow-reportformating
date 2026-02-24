@@ -24,32 +24,32 @@ export function AddDoctorReferralDialog({
   initialData,
 }: AddDoctorReferralDialogProps) {
   const { register, handleSubmit, reset, setValue, watch } = useForm<DoctorReferral>();
-  const [contact, setContact] = useState<string>("");
+  const [mobile_number, setMobileNumber] = useState<string>("");
   const [specialization, setSpecialization] = useState<string>("");
   const { user, token } = useAuth();
 
   // Watch form values to sync with state
-  const watchContact = watch("contact");
+  const watchMobileNumber = watch("mobile_number");
   const watchSpecialization = watch("specialization");
 
   useEffect(() => {
     if (initialData) {
       reset(initialData);
       setSpecialization(initialData.specialization || "");
-      setContact(initialData.contact || initialData.mobile_number || "");
+      setMobileNumber(initialData.mobile_number || "");
     } else {
       reset();
       setSpecialization("");
-      setContact("");
+      setMobileNumber("");
     }
-  }, [initialData, reset, isOpen]); // ✅ isOpen add kiya
+  }, [initialData, reset, isOpen]);
 
-  // Sync contact state with form
+  // Sync mobile_number state with form
   useEffect(() => {
-    if (watchContact !== contact) {
-      setContact(watchContact || "");
+    if (watchMobileNumber !== mobile_number) {
+      setMobileNumber(watchMobileNumber || "");
     }
-  }, [watchContact]);
+  }, [watchMobileNumber]);
 
   // Sync specialization state with form
   useEffect(() => {
@@ -59,10 +59,9 @@ export function AddDoctorReferralDialog({
   }, [watchSpecialization]);
 
   const handleClose = () => {
-    // Clear all data properly
     reset();
     setSpecialization("");
-    setContact("");
+    setMobileNumber("");
     onClose();
   };
 
@@ -79,7 +78,7 @@ export function AddDoctorReferralDialog({
     }
 
     const contactPattern = /^03\d{2}-\d{7}$/;
-    if (!contactPattern.test(data.contact)) {
+    if (!contactPattern.test(data.mobile_number)) {
       toast({
         variant: "destructive",
         title: "Invalid Contact Number",
@@ -94,20 +93,19 @@ export function AddDoctorReferralDialog({
       specialization,
     });
 
-    // Clear form after successful submission
     reset();
     setSpecialization("");
-    setContact("");
+    setMobileNumber("");
     onClose();
   };
 
-  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMobileNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = e.target.value.replace(/\D/g, "");
     if (value.length > 4) {
       value = value.slice(0, 4) + '-' + value.slice(4, 11);
     }
-    setContact(value);
-    setValue("contact", value, { shouldValidate: true });
+    setMobileNumber(value);
+    setValue("mobile_number", value, { shouldValidate: true });
   };
 
   const handleSpecializationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -165,8 +163,8 @@ export function AddDoctorReferralDialog({
               <Label className="dark:text-white">Contact Number</Label>
               <Input
                 placeholder="03XX-XXXXXXX"
-                value={contact}
-                onChange={handleContactChange}
+                value={mobile_number}
+                onChange={handleMobileNumberChange}
                 className="mt-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               />
             </div>

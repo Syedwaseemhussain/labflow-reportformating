@@ -21,7 +21,7 @@ export const useDoctorReferrals = () => {
 
   const createReferral = async (newDoctor: DoctorReferral) => {
     // ✅ Format the mobile number: 0334-5071087 → +923345071087
-    const formattedMobileNumber = newDoctor.contact
+    const formattedMobileNumber = newDoctor.mobile_number
       .replace(/-/g, '')
       .replace(/^0/, '+92');
 
@@ -30,18 +30,12 @@ export const useDoctorReferrals = () => {
       specialization: newDoctor.specialization,
       hospital: newDoctor.hospital,
       commission: Number(newDoctor.commission),
-      mobile_number: formattedMobileNumber, // ✅ formatted for @IsMobilePhone
-      //labId: user?.labId,
-     // labShortCode: user?.labShortCode,
+      mobile_number: formattedMobileNumber,
     };
-
-    //console.log("📦 Final outgoing payload:", payload);
 
     const created = await addDoctor(payload);
     setReferrals((prev) => [...prev, created]);
   };
-
-
 
   const removeReferral = async (id: string) => {
     await deleteDoctor(id);
@@ -50,6 +44,14 @@ export const useDoctorReferrals = () => {
 
   const updateReferral = async (updatedDoctor: DoctorReferral) => {
     const { _id, ...rest } = updatedDoctor;
+
+    // Format phone number if present
+    if (rest.mobile_number) {
+      rest.mobile_number = rest.mobile_number
+        .replace(/-/g, '')
+        .replace(/^0/, '+92');
+    }
+
     const response = await apiClient.patch(`doctors/${_id}`, rest);
     const updated = response.data;
 

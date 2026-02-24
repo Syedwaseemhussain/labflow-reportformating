@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, PipelineStage } from 'mongoose';
 import { Invoice } from '@modules/finances/invoices/schemas/invoice.schema';
 import { Expense } from '@modules/finances/expense/schemas/expense.schema';
-import { Doctor } from '@/modules/panel doctors/schemas/doctor.schema';
+import { Doctor } from '@/modules/panel_doctors/schemas/doctor.schema';
 import { FinancialOverviewDto } from './dto/financial-overview.dto';
 
 interface AggregationResult {

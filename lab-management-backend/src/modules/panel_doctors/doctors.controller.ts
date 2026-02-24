@@ -41,8 +41,12 @@ export class DoctorsController {
    */
   @Get()
   //@RequirePermissions(['view_doctor_referrals'])
-  findAll(@Req() req) {
-    return this.doctorsService.findAll(req.user);
+  findAll(
+    @Req() req,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.doctorsService.findAll(req.user, startDate, endDate);
   }
 
   /**
@@ -69,7 +73,7 @@ export class DoctorsController {
    * Uses labId to prevent other labs from deleting this record
    */
   @Delete(':id')
-   @RequirePermissions(['delete_referral']) 
+  @RequirePermissions(['delete_referral'])
   delete(@Param('id') id: string, @Req() req) {
     return this.doctorsService.deleteById(id, req.user);
   }
@@ -79,7 +83,7 @@ export class DoctorsController {
    * Only the owning lab can update the doctor
    */
   @Patch(':id')
-  @RequirePermissions(['edit_referral']) 
+  @RequirePermissions(['edit_referral'])
   update(
     @Param('id') id: string,
     @Body() updateDoctorDto: Partial<CreateDoctorDto>,

@@ -37,7 +37,7 @@ export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsMod
         trialEndsAt: billing?.trialEndsAt,
     };
 
-    console.log(displayData);
+    //console.log(displayData);
 
     const getStatusColor = (status: string) => {
         switch (status?.toLowerCase()) {

@@ -11,13 +11,16 @@ import { BrowserRouter } from "react-router-dom";
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    if (confirm("Update available. Refresh?")) {
-      updateSW(true);
-    }
+    updateSW(true); // Activate new SW only
   },
   onOfflineReady() {
     console.log("✅ PWA ready for offline use");
   },
+});
+
+// Reload only when controller actually changes
+navigator.serviceWorker?.addEventListener("controllerchange", () => {
+  window.location.reload();
 });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

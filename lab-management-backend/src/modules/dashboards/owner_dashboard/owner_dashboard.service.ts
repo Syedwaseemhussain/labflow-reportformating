@@ -7,7 +7,7 @@ import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/inv
 import { Expense, ExpenseDocument } from '@modules/finances/expense/schemas/expense.schema';
 import { OwnerDashboardStatsDto } from './dto/get-owner-dashboard-stats.dto';
 import { LabSettings, LabSettingsDocument } from '@modules/laboratories/lab-settings/schemas/lab-settings.schema';
-import { Doctor, DoctorDocument } from '@/modules/panel doctors/schemas/doctor.schema';
+import { Doctor, DoctorDocument } from '@/modules/panel_doctors/schemas/doctor.schema';
 import { RevenueChartDto } from './dto/revenue-chart.dto';
 
 const dayjs = require('dayjs');
