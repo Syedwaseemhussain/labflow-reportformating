@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import compareVersions from "compare-versions";
+import {compareVersions} from "compare-versions";
 import { VersionTracking } from './schema/version-tracking.schema';
 
 @Injectable()
