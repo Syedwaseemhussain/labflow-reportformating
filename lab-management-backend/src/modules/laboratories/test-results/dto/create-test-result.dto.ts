@@ -9,6 +9,7 @@ import {
   IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CreateCultureResultDto } from './create-culture-result.dto';
 
 export class AttachmentDto {
   @IsString()
@@ -26,7 +27,7 @@ class ParameterEntryDto {
   @IsString()
   group?: string;
 
-   @IsOptional()
+  @IsOptional()
   @IsString()
   value?: string;
 
@@ -79,5 +80,18 @@ export class CreateTestResultDto {
 
   @IsOptional()
   @IsBoolean()
+  noInterpretationRequired?: boolean;
+
+  @IsOptional()
+  @IsString()
+  doctorRemarks?: string;
+
+  @IsOptional()
+  @IsBoolean()
   printedOnly?: boolean;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreateCultureResultDto)
+  cultureData?: CreateCultureResultDto;
 }

@@ -78,6 +78,8 @@ export default function WriteReportPage() {
   const isRadiology = testMeta.type?.toLowerCase() === "radiology";
   const isDoctor = user?.role?.name?.toLowerCase() === "doctor";
 
+  const [noInterpretationRequired, setNoInterpretationRequired] = useState(false);
+
   // Fetch test data
   useEffect(() => {
     const fetchReportData = async () => {
@@ -285,7 +287,10 @@ export default function WriteReportPage() {
 
   // Save validation
   const hasFilledParameters = parameters.some((p) => p.value && String(p.value).trim() !== "");
-  const canSavePathology = !isRadiology && hasFilledParameters && remarks.trim().length > 0;
+  const canSavePathology =
+    !isRadiology &&
+    hasFilledParameters &&
+    (remarks.trim().length > 0 || noInterpretationRequired);
   const canSaveRadiology = isRadiology && remarks.trim().length > 0 && (attachments.length > 0 || printedOnly);
   const canSave = isRadiology ? canSaveRadiology : canSavePathology;
 
@@ -304,8 +309,9 @@ export default function WriteReportPage() {
 
       await apiClient.patch(`/test-results/${testResultId}`, {
         findings: isRadiology ? remarks : undefined,
-        doctorRemarks: !isRadiology ? remarks : undefined,
-        reportedBy: user?._id,
+        doctorRemarks: !isRadiology ? remarks.trim() : undefined,
+        noInterpretationRequired: !isRadiology ? noInterpretationRequired : undefined,
+        //reportedBy: user?._id,
         attachments: isRadiology ? attachments : undefined,
         printedOnly: isRadiology ? printedOnly : undefined,
       });
@@ -419,7 +425,7 @@ export default function WriteReportPage() {
                     <th className="text-left font-medium text-muted-foreground p-4">Result</th>
                     <th className="text-left font-medium text-muted-foreground p-4">Unit</th>
                     <th className="text-left font-medium text-muted-foreground p-4">Normal Range</th>
-                    <th className="text-left font-medium text-muted-foreground p-4">Remarks</th>
+                    {/* <th className="text-left font-medium text-muted-foreground p-4">Remarks</th> */}
                   </tr>
                 </thead>
                 <tbody>
@@ -549,6 +555,29 @@ export default function WriteReportPage() {
         </Card>
       )}
 
+      {/* --------Check Box Pathology Report Approval */}
+
+      {!isRadiology && (
+        <div className="mt-4 p-3 bg-muted/40 border rounded-lg">
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="noInterpretation"
+              checked={noInterpretationRequired}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setNoInterpretationRequired(checked);
+                if (checked) setRemarks("");
+              }}
+              className="h-4 w-4"
+            />
+            <Label htmlFor="noInterpretation">
+              Report Approved! No additional interpretation required .
+            </Label>
+          </div>
+        </div>
+      )}
+
       {/* Report Editor */}
       <Card className="border-0 shadow-md">
         <div className="bg-gradient-to-r from-blue-500/90 to-blue-600/70 p-4 text-white">
@@ -562,7 +591,13 @@ export default function WriteReportPage() {
             <Label className="mb-2 block">Report Content</Label>
             <RichTextEditor
               value={remarks}
-              onChange={setRemarks}
+              onChange={(value) => {
+                setRemarks(value);
+                if (value.trim().length > 0 && noInterpretationRequired) {
+                  setNoInterpretationRequired(false);
+                }
+              }}
+              readOnly={noInterpretationRequired}
               placeholder={
                 isRadiology
                   ? "Write detailed radiology findings, impressions, and recommendations..."

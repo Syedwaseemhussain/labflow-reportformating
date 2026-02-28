@@ -13,6 +13,7 @@ import { usePaymentMethods } from "@finances/hooks/usePaymentMethods";
 import { useBankCards } from "@finances/hooks/useBankCards";
 import { useDoctorReferrals } from "@doctor-referrals/hooks/useDoctorReferrals";
 import { useQuickTestRegistration } from "../hooks/useQuickTestRegistration";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 export default function PatientAndTestDialog({
     open,
@@ -59,6 +60,8 @@ export default function PatientAndTestDialog({
         handleSubmit,
         resetAll,
         updateBillingField,
+        sampleCollectionType,
+        setSampleCollectionType,
     } = useQuickTestRegistration();
 
     // -------------------- UI‑only state --------------------
@@ -70,6 +73,12 @@ export default function PatientAndTestDialog({
 
     const inputRef = useRef<HTMLInputElement>(null);
     const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+    const { sampleCollectionMode } = useLabFormat();
+
+    const hasSampleBasedTest = selectedTests.some(
+        (t) => t.type?.toLowerCase() !== "radiology"
+    );;
 
     // -------------------- Derived data --------------------
     const allTests = useMemo(
@@ -478,11 +487,42 @@ export default function PatientAndTestDialog({
                                         </div>
                                     </div>
 
+                                    {/* Sample Collection */}
+                                    {sampleCollectionMode === "basic" && selectedTests.length > 0 && hasSampleBasedTest && (
+                                        <div className="border rounded-xl p-4 bg-gray-50 dark:bg-gray-800">
+                                            <h3 className="text-sm font-semibold mb-3">
+                                                Sample Collection
+                                            </h3>
+
+                                            <div className="flex gap-3">
+                                                {[
+                                                    { value: "lab", label: "Collected at Lab" },
+                                                    { value: "outside", label: "Collected Outside" },
+                                                    { value: "home", label: "Home Collection" },
+                                                ].map((option) => (
+                                                    <button
+                                                        key={option.value}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setSampleCollectionType(option.value as "lab" | "outside" | "home")
+                                                        }
+                                                        className={`px-4 py-2 rounded-lg border text-sm transition
+            ${sampleCollectionType === option.value
+                                                                ? "bg-primary text-white border-green-500"
+                                                                : "bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
+                                                            }`}
+                                                    >
+                                                        {option.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                     {/* Billing Section */}
                                     <div className="border-t pt-4 lg:pt-6 flex-shrink-0">
                                         <BillingPaymentSection
                                             // Pass billing state and setters
-                                           // value={billing}
+                                            // value={billing}
                                             //onChange={setBilling}
                                             errors={billingError}
                                             doctors={doctors}

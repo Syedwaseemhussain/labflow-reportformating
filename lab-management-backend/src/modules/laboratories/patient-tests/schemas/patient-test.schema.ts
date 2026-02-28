@@ -32,6 +32,13 @@ export class PatientTest {
   @Prop({ default: 'pending' }) // pending | completed | cancelled
   status: string;
 
+  @Prop({
+    type: String,
+    enum: ['lab', 'outside', 'home'],
+    required: false,
+  })
+  sampleCollectionType?: 'lab' | 'outside' | 'home';
+
   @Prop({ type: Types.ObjectId, ref: Doctor.name, required: false })
   referredDoctorId?: Types.ObjectId; // ✅ NEW FIELD
 

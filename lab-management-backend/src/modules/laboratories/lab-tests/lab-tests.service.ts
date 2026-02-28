@@ -277,8 +277,6 @@ export class LabTestService {
       };
     }
 
-
-
     // 🔹 2. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
     if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
       return { inputType: "number" };
@@ -303,7 +301,7 @@ export class LabTestService {
 
     // 🔹 6. Absent / Present / None seen
     if (/\b(absent|present|none seen|not seen)\b/.test(range)) {
-      return { inputType: "dropdown", options: ["Absent", "Present"] };
+      return { inputType: "dropdown", options: ["Absent", "Present", "Not Seen"] };
     }
 
     // 🔹 7. No growth / Sterile / Pathogen check
@@ -329,7 +327,7 @@ export class LabTestService {
       name.includes('casts') || name.includes('crystals')) {
       return {
         inputType: "dropdown",
-        options: ["None", "Few", "Moderate", "Many"]
+        options: ["None", "Nil", "Few", "Moderate", "Many"]
       };
     }
 
@@ -412,6 +410,18 @@ export class LabTestService {
       }
     }
 
+    // --- Culture Validation ---
+    if (testData.isCultureTest) {
+      if (!testData.antibioticPanel || testData.antibioticPanel.length === 0) {
+        throw new BadRequestException(
+          "Antibiotic panel is required for culture tests."
+        );
+      }
+    } else {
+      testData.antibioticPanel = [];
+      testData.specimenTypes = [];
+    }
+
     return this.labTestModel.create({ ...testData, labId: new Types.ObjectId(labId) });
 
   }
@@ -423,6 +433,19 @@ export class LabTestService {
     });
 
     if (!existing) throw new NotFoundException("Test not found");
+
+    // --- Culture Validation ---
+    if (updateData.isCultureTest === true) {
+      // Only validate if panel is explicitly provided
+      if (updateData.antibioticPanel !== undefined && updateData.antibioticPanel.length === 0) {
+        throw new BadRequestException("Antibiotic panel cannot be empty for culture tests.");
+      }
+    }
+
+    if (updateData.isCultureTest === false) {
+      updateData.antibioticPanel = [];
+      updateData.specimenTypes = [];
+    }
 
     if (updateData.isActive === true) {
       const priceToCheck = updateData.price ?? existing.price;
@@ -500,7 +523,7 @@ export class LabTestService {
       }
 
       // Agar unit qualitative hai toh valueType set karo
-      if (param.unit?.toLowerCase() === 'qualitative' ||
+      if (param.unit && param.unit.toLowerCase() === 'qualitative' ||
         param.normalRange?.toLowerCase().includes('negative') ||
         param.normalRange?.toLowerCase().includes('positive')) {
         processedParam.valueType = 'qualitative';

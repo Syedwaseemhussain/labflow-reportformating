@@ -115,11 +115,15 @@ export class AuthService {
       _id: String(user._id),
       name: user.name,
       email: user.email,
+      mobile: user.mobile,
+      jobTitle: (user as any).jobTitle || "",
+      department: (user as any).department || "",
       role: role.name,
       permissions: role.permissions,
       labId: lab?._id || null,
       labName: lab?.name || null,
       labShortCode: lab?.shortCode || null,
+
     };
 
     const sessionId = uuidv4();
@@ -299,6 +303,9 @@ export class AuthService {
       labName: (user.lab as any)?.name || null,
       labShortCode: (user.lab as any)?.shortCode || null,
       role: (user.role as any)?.name || null,
+      mobile: user.mobile,                 // (optional but useful)
+      jobTitle: (user as any).jobTitle || "",      // ✅ ADD
+      department: (user as any).department || "",
     };
 
     const newTokens = this.generateTokens(
@@ -324,13 +331,38 @@ export class AuthService {
       return {
         accessToken: newTokens.accessToken,
         sessionType: 'lab',
-        // No refresh token!
+        user: {
+          _id: userPayload._id,
+          name: user.name,
+          email: user.email,
+          mobile: user.mobile,
+          jobTitle: user.jobTitle || "",
+          department: user.department || "",
+          role: userPayload.role,
+          permissions: (user.role as any)?.permissions || [],
+          labId: userPayload.labId,
+          labName: userPayload.labName,
+          labShortCode: userPayload.labShortCode,
+        }
       };
     }
 
     return {
       ...newTokens,
       sessionType: 'lab',
+      user: {
+        _id: userPayload._id,
+        name: user.name,
+        email: user.email,
+        mobile: user.mobile,
+        jobTitle: user.jobTitle || "",
+        department: user.department || "",
+        role: userPayload.role,
+        permissions: (user.role as any)?.permissions || [],
+        labId: userPayload.labId,
+        labName: userPayload.labName,
+        labShortCode: userPayload.labShortCode,
+      }
     };
   }
 

@@ -10,6 +10,10 @@ interface User {
   labId: string | null;
   role: { name: string; permissions: string[] };
   sessionType: "lab" | "superadmin";
+  mobile?: string;
+  jobTitle?: string;
+  department?: string;
+  themePreference?: "light" | "dark" | "system";
 }
 
 interface AuthContextValue {
@@ -26,8 +30,8 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   hydrated: false,
   token: null,
-  setUser: () => {},
-  logout: async () => {},
+  setUser: () => { },
+  logout: async () => { },
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -81,7 +85,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
   }, []);
-
+  
   return (
     <AuthContext.Provider value={{ user, loading, hydrated, token, setUser, logout }}>
       {children}

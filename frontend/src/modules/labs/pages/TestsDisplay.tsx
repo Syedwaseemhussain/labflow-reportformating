@@ -61,6 +61,7 @@ interface TestRecord {
   collectionDate?: string | null;
   collectionTime?: string;
   referenceId?: string;
+  sampleCollectionType?: string;
 }
 
 // ---- Status Styles ----
@@ -93,7 +94,7 @@ const STATUS_CONFIG: Record<
     label: "Pending",
   },
   cancelled: {
-    icon: XCircle, // Ya phir XCircle icon use kar sakte hain
+    icon: XCircle,
     color: "bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full",
     label: "Cancelled",
   },
@@ -115,7 +116,10 @@ export default function TestsDisplay() {
   const navigate = useNavigate();
   const location = useLocation();
   const { getFullCollectionDateTime, formatDate, inventoryEnabled,
-    sampleCollectionEnabled, } = useLabFormat();
+    sampleCollectionMode, } = useLabFormat();
+  const isSampleDisabled = sampleCollectionMode === "disabled";
+  const isSampleBasic = sampleCollectionMode === "basic";
+  const isSampleAdvanced = sampleCollectionMode === "advanced";
 
   // --- State ---
   const [isSaving, setIsSaving] = useState(false);
@@ -144,7 +148,11 @@ export default function TestsDisplay() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
 
-
+  const totalColumns =
+    2 + // Patient/Test
+    (isSampleBasic ? 1 : 0) +
+    (isSampleAdvanced ? 2 : 0) +
+    2; // Status + Actions
 
   // ✅ AUTO-FILTER FROM URL PARAMETERS
   useEffect(() => {
@@ -153,22 +161,19 @@ export default function TestsDisplay() {
     const referenceId = urlParams.get('referenceId');
     const patientName = urlParams.get('patientName');
 
-    // ✅ REFERENCE ID  PRIORITY Basis
+    // ✅ REFERENCE ID PRIORITY Basis
     if (referenceId) {
       setSampleSearch(referenceId);
     }
-
     // ✅ AGAR REFERENCE ID NAHI HAI TO PATIENT ID SE FILTER
     else if (patientId) {
       setSampleSearch(patientId);
     }
     // ✅ LAST OPTION PATIENT NAME
     else if (patientName) {
-      setSampleSearch(patientName); // ✅ Auto-fill search box
+      setSampleSearch(patientName);
     }
-
   }, [location.search]);
-
 
   // Grouping toggle
   const [groupBy, setGroupBy] = useState<"sample" | "patient">(() => {
@@ -189,7 +194,6 @@ export default function TestsDisplay() {
     );
 
   // ---- API ----
-  // TestsDisplay.tsx - API call update karein
   useEffect(() => {
     setLoading(true);
 
@@ -208,7 +212,6 @@ export default function TestsDisplay() {
           endDate,
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: debouncedSearchTerm.trim() || undefined,
-          // ✅ URL se aaye filters add karein
           patientId: patientId || undefined,
           referenceId: referenceId || undefined,
           patientName: patientName || undefined,
@@ -220,18 +223,14 @@ export default function TestsDisplay() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, location.search]);
+  }, [debouncedSearchTerm, statusFilter, page, pageSize, startDate, endDate, refreshKey, location.search, user?.labId]);
 
   // Map API → TestRecord
-  // Map API → TestRecord - UPDATED FOR INDIVIDUAL TESTS
   const mappedTests = useMemo<TestRecord[]>(() => {
     if (!Array.isArray(tests)) return [];
 
-    //  console.log("🔍 Backend tests data:", tests);
-
     return tests
       .map((test: any): TestRecord => {
-        //console.log("🔍 Individual test:", test);
         return {
           _id: test._id,
           testId: test.test?._id,
@@ -248,7 +247,7 @@ export default function TestsDisplay() {
           collectionDate: test.collectionDate ?? null,
           collectionTime: test.collectionTime ?? "",
           referenceId: test.referenceId || null,
-
+          sampleCollectionType: test.sampleCollectionType || "lab",
         };
       })
       .filter((t) => t._id)
@@ -258,10 +257,10 @@ export default function TestsDisplay() {
         return tb - ta;
       });
   }, [tests]);
-  // Grouping - UPDATE FOR INDIVIDUAL TESTS
+
+  // Grouping
   const groupedTests = useMemo(() => {
     if (groupBy === "patient") {
-      // Patient grouping based on individual tests
       const groups: Record<string, TestRecord[]> = {};
       mappedTests.forEach((test) => {
         const key = test.patientId || test.patient;
@@ -270,14 +269,11 @@ export default function TestsDisplay() {
       });
       return groups;
     }
-
-    // Sample mode - individual tests
     return mappedTests.reduce((acc, test) => {
       acc[test._id] = [test];
       return acc;
     }, {} as Record<string, TestRecord[]>);
   }, [mappedTests, groupBy]);
-
 
   // Refresh
   const handleManualRefresh = () => {
@@ -296,7 +292,7 @@ export default function TestsDisplay() {
   const handleTestStarted = (id: string) => updateTestStatus(id, "in-progress");
 
   const handleStartProcessing = (t: TestRecord) => {
-    if (sampleCollectionEnabled && t.testType?.toLowerCase() === "pathology" && !t.sampleNumber) {
+    if (isSampleAdvanced && t.testType?.toLowerCase() === "pathology" && !t.sampleNumber) {
       toast({
         title: "Sample must be collected first",
         variant: "destructive",
@@ -304,25 +300,22 @@ export default function TestsDisplay() {
       return;
     }
     setPerformTest(t);
-    if (inventoryEnabled) { setPerformDialogOpen(true); }
-    else {
-      // ✅ INVENTORY DISABLED HAI TO DIRECTLY "IN-PROGRESS" STATUS SET KARO
+    if (inventoryEnabled) {
+      setPerformDialogOpen(true);
+    } else {
       handleTestStarted(t._id);
-
-      // ✅ OPTIONAL: Directly result entry dialog open karo
       setTimeout(() => {
         setSelectedTest(t);
         setDialogOpen(true);
       }, 100);
     }
-
   };
 
   const renderActions = (t: TestRecord) => {
     switch (t.status) {
       case "pending":
         const isPathology = t.testType?.toLowerCase() === "pathology";
-        const isDisabled = sampleCollectionEnabled && isPathology && !t.sampleNumber; // agar sample collect nahi hua
+        const isDisabled = isSampleAdvanced && isPathology && !t.sampleNumber;
         return (
           <IfHasPermission permission="process_test">
             <div className="flex flex-col items-start">
@@ -331,14 +324,13 @@ export default function TestsDisplay() {
                 disabled={isDisabled}
                 onClick={() => !isDisabled && handleStartProcessing(t)}
                 className={`transition ${isDisabled
-                    ? "bg-blue-200 text-white cursor-not-allowed"
-                    : "bg-blue-600 text-white hover:bg-blue-700"
+                  ? "bg-blue-200 text-white cursor-not-allowed"
+                  : "bg-blue-600 text-white hover:bg-blue-700"
                   }`}
               >
                 <Play className="h-4 w-4 mr-1" />
                 Start
               </Button>
-
               {isDisabled && (
                 <span className="text-xs text-gray-500 mt-1">
                   Please enter sample number first
@@ -380,7 +372,6 @@ export default function TestsDisplay() {
               <Button
                 size="sm"
                 onClick={() => navigate(`/lab/test-results/report/${t._id}`)}
-              // className="bg-purple-600 text-white hover:bg-purple-700 transition"
               >
                 <FileText className="h-4 w-4 mr-1" />{" "}
                 {t.status === "approved" ? "View Report" : "Write Report"}
@@ -395,7 +386,7 @@ export default function TestsDisplay() {
 
   // Save result
   const handleSaveResult = async (rawParams: any[], attachments: any[] = []) => {
-    if (isSaving) return; // Prevent multiple saves
+    if (isSaving) return;
 
     if (selectedTest?.testType?.toLowerCase() !== "radiology") {
       if (!rawParams.some((p) => p.value && String(p.value).trim() !== "")) {
@@ -427,7 +418,6 @@ export default function TestsDisplay() {
     }
     setIsSaving(true);
     try {
-      // ✅ OPTIMISTIC UPDATE
       updateTestStatus(selectedTest!._id, "completed");
 
       const payload =
@@ -452,20 +442,16 @@ export default function TestsDisplay() {
             })),
           };
 
-      await apiClient.post("/test-results", payload, {
-      });
+      await apiClient.post("/test-results", payload);
       await apiClient.patch(
         `/patient-test/${selectedTest!._id}/status`,
         { status: "completed" },
       );
 
-
-
       toast({ title: "Result saved successfully" });
       setDialogOpen(false);
       setSelectedTest(null);
-    } catch (error) {
-      // ✅ ROLLBACK on error
+    } catch (error: any) {
       updateTestStatus(selectedTest!._id, "in-progress");
       toast({
         title: "Failed to save result",
@@ -474,9 +460,49 @@ export default function TestsDisplay() {
       });
     } finally {
       setIsSaving(false);
-      setRefreshKey((p) => p + 1); // ✅ FINALLY REFRESH DATA
+      setRefreshKey((p) => p + 1);
     }
   };
+
+  // Reference ID Badge Component
+  const RefBadge = ({
+    t,
+    navigate,
+    toast,
+  }: {
+    t: TestRecord;
+    navigate: any;
+    toast: any;
+  }) =>
+    t.referenceId ? (
+      <button
+        onClick={() => {
+          if (t.status === "completed" || t.status === "approved") {
+            const params = new URLSearchParams({
+              referenceId: t.referenceId!,
+              patientId: t.patientId,
+              patientName: t.patientName,
+              rangeOption: "all",
+              startDate: dayjs().subtract(1, "year").format("YYYY-MM-DD"),
+              endDate: dayjs().add(1, "day").format("YYYY-MM-DD"),
+            });
+            navigate(`/lab/reports?${params.toString()}`);
+          } else {
+            toast({
+              title: "Report not available",
+              description: `Test is ${t.status}. Available after completion.`,
+              variant: "destructive",
+            });
+          }
+        }}
+        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium
+                 bg-violet-50 text-violet-700 border border-violet-200 rounded-md
+                 hover:bg-violet-100 transition-colors"
+      >
+        <FileText className="h-3 w-3" />
+        {t.referenceId}
+      </button>
+    ) : null;
 
   // ---- UI ----
   return (
@@ -573,408 +599,331 @@ export default function TestsDisplay() {
           </div>
         </Card>
 
-        {/* Table */}
-        <Card className="overflow-hidden shadow-md">
-          <div className="bg-gradient-to-r from-lab-blue to-lab-teal p-4 text-white flex items-center gap-2">
-            <Activity className="h-5 w-5" />
-            <span>Test Status Overview</span>
-            {sampleSearch && (
-              <span className="ml-2 text-sm opacity-90">
-                Searching "{sampleSearch}"
-              </span>
-            )}
-          </div>
-
-          {mappedTests.length === 0 ? (
-            <CardContent className="p-12 text-center">
-              <div className="mx-auto w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-4">
-                <Activity className="h-10 w-10 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-semibold mb-2">No tests found</h3>
-              <p className="text-muted-foreground mb-4">
-                {sampleSearch || statusFilter !== "all"
-                  ? "Try adjusting your filters"
-                  : "No tests available for this date range"}
-              </p>
-              {(sampleSearch || statusFilter !== "all") && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setSampleSearch("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  Clear Filters
-                </Button>
-              )}
-            </CardContent>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead>
-                    {groupBy === "sample" ? "Sample ID" : "Patient"}
+        {/* SAMPLE MODE — Flat Table */}
+        {groupBy === "sample" && (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50 border-b border-slate-200">
+                <TableHead className="font-semibold text-slate-700 w-[220px]">
+                  Sample / Patient
+                </TableHead>
+                <TableHead className="font-semibold text-slate-700">Test</TableHead>
+                {(isSampleBasic || isSampleAdvanced) && (
+                  <TableHead className="font-semibold text-slate-700 w-[140px]">
+                    Collection Spot
                   </TableHead>
-                  <TableHead>Test</TableHead>
-                  {sampleCollectionEnabled && (
-                    <>
-                      <TableHead>Collection Spot</TableHead>
-                      <TableHead>Date/Time</TableHead>
-                    </>
-                  )}
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-[220px]">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Object.entries(groupedTests).map(([key, group]) => {
-                  const first = group[0];
-                  const open = expandedGroups.includes(key);
+                )}
+                {isSampleAdvanced && (
+                  <TableHead className="font-semibold text-slate-700 w-[130px]">
+                    Date / Time
+                  </TableHead>
+                )}
+                <TableHead className="font-semibold text-slate-700 w-[130px]">
+                  Status
+                </TableHead>
+                <TableHead className="font-semibold text-slate-700 w-[220px]">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
 
-                  // ✅ single row
-                  if (group.length === 1) {
-                    const cfg = STATUS_CONFIG[first.status];
-                    return (
-                      <TableRow key={first._id} className="hover:bg-muted/40">
+            <TableBody>
+              {mappedTests.map((t) => {
+                const cfg = STATUS_CONFIG[t.status];
+                const isPathology = t.testType?.toLowerCase() === "pathology";
 
-                        <TableCell>
-                          {groupBy === "patient" ? (
-                            <div>
-                              <div className="font-medium">{first.patientName}</div>
+                return (
+                  <TableRow
+                    key={t._id}
+                    className="hover:bg-slate-50 border-b border-slate-100 transition-colors"
+                  >
+                    {/* Col 1 — Sample + Patient */}
+                    <TableCell className="py-3">
+                      <div className="flex flex-col gap-1">
+                        {isSampleAdvanced && isPathology ? (
+                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                            <TestTube2 className="h-3.5 w-3.5 text-blue-500" />
+                            {t.sampleNumber || (
+                              <span className="text-amber-600 font-medium">
+                                Not Collected
+                              </span>
+                            )}
+                          </span>
+                        ) : null}
+                        <span className="text-xs text-slate-500">{t.patientName}</span>
+                        <span className="text-xs text-slate-400">{t.patientId}</span>
+                        <RefBadge t={t} navigate={navigate} toast={toast} />
+                      </div>
+                    </TableCell>
 
-                              <div className="text-xs text-muted-foreground">
-                                {first.patientId}
-                              </div>
-                              {/* ✅ REFERENCE ID ADD KAREIN */}
-                              {first.referenceId && (
-                                <div className="mt-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    // TestsDisplay.tsx mein ReferenceId click handler update karein
-                                    onClick={() => {
-                                      if (first.status === "completed" || first.status === "approved") {
-                                        // ✅ ALL TIME DATE RANGE SET KAREIN
-                                        const params = new URLSearchParams({
-                                          referenceId: first.referenceId,
-                                          patientId: first.patientId,
-                                          patientName: first.patientName,
-                                          rangeOption: "all", // ✅ ALL TIME
-                                          startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
-                                          endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
-                                        });
+                    {/* Col 2 — Test Name */}
+                    <TableCell className="py-3">
+                      <span className="text-sm font-medium text-slate-800">
+                        {t.name}
+                      </span>
+                    </TableCell>
 
-                                        navigate(`/lab/reports?${params.toString()}`);
-                                      } else {
-                                        toast({
-                                          title: "Report not available",
-                                          description: `Test is ${first.status}. Report will be available after completion.`,
-                                          variant: "destructive"
-                                        });
-                                      }
-                                    }}
-                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
-                                  >
-                                    <FileText className="h-3 w-3 mr-1" />
-                                    Ref: {first.referenceId}
-                                    {/* {!(first.status === "completed" || first.status === "approved") && (
-                                      <span className="ml-1 text-xs">({first.status})</span>
-                                    )} */}
-                                  </Button>
+                    {/* Col 3 — Collection Spot */}
+                    {(isSampleBasic || isSampleAdvanced) && (
+                      <TableCell className="py-3">
+                        <div className="flex items-center gap-1.5 text-sm text-slate-600">
+                          <MapPin className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+
+                          {/* Basic Mode - sampleCollectionType dikhao */}
+                          {isSampleBasic && (t.sampleCollectionType || "-")}
+
+                          {/* Advanced Mode - collectionSpot dikhao */}
+                          {isSampleAdvanced && (t.collectionSpot || "-")}
+
+                          {/* Agar dono empty hain to "-" dikhao */}
+                          {!t.sampleCollectionType && !t.collectionSpot && "-"}
+                        </div>
+                      </TableCell>
+                    )}
+
+                    {/* Col 4 — Date/Time (advanced only) */}
+                    {isSampleAdvanced && (
+                      <TableCell className="py-3">
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium text-slate-700">
+                            {t.collectionDate ? formatDate(t.collectionDate) : "-"}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {t.collectionTime || "-"}
+                          </span>
+                        </div>
+                      </TableCell>
+                    )}
+
+                    {/* Col 5 — Status */}
+                    <TableCell className="py-3">
+                      <Badge className={cfg.color}>
+                        <cfg.icon className="h-3 w-3 mr-1" />
+                        {cfg.label}
+                      </Badge>
+                    </TableCell>
+
+                    {/* Col 6 — Actions */}
+                    <TableCell className="py-3">{renderActions(t)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+
+        {/* PATIENT MODE — Card Grid */}
+        {/* PATIENT MODE — Responsive Card Grid */}
+        {groupBy === "patient" && (
+          <div className="divide-y divide-slate-100">
+            {Object.entries(groupedTests).map(([key, group]) => {
+              const first = group[0];
+              const open = expandedGroups.includes(key);
+
+              const statusCounts = group.reduce((acc, t) => {
+                acc[t.status] = (acc[t.status] || 0) + 1;
+                return acc;
+              }, {} as Record<string, number>);
+
+              const hasPending = statusCounts["pending"] > 0;
+              const hasInProgress = statusCounts["in-progress"] > 0;
+              const allCompleted = group.every(
+                (t) => t.status === "completed" || t.status === "approved"
+              );
+
+              return (
+                <div key={key} className="group">
+                  {/* ✅ FIX 5: flex-wrap added, px reduced on mobile */}
+                  <div
+                    className={`flex items-center gap-3 px-3 sm:px-5 py-3.5 cursor-pointer
+                        transition-colors duration-150 flex-wrap
+                        ${open
+                        ? "bg-blue-50 border-l-[3px] border-l-blue-500"
+                        : "hover:bg-slate-50 border-l-[3px] border-l-transparent"
+                      }`}
+                    onClick={() => toggleExpand(key)}
+                  >
+                    <div className="flex-shrink-0 text-slate-400">
+                      {open ? (
+                        <ChevronDown className="h-4 w-4 text-blue-500" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
+                    </div>
+
+                    <div
+                      className={`w-9 h-9 rounded-full flex items-center justify-center
+                          text-sm font-bold flex-shrink-0
+                          ${allCompleted
+                          ? "bg-emerald-100 text-emerald-700"
+                          : hasPending
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-blue-100 text-blue-700"
+                        }`}
+                    >
+                      {first.patientName?.charAt(0)?.toUpperCase() || "?"}
+                    </div>
+
+                    {/* ✅ Patient info — flex-1 with min-w-0 for truncation */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm text-slate-800 truncate">
+                          {first.patientName}
+                        </span>
+                        <span className="text-xs text-slate-400">{first.patientId}</span>
+                        {Array.from(
+                          new Set(group.map((t) => t.referenceId).filter(Boolean))
+                        ).map((refId) => {
+                          const refTest = group.find((t) => t.referenceId === refId)!;
+                          return (
+                            <RefBadge key={refId} t={refTest} navigate={navigate} toast={toast} />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* ✅ FIX 5: flex-wrap allowed on right badges */}
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                      <span className="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-medium">
+                        {group.length} test{group.length > 1 ? "s" : ""}
+                      </span>
+                      {hasPending && (
+                        <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                          {statusCounts["pending"]} pending
+                        </span>
+                      )}
+                      {hasInProgress && (
+                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                          {statusCounts["in-progress"]} in progress
+                        </span>
+                      )}
+                      {allCompleted && (
+                        <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3" /> All done
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Expanded Section */}
+                  {open && (
+                    // ✅ FIX 4: overflow-x-auto wrapper
+                    <div className="bg-white border-l-[3px] border-l-blue-200 overflow-x-auto">
+
+                      {/* ✅ FIX 1+2: min-w for scroll, responsive padding */}
+                      <div className="min-w-[500px]">
+
+                        {/* Sub-header */}
+                        <div
+                          className={`
+                    grid border-b border-slate-100 bg-slate-50/80
+                    px-4 sm:px-8 py-2
+                    text-[11px] font-semibold text-slate-500 uppercase tracking-wide
+                    ${isSampleAdvanced
+                              ? "grid-cols-[1fr_100px_120px_100px_auto]"
+                              : isSampleBasic
+                                ? "grid-cols-[1fr_120px_100px_auto]"
+                                : "grid-cols-[1fr_100px_auto]"
+                            }
+                  `}
+                        >
+                          <span>Test Name</span>
+                          {(isSampleBasic || isSampleAdvanced) && <span>Spot</span>}
+                          {isSampleAdvanced && <span>Date / Time</span>}
+                          <span>Status</span>
+                          <span>Actions</span>
+                        </div>
+
+                        {/* Test Rows */}
+                        {group.map((t, idx) => {
+                          const cfg = STATUS_CONFIG[t.status];
+                          const isPathology = t.testType?.toLowerCase() === "pathology";
+                          const isLast = idx === group.length - 1;
+
+                          return (
+                            <div
+                              key={t._id}
+                              className={`
+                        grid items-center
+                        px-4 sm:px-8 py-3
+                        hover:bg-blue-50/40 transition-colors
+                        ${!isLast ? "border-b border-slate-100" : ""}
+                        ${isSampleAdvanced
+                                  ? "grid-cols-[1fr_100px_120px_100px_auto]"
+                                  : isSampleBasic
+                                    ? "grid-cols-[1fr_120px_100px_auto]"
+                                    : "grid-cols-[1fr_100px_auto]"
+                                }
+                      `}
+                            >
+                              {/* Test Name */}
+                              <div className="flex flex-col gap-1 min-w-0 pr-3">
+                                <span className="text-sm font-medium text-slate-800 truncate">
+                                  {t.name}
+                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {isSampleAdvanced && isPathology && (
+                                    <span className="inline-flex items-center gap-1 text-[11px]
+                                             bg-blue-50 text-blue-700 border border-blue-200
+                                             px-1.5 py-0.5 rounded">
+                                      <TestTube2 className="h-3 w-3" />
+                                      {t.sampleNumber || (
+                                        <span className="text-amber-600">No Sample</span>
+                                      )}
+                                    </span>
+                                  )}
+                                  <RefBadge t={t} navigate={navigate} toast={toast} />
                                 </div>
-                              )}
-                              {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
-                                <div className="mt-1">
-                                  <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                    Sample: {first.sampleNumber || "Not Collected"}
+                              </div>
+
+                              {/* ✅ FIX 3: TableCell → plain div */}
+                              {(isSampleBasic || isSampleAdvanced) && (
+                                <div className="flex items-center gap-1.5 text-sm text-slate-600">
+                                  <MapPin className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                                  <span className="truncate">
+                                    {isSampleBasic
+                                      ? (t.sampleCollectionType || "-")
+                                      : (t.collectionSpot || "-")
+                                    }
                                   </span>
                                 </div>
                               )}
-                            </div>
-                          ) : (
-                            <div>
-                              {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
-                                <div className="font-medium">
-                                  {first.sampleNumber || "Not Collected"}
+
+                              {/* Date/Time */}
+                              {isSampleAdvanced && (
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium text-slate-700">
+                                    {t.collectionDate ? formatDate(t.collectionDate) : "-"}
+                                  </span>
+                                  <span className="text-xs text-slate-400">
+                                    {t.collectionTime || "-"}
+                                  </span>
                                 </div>
                               )}
-                              <div className="text-xs text-muted-foreground">
-                                Patient: {first.patientName}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                Patient Id: {first.patientId}
-                              </div>
-                              {/* ✅ REFERENCE ID ADD KAREIN */}
-                              {first.referenceId && (
-                                <div className="mt-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    // TestsDisplay.tsx mein ReferenceId click handler update karein
-                                    onClick={() => {
-                                      if (first.status === "completed" || first.status === "approved") {
-                                        // ✅ ALL TIME DATE RANGE SET KAREIN
-                                        const params = new URLSearchParams({
-                                          referenceId: first.referenceId,
-                                          patientId: first.patientId,
-                                          patientName: first.patientName,
-                                          rangeOption: "all", // ✅ ALL TIME
-                                          startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
-                                          endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
-                                        });
 
-                                        navigate(`/lab/reports?${params.toString()}`);
-                                      } else {
-                                        toast({
-                                          title: "Report not available",
-                                          description: `Test is ${first.status}. Report will be available after completion.`,
-                                          variant: "destructive"
-                                        });
-                                      }
-                                    }}
-                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
-                                  >
-                                    <FileText className="h-3 w-3 mr-1" />
-                                    Ref: {first.referenceId}
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>{first.name}</TableCell>
-                        {sampleCollectionEnabled && (
-                          <>
-                            <TableCell>
-                              <MapPin className="h-4 w-4 inline mr-1 text-slate-400" />
-                              {first.collectionSpot || "-"}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium text-slate-700">
-                                  {first.collectionDate ? formatDate(first.collectionDate) : "-"}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  {((first.collectionTime))}
-                                </span>
-                              </div>
-                            </TableCell>
-                          </>
-                        )}
-                        <TableCell>
-                          <Badge className={cfg.color}>
-                            <cfg.icon className="h-3 w-3 mr-1" />
-                            {cfg.label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{renderActions(first)}</TableCell>
-                      </TableRow>
-                    );
-                  }
-
-                  // ✅ grouped rows
-                  return (
-                    <Fragment key={key}>
-                      <TableRow className="bg-muted/20">
-                        <TableCell colSpan={6}>
-                          <div className="flex items-center gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => toggleExpand(key)}>
-                              {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </Button>
-                            {groupBy === "patient" ? (
-                              <div className="flex items-center gap-3">
-                                <div className="font-semibold text-base">{first.patientName}</div>
-                                <div className="text-sm text-gray-600">{first.patientId}</div>
-                                <div className="bg-blue-100 text-blue-800 text-sm px-2 py-1 rounded-md font-medium">
-                                  {group.length} tests
-                                </div>
-                                {/* ✅ REFERENCE ID HEADER - CLICKABLE */}
-                                {first.referenceId && (
-                                  <div className="mt-1">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      // TestsDisplay.tsx mein ReferenceId click handler update karein
-                                      onClick={() => {
-                                        if (first.status === "completed" || first.status === "approved") {
-                                          // ✅ ALL TIME DATE RANGE SET KAREIN
-                                          const params = new URLSearchParams({
-                                            referenceId: first.referenceId,
-                                            patientId: first.patientId,
-                                            patientName: first.patientName,
-                                            rangeOption: "all", // ✅ ALL TIME
-                                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
-                                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
-                                          });
-
-                                          navigate(`/lab/reports?${params.toString()}`);
-                                        } else {
-                                          toast({
-                                            title: "Report not available",
-                                            description: `Test is ${first.status}. Report will be available after completion.`,
-                                            variant: "destructive"
-                                          });
-                                        }
-                                      }}
-                                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
-                                    >
-                                      <FileText className="h-3 w-3 mr-1" />
-                                      Ref: {first.referenceId}
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
+                              {/* Status */}
                               <div>
-                                {sampleCollectionEnabled && first.testType?.toLowerCase() === "pathology" && (
-                                  <div className="font-medium">{first.sampleNumber || "Not Collected"}</div>
-                                )}
-                                <div className="text-xs text-muted-foreground">{group.length} tests</div>
-                                {/* ✅ SAMPLE GROUPING HEADER MEIN BHI REFERENCE ID */}
-                                {first.referenceId && (
-                                  <div className="mt-1">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      // TestsDisplay.tsx mein ReferenceId click handler update karein
-                                      onClick={() => {
-                                        if (first.status === "completed" || first.status === "approved") {
-                                          // ✅ ALL TIME DATE RANGE SET KAREIN
-                                          const params = new URLSearchParams({
-                                            referenceId: first.referenceId,
-                                            patientId: first.patientId,
-                                            patientName: first.patientName,
-                                            rangeOption: "all", // ✅ ALL TIME
-                                            startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"), // ✅ 1 YEAR BACK
-                                            endDate: dayjs().add(1, 'day').format("YYYY-MM-DD") // ✅ TOMORROW
-                                          });
-
-                                          navigate(`/lab/reports?${params.toString()}`);
-                                        } else {
-                                          toast({
-                                            title: "Report not available",
-                                            description: `Test is ${first.status}. Report will be available after completion.`,
-                                            variant: "destructive"
-                                          });
-                                        }
-                                      }}
-                                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-500 text-xs font-semibold border border-purple-200/60 hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all duration-200 shadow-xs"
-                                    >
-                                      <FileText className="h-3 w-3 mr-1" />
-                                      Ref: {first.referenceId}
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-
-                      {open &&
-                        group.map((t) => {
-                          const cfg = STATUS_CONFIG[t.status];
-                          return (
-                            <TableRow key={t._id} className="bg-white hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700 dark:border-gray-600">
-                              {/* Single cell mein sab kuch - No empty cells */}
-                              <TableCell colSpan={sampleCollectionEnabled ? 5 : 3} className="dark:border-gray-600">
-                                <div className="flex items-center gap-4 py-2">
-                                  {/* Left Side - All info packed */}
-                                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                                    {/* Test Name */}
-                                    <div className="min-w-[200px] max-w-[250px]">
-                                      <div className="font-semibold text-gray-900 text-sm truncate dark:text-white">
-                                        {t.name}
-                                      </div>
-                                    </div>
-
-                                    {/* Sample Info */}
-                                    {sampleCollectionEnabled && t.testType?.toLowerCase() === "pathology" && (
-                                      <div className="flex items-center gap-1 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded border border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700">                                        <TestTube2 className="h-3 w-3 flex-shrink-0" />
-                                        <span className="font-medium whitespace-nowrap">
-                                          {t.sampleNumber || "No Sample"}
-                                        </span>
-                                      </div>
-                                    )}
-
-                                    {/* Reference ID */}
-                                    {t.referenceId && (
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => {
-                                          if (t.status === "completed" || t.status === "approved") {
-                                            const params = new URLSearchParams({
-                                              referenceId: t.referenceId,
-                                              patientId: t.patientId,
-                                              patientName: t.patientName,
-                                              rangeOption: "all",
-                                              startDate: dayjs().subtract(1, 'year').format("YYYY-MM-DD"),
-                                              endDate: dayjs().add(1, 'day').format("YYYY-MM-DD")
-                                            });
-                                            navigate(`/lab/reports?${params.toString()}`);
-                                          } else {
-                                            toast({
-                                              title: "Report not available",
-                                              description: `Test is ${t.status}. Report will be available after completion.`,
-                                              variant: "destructive"
-                                            });
-                                          }
-                                        }}
-                                        className="inline-flex items-center gap-1 h-6 px-2 text-xs bg-purple-100 text-purple-800 hover:bg-purple-200 rounded border-0 whitespace-nowrap"
-                                      >
-                                        <FileText className="h-3 w-3 flex-shrink-0" />
-                                        <span className="font-medium">{t.referenceId}</span>
-                                      </Button>
-                                    )}
-
-                                    {/* Collection Info - Right side */}
-                                    {sampleCollectionEnabled && (
-                                      <div className="flex items-center gap-3 ml-auto text-xs text-gray-600">
-                                        <div className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded">
-                                          <MapPin className="h-3 w-3" />
-                                          <span className="whitespace-nowrap">{t.collectionSpot || "-"}</span>
-                                        </div>
-                                        <div className="flex flex-col bg-gray-100 px-2 py-1 rounded text-center">
-                                          <span className="font-medium whitespace-nowrap">
-                                            {t.collectionDate ? formatDate(t.collectionDate) : "-"}
-                                          </span>
-                                          <span className="text-xs whitespace-nowrap">
-                                            {t.collectionTime || "-"}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </TableCell>
-
-                              {/* Status - Compact */}
-                              <TableCell className="w-[90px]">
                                 <Badge className={cfg.color}>
                                   <cfg.icon className="h-3 w-3 mr-1" />
                                   {cfg.label}
                                 </Badge>
-                              </TableCell>
+                              </div>
 
                               {/* Actions */}
-                              <TableCell className="w-[120px]">
-                                {renderActions(t)}
-                              </TableCell>
-                            </TableRow>
+                              <div>{renderActions(t)}</div>
+                            </div>
                           );
                         })}
-                    </Fragment>
-                  );
-                })}
-              </TableBody>
-
-            </Table>
-          )}
-        </Card>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Dialogs + Pagination */}
-
         <TestPerformDialog
           open={performDialogOpen}
           onClose={() => setPerformDialogOpen(false)}
@@ -1008,6 +957,7 @@ export default function TestsDisplay() {
           onSave={handleSaveResult}
           updateStatus={updateTestStatus}
         />
+
         {mappedTests.length > 0 && (
           <Pagination
             page={page}

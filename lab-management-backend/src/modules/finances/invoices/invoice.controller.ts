@@ -46,6 +46,7 @@ export class InvoiceController {
       discountType: body.discountType || 'percentage',
       discount: typeof body.discount === "number" ? body.discount : 0,
       fixedDiscount: typeof body.fixedDiscount === "number" ? body.fixedDiscount : 0,
+      sampleCollectionType: body.sampleCollectionType,
       user: {
         _id: user._id,
         labId: user.labId,

@@ -39,6 +39,18 @@ export class PatientTestController {
 
   }
 
+  @Get('by-invoice/:invoiceNumber')
+  @UseGuards(JwtAuthGuard)
+  async getByInvoice(@Param('invoiceNumber') invoiceNumber: string, @Req() req) {
+    return this.testService.getTestsByInvoice(invoiceNumber, req.user.labId);
+  }
+
+  @Get('by-patient/:patientId')
+  @UseGuards(JwtAuthGuard)
+  async getByPatient(@Param('patientId') patientId: string, @Req() req) {
+    return this.testService.getTestsByPatient(patientId, req.user.labId);
+  }
+
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
   async updateStatus(
@@ -86,10 +98,7 @@ export class PatientTestController {
 
 
 
-  @Get('by-patient/:patientId')
-  @UseGuards(JwtAuthGuard)
-  async getByPatient(@Param('patientId') patientId: string, @Req() req) {
-    return this.testService.getTestsByPatient(patientId, req.user.labId);
-  }
+
+
 
 }

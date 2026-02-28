@@ -7,13 +7,13 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 
 
 export function navItems(labType: string) {
-  const { inventoryEnabled, sampleCollectionEnabled } = useLabFormat();
+  const { inventoryEnabled, sampleCollectionMode } = useLabFormat();
   const navItems = [
     { label: "Dashboard", path: "/lab/dashboard", icon: Home },
 
     { label: "Register Patients", path: "/lab/patients", icon: Users, permission: "view_patients" },
 
-    ...(sampleCollectionEnabled &&
+    ...(sampleCollectionMode === 'advanced' &&
       Array.isArray(labType) &&
       (labType.includes("Pathology") || labType.includes("Pathology+Radiology"))
       ? [

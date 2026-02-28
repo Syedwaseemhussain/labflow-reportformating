@@ -23,6 +23,7 @@ import traditionalPDF, { TraditionalHeader, TraditionalFooter } from "@/modules/
 import { Footer } from "react-day-picker";
 import { PDFTrendGraph, PDFProfileGraph } from "../graph/PDFGraphComponents";
 import { buildGraphData, GraphPoint } from "../../utils/graph-utils";
+import { CultureReportSection } from "../reports/CultureReportSection";
 
 // ✅ Fonts register
 Font.register({ family: "DejaVu", src: DejaVuSans });
@@ -118,6 +119,12 @@ export const styles = StyleSheet.create({
 
   value: {
     fontSize: 9,
+    color: "#000000ff",
+    marginLeft: 2,
+  },
+
+  reporter: {
+    fontSize: 7,
     color: "#000000ff",
     marginLeft: 2,
   },
@@ -405,32 +412,34 @@ const formatRegistry = {
 
 
 
-const calculateColumnWidths = (previousResultsCount: number) => {
-  if (previousResultsCount === 0) {
-    return {
-      parameter: "30%",
-      currentValue: "25%",
-      unit: "15%",
-      normalRange: "30%"
-    };
-  }
-
-  const baseWidths = {
-    parameter: "26%",
-    currentValue: "18%",
-    unit: "12%",
-    previousValue: "12%",
+const calculateColumnWidths = (
+  previousResultsCount: number,
+  showUnitColumn: boolean,
+  showRangeColumn: boolean
+) => {
+  const base = {
+    parameter: 26,
+    currentValue: 18,
+    unit: showUnitColumn ? 12 : 0,
+    previousValue: 12,
   };
 
-  const usedPreviousWidth = previousResultsCount * parseFloat(baseWidths.previousValue);
-  const remainingWidth = 100 - usedPreviousWidth -
-    parseFloat(baseWidths.parameter) -
-    parseFloat(baseWidths.currentValue) -
-    parseFloat(baseWidths.unit);
+  const usedPreviousWidth = previousResultsCount * base.previousValue;
+
+  const fixedUsed =
+    base.parameter +
+    base.currentValue +
+    base.unit +
+    usedPreviousWidth;
+
+  const remaining = 100 - fixedUsed;
 
   return {
-    ...baseWidths,
-    normalRange: `${Math.max(20, remainingWidth)}%`,
+    parameter: `${base.parameter}%`,
+    currentValue: `${base.currentValue}%`,
+    unit: `${base.unit}%`,
+    previousValue: `${base.previousValue}%`,
+    normalRange: showRangeColumn ? `${remaining}%` : "0%",
   };
 };
 
@@ -454,8 +463,24 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
 }) => {
   const MAX_PREVIOUS_RESULTS = 3;
   const { formatDate, formatDateTime } = formatters;
+  // ------ Report pay -/range & unit hide  kro
+  const isValidField = (value?: any) => {
+    if (!value) return false;
+    if (typeof value === "string" && value.trim() === "") return false;
+    if (typeof value === "string" && value.trim() === "-") return false;
+    return true;
+  };
+  const allParams = result.parameters || [];
+
+  const showUnitColumn = allParams.some(p => isValidField(p.unit));
+  const showRangeColumn = allParams.some(p => isValidField(p.normalRange));
   const previousCount = Math.min(previousResults?.length || 0, MAX_PREVIOUS_RESULTS);
-  const columnWidths = calculateColumnWidths(previousCount);
+
+  const columnWidths = calculateColumnWidths(
+    previousCount,
+    showUnitColumn,
+    showRangeColumn
+  );
   const grouped = groupedParameters(result.parameters || []);
 
   return (
@@ -468,9 +493,11 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
         <Text style={[styles.tableHeaderCell, { width: columnWidths.currentValue }]}>
           Current Result
         </Text>
-        <Text style={[styles.tableHeaderCell, { width: columnWidths.unit }]}>
-          Unit
-        </Text>
+        {showUnitColumn && (
+          <Text style={[styles.tableHeaderCell, { width: columnWidths.unit }]}>
+            Unit
+          </Text>
+        )}
 
         {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((pr, i) => (
           <View
@@ -488,9 +515,11 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
           </View>
         ))}
 
-        <Text style={[styles.tableHeaderCell, { width: columnWidths.normalRange }]}>
-          Normal Range
-        </Text>
+        {showRangeColumn && (
+          <Text style={[styles.tableHeaderCell, { width: columnWidths.normalRange }]}>
+            Normal Range
+          </Text>
+        )}
       </View>
 
       {/* Table Body */}
@@ -548,11 +577,15 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
                   </View>
 
                   {/* Unit */}
-                  <View style={[styles.unitCell, { width: columnWidths.unit }]}>
-                    <Text style={styles.unitText}>
-                      {param.unit || "-"}
-                    </Text>
-                  </View>
+                  {showUnitColumn && (
+                    <View style={[styles.unitCell, { width: columnWidths.unit }]}>
+                      {isValidField(param.unit) && (
+                        <Text style={styles.unitText}>
+                          {param.unit}
+                        </Text>
+                      )}
+                    </View>
+                  )}
 
                   {/* Previous Results */}
                   {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
@@ -588,17 +621,20 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
                   })}
 
                   {/* Normal Range */}
-                  <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
-                    {(param.normalRange || "-")
-                      .split(/[\n;]+|,\s*(?=[A-Za-z])/)
-                      .map(line => line.trim())
-                      .filter(Boolean)
-                      .map((line, index) => (
-                        <Text key={index} style={styles.normalRangeText}>
-                          {line}
-                        </Text>
-                      ))}
-                  </View>
+                  {showRangeColumn && (
+                    <View style={[styles.normalRangeCell, { width: columnWidths.normalRange }]}>
+                      {isValidField(param.normalRange) &&
+                        param.normalRange
+                          .split(/[\n;]+|,\s*(?=[A-Za-z])/)
+                          .map(line => line.trim())
+                          .filter(Boolean)
+                          .map((line, index) => (
+                            <Text key={index} style={styles.normalRangeText}>
+                              {line}
+                            </Text>
+                          ))}
+                    </View>
+                  )}
                 </View>
               );
             })}
@@ -722,6 +758,7 @@ interface TestResultPDFProps {
     formatDate: (date: Date | string) => string;
     formatDateTime: (date: Date | string) => string;
     sampleCollectionEnabled: boolean;
+    sampleCollectionMode: "disabled" | "basic" | "advanced";
   };
 }
 
@@ -739,7 +776,7 @@ export const TestResultPDFContent = ({
 }: TestResultPDFProps) => {
   const patient = result?.patientTest?.patient || {};
   const test = result?.patientTest?.test || {};
-  const { formatDate, formatDateTime, sampleCollectionEnabled } = formatters;
+  const { formatDate, formatDateTime, sampleCollectionEnabled, sampleCollectionMode } = formatters;
   const finalDoctors = doctors;
   const graphResult = test?.showGraph
     ? buildGraphData(result, previousResults, result?.patientTest?.test?.testName)
@@ -786,21 +823,59 @@ export const TestResultPDFContent = ({
       ? new Date(`${patient.birthYear}-01-01T00:00:00.000Z`).toISOString()
       : "";
 
-  const mainRemark = result?.doctorRemarks || result?.findings || result?.remarks || "";
-  const remarksLabel = !!result?.doctorRemarks
-    ? "Doctor's Remarks"
-    : !!result?.findings
-      ? "Findings"
-      : !!result?.remarks
-        ? "Remarks"
+  const noInterpretationRequired = result?.noInterpretationRequired === true;
+  const doctorRemarksText = typeof result?.doctorRemarks === "string"
+    ? result.doctorRemarks.trim()
+    : "";
+
+  const findingsText = typeof result?.findings === "string"
+    ? result.findings.trim()
+    : "";
+
+  // ✅ Only show Doctor's Remarks if doctorRemarks actually has content
+  // ✅ If approved_without_remark, show a short status line (optional) OR nothing
+  const mainRemark = doctorRemarksText || findingsText || "";
+  const remarksLabel =
+    doctorRemarksText.length > 0
+      ? "Doctor's Remarks"
+      : findingsText.length > 0
+        ? "Findings"
         : "";
 
-  const reporter = result?.reportedBy?.role?.name === "doctor" && result?.reportedBy?.name
-    ? `Dr. ${result?.reportedBy?.name}`
-    : result?.reportedBy?.name || result?.reportedBy?.email || "Lab Tech";
+  const user = result?.reportedBy;
+  console.log("REPORTED BY USER:", result?.reportedBy);
+  const reporter =
+    user?.role?.name === "doctor" && user?.name
+      ? `Dr. ${user.name}`
+      : user?.jobTitle && user?.name
+        ? `${user.name}-(${user.jobTitle}) `
+        : "Lab Tech";
 
   const status = result?.patientTest?.status || result?.status || "-";
   const showWatermark = branding?.showUnverifiedWatermark;
+
+  const testType = test?.testType || test?.domain || "";
+  const isRadiology = testType.toLowerCase() === "radiology";
+
+  const isSampleBasic =
+    sampleCollectionMode === "basic" && !isRadiology;
+
+  const isSampleAdvanced =
+    sampleCollectionMode === "advanced" && !isRadiology;
+
+  const isApproved =
+    result?.status === "approved" ||
+    result?.patientTest?.status === "approved";
+
+  const shouldShowUnverified =
+    showWatermark &&
+    !isApproved &&
+    status === "completed";
+
+  const hasReporter =
+    typeof reporter === "string" &&
+    reporter.trim().length > 0;
+
 
   const renderContent = () => (
     <>
@@ -889,33 +964,31 @@ export const TestResultPDFContent = ({
               </View>
             </View>
 
-            <View style={styles.patientRow}>
-              <View style={styles.patientItem}>
-                <Text style={styles.label}>Collected At:</Text>
-                <Text style={styles.value}>
-                  {result?.sampleCollection?.collectionSpot
-                    ? result.sampleCollection.collectionSpot
-                    : "Lab"}
-                </Text>
-              </View>
-
-              <View style={styles.patientItem}>
-                {sampleCollectionEnabled && (
-                  <>
-                    <Text style={styles.label}>Sample Time:</Text>
+            {(isSampleBasic || isSampleAdvanced) && (
+              <View style={styles.patientRow}>
+                <View style={styles.patientItem}>
+                  <Text>
+                    <Text style={styles.label}>Collected At: </Text>
                     <Text style={styles.value}>
-                      {result?.sampleCollection?.collectionDate
-                        || result?.sampleCollection?.collectionTime
-                        || result?.sampleCollection?.createdAt
-                        ? [formatDateTime(result?.sampleCollection?.createdAt || "")]
-                          .filter(Boolean)
-                          .join(", ")
-                        : "-"}
+                      {result?.sampleCollection?.collectionSpot || "Lab"}
                     </Text>
-                  </>
+                  </Text>
+                </View>
+
+                {isSampleAdvanced && (
+                  <View style={styles.patientItem}>
+                    <Text>
+                      <Text style={styles.label}>Sample Time: </Text>
+                      <Text style={styles.value}>
+                        {result?.sampleCollection?.createdAt
+                          ? formatDateTime(result.sampleCollection.createdAt)
+                          : "-"}
+                      </Text>
+                    </Text>
+                  </View>
                 )}
               </View>
-            </View>
+            )}
 
             <View style={styles.patientRow}>
               <View style={[styles.patientItem, { flex: 2 }]}>
@@ -985,25 +1058,25 @@ export const TestResultPDFContent = ({
         />
       )}
 
+      {/* Culture & Sensitivity Report */}
+      {result?.cultureData && (
+        <CultureReportSection cultureData={result.cultureData} />
+      )}
+
       {/* Remarks */}
       {mainRemark && (
-        <View >
+        <View>
           <Text style={styles.remarksTitle}>{remarksLabel}</Text>
           {htmlToPdfElements(mainRemark)}
         </View>
       )}
 
       {/* Watermark */}
-      {status === "completed" &&
-        showWatermark &&
-        ![result?.doctorRemarks, result?.findings, result?.remarks]
-          .some(x => typeof x === "string" && x.trim().length > 0) && (
-          <Text style={styles.watermark} fixed>
-            UNVERIFIED
-          </Text>
-        )}
-
-
+      {shouldShowUnverified && (
+        <Text style={styles.watermark} fixed>
+          UNVERIFIED
+        </Text>
+      )}
 
       {/* Graphs in PDF */}
       {graphResult && (
@@ -1034,12 +1107,18 @@ export const TestResultPDFContent = ({
         </View>
       )}
       {/* Reported By */}
-      <View>
-        <Text>
-          <Text style={styles.label}>Reported By:</Text>{" "}
-          <Text style={styles.value}>{reporter}</Text>
-        </Text>
-      </View>
+      {hasReporter && (
+        <View style={{ marginTop: 2 }}>
+          <Text>
+            <Text style={styles.label}>
+              {isApproved ? "Approved By:" : "Prepared By:"}{" "}
+            </Text>
+            <Text style={styles.reporter}>
+              {reporter}
+            </Text>
+          </Text>
+        </View>
+      )}
     </>
   );
 

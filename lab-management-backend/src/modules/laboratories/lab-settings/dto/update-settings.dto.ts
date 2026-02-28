@@ -64,10 +64,11 @@ export class UpdateSettingsDto {
   inventoryEnabled?: boolean;
 
   @IsOptional()
-  @IsBoolean()
-  sampleCollectionEnabled?: boolean;
+  @IsString()
+  @IsIn(['advanced', 'basic', 'disabled'])
+  sampleCollectionMode?: 'advanced' | 'basic' | 'disabled';
 
-  
+
 
 
 

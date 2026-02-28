@@ -12,6 +12,7 @@ export interface TestItem {
   price: number;
   timeRequired?: string;
   type?: string;
+  patientTestId : string;
 }
 
 export interface InvoiceData {
@@ -99,6 +100,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     selectedDoctorId,
     referredByName,
     packageMeta,
+    sampleCollectionType,
   }: {
     patientId: string;
     tests: TestItem[];
@@ -112,6 +114,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     totalAmount: number;
     selectedDoctorId?: string;
     referredByName?: string;
+    sampleCollectionType?: "lab" | "outside" | "home";
     packageMeta?: {
       packageId: string;
       packageName: string;
@@ -138,6 +141,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
         .map((test) => ({
           test: test._id,
           testName: test.name,
+          patientTestId: test.patientTestId || undefined,
           price: test.price,
           visitDate: todayLabRange.start,
           referredDoctorId: selectedDoctorId || undefined,
@@ -164,12 +168,15 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
           bankName: paymentStatus === "Paid" || paymentStatus === "Partially Paid" ? bankName : undefined,
           paidAmount: paymentStatus === "Paid" ? totalAmount : paymentStatus === "Partially Paid" ? Number(paidAmount) : 0,
           totalAmount,
+          sampleCollectionType,
           // ✅ PACKAGE SUPPORT
           packageId: packageMeta?.packageId,
           packageName: packageMeta?.packageName,
           packagePrice: packageMeta?.packagePrice,
         },
       );
+
+      console.log('response', response.data)
 
       const { invoice, accessPin } = response.data;
       const completeInvoice = { ...invoice, accessPin };

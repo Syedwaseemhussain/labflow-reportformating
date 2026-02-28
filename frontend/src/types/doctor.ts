@@ -18,6 +18,7 @@ export interface DoctorReferral {
   hospital: string;
   commission: number;
   totalReferrals?: number;
+  totalPatients: number;
   totalCommissionEarned?: number;
   totalCommissionPaid?: number;
   pendingAmount?: number;

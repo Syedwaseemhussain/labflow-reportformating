@@ -45,11 +45,11 @@ export function TopBar({ className = '', onToggleSidebar }: TopBarProps) {
   };
 
   const navigateToProfile = () => {
-    navigate("/profile");
+    navigate("/lab/profile");
   };
 
   const navigateToSettings = () => {
-    navigate("/settings");
+    navigate("/lab/settings");
   };
 
   const clearNotifications = () => {

@@ -39,6 +39,7 @@ export interface InvoicePDFProps {
     baseUrl: string;
     printedBy?: string;
     printedAt?: Date | string;
+    sampleCollectionType?: string;
 }
 
 /* ================= HELPERS ================= */
@@ -427,6 +428,12 @@ function Receipt80mm(props: InvoicePDFProps) {
                         {calculateAge(patient?.dateOfBirth)}/{patient?.gender}
                     </Text>
                 </View>
+                {props.sampleCollectionType && (
+                    <View style={styles.receiptRow}>
+                        <Text style={styles.receiptLabel}>Sample Collected:</Text>
+                        <Text style={styles.receiptValue}>{props.sampleCollectionType}</Text>
+                    </View>
+                )}
             </View>
 
             {/* ========== ALL TESTS TABLE ========== */}
@@ -443,6 +450,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                     <Text style={[styles.receiptTableHeaderText, { flex: 4 }]}>Test Name</Text>
                     <Text style={[styles.receiptTableHeaderText, { flex: 1.5, textAlign: 'right' }]}>Amount</Text>
                 </View>
+
 
                 {validTests.map((test, index) => (
                     <View key={index} style={[styles.receiptTestRow,]}>
@@ -640,6 +648,14 @@ function renderA4HalfContent(
                         <Text style={{ fontSize: 8 }}>Date: {formatDate(invoice?.createdAt || new Date())}</Text>
                         <Text style={{ fontSize: 8 }}>Contact: {patient.contactNumber}</Text>
                     </View>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                        {props.sampleCollectionType && (
+                            <Text style={{ fontSize: 8, marginTop: 2 }}>
+                                <Text style={{ fontWeight: 700 }}>Sample Collected : </Text>
+                                {props.sampleCollectionType}
+                            </Text>
+                        )}
+                    </View>
                 </View>
 
                 {/* Tests table */}
@@ -825,6 +841,10 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
                             ["Date", formatDate(invoice?.createdAt || new Date())],
                             ["Invoice #", invoice?.invoiceNumber || "N/A"],
                             ["Reference #", invoice?.referenceId || "N/A"],
+                            ...(props.sampleCollectionType
+                                ? [["Sample Collected:", props.sampleCollectionType]]
+                                : []
+                            ),
                         ].map(([label, value], idx) => (
                             <View
                                 key={idx}
@@ -945,12 +965,12 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
 
                 {/* Print Info */}
                 {/* <View style={{ marginTop: 4 }}> */}
-                    <Text style={{ fontSize: 6 }}>
-                        Printed By: {props.printedBy || "System"}
-                    </Text>
-                    <Text style={{ fontSize: 6 }}>
-                        Printed At: {formatDateTime(props.printedAt || new Date())}
-                    </Text>
+                <Text style={{ fontSize: 6 }}>
+                    Printed By: {props.printedBy || "System"}
+                </Text>
+                <Text style={{ fontSize: 6 }}>
+                    Printed At: {formatDateTime(props.printedAt || new Date())}
+                </Text>
                 {/* </View> */}
 
                 {/* Nurrix mark */}

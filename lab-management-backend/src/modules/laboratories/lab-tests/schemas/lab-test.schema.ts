@@ -114,6 +114,51 @@ export class LabTest {
 
   @Prop({ type: Date, default: null })
   archivedAt: Date | null;
+
+  //---- Culture test ------
+
+  @Prop({ type: Boolean, default: false })
+  isCultureTest: boolean;
+
+  // Pre-defined antibiotic panels (lab customize kar sakta hai)
+  @Prop({
+    type: [{
+      name: { type: String, required: true },
+      category: { type: String },
+      brandName: { type: String },
+      route: { type: String },
+      _id: false
+    }],
+    default: []
+  })
+  antibioticPanel: {
+    name: string;
+    category?: string;
+    brandName?: string;
+    route?: string;
+  }[];
+
+  // Specimen types this test accepts
+  @Prop({ type: [String], default: [] })
+  specimenTypes: string[];
+
+  @Prop({
+    type: {
+      conditions: { type: String, default: 'Aerobic' },
+      incubationTemp: { type: Number, default: 37 },
+      incubationHours: { type: Number, default: 48 },
+      media: { type: String },
+      _id: false,
+    },
+    default: {}
+  })
+  protocolDefaults?: {
+    conditions?: string;
+    incubationTemp?: number;
+    incubationHours?: number;
+    media?: string;
+  };
+
 }
 
 // ===== HELPER =====

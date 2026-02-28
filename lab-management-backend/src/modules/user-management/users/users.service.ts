@@ -307,12 +307,15 @@ export class UsersService {
   }
 
   async updateUserProfile(id: string, labId: string, dto: UpdateUserDto): Promise<User> {
-    const { name, email, mobile, password } = dto;
+    const { name, email, mobile, password, jobTitle, department, themePreference, } = dto;
 
     const updateData: any = {
       ...(name && { name }),
       ...(email && { email }),
       ...(mobile && { mobile }),
+      ...(jobTitle !== undefined && { jobTitle }),
+      ...(department !== undefined && { department }),
+      ...(themePreference && { themePreference }),
     };
 
     if (password) {
@@ -384,6 +387,8 @@ export class UsersService {
       name: user.name,
       email: user.email,
       mobile: user.mobile,
+      jobTitle: user.jobTitle ?? "", 
+      department: user.department ?? "",
       themePreference: user.themePreference,
       lab: user.lab,
       role: {

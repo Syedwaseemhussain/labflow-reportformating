@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import { CultureData, CultureDataSchema } from './culture-result.schema';
 
 @Schema({ _id: false }) // <-- prevent _id on each attachment
 class Attachment {
@@ -23,6 +24,9 @@ export class TestResult {
 
   @Prop({ type: Types.ObjectId, ref: 'Lab', required: true })
   lab: Types.ObjectId;
+
+  @Prop({ type: Boolean, default: false})
+  noInterpretationRequired: boolean
 
   @Prop()
   doctorRemarks?: string;
@@ -71,8 +75,13 @@ export class TestResult {
     valueType?: 'number' | 'text';
   }[];
 
+  @Prop({ type: CultureDataSchema, default: null })
+  cultureData?: CultureData;
+
   @Prop({ type: Types.ObjectId, ref: 'User' })
   createdBy: Types.ObjectId;
+
+
 }
 
 export type TestResultDocument = TestResult & Document;
@@ -100,4 +109,10 @@ TestResultSchema.index(
 TestResultSchema.index(
   { lab: 1, test: 1, createdAt: -1 },
   { name: 'idx_lab_test_created' }
+);
+
+// 5 Culture-based 
+TestResultSchema.index(
+  { lab: 1, "cultureData.organisms.name": 1 },
+  { name: "idx_lab_culture_organism", sparse: true }
 );

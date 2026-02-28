@@ -257,6 +257,7 @@ export function useReportActions() {
           formatDate: labFormat.formatDate,
           formatDateTime: labFormat.formatDateTime,
           sampleCollectionEnabled: labFormat.sampleCollectionEnabled,
+          sampleCollectionMode: labFormat.sampleCollectionMode,
         }}
       />
     ).toBlob();

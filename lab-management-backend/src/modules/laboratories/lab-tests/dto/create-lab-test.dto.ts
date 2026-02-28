@@ -19,7 +19,48 @@ export class RequiredInventoryDto {
   unit?: string;
 
   @IsString()
+  @IsIn(['sample-collection', 'test-perform', 'result-verification'])
   phase: 'sample-collection' | 'test-perform' | 'result-verification';
+}
+
+// ===== ANTIBIOTIC PANEL DTO =====
+export class AntibioticPanelItemDto {
+  @IsString()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  category?: string;   // keep simple string
+
+  @IsOptional()
+  @IsString()
+  brandName?: string;
+
+  @IsOptional()
+  @IsString()
+  route?: string;
+}
+
+export class ProtocolDefaultsDto {
+  @IsOptional()
+  @IsString()
+  conditions?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  incubationTemp?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  incubationHours?: number;
+
+  @IsOptional()
+  @IsString()
+  media?: string;
 }
 
 // ===== PARAMETER DTO =====
@@ -36,8 +77,8 @@ export class TestParameterDto {
   normalRange?: string;
 
   @IsString()
-  @IsIn(['number', 'text', 'boolean', 'qualitative', 'titer', 'grading', 'categorical'])
-  valueType: 'number' | 'text' | 'boolean' | 'qualitative' | 'titer' | 'grading' | 'categorical';
+  @IsIn(['number', 'text', 'boolean', 'qualitative', 'titer', 'grading', 'categorical', 'dropdown'])
+  valueType: 'number' | 'text' | 'boolean' | 'qualitative' | 'titer' | 'grading' | 'categorical' | 'dropdown';
 
   // ✅ Extra range fields
   @IsOptional()
@@ -123,6 +164,29 @@ export class CreateLabTestDto {
   @ValidateNested({ each: true })
   @Type(() => TestParameterDto)
   parameters?: TestParameterDto[];
+
+  //----- Culture ----
+
+  @IsOptional()
+  @IsBoolean()
+  isCultureTest?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AntibioticPanelItemDto)
+  antibioticPanel?: AntibioticPanelItemDto[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  specimenTypes?: string[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProtocolDefaultsDto)
+  protocolDefaults?: ProtocolDefaultsDto;
+  //--------------
 
   @IsOptional()
   @IsArray()

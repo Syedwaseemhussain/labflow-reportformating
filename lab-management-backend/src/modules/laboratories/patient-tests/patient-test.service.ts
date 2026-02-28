@@ -144,6 +144,21 @@ export class PatientTestService {
       .exec();
   }
 
+  // ----------------Sample Number Display on invoice-----------
+  async getTestsByInvoice(invoiceNumber: string, labId: string): Promise<PatientTest[]> {
+    const invoice = await this.invoiceModel
+      .findOne({ invoiceNumber, labId: new Types.ObjectId(labId) })
+      .select('testIds')
+      .lean();
+
+    if (!invoice?.testIds?.length) return [];
+
+    return this.testModel
+      .find({ _id: { $in: invoice.testIds } })
+      .select('testName price status sampleStatus sampleCollectionType visitDate')
+      .lean();
+  }
+
 
   //--------------------Fetch sample Number------------------------
   async attachSampleNumbersToTests(
@@ -232,7 +247,9 @@ export class PatientTestService {
 
     if (!pt) throw new NotFoundException('Patient test not found');
 
-    const testType = (pt.test as any)?.testType?.toLowerCase() || 'pathology';
+    const testDoc = pt.test as any;
+    const testType = testDoc?.testType?.toLowerCase() || 'pathology';
+    const isCultureTest = !!testDoc?.isCultureTest;
 
     // ✅ Early return for 'in-progress' status
     if (status === 'in-progress') {
@@ -253,8 +270,26 @@ export class PatientTestService {
         lab: labObjectId
       }).lean();
 
-      // 🔎 Pathology: check parameter values
-      if (testType === 'pathology') {
+      // 🔬 CULTURE TEST LOGIC
+      if (isCultureTest) {
+        if (!testResult?.cultureData) {
+          throw new BadRequestException(
+            'Culture data required before completing the test.'
+          );
+        }
+
+        const { noGrowth, organisms } = testResult.cultureData;
+
+        if (!noGrowth && (!organisms || organisms.length === 0)) {
+          throw new BadRequestException(
+            'Organisms must be added before completing culture test.'
+          );
+        }
+
+      }
+      // 🧪 NORMAL PATHOLOGY TEST LOGIC
+      else if (testType === 'pathology') {
+
         const hasFilledParams = (testResult?.parameters || []).some(
           (p) => typeof p.value !== 'undefined' && String(p.value).trim() !== ''
         );
@@ -498,6 +533,7 @@ export class PatientTestService {
           _id: 1,
           patient: 1,
           test: 1,
+          sampleCollectionType: 1,
           status: 1,
           price: 1,
           createdAt: 1,

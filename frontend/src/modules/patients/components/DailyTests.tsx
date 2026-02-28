@@ -192,7 +192,6 @@ const DailyTests: React.FC = () => {
     const [selectedPatient, setSelectedPatient] = useState<any>(null);
     const [selectedTests, setSelectedTests] = useState<any[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const [page, setPage] = useState(1);
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
     const { confirm, Dialog: ConfirmDialog } = useConfirmDialog();
@@ -493,7 +492,7 @@ const DailyTests: React.FC = () => {
             setPagination(prev => ({
                 ...prev,
                 total: testsRes.data.total,
-                totalPages: Math.ceil(testsRes.data.total / pagination.pageSize),
+                totalPages: Math.ceil(testsRes.data.total / prev.pageSize)
             }));
             setTests(groupedTests);
         } catch (err: any) {
@@ -681,7 +680,7 @@ const DailyTests: React.FC = () => {
                 <span className="text-primary">📅</span> Today's Tests
             </h2>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4 mb-6">
                 {[
                     { label: "Total Tests", value: summary.totalTests, icon: "🧪", color: "bg-blue-100 text-blue-600" },
                     { label: "Completed", value: summary.completed, icon: "✅", color: "bg-green-100 text-green-600" },
@@ -695,14 +694,16 @@ const DailyTests: React.FC = () => {
                         className="flex items-center gap-3 bg-white dark:bg-gray-800 p-4 rounded-xl shadow hover:shadow-md transition"
                     >
                         {/* Smaller icon size */}
-                        <div className={`p-2.5 rounded-full ${item.color} text-base`}>
-                            {item.icon}
+                        {/* <div className="flex items-center gap-3 bg-white dark:bg-gray-800 p-4 rounded-xl shadow hover:shadow-md transition"> */}
+                            <div className={`p-1.5 sm:p-2.5 rounded-full ${item.color} text-xs sm:text-base shrink-0`}>
+                                {item.icon}
+                            </div>
+                            <div className="min-w-0">
+                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{item.label}</p>
+                                <p className="text-sm sm:text-lg font-bold dark:text-white truncate">{item.value}</p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">{item.label}</p>
-                            <p className="text-lg font-bold dark:text-white">{item.value}</p>
-                        </div>
-                    </div>
+                    // </div>
                 ))}
             </div>
 
@@ -722,8 +723,8 @@ const DailyTests: React.FC = () => {
                             <th className="px-4 py-3 font-semibold">Tests</th>
                             <th className="px-4 py-3 font-semibold">Payment</th>
                             <th className="px-4 py-3 font-semibold">Status</th>
-                            <th className="px-4 py-3 font-semibold">Created by</th>
-                            <th className="px-4 py-3 font-semibold">Cancelled by by</th>
+                            <th className="px-4 py-3 hidden md:table-cell">Created by</th>
+                            <th className="px-4 py-3 hidden md:table-cell">Cancelled by</th>
                             <th className="px-4 py-3 font-semibold text-right">Actions</th>
                         </tr>
                     </thead>
@@ -775,40 +776,41 @@ const DailyTests: React.FC = () => {
                                         )}
                                     </td>
 
-                                    <td className="px-4 py-2 text-right flex justify-end gap-2">
+                                    <td className="px-4 py-2 ">
+                                        <div className="flex flex-wrap justify-end gap-1.5">
+                                            {/* ✅ OPTIMIZED Invoice Button */}
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleQuickInvoice(test)}
+                                                className="border-green-200 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-900/30"
+                                            >
+                                                📄 Invoice
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => toggleExpand(test._id)}
+                                                className="dark:text-gray-300 dark:hover:bg-gray-600"
+                                            >
+                                                {expandedRows.has(test._id) ? "Hide" : "Details"}
+                                            </Button>
 
-                                        {/* ✅ OPTIMIZED Invoice Button */}
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => handleQuickInvoice(test)}
-                                            className="border-green-200 text-green-700 hover:bg-green-50 dark:border-green-600 dark:text-green-400 dark:hover:bg-green-900/30"
-                                        >
-                                            📄 Invoice
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => toggleExpand(test._id)}
-                                            className="dark:text-gray-300 dark:hover:bg-gray-600"
-                                        >
-                                            {expandedRows.has(test._id) ? "Hide" : "Details"}
-                                        </Button>
-
-                                        <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            disabled={
-                                                test.overallStatus === "completed" ||
-                                                test.overallStatus === "approved" ||
-                                                test.overallStatus === "cancelled"
-                                            }
-                                            onClick={() =>
-                                                handleCancelAll(test._id, test.patientName)
-                                            }
-                                        >
-                                            Cancel All
-                                        </Button>
+                                            <Button
+                                                variant="destructive"
+                                                size="sm"
+                                                disabled={
+                                                    test.overallStatus === "completed" ||
+                                                    test.overallStatus === "approved" ||
+                                                    test.overallStatus === "cancelled"
+                                                }
+                                                onClick={() =>
+                                                    handleCancelAll(test._id, test.patientName)
+                                                }
+                                            >
+                                                Cancel All
+                                            </Button>
+                                        </div>
                                     </td>
                                 </tr>
 

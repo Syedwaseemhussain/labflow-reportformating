@@ -142,7 +142,8 @@ export class DoctorsService {
               $group: {
                 _id: null,
                 count: { $sum: 1 },
-                totalEarned: { $sum: "$commissionAmount" }
+                totalEarned: { $sum: "$commissionAmount" },
+                uniquePatients: { $addToSet: "$patientId" }
               }
             }
           ],
@@ -191,47 +192,61 @@ export class DoctorsService {
       },
 
       // Calculate old commission earned (from patient tests)
-      {
-        $lookup: {
-          from: "patienttests",
-          let: { doctorId: "$_id", doctorCommission: "$commission" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: ["$referredDoctorId", "$$doctorId"] },
-                lab: labId,
-                ...(startDate && endDate ? { visitDate: dateMatch.visitDate } : {})
-              }
-            },
-            {
-              $group: {
-                _id: null,
-                totalOldEarned: {
-                  $sum: {
-                    $divide: [
-                      { $multiply: ["$price", { $ifNull: ["$$doctorCommission", 0] }] },
-                      100
-                    ]
-                  }
-                }
-              }
-            }
-          ],
-          as: "oldEarned"
-        }
-      },
+      // {
+      //   $lookup: {
+      //     from: "patienttests",
+      //     let: { doctorId: "$_id", doctorCommission: "$commission" },
+      //     pipeline: [
+      //       {
+      //         $match: {
+      //           $expr: { $eq: ["$referredDoctorId", "$$doctorId"] },
+      //           lab: labId,
+      //           ...(startDate && endDate ? { visitDate: dateMatch.visitDate } : {})
+      //         }
+      //       },
+      //       {
+      //         $group: {
+      //           _id: null,
+      //           totalOldEarned: {
+      //             $sum: {
+      //               $divide: [
+      //                 { $multiply: ["$price", { $ifNull: ["$$doctorCommission", 0] }] },
+      //                 100
+      //               ]
+      //             }
+      //           }
+      //         }
+      //       }
+      //     ],
+      //     as: "oldEarned"
+      //   }
+      // },
 
       // Final calculations
       {
         $addFields: {
-          oldCommissionInLookup: {
-            $ifNull: [{ $arrayElemAt: ["$oldEarned.totalOldEarned", 0] }, 0]
-          },
+          // oldCommissionInLookup: {
+          //   $ifNull: [{ $arrayElemAt: ["$oldEarned.totalOldEarned", 0] }, 0]
+          // },
           totalReferrals: { $add: ["$oldReferralsCount", "$newReferralsCount"] },
+          totalPatients: {                          // ← YEH ADD KARO
+            $size: {
+              $setUnion: [
+                {
+                  $map: {
+                    input: { $ifNull: ["$filteredPatients", []] },
+                    as: "p",
+                    in: "$$p.patient"
+                  }
+                },
+                { $ifNull: [{ $arrayElemAt: ["$newReferrals.uniquePatients", 0] }, []] }
+              ]
+            }
+          },
           totalCommissionEarned: {
             $add: [
               "$oldCommissionFromDoc",
-              { $ifNull: [{ $arrayElemAt: ["$oldEarned.totalOldEarned", 0] }, 0] },
+              // { $ifNull: [{ $arrayElemAt: ["$oldEarned.totalOldEarned", 0] }, 0] },
               "$newCommissionEarned"
             ]
           },
@@ -275,7 +290,6 @@ export class DoctorsService {
   async findOne(id: string, user: any, startDate?: string, endDate?: string) {
     const labId = new Types.ObjectId(user.labId);
 
-    // Match by ID or custom doctorId
     const matchQuery: any = { labId };
     if (Types.ObjectId.isValid(id)) {
       matchQuery.$or = [{ _id: new Types.ObjectId(id) }, { doctorId: id }];
@@ -283,85 +297,64 @@ export class DoctorsService {
       matchQuery.doctorId = id;
     }
 
-    // Build date filter for aggregation
-    const dateMatch: any = {};
+    let start: Date | null = null;
+    let end: Date | null = null;
+
     if (startDate && endDate) {
-      const start = new Date(startDate);
+      start = new Date(startDate);
       start.setHours(0, 0, 0, 0);
-      const end = new Date(endDate);
+
+      end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
-      dateMatch.visitDate = { $gte: start, $lte: end };
     }
 
-    // Single aggregation pipeline
     const [doctor] = await this.doctorModel.aggregate([
       { $match: matchQuery },
 
-      // Lookup referrals from patient tests (old system)
+      // -----------------------------
+      // SOURCE 1: Legacy (doctor.patients)
+      // -----------------------------
       {
-        $lookup: {
-          from: "patienttests",
-          let: { doctorId: "$_id", doctorCommission: "$commission" },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $and: [
-                    { $eq: ["$referredDoctorId", "$$doctorId"] },
-                    { $eq: ["$lab", labId] },
-                    ...(startDate && endDate ? [
-                      { $gte: ["$visitDate", dateMatch.visitDate.$gte] },
-                      { $lte: ["$visitDate", dateMatch.visitDate.$lte] }
-                    ] : [])
-                  ]
+        $addFields: {
+          legacyReferrals: {
+            $map: {
+              input: {
+                $filter: {
+                  input: { $ifNull: ["$patients", []] },
+                  as: "p",
+                  cond: start && end
+                    ? {
+                      $and: [
+                        { $gte: ["$$p.visitDate", start] },
+                        { $lte: ["$$p.visitDate", end] }
+                      ]
+                    }
+                    : true
                 }
-              }
-            },
-            {
-              $lookup: {
-                from: "patients",
-                localField: "patient",
-                foreignField: "_id",
-                as: "patientInfo"
-              }
-            },
-            {
-              $lookup: {
-                from: "labtests",
-                localField: "test",
-                foreignField: "_id",
-                as: "testInfo"
-              }
-            },
-            { $unwind: { path: "$patientInfo", preserveNullAndEmptyArrays: true } },
-            { $unwind: { path: "$testInfo", preserveNullAndEmptyArrays: true } },
-            {
-              $addFields: {
-                commissionEarned: {
-                  $divide: [
-                    { $multiply: ["$price", { $ifNull: ["$$doctorCommission", 0] }] },
-                    100
-                  ]
+              },
+              as: "p",
+              in: {
+                patientId: "$$p.patient",
+                testId: "$$p.test",
+                visitDate: "$$p.visitDate",
+                visitDateKey: {
+                  $dateToString: {
+                    format: "%Y-%m-%d",
+                    date: "$$p.visitDate"
+                  }
                 },
-                patientName: { $ifNull: ["$patientInfo.fullName", "Unknown Patient"] },
-                testName: { $ifNull: ["$testName", "$testInfo.testName", "Internal Test"] }
-              }
-            },
-            {
-              $project: {
-                visitDate: 1,
-                price: 1,
-                commissionEarned: 1,
-                patientName: 1,
-                testName: 1
+                commissionEarned: { $ifNull: ["$$p.commissionEarned", 0] },
+                patientName: { $ifNull: ["$$p.patientName", "Legacy Patient"] },
+                testName: { $ifNull: ["$$p.testName", "Internal Record"] }
               }
             }
-          ],
-          as: "oldReferrals"
+          }
         }
       },
 
-      // Lookup new referrals from DoctorCommission (Filtered by date)
+      // -----------------------------
+      // SOURCE 2: New (doctorcommissions)
+      // -----------------------------
       {
         $lookup: {
           from: "doctorcommissions",
@@ -373,12 +366,30 @@ export class DoctorsService {
                   $and: [
                     { $eq: ["$doctorId", "$$doctorId"] },
                     { $eq: ["$labId", labId] },
-                    ...(startDate && endDate ? [
-                      { $gte: ["$date", dateMatch.visitDate.$gte] },
-                      { $lte: ["$date", dateMatch.visitDate.$lte] }
-                    ] : [])
+                    ...(start && end
+                      ? [
+                        { $gte: ["$date", start] },
+                        { $lte: ["$date", end] }
+                      ]
+                      : [])
                   ]
                 }
+              }
+            },
+            {
+              $project: {
+                patientId: 1,
+                testId: 1,
+                visitDate: "$date",
+                visitDateKey: {
+                  $dateToString: {
+                    format: "%Y-%m-%d",
+                    date: "$date"
+                  }
+                },
+                commissionEarned: "$commissionAmount",
+                patientName: 1,
+                testName: 1
               }
             }
           ],
@@ -386,27 +397,86 @@ export class DoctorsService {
         }
       },
 
-      // Lookup old payments from doctor document
+      // -----------------------------
+      // Combine both sources
+      // -----------------------------
       {
         $addFields: {
-          oldPayments: {
-            $filter: {
-              input: { $ifNull: ["$payments", []] },
-              as: "payment",
-              cond: {
-                $and: [
-                  ...(startDate && endDate ? [
-                    { $gte: ["$$payment.date", dateMatch.visitDate.$gte] },
-                    { $lte: ["$$payment.date", dateMatch.visitDate.$lte] }
-                  ] : [true])
-                ]
+          combinedReferrals: {
+            $concatArrays: [
+              { $ifNull: ["$legacyReferrals", []] },
+              { $ifNull: ["$newReferrals", []] }
+            ]
+          }
+        }
+      },
+
+      // -----------------------------
+      // Deduplicate (patientId + testId + dateKey)
+      // -----------------------------
+      {
+        $addFields: {
+          dedupeResult: {
+            $reduce: {
+              input: "$combinedReferrals",
+              initialValue: { keys: [], items: [] },
+              in: {
+                $let: {
+                  vars: {
+                    key: {
+                      $concat: [
+                        { $toString: "$$this.patientId" },
+                        "-",
+                        { $toString: "$$this.testId" },
+                        "-",
+                        "$$this.visitDateKey"
+                      ]
+                    }
+                  },
+                  in: {
+                    $cond: [
+                      { $in: ["$$key", "$$value.keys"] },
+                      "$$value",
+                      {
+                        keys: { $concatArrays: ["$$value.keys", ["$$key"]] },
+                        items: { $concatArrays: ["$$value.items", ["$$this"]] }
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
         }
       },
 
-      // Lookup new payments from DoctorCommissionPayment (Filtered by date)
+      {
+        $addFields: {
+          allReferrals: "$dedupeResult.items"
+        }
+      },
+
+      // -----------------------------
+      // Payments (Legacy + New)
+      // -----------------------------
+      {
+        $addFields: {
+          legacyPayments: {
+            $filter: {
+              input: { $ifNull: ["$payments", []] },
+              as: "p",
+              cond: start && end
+                ? {
+                  $and: [
+                    { $gte: ["$$p.date", start] },
+                    { $lte: ["$$p.date", end] }
+                  ]
+                }
+                : true
+            }
+          }
+        }
+      },
       {
         $lookup: {
           from: "doctorcommissionpayments",
@@ -419,10 +489,12 @@ export class DoctorsService {
                     { $eq: ["$doctorId", "$$doctorId"] },
                     { $eq: ["$labId", labId] },
                     { $eq: ["$status", "paid"] },
-                    ...(startDate && endDate ? [
-                      { $gte: ["$paymentDate", dateMatch.visitDate.$gte] },
-                      { $lte: ["$paymentDate", dateMatch.visitDate.$lte] }
-                    ] : [])
+                    ...(start && end
+                      ? [
+                        { $gte: ["$paymentDate", start] },
+                        { $lte: ["$paymentDate", end] }
+                      ]
+                      : [])
                   ]
                 }
               }
@@ -431,143 +503,52 @@ export class DoctorsService {
           as: "newPayments"
         }
       },
-
-      // Map Source 1: Legacy internal array
-      {
-        $addFields: {
-          normalizedLegacyReferrals: {
-            $map: {
-              input: {
-                $filter: {
-                  input: { $ifNull: ["$patients", []] },
-                  as: "p",
-                  cond: {
-                    $and: [
-                      ...(startDate && endDate ? [
-                        { $gte: ["$$p.visitDate", dateMatch.visitDate.$gte] },
-                        { $lte: ["$$p.visitDate", dateMatch.visitDate.$lte] }
-                      ] : [true])
-                    ]
-                  }
-                }
-              },
-              as: "p",
-              in: {
-                visitDate: "$$p.visitDate",
-                price: { $ifNull: ["$$p.price", 0] },
-                commissionEarned: { $ifNull: ["$$p.commissionEarned", 0] },
-                patientName: { $ifNull: ["$$p.patientName", "Legacy Patient"] },
-                testName: { $ifNull: ["$$p.testName", "Internal Record"] }
-              }
-            }
-          }
-        }
-      },
-
-      // Map Source 3: New Commissions
-      {
-        $addFields: {
-          normalizedNewReferrals: {
-            $map: {
-              input: { $ifNull: ["$newReferrals", []] },
-              as: "r",
-              in: {
-                visitDate: "$$r.date",
-                price: "$$r.price",
-                commissionEarned: "$$r.commissionAmount",
-                patientName: "$$r.patientName",
-                testName: "$$r.testName"
-              }
-            }
-          }
-        }
-      },
-      // Format new payments for display
-      {
-        $addFields: {
-          normalizedNewPayments: {
-            $map: {
-              input: "$newPayments",
-              as: "p",
-              in: {
-                paymentId: {
-                  $ifNull: [
-                    "$$p.paymentId",
-                    { $concat: ["PAY-", { $substr: [{ $toString: "$$p._id" }, 18, 6] }] }
-                  ]
-                },
-                date: "$$p.paymentDate",
-                amount: "$$p.amount",
-                paymentMethod: "$$p.paymentMethod",
-                notes: "$$p.notes",
-                type: "new"
-              }
-            }
-          }
-        }
-      },
-
-      // Combine ALL 3 sources (Normalized Legacy + Source 2 lookup + Normalized New)
-      {
-        $addFields: {
-          allReferrals: {
-            $concatArrays: [
-              { $ifNull: ["$normalizedLegacyReferrals", []] },
-              { $ifNull: ["$oldReferrals", []] },
-              { $ifNull: ["$normalizedNewReferrals", []] }
-            ]
-          }
-        }
-      },
-
-      // Combine all payments
       {
         $addFields: {
           allPayments: {
             $concatArrays: [
-              { $ifNull: ["$oldPayments", []] },
-              { $ifNull: ["$normalizedNewPayments", []] }
+              { $ifNull: ["$legacyPayments", []] },
+              { $ifNull: ["$newPayments", []] }
             ]
           }
         }
       },
 
-      // Calculate totals
+      // -----------------------------
+      // Totals (From Deduplicated Set)
+      // -----------------------------
       {
         $addFields: {
-          totalReferrals: { $size: { $ifNull: ["$allReferrals", []] } },
-
-          totalCommissionEarned: {
-            $reduce: {
-              input: { $ifNull: ["$allReferrals", []] },
-              initialValue: 0,
-              in: { $add: ["$$value", { $ifNull: ["$$this.commissionEarned", 0] }] }
+          totalReferrals: { $size: "$allReferrals" },
+          totalPatients: {
+            $size: {
+              $setUnion: [
+                {
+                  $map: {
+                    input: "$allReferrals",
+                    as: "r",
+                    in: "$$r.patientId"
+                  }
+                }
+              ]
             }
           },
-
-          // 👇👇👇 FIX: Calculate total paid from all payments
+          totalCommissionEarned: {
+            $reduce: {
+              input: "$allReferrals",
+              initialValue: 0,
+              in: { $add: ["$$value", "$$this.commissionEarned"] }
+            }
+          },
           totalCommissionPaid: {
-            $add: [
-              {
-                $reduce: {
-                  input: { $ifNull: ["$oldPayments", []] },
-                  initialValue: 0,
-                  in: { $add: ["$$value", { $ifNull: ["$$this.amount", 0] }] }
-                }
-              },
-              {
-                $reduce: {
-                  input: { $ifNull: ["$normalizedNewPayments", []] },
-                  initialValue: 0,
-                  in: { $add: ["$$value", { $ifNull: ["$$this.amount", 0] }] }
-                }
-              }
-            ]
+            $reduce: {
+              input: "$allPayments",
+              initialValue: 0,
+              in: { $add: ["$$value", { $ifNull: ["$$this.amount", 0] }] }
+            }
           }
         }
       },
-
-      // Calculate pending amount
       {
         $addFields: {
           pendingAmount: {
@@ -579,33 +560,25 @@ export class DoctorsService {
         }
       },
 
-      // Clean up - keep only what we need
       {
         $project: {
-          oldReferrals: 0,
+          combinedReferrals: 0,
+          dedupeResult: 0,
+          legacyReferrals: 0,
           newReferrals: 0,
-          normalizedNewReferrals: 0,
-          newPayments: 0,
-          normalizedNewPayments: 0,
-          // 👇👇👇 Keep allPayments for frontend
-          // allPayments: 1  // Comment out if you want to keep it
+          legacyPayments: 0,
+          newPayments: 0
         }
       }
     ]);
 
-    // 👇👇👇 FIX: Remap fields for frontend compatibility
-    if (doctor) {
-      doctor.totalCommissionPaid = doctor.totalCommissionPaid || 0;
-      doctor.patients = doctor.allReferrals || []; // Use the combined, filtered list
-      doctor.payments = doctor.allPayments || [];  // Use the combined, filtered list
+    if (!doctor) return null;
 
-      // Remove intermediate aggregation fields
-      delete doctor.allReferrals;
-      delete doctor.allPayments;
-      delete doctor.normalizedLegacyReferrals;
-      delete doctor.oldReferrals;
-      delete doctor.normalizedNewReferrals;
-    }
+    doctor.patients = doctor.allReferrals || [];
+    doctor.payments = doctor.allPayments || [];
+
+    delete doctor.allReferrals;
+    delete doctor.allPayments;
 
     return doctor;
   }
@@ -664,7 +637,7 @@ export class DoctorsService {
 
       //doctor.payments.push(oldPayment);
       //doctor.totalCommissionPaid = (doctor.totalCommissionPaid || 0) + amount;
-      await doctor.save({ session });
+      //await doctor.save({ session });
 
       // Save to NEW
       const paymentId = `COMM-PAY-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
@@ -701,18 +674,16 @@ export class DoctorsService {
   async getDoctorReferrals(user: any, startDate?: string, endDate?: string) {
     const labId = new Types.ObjectId(user.labId);
 
-    // Build date filter
     const dateMatch: any = {};
     if (startDate && endDate) {
       dateMatch.$gte = new Date(startDate);
       dateMatch.$lte = new Date(endDate);
     }
 
-    // Single aggregation pipeline - 1 query only!
     const doctorStats = await this.doctorModel.aggregate([
       { $match: { labId } },
 
-      // Lookup referrals from patient tests
+      // Old referrals from patienttests
       {
         $lookup: {
           from: "patienttests",
@@ -729,6 +700,7 @@ export class DoctorsService {
               $group: {
                 _id: null,
                 count: { $sum: 1 },
+                uniquePatients: { $addToSet: "$patient" }, // ✅ unique patients
                 totalEarned: {
                   $sum: {
                     $divide: [
@@ -744,11 +716,11 @@ export class DoctorsService {
         }
       },
 
-      // Lookup new referrals
+      // New referrals from doctorcommissions
       {
         $lookup: {
           from: "doctorcommissions",
-          let: { doctorId: "$_id", doctorCommission: "$commission" },
+          let: { doctorId: "$_id" },
           pipeline: [
             {
               $match: {
@@ -761,6 +733,7 @@ export class DoctorsService {
               $group: {
                 _id: null,
                 count: { $sum: 1 },
+                uniquePatients: { $addToSet: "$patientId" }, // ✅ unique patients
                 totalEarned: { $sum: "$commissionAmount" }
               }
             }
@@ -769,7 +742,7 @@ export class DoctorsService {
         }
       },
 
-      // Lookup old payments
+      // Old payments
       {
         $addFields: {
           oldPaymentsTotal: {
@@ -795,11 +768,11 @@ export class DoctorsService {
         }
       },
 
-      // Lookup new payments
+      // New payments
       {
         $lookup: {
           from: "doctorcommissionpayments",
-          let: { doctorId: "$_id", doctorCommission: "$commission" },
+          let: { doctorId: "$_id" },
           pipeline: [
             {
               $match: {
@@ -820,23 +793,39 @@ export class DoctorsService {
         }
       },
 
-      // Calculate totals
       {
         $project: {
           doctorId: 1,
           doctorName: 1,
+          specialization: 1,
+          hospital: 1,
+          commission: 1,
+
+          // ✅ Tests count (old behavior)
           totalReferrals: {
             $add: [
               { $ifNull: [{ $arrayElemAt: ["$oldReferrals.count", 0] }, 0] },
               { $ifNull: [{ $arrayElemAt: ["$newReferrals.count", 0] }, 0] }
             ]
           },
+
+          // ✅ Unique patients — old + new merge karke set banao
+          totalPatients: {
+            $size: {
+              $setUnion: [
+                { $ifNull: [{ $arrayElemAt: ["$oldReferrals.uniquePatients", 0] }, []] },  // ← yeh use karo
+                { $ifNull: [{ $arrayElemAt: ["$newReferrals.uniquePatients", 0] }, []] }
+              ]
+            }
+          },
+
           totalCommissionEarned: {
             $add: [
               { $ifNull: [{ $arrayElemAt: ["$oldReferrals.totalEarned", 0] }, 0] },
               { $ifNull: [{ $arrayElemAt: ["$newReferrals.totalEarned", 0] }, 0] }
             ]
           },
+
           totalCommissionPaid: {
             $add: [
               "$oldPaymentsTotal",
@@ -846,7 +835,6 @@ export class DoctorsService {
         }
       },
 
-      // Calculate pending amount
       {
         $addFields: {
           pendingAmount: {

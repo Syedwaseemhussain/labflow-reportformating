@@ -71,7 +71,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 }) => {
   const { user } = useAuth();
   const { branding } = useLabBranding();
-  const { formatCurrency, formatDate, formatDateTime } = useLabFormat();
+  const { formatCurrency, formatDate, formatDateTime, settings, sampleCollectionEnabled, sampleCollectionMode } = useLabFormat();
   const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [selectedLayout, setSelectedLayout] = useState<"80mm" | "A5" | "A4" | "A4Half">("A4Half");
   const [logoBase64, setLogoBase64] = useState<string | null>(null);
@@ -93,8 +93,40 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     return !invalidValues.includes(trimmed);
   };
 
+  const [patientTests, setPatientTests] = useState<any[]>([]);
+  const [loadingPatientTests, setLoadingPatientTests] = useState(false);
+
   const shouldShowWhatsApp = isValidContactNumber(patient.contactNumber);
   const [qrBase64, setQrBase64] = useState<string | null>(null);
+
+  const invoiceNumber = invoice?.invoiceNumber ?? null;
+  const shouldFetch =
+    open &&
+    !!invoiceNumber &&
+    (sampleCollectionMode === "basic" || sampleCollectionMode === "advanced");
+
+  useEffect(() => {
+    if (!shouldFetch) return;
+
+    let cancelled = false;
+    setLoadingPatientTests(true);
+
+    apiClient
+      .get(`/patient-test/by-invoice/${invoiceNumber}`)
+      .then(res => {
+        if (!cancelled)
+          setPatientTests(res.data?.patientTests || res.data || []);
+      })
+      .catch(() => {
+        if (!cancelled) setPatientTests([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPatientTests(false);
+      });
+
+    return () => { cancelled = true; };
+
+  }, [open, invoiceNumber, sampleCollectionMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,6 +155,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       cancelled = true;
     };
   }, [accessPin, patient?.patientId, baseUrl]);
+
+
 
   useEffect(() => {
     if (!open) return;
@@ -214,6 +248,10 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           baseUrl={baseUrl}
           printedBy={user?.name || user?.email || "System"}
           printedAt={printTime}
+          sampleCollectionType={displayCollection !== "-" && displayCollection !== "LOADING..."
+            ? displayCollection
+            : undefined
+          }
         />
       ).toBlob();
 
@@ -278,6 +316,24 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
       alert("Unable to download invoice. Please try again.");
     }
   };
+
+  // ✅ Basic mode: derive sample collection label from fetched patientTests
+  const collectionTypes = Array.from(
+    new Set(
+      (patientTests || [])
+        .map((t) => t?.sampleCollectionType)
+        .filter(Boolean)
+    )
+  );
+
+  const displayCollection =
+    loadingPatientTests
+      ? "LOADING..."
+      : collectionTypes.length === 1
+        ? String(collectionTypes[0]).toUpperCase()
+        : collectionTypes.length > 1
+          ? "MULTIPLE"
+          : "-";
 
   return (
     <>
@@ -431,6 +487,14 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                 {invoice?.paymentStatus || 'Unpaid'}
               </span>
             </div>
+            <div>
+              {sampleCollectionEnabled ? (
+                <div>
+                  <p className="font-semibold text-xs dark:text-blue-200">Sample Collection</p>
+                  <p className="dark:text-white">{displayCollection}</p>
+                </div>
+              ) : null}
+            </div>
           </div>
 
           {/* Compact Tests Table */}
@@ -468,6 +532,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                       >
                         {test.name}
                       </td>
+
                       <td
                         className={
                           `p-2 text-right dark:text-white ` +
@@ -476,6 +541,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                       >
                         {test.isFromPackage ? "-" : formatCurrency(test.price)}
                       </td>
+
+
                     </tr>
                   ))}
                 </tbody>

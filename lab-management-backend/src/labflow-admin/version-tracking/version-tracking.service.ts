@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import compareVersions from "compare-versions";
 import { VersionTracking } from './schema/version-tracking.schema';
 
 @Injectable()
@@ -175,13 +176,14 @@ export class VersionTrackingService {
     async getOutdatedUsers(currentVersion: string) {
         const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-        return this.versionModel
-            .find({
-                appVersion: { $ne: currentVersion },
-                lastSeenAt: { $gte: since },
-            })
-            .populate('labId', 'name shortCode')
+        const activeUsers = await this.versionModel.find({
+            lastSeenAt: { $gte: since },
+        }).populate('labId', 'name shortCode')
             .populate('userId', 'email name')
             .lean();
+
+        return activeUsers.filter(user =>
+            compareVersions(user.appVersion, currentVersion) < 0
+        );
     }
 }

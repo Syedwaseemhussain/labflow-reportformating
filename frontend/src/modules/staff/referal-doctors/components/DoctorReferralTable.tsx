@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Edit, Eye, Percent, Users } from "lucide-react";
+import { Edit, Eye, Percent, TestTube, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DoctorProfileView } from "./DoctorProfileView";
@@ -48,9 +48,18 @@ export function DoctorReferralTable({ referrals, onEdit }: DoctorReferralTablePr
                 </Badge>
               </TableCell>
               <TableCell>
-                <Badge variant="outline">
-                  <Users className="h-3 w-3 mr-1" /> {doctor.totalReferrals || 0}
-                </Badge>
+                <div className="flex items-center gap-3 text-sm">
+                  <div className="flex items-center gap-1 text-gray-600">
+                    <Users className="h-3.5 w-3.5" />
+                    <span className="font-semibold text-gray-900">{doctor.totalPatients || 0}</span>
+                  </div>
+                  <span className="text-gray-300">|</span>
+                  <div className="flex items-center gap-1 text-gray-600">
+                    <TestTube className="h-3.5 w-3.5" />
+                    <span className="font-semibold text-gray-900">{doctor.totalReferrals || 0}</span>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-400 mt-0.5">patients / tests</p>
               </TableCell>
               <TableCell className="font-bold">
                 {formatCurrency(doctor.pendingAmount || 0)}

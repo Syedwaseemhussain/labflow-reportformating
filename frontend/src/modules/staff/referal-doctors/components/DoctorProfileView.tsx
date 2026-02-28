@@ -34,9 +34,8 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
 
   const LAB_TIMEZONE = "Asia/Karachi";
   const [rangeOption, setRangeOption] = useState("today");
-  const { start: initialStart, end: initialEnd } = getLabDayRange(new Date(), LAB_TIMEZONE);
-  const [startDate, setStartDate] = useState(initialStart);
-  const [endDate, setEndDate] = useState(initialEnd);
+  const [startDate, setStartDate] = useState<string | undefined>(undefined);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
 
   const { formatCurrency, formatDate } = useLabFormat();
 
@@ -49,12 +48,13 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
   const fetchDoctorDetails = async () => {
     try {
       const res = await apiClient.get(`doctors/by-id/${doctorId}`, {
-        params: { startDate, endDate }
+        params: {
+          ...(startDate && endDate ? { startDate, endDate } : {})  // undefined ho toh params mat bhejo
+        }
       });
-
       setFullDoctor(res.data);
     } catch (error) {
-      toast({ variant: "destructive", title: "Failed to fetch doctor details", description: "Please try again later." });
+      toast({ variant: "destructive", title: "Failed to fetch doctor details" });
     } finally {
       setLoading(false);
     }
@@ -67,6 +67,7 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
 
   if (loading || !fullDoctor) return <div className="p-6 text-center">Loading Doctor Details...</div>;
 
+  const totalPatients = fullDoctor.totalPatients ?? 0;
   const totalReferrals = fullDoctor.totalReferrals ?? 0;
   const commissionRate = fullDoctor.commission ?? 0;
   const totalCommissionEarned = fullDoctor.totalCommissionEarned ?? 0;
@@ -141,8 +142,27 @@ export function DoctorProfileView({ doctor }: DoctorProfileProps) {
         <TabsContent value="overview" className="space-y-4">
 
           <div className="grid gap-4 md:grid-cols-3">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Referrals</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <p className="text-2xl font-bold">{totalPatients}</p>
+                    <p className="text-xs text-muted-foreground">Patients</p>
+                  </div>
+
+                  <div>
+                    <p className="text-2xl font-bold">{totalReferrals}</p>
+                    <p className="text-xs text-muted-foreground">Tests</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
             {[
-              { title: "Total Referrals", value: totalReferrals, icon: <Users className="h-4 w-4 text-muted-foreground" /> },
               { title: "Incentive Rate", value: `${commissionRate}%`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> },
               { title: "Total Incentive", value: formatCurrency(totalCommissionEarned), icon: <Banknote className="h-4 w-4 text-muted-foreground" /> },
               { title: "Total Paid", value: formatCurrency(totalCommissionPaid), icon: <Banknote className="h-4 w-4 text-muted-foreground" /> },

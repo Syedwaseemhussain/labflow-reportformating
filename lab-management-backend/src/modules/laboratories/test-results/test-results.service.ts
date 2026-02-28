@@ -1,10 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { LabTest, LabTestDocument } from '../lab-tests/schemas/lab-test.schema';
 import { TestResult, TestResultDocument } from './schemas/test-result.schema';
 import { PatientTest, PatientTestDocument } from '@modules/laboratories/patient-tests/schemas/patient-test.schema';
 import { UpdateTestResultDto } from './dto/update-test-result.dto';
 import { CreateTestResultDto } from './dto/create-test-result.dto';
+import { CreateCultureResultDto } from './dto/create-culture-result.dto';
 import { Patient, PatientDocument } from '@modules/patients/schemas/patient.schema';
 import { SampleCollection, SampleCollectionDocument } from '@modules/laboratories/sample-collection/schemas/sample-collection.schema';
 import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/invoice.schema';
@@ -12,6 +14,10 @@ import { Invoice, InvoiceDocument } from '@modules/finances/invoices/schemas/inv
 @Injectable()
 export class TestResultsService {
   constructor(
+
+    @InjectModel(LabTest.name)
+    private readonly labTestModel: Model<LabTestDocument>,
+
     @InjectModel(TestResult.name)
     private readonly resultModel: Model<TestResultDocument>,
 
@@ -35,24 +41,67 @@ export class TestResultsService {
    */
   computeStatuses(results: any[]) {
     return results.map((report) => {
-      const test = report.patientTest && (report.patientTest as any).test;
-      const testType = typeof test === "object" && test !== null && "testType" in test
-        ? (test as any).testType
-        : "Pathology";
+
+      const test = report.patientTest?.test;
+
+      const testType = test?.testType || "Pathology";
+      const isCulture = !!test?.isCultureTest;
 
       let computedStatus = "pending";
 
+      // ───────── Radiology ─────────
       if (testType === "Radiology") {
-        if (report.findings) computedStatus = "completed";
-        else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
-        else computedStatus = "in-progress";
-      } else {
-        const hasTestResult = (report.parameters || []).length > 0;
-        const hasRemarks = !!report.doctorRemarks;
-        if (hasTestResult && hasRemarks) computedStatus = "approved";
-        else if (hasTestResult) computedStatus = "completed";
-        else if (report.status === "in-progress" || report.status === "completed") computedStatus = report.status;
-        else computedStatus = "pending";
+
+        if (report.findings)
+          computedStatus = "completed";
+        else if (report.status === "in-progress")
+          computedStatus = "in-progress";
+        else
+          computedStatus = "pending";
+      }
+
+      // ───────── Culture ─────────
+      else if (isCulture) {
+
+        const culture = report.cultureData;
+
+        if (!culture) {
+          computedStatus = "pending";
+        } else {
+
+          const ready =
+            culture.noGrowth === true ||
+            (culture.organisms && culture.organisms.length > 0);
+
+          if (ready && report.doctorRemarks)
+            computedStatus = "approved";
+          else if (ready)
+            computedStatus = "completed";
+          else
+            computedStatus = "pending";
+        }
+      }
+
+      // ───────── Pathology ─────────
+      else {
+
+        const hasParams =
+          (report.parameters || []).some(
+            (p: any) => p.value && String(p.value).trim() !== ""
+          );
+
+        const isApproved =
+          report.noInterpretationRequired === true ||
+          (report.doctorRemarks && report.doctorRemarks.trim().length > 0);
+
+        if (hasParams && isApproved)
+          computedStatus = "approved";
+        else if (hasParams)
+          computedStatus = "completed";
+        else if (report.status === "in-progress")
+          computedStatus = "in-progress";
+        else
+          computedStatus = "pending";
       }
 
       return {
@@ -98,6 +147,18 @@ export class TestResultsService {
    */
   async create(dto: CreateTestResultDto, user: any): Promise<TestResult> {
 
+    // 1. Fetch the associated lab test to check its type and ownership
+    //const labTest = await this.labTestModel.findById(dto.test);
+
+    const labTest = await this.labTestModel.findOne({
+      _id: new Types.ObjectId(dto.test),
+      labId: new Types.ObjectId(user.labId),
+    });
+    if (!labTest) {
+      throw new BadRequestException('Test not found for this lab');
+    }
+
+    // 2. Validate that the patient test exists and belongs to this lab
     const patientTest = await this.patientTestModel.findOne({
       _id: dto.patientTest,
       lab: user.labId
@@ -107,12 +168,39 @@ export class TestResultsService {
       throw new ForbiddenException("Invalid patientTest for this lab");
     }
 
-    // 1. Prevent duplicate result for same patientTest+lab
+    // 3. Prevent duplicate result for same patientTest+lab
     const existing = await this.resultModel.findOne({
       patientTest: new Types.ObjectId(dto.patientTest),
       lab: new Types.ObjectId(user.labId),
     });
-    if (existing) return existing;
+    if (existing) {
+      throw new ConflictException('Result for this patientTest already exists');
+    }
+
+    // 🔬 CULTURE VALIDATION
+    if (labTest.isCultureTest) {
+
+      if (!dto.cultureData) {
+        throw new BadRequestException('Culture data is required');
+      }
+
+      if (!dto.cultureData.noGrowth && !dto.cultureData.organisms?.length) {
+        throw new BadRequestException('Organisms required when noGrowth is false');
+      }
+
+      if (dto.cultureData.noGrowth && dto.cultureData.organisms?.length) {
+        throw new BadRequestException('Organisms must be empty when noGrowth is true');
+      }
+
+      if (dto.parameters?.length) {
+        throw new BadRequestException('Culture tests cannot have parameters');
+      }
+
+    } else {
+      if (dto.cultureData) {
+        throw new BadRequestException('Culture data not allowed for non-culture tests');
+      }
+    }
 
     // 2. Construct clean payload
     const payload: Partial<TestResult> = {
@@ -121,12 +209,14 @@ export class TestResultsService {
       patient: new Types.ObjectId(dto.patient),
       lab: new Types.ObjectId(user.labId),
       createdBy: new Types.ObjectId(user._id),
+      reportedBy: new Types.ObjectId(user._id),
       status: dto.status || "pending",
       findings: dto.findings || undefined,
       parameters: (dto.parameters || []).map((p) => ({
         ...p,
         value: p.value ?? "",
       })),
+      cultureData: dto.cultureData,
       attachments: dto.attachments || [],
       printedOnly: dto.printedOnly ?? false,
     };
@@ -154,14 +244,14 @@ export class TestResultsService {
             path: 'patient', select:
               'fullName patientId mrNo gender dateOfBirth dobPrecision birthYear contactNumber idType idNumber email',
           },
-          { path: 'test', select: 'testName testType domain testCategory clinicalInterpretationHtml hasClinicalInterpretation showGraph' },
+          { path: 'test', select: 'testName testType isCultureTest  domain testCategory clinicalInterpretationHtml hasClinicalInterpretation showGraph' },
           { path: 'referredDoctorId', select: 'doctorName specialization mobile_number' }
         ],
       })
       .populate({
         path: 'reportedBy',
         model: 'User',
-        select: 'name email role',
+        select: 'name email role jobTitle',
         populate: {
           path: 'role',
           model: 'Role',
@@ -210,6 +300,8 @@ export class TestResultsService {
       }));
     if (dto.attachments !== undefined) update.attachments = dto.attachments;
     if (dto.doctorRemarks !== undefined) update.doctorRemarks = dto.doctorRemarks;
+    if (dto.noInterpretationRequired !== undefined)
+      update.noInterpretationRequired = dto.noInterpretationRequired;
     if (dto.findings !== undefined) update.findings = dto.findings;
     if (dto.printedOnly !== undefined) update.printedOnly = dto.printedOnly;
 
@@ -302,7 +394,7 @@ export class TestResultsService {
       })
       .populate({
         path: 'reportedBy',
-        select: 'name email role',
+        select: 'name email role jobTitle',
         populate: { path: 'role', select: 'name' },
       })
       .lean()
@@ -336,10 +428,10 @@ export class TestResultsService {
         path: 'patientTest',
         populate: [
           { path: 'patient', select: 'fullName patientId' },
-          { path: 'test', select: 'testName testType testCategory clinicalInterpretationHtml hasClinicalInterpretation' },
+          { path: 'test', select: 'testName testType testCategory isCultureTest  clinicalInterpretationHtml hasClinicalInterpretation' },
         ],
       })
-      .populate('reportedBy', 'name role email')
+      .populate('reportedBy', 'name role email jobTitle')
       .lean();
 
     return this.computeStatuses(results);
@@ -531,7 +623,7 @@ export class TestResultsService {
             { path: 'test', select: 'testName testType' },
           ],
         })
-        .populate('reportedBy', 'name email')
+        .populate('reportedBy', 'name email jobTitle')
         .lean();
 
     let report = reportObjectId
@@ -653,7 +745,7 @@ export class TestResultsService {
                 pipeline: [
                   {
                     $project: {
-                      testName: 1, testType: 1, testCategory: 1, clinicalInterpretationHtml: 1, hasClinicalInterpretation: 1
+                      testName: 1, testType: 1, testCategory: 1, isCultureTest: 1, clinicalInterpretationHtml: 1, hasClinicalInterpretation: 1
                     }
                   },
                 ],
@@ -775,7 +867,17 @@ export class TestResultsService {
                     $and: [
                       { $ne: ["$patientTest.test.testType", "Radiology"] },
                       { $gt: [{ $size: { $ifNull: ["$parameters", []] } }, 0] },
-                      { $ifNull: ["$doctorRemarks", false] },
+                      {
+                        $or: [
+                          { $eq: ["$noInterpretationRequired", true] },
+                          {
+                            $gt: [
+                              { $strLenCP: { $ifNull: ["$doctorRemarks", ""] } },
+                              0
+                            ]
+                          }
+                        ]
+                      },
                     ],
                   },
                   then: "approved",
@@ -976,6 +1078,7 @@ export class TestResultsService {
                   $project: {
                     testName: 1,
                     testType: 1,
+                    isCultureTest: 1,
                     domain: 1,
                     testCategory: 1,
                     clinicalInterpretationHtml: 1,

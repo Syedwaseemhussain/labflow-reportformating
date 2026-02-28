@@ -4,7 +4,7 @@ import { Document, Types } from 'mongoose';
 
 export type DoctorCommissionDocument = DoctorCommission & Document;
 
-@Schema({ 
+@Schema({
   timestamps: true,
   collection: 'doctorcommissions'
 })
@@ -69,6 +69,11 @@ DoctorCommissionSchema.index({ labId: 1, doctorId: 1 });
 
 // For monthly reports
 DoctorCommissionSchema.index({ labId: 1, yearMonth: 1, doctorId: 1 });
+
+DoctorCommissionSchema.index(
+  { labId: 1, doctorId: 1, testId: 1 },
+  { unique: true, name: 'uniq_lab_doctor_test_commission' }
+);
 
 DoctorCommissionSchema.index(
   { doctorId: 1, labId: 1, testId: 1, status: 1 },

@@ -15,6 +15,7 @@ import BillingPaymentSection from "@/modules/patients/components/BillingPaymentS
 import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { calculateInvoiceAmounts } from "@/modules/finances/hooks/invoiceCalculations";
+import { useLabFormat } from "@/hooks/useLabFormat";
 // --- Age helpers ---
 function normalizeDob(dob: any): Date | undefined {
   if (!dob) return undefined;
@@ -67,10 +68,23 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
 
   // Invoice generation hook
-  const { generateInvoice, isGenerating, generatedInvoice, resetInvoice,
-  } = useInvoiceGeneration({
-    onSuccess: () => {
+  const { generateInvoice, isGenerating, generatedInvoice, resetInvoice } = useInvoiceGeneration({
+    onSuccess: (invoice) => {
       setShowInvoice(true);
+
+      // ✅ Sync selectedTests with backend response
+      if (invoice?.tests) {
+        setSelectedTests(
+          invoice.tests.map((t: any) => ({
+            _id: t.test,                 // catalog id
+            name: t.testName,
+            price: t.price,
+            patientTestId: t._id,        // ✅ THIS IS CRITICAL
+            type: t.type,
+            timeRequired: t.timeRequired,
+          }))
+        );
+      }
     },
   });
 
@@ -93,7 +107,13 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
   const [filteredTests, setFilteredTests] = useState<any[]>([]);
   const [showPaymentMethod, setShowPaymentMethod] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+  const { sampleCollectionMode } = useLabFormat();
+  const [sampleCollectionType, setSampleCollectionType] =
+    useState<"lab" | "outside" | "home">("lab");
 
+  const hasSampleBasedTest = selectedTests.some(
+    (t) => t.type?.toLowerCase() !== "radiology"
+  );;
 
   // test + healthpack (selection mode)
   type SelectionMode = "tests" | "packages";
@@ -287,7 +307,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     }
 
     // ✅ Validate Billing
-    if (status === "Paid" && paidAmount !== pricing.total) { // Use pricing.total (rounded)
+    if (status === "Paid" && Math.abs(paidAmount - pricing.total) > 0.01) { // Use pricing.total (rounded)
       toast({ title: `Full payment required (Rs. ${pricing.total})`, variant: "destructive" });
       return;
     }
@@ -317,6 +337,8 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
 
         selectedDoctorId: selectedDoctorId || undefined,
         referredByName: searchDoctor || "",
+
+        sampleCollectionType: hasSampleBasedTest ? sampleCollectionType : undefined,
 
         packageMeta:
           selectionMode === "packages" && appliedPackage
@@ -556,6 +578,36 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
           </div>
         </div>
 
+        {/* Sample Collection */}
+
+        {sampleCollectionMode === "basic" && selectedTests.length > 0 && hasSampleBasedTest && (
+          <div className="border rounded-xl p-4 bg-gray-50 dark:bg-gray-800 mt-4">
+            <h3 className="text-sm font-semibold mb-3">
+              Sample Collection
+            </h3>
+
+            <div className="flex gap-3">
+              {[
+                { value: "lab", label: "Collected at Lab" },
+                { value: "outside", label: "Collected Outside" },
+                { value: "home", label: "Home Collection" },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setSampleCollectionType(option.value)}
+                  className={`px-4 py-2 rounded-lg border text-sm transition
+            ${sampleCollectionType === option.value
+                      ? "bg-primary text-white border-green-500"
+                      : "bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600"
+                    }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {/* Billing & Payment */}
         <BillingPaymentSection
           status={status}

@@ -9,6 +9,9 @@ export interface NormalizedUser {
         name: string;
         permissions: string[];
     };
+    mobile?: string;
+    jobTitle?: string;
+    department?: string;
     themePreference?: "light" | "dark" | "system";
     sessionType: SessionType;
 }
@@ -25,6 +28,10 @@ export function normalizeUser(raw: any): NormalizedUser {
         _id: raw._id,
         name: raw.name,
         email: raw.email,
+        mobile: raw.mobile ?? "",
+        jobTitle: raw.jobTitle ?? "",
+        department: raw.department ?? "",
+        
         labId: isSuperAdmin
             ? null
             : typeof raw.lab === "object"

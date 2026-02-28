@@ -46,9 +46,12 @@ export class LabSettings {
   @Prop({ default: false })
   inventoryEnabled: boolean;  // ✅ Inventory Toggle
 
-  @Prop({ default: false })
-  sampleCollectionEnabled: boolean;
-
+  @Prop({
+    type: String,
+    enum: ['disabled', 'basic', 'advanced'],
+    default: 'disabled'
+  })
+  sampleCollectionMode: 'disabled' | 'basic' | 'advanced';
 
 
 

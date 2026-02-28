@@ -48,6 +48,7 @@ interface QuickTestBody {
   invoice: any;
   isUpdate?: boolean;
   existingInvoiceId?: string;
+  sampleCollectionType?: 'lab' | 'outside' | 'home';
 }
 
 // ─── Service ──────────────────────────────────────────────────
@@ -112,7 +113,7 @@ export class PatientService {
       .findOneAndUpdate(
         { _id: labId },
         { $inc: { patientsCount: 1 } },
-        { new: true,  },
+        { new: true, },
       )
       .select('shortCode patientsCount')
       .lean();
@@ -450,7 +451,7 @@ export class PatientService {
       // 3️⃣ Insert tests (server-side price from DB)
       const t3 = Date.now();
       const { insertedTests, invoiceNumber, referenceId, doctors } = await this.insertTests(
-        body.tests, labObjectId, labShortCode, patient, visitDate, user, session,
+        body.tests, labObjectId, labShortCode, patient, visitDate, user, session, body.sampleCollectionType
       );
       this.logger.debug(`[QuickTest] insertTests: ${Date.now() - t3}ms`);
 
@@ -463,7 +464,8 @@ export class PatientService {
 
       // 5️⃣ Commissions
       const t5 = Date.now();
-      await this.updateDoctorCommissions(insertedTests, labObjectId, patient, invoice._id as Types.ObjectId, session, doctors);
+      await this.updateDoctorCommissions(insertedTests, labObjectId, patient, invoice.subtotal,
+        invoice.totalAmount, invoice._id as Types.ObjectId, session, doctors);
       this.logger.debug(`[QuickTest] updateDoctorCommissions: ${Date.now() - t5}ms`);
 
       await session.commitTransaction();
@@ -616,12 +618,14 @@ export class PatientService {
     visitDate: Date,
     user: any,
     session: ClientSession,
+    sampleCollectionType?: 'lab' | 'outside' | 'home',
   ) {
     if (!user?._id) throw new UnauthorizedException('User context missing');
 
     // Deduplicate & validate IDs
     const normalizedIds = tests.map(t => t.test?.toString());
     const uniqueIds = [...new Set(normalizedIds)];
+
 
     if (uniqueIds.length !== tests.length) {
       const dups = normalizedIds.filter((id, i) => normalizedIds.indexOf(id) !== i);
@@ -667,6 +671,17 @@ export class PatientService {
       const labTest = labTestMap.get(t.test.toString());
       if (!labTest) throw new BadRequestException(`Test data lost for: ${t.test}`);
 
+      const isRadiology = t.type?.toLowerCase() === 'radiology';
+
+      const sampleStatus =
+        sampleCollectionType !== undefined && !isRadiology
+          ? 'collected'
+          : 'pending';
+
+      this.logger.debug({
+        sampleCollectionType,
+        testCount: tests.length,
+      });
       return {
         lab: labId,
         patient: patient._id,
@@ -680,6 +695,8 @@ export class PatientService {
         invoiceNumber,
         referenceId,
         status: 'pending',
+        sampleStatus,
+        sampleCollectionType: !isRadiology ? sampleCollectionType : undefined,
       };
     });
 
@@ -781,78 +798,140 @@ export class PatientService {
   }
 
   // ─── Update Doctor Commissions ──────────────────────────────
-  // DoctorCommission separate collection with full audit trail
   private async updateDoctorCommissions(
     insertedTests: any[],
     labId: Types.ObjectId,
     patient: any,
+    invoiceSubtotal: number,
+    invoiceNetAmount: number,
     invoiceId?: Types.ObjectId,
     session?: ClientSession,
     preFetchedDoctors?: any[],
   ): Promise<void> {
     if (!insertedTests?.length) return;
 
-    const referred = insertedTests.filter(t => t?.referredDoctorId && Types.ObjectId.isValid(t.referredDoctorId));
+    const referred = insertedTests.filter(
+      (t) => t?.referredDoctorId && Types.ObjectId.isValid(t.referredDoctorId),
+    );
     if (!referred.length) return;
 
+    // 1) Fetch doctors commission % (if not provided)
     let doctors = preFetchedDoctors;
     if (!doctors) {
-      const doctorIds = [...new Set(referred.map(t => t.referredDoctorId.toString()))].map(id => new Types.ObjectId(id));
-      doctors = await this.doctorModel.find({ _id: { $in: doctorIds }, labId }).select({ _id: 1, commission: 1 }).session(session ?? null).lean();
+      const doctorIds = [...new Set(referred.map((t) => t.referredDoctorId.toString()))]
+        .map((id) => new Types.ObjectId(id));
+
+      doctors = await this.doctorModel
+        .find({ _id: { $in: doctorIds }, labId })
+        .select({ _id: 1, commission: 1 })
+        .session(session ?? null)
+        .lean();
     }
 
-    const doctorPct = new Map<string, number>(doctors.map(d => [d._id.toString(), Number(d.commission || 0)]));
+    const doctorPct = new Map<string, number>(
+      doctors.map((d) => [d._id.toString(), Number(d.commission || 0)]),
+    );
+
     const now = new Date();
-    const commissionDocs: any[] = [];
-    const totalsByDoctor = new Map<string, { earned: number; referrals: number }>();
+
+    // 2) Build bulk upsert operations
+    const ops: any[] = [];
+    const preparedDocs: any[] = []; // align index with ops to map upsertedIds back
 
     for (const t of referred) {
       const doctorIdStr = t.referredDoctorId.toString();
       const pct = doctorPct.get(doctorIdStr);
       if (pct === undefined) continue;
 
-      const price = Number(t.price || 0);
-      const commissionAmount = Number(((price * pct) / 100).toFixed(2));
+      const testGross = Number(t.price || 0);
+
+      const proportionalNet =
+        invoiceSubtotal > 0
+          ? (testGross / invoiceSubtotal) * invoiceNetAmount
+          : testGross;
+
+      const commissionAmount =
+        Number(((proportionalNet * pct) / 100).toFixed(2));
       const visitDate = t.visitDate ? new Date(t.visitDate) : now;
 
-      commissionDocs.push({
+      const doc = {
         doctorId: new Types.ObjectId(doctorIdStr),
-        labId, patientId: t.patient, testId: t._id, invoiceId,
+        labId,
+        patientId: t.patient,
+        testId: t._id,
+        invoiceId,
         patientName: patient?.fullName || '-',
         testName: t.testName || '-',
-        price, commissionAmount, commissionPercentage: pct,
+        grossPrice: testGross,              // 🔥 NEW
+        netPrice: Number(proportionalNet.toFixed(2)),
+        commissionAmount,
+        commissionPercentage: pct,
         date: visitDate,
         year: visitDate.getFullYear(),
         month: visitDate.getMonth() + 1,
         yearMonth: `${visitDate.getFullYear()}-${String(visitDate.getMonth() + 1).padStart(2, '0')}`,
         status: 'earned',
+        createdAt: now,
+        //updatedAt: now,
+      };
+
+      ops.push({
+        updateOne: {
+          filter: { labId, doctorId: doc.doctorId, testId: doc.testId, },
+          update: {
+            $set: { ...doc, updatedAt: now },
+          },
+          upsert: true,
+        },
       });
 
+      preparedDocs.push(doc);
+    }
+
+    if (!ops.length) return;
+
+    // 3) Execute bulk upsert
+    const res = await this.doctorCommissionModel.bulkWrite(ops, {
+      session,
+      ordered: false,
+    });
+
+    // If nothing new inserted, DO NOT increment totals.
+    if (!res?.upsertedCount) return;
+
+    // 4) Aggregate totals ONLY for newly inserted commissions
+    const insertedIndexes = Object.keys(res.upsertedIds || {}).map((k) => Number(k));
+
+    const totalsByDoctor = new Map<string, { earned: number; referrals: number }>();
+
+    for (const idx of insertedIndexes) {
+      const doc = preparedDocs[idx];
+      if (!doc) continue;
+
+      const doctorIdStr = doc.doctorId.toString();
       const agg = totalsByDoctor.get(doctorIdStr) ?? { earned: 0, referrals: 0 };
-      agg.earned += commissionAmount;
+      agg.earned += Number(doc.commissionAmount || 0);
       agg.referrals += 1;
       totalsByDoctor.set(doctorIdStr, agg);
     }
 
-    if (!commissionDocs.length) return;
+    if (!totalsByDoctor.size) return;
 
-    try {
-      await this.doctorCommissionModel.insertMany(commissionDocs, { session, ordered: false });
-    } catch (err: any) {
-      if (!String(err?.message || '').includes('E11000')) throw err;
-    }
-
-    const bulk = [...totalsByDoctor.entries()].map(([doctorIdStr, agg]) => ({
+    // 5) Increment doctor totals safely (only inserted docs)
+    const bulkDoctor = [...totalsByDoctor.entries()].map(([doctorIdStr, agg]) => ({
       updateOne: {
         filter: { _id: new Types.ObjectId(doctorIdStr), labId },
         update: {
-          $inc: { totalCommissionEarned: Number(agg.earned.toFixed(2)), totalReferrals: agg.referrals },
+          $inc: {
+            totalCommissionEarned: Number(agg.earned.toFixed(2)),
+            totalReferrals: agg.referrals,
+          },
           $set: { lastCommissionDate: now },
         },
       },
     }));
 
-    if (bulk.length) await this.doctorModel.bulkWrite(bulk, { session });
+    await this.doctorModel.bulkWrite(bulkDoctor, { session });
   }
 
   // ─── Remove Doctor Commissions by TestIds ───────────────────
@@ -866,7 +945,7 @@ export class PatientService {
     if (!testIds?.length) return;
 
     const commissions = await this.doctorCommissionModel
-      .find({ doctorId, labId, testId: { $in: testIds }, status: 'earned' }, null, { session })
+      .find({ doctorId, labId, testId: { $in: testIds },  }, null, { session })
       .lean();
 
     if (!commissions.length) return;
@@ -938,8 +1017,8 @@ export class PatientService {
     if (!existingInvoice) throw new NotFoundException('Invoice not found');
 
     // ✅ Guard: financial integrity
-    if (['Paid', 'Partially Paid'].includes(existingInvoice.paymentStatus))
-      throw new BadRequestException('Paid or Partially Paid invoice cannot be modified');
+    // if (['Paid', 'Partially Paid'].includes(existingInvoice.paymentStatus))
+    //   throw new BadRequestException('Paid or Partially Paid invoice cannot be modified');
 
     // 2) Update patient + load current tests in parallel
     const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
@@ -950,9 +1029,7 @@ export class PatientService {
         { new: true, session },
       ),
       this.patientTestModel.find({
-        lab: labObjectId,
-        patient: (existingInvoice.patientId as any)._id,
-        visitDate: existingInvoice.visitDate,
+        _id: { $in: existingInvoice.testIds }
       }).session(session),
     ]);
 
@@ -989,35 +1066,14 @@ export class PatientService {
         newlyCreatedTests.push(patientTest);
       } else {
         // Update existing — check if commission-affecting fields changed
-        // Remove from map so we know what's left for deletion
         testMap.delete(testId.toString());
 
-        const oldPrice = Number(patientTest.price || 0);
-        const oldDoctorId = patientTest.referredDoctorId;
-        const doctorChanged = oldDoctorId?.toString() !== referredDoctorId?.toString();
-        const priceChanged = oldPrice !== newPrice;
-        // Update fields
         patientTest.testName = t.testName;
         patientTest.referredByName = t.referredByName || '';
+        patientTest.price = newPrice;
+        patientTest.referredDoctorId = referredDoctorId;
 
-        if (doctorChanged || priceChanged) {
-          // Remove old commission if doctor existed
-          if (oldDoctorId) {
-            await this.removeDoctorCommissionsByTestIds([patientTest._id], oldDoctorId, labObjectId, session);
-          }
-          patientTest.price = newPrice;
-          patientTest.referredDoctorId = referredDoctorId;
-          await patientTest.save({ session });
-
-          // Add new commission if new doctor exists
-          if (referredDoctorId) {
-            await this.updateDoctorCommissions([patientTest], labObjectId, updatedPatient, existingInvoice._id as Types.ObjectId, session);
-          }
-        } else {
-          patientTest.price = newPrice;
-          patientTest.referredDoctorId = referredDoctorId;
-          await patientTest.save({ session });
-        }
+        await patientTest.save({ session });
       }
       syncedTestIds.push(patientTest._id);
     }
@@ -1030,30 +1086,33 @@ export class PatientService {
     if (removedIds.length > 0) {
       const removedObjectIds = removedIds.map(id => new Types.ObjectId(id));
 
-      const removedTests = await this.patientTestModel
-        .find({ _id: { $in: removedObjectIds }, lab: labObjectId, patient: patientObjectId }, { referredDoctorId: 1 })
-        .session(session);
+      // const removedTests = await this.patientTestModel
+      //   .find({ _id: { $in: removedObjectIds }, lab: labObjectId, patient: patientObjectId }, { referredDoctorId: 1 })
+      //   .session(session);
 
-      // Group by doctor for efficient bulk removal
-      const byDoctor = new Map<string, Types.ObjectId[]>();
-      for (const rt of removedTests) {
-        const dId = rt.referredDoctorId?.toString();
-        if (!dId) continue;
-        if (!byDoctor.has(dId)) byDoctor.set(dId, []);
-        byDoctor.get(dId)!.push(rt._id);
-      }
+      // // Group by doctor for efficient bulk removal
+      // const byDoctor = new Map<string, Types.ObjectId[]>();
+      // for (const rt of removedTests) {
+      //   const dId = rt.referredDoctorId?.toString();
+      //   if (!dId) continue;
+      //   if (!byDoctor.has(dId)) byDoctor.set(dId, []);
+      //   byDoctor.get(dId)!.push(rt._id);
+      // }
 
-      for (const [doctorIdStr, tIds] of byDoctor.entries()) {
-        await this.removeDoctorCommissionsByTestIds(tIds, new Types.ObjectId(doctorIdStr), labObjectId, session);
-      }
+      // for (const [doctorIdStr, tIds] of byDoctor.entries()) {
+      //   await this.removeDoctorCommissionsByTestIds(tIds, new Types.ObjectId(doctorIdStr), labObjectId, session);
+      // }
 
-      await this.patientTestModel.deleteMany({ _id: { $in: removedObjectIds }, lab: labObjectId, patient: patientObjectId }, { session });
+      await this.patientTestModel.deleteMany(
+        {
+          _id: { $in: removedObjectIds },
+          lab: labObjectId,
+          patient: patientObjectId
+        },
+        { session }
+      );
     }
 
-    // 5) Commissions for newly created tests
-    if (newlyCreatedTests.length > 0) {
-      await this.updateDoctorCommissions(newlyCreatedTests, labObjectId, updatedPatient, existingInvoice._id as Types.ObjectId, session);
-    }
 
     // 6) ✅ A: Re-fetch from DB for tamper-proof subtotal
     const currentFinalTests = await this.patientTestModel
@@ -1094,6 +1153,65 @@ export class PatientService {
       { new: true, session },
     );
 
+
+    const allOriginalTestIds = ((existingInvoice.testIds || []) as any[])
+      .map(x => new Types.ObjectId(x._id?.toString() || x.toString()));
+
+    // Remove all existing earned commissions for this invoice
+    const existingCommissions = await this.doctorCommissionModel
+      .find(
+        {
+          labId: labObjectId,
+          testId: { $in: allOriginalTestIds },  // ← yeh hamesha correct hai
+        },
+        null,
+        { session }
+      )
+      .lean();
+    
+    if (existingCommissions.length > 0) {
+      const totalsByDoctor = new Map<string, { amount: number; count: number }>();
+
+      for (const c of existingCommissions) {
+        const doctorIdStr = c.doctorId.toString();
+        const agg = totalsByDoctor.get(doctorIdStr) ?? { amount: 0, count: 0 };
+        agg.amount += Number(c.commissionAmount || 0);
+        agg.count += 1;
+        totalsByDoctor.set(doctorIdStr, agg);
+      }
+
+      await this.doctorCommissionModel.deleteMany(
+        { labId: labObjectId, testId: { $in: allOriginalTestIds },  },
+        { session }
+      );
+
+      const reverseOps = [...totalsByDoctor.entries()].map(([doctorIdStr, agg]) => ({
+        updateOne: {
+          filter: { _id: new Types.ObjectId(doctorIdStr), labId: labObjectId },
+          update: {
+            $inc: {
+              totalCommissionEarned: -Number(agg.amount.toFixed(2)),
+              totalReferrals: -agg.count,
+            },
+          },
+        },
+      }));
+
+      if (reverseOps.length > 0) {
+        await this.doctorModel.bulkWrite(reverseOps, { session });
+      }
+    }
+    const invoiceObjectId = new Types.ObjectId(existingInvoice._id.toString());
+    // 2️⃣ Rebuild commissions using NEW totals
+    await this.updateDoctorCommissions(
+      currentFinalTests,
+      labObjectId,
+      updatedPatient,
+      subtotal,        // NEW subtotal
+      totalAmount,     // NEW total
+      invoiceObjectId,
+      session
+    );
     this.logger.debug(`[QuickTest] updateQuickTest internal: ${Date.now() - start}ms`);
 
     return {

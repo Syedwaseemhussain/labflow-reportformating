@@ -19,6 +19,8 @@ export function SideNav() {
   const { toast } = useToast();
   const { lab } = useLabProfile();
   const labType = lab?.departments;
+  const APP_VERSION =
+    import.meta.env.VITE_APP_VERSION || "1.0.0";
 
   // Super admin logic
   const rolePermissions = user?.role?.permissions || [];
@@ -160,6 +162,11 @@ export function SideNav() {
         >
           <LogOut className="mr-2 h-4 w-4" /> Logout
         </Button>
+
+        {/* App Version */}
+        <div className="mt-3 text-xs text-center text-muted-foreground opacity-70">
+          Version {APP_VERSION}
+        </div>
       </div>
     </div>
   );

@@ -53,9 +53,12 @@ export function useLabFormat() {
   /* =========================
      Feature flags
   ========================= */
-  const inventoryEnabled = settings?.inventoryEnabled ?? false;
-  const sampleCollectionEnabled = settings?.sampleCollectionEnabled ?? false;
 
+  const inventoryEnabled = settings?.inventoryEnabled ?? false;
+  const sampleCollectionMode = settings?.sampleCollectionMode ?? "disabled";
+
+  // 🔥 Compatibility layer
+  const sampleCollectionEnabled = sampleCollectionMode === "basic" || sampleCollectionMode === "advanced";
   /* =========================
      Refresh (safe + simple)
   ========================= */
@@ -135,6 +138,7 @@ export function useLabFormat() {
 
     // feature flags
     inventoryEnabled,
+    sampleCollectionMode,
     sampleCollectionEnabled,
 
     // raw config (readonly usage)

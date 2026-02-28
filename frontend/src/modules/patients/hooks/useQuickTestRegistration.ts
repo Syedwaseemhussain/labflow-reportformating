@@ -63,6 +63,11 @@ export function useQuickTestRegistration() {
     // ---- Edit Mode ----
     const isEditMode = !!generatedInvoice?._id;
 
+    //-------Sample Collection----------
+
+    const [sampleCollectionType, setSampleCollectionType] =
+        useState<'lab' | 'outside' | 'home'>('lab');
+
     // ---- Utility to update billing fields ----
     const setDiscountManually = useCallback((value: number) => {
         setIsDiscountManuallyChanged(true);
@@ -239,6 +244,7 @@ export function useQuickTestRegistration() {
                     price: t.price,
                     referredDoctorId: selectedDoctorId,
                     referredByName: searchDoctor || '',
+                    
                 })),
                 invoice: {
                     ...billing,
@@ -249,6 +255,7 @@ export function useQuickTestRegistration() {
                     createdBy: user?._id || user?.id,
                     visitDate: new Date(),
                 },
+                sampleCollectionType: sampleCollectionType,
                 isUpdate: shouldUpdate,
                 existingInvoiceId: shouldUpdate ? generatedInvoice?._id : undefined,
             });
@@ -349,6 +356,10 @@ export function useQuickTestRegistration() {
         showInvoice,
         setShowInvoice,
         isLoading,
+
+        //Sample Collection
+        sampleCollectionType,
+        setSampleCollectionType,
 
         // Derived
         subtotal,

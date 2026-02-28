@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,8 @@ import { DynamicParameterInput } from "./DynamicParameterInput";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { buildGraphData } from "../../utils/graph-utils";
 import { ProfileGraph, TrendGraph } from "../graph/GraphComponents";
+import CultureResultDialog from "./CultureResultDialog";
+import { AntibioticItem } from "../lab-tests/culture.types";
 
 
 interface TestResult {
@@ -108,8 +111,12 @@ export function AddResultDialog({
   const currentMode = test?.id ? submissionMode[test.id] || "print" : "print";
   const [previousResults, setPreviousResults] = useState<any[]>([]);
   const [currentResult, setCurrentResult] = useState<any>(null);
+  const [isCultureTest, setIsCultureTest] = useState(false);
+  const [antibioticPanel, setAntibioticPanel] = useState<AntibioticItem[]>([]);
 
   const isRadiology = test?.testType?.toLowerCase() === "radiology";
+
+  const [isLoading, setIsLoading] = useState(false);
 
   const groupedParameters = parameters.reduce<Record<string, ParameterEntry[]>>(
     (acc, param) => {
@@ -185,14 +192,21 @@ export function AddResultDialog({
   useEffect(() => {
     const fetchTestDetails = async () => {
       if (!test?.id || !test?.labTestId) return;
-
+      setIsLoading(true);
       try {
         const [metaRes, resultRes] = await Promise.all([
           apiClient.get(`/lab-tests/${test.labTestId}`),
           apiClient.get(`/test-results/by-patient-test/${test.id}`),
         ]);
 
+        setIsCultureTest(false);
+        setAntibioticPanel([]);
         const testMeta = metaRes.data;
+        if (testMeta.isCultureTest) {
+          setIsCultureTest(true);
+          setAntibioticPanel(testMeta.antibioticPanel || []);
+          return; // stop normal parameter logic
+        }
         const savedResult = resultRes.data;
         const gender = test.patientGender || "male";
 
@@ -569,20 +583,50 @@ export function AddResultDialog({
     ? buildGraphData(currentResult, previousResults, test?.testName)
     : null;
 
+  // if (isLoading) {
+  //   return (
+  //     <Dialog open={open} onOpenChange={onOpenChange}>
+  //       <DialogContent className="max-w-md">
+  //         <DialogHeader>
+  //           <DialogTitle>Loading...</DialogTitle>
+  //           <DialogDescription>Fetching test details, please wait.</DialogDescription>
+  //         </DialogHeader>
+  //         <div className="py-6 text-center text-sm text-muted-foreground">
+  //           Loading test details...
+  //         </div>
+  //       </DialogContent>
+  //     </Dialog>
+  //   );
+  // }
+
+  if (isCultureTest) {
+    return (
+      <CultureResultDialog
+        test={test}
+        open={open}
+        onOpenChange={onOpenChange}
+        antibioticPanel={antibioticPanel}
+        updateStatus={updateStatus}
+      />
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {test?.testType?.toLowerCase() === "radiology"
+            {isRadiology
               ? "Submit Radiology Images / Film"
-              : "Enter Test Results"}
+              : isCultureTest
+                ? "Enter Culture & Sensitivity Result"
+                : "Enter Test Results"}
           </DialogTitle>
 
         </DialogHeader>
 
-        {test?.testType?.toLowerCase() === "radiology" ? (
+        {/* {test?.testType?.toLowerCase() === "radiology" ? ( */}
+        {isRadiology ? (
           <div className="space-y-6 py-2">
             <div>
               <p className="text-sm font-medium">Patient: {test.patientName}</p>
@@ -812,7 +856,7 @@ export function AddResultDialog({
             ))}
 
             {/* ✅ Graphs section - properly placed */}
-            {graphResult && (
+            {!isCultureTest && graphResult && (
               <div className="mt-6 space-y-4">
                 <h3 className="text-lg font-semibold">Trend Analysis</h3>
 

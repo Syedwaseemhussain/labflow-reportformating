@@ -59,7 +59,7 @@ export default function Login() {
 
         // ✅ Add superadmin permissions if missing
         if (normalizedUser.role?.name === "superadmin" &&
-            (!normalizedUser.role?.permissions || normalizedUser.role.permissions.length === 0)) {
+          (!normalizedUser.role?.permissions || normalizedUser.role.permissions.length === 0)) {
           normalizedUser.role.permissions = ["super_admin_access"];
         }
 

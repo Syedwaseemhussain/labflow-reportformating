@@ -4,7 +4,7 @@ import { Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {apiClient} from "@/lib/api";
+import { apiClient } from "@/lib/api";
 import {
   Card,
   CardContent,
@@ -145,26 +145,26 @@ export default function Signup() {
               </div>
 
               <div className="space-y-2">
-  <Label>Departments</Label>
-  <div className="flex items-center gap-4">
-    <label className="flex items-center gap-1">
-      <input
-        type="checkbox"
-        checked={departments.includes("Pathology")}
-        onChange={(e) => toggleDepartment("Pathology", e.target.checked)}
-      />
-      <span>Pathology</span>
-    </label>
-    <label className="flex items-center gap-1">
-      <input
-        type="checkbox"
-        checked={departments.includes("Radiology")}
-        onChange={(e) => toggleDepartment("Radiology", e.target.checked)}
-      />
-      <span>Radiology</span>
-    </label>
-  </div>
-</div>
+                <Label>Departments</Label>
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={departments.includes("Pathology")}
+                      onChange={(e) => toggleDepartment("Pathology", e.target.checked)}
+                    />
+                    <span>Pathology</span>
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={departments.includes("Radiology")}
+                      onChange={(e) => toggleDepartment("Radiology", e.target.checked)}
+                    />
+                    <span>Radiology</span>
+                  </label>
+                </div>
+              </div>
 
             </CardContent>
 

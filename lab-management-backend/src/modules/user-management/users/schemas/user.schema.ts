@@ -20,6 +20,18 @@ export class User {
 
   @Prop({ type: Types.ObjectId, ref: Role.name }) // ✅ Role linked by reference
   role: Types.ObjectId;
+  @Prop()
+  jobTitle?: string;
+
+  @Prop()
+  department?: string;
+
+  @Prop({
+    type: String,
+    enum: ['light', 'dark', 'system'],
+    default: 'system',
+  })
+  themePreference?: string;
 
   @Prop({
     type: String,

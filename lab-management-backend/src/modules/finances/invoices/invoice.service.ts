@@ -130,6 +130,7 @@ export class InvoiceService {
     discountType,
     discount,
     fixedDiscount,
+    sampleCollectionType,
   }: {
     patientId: string;
     tests: { test: string; testName: string; price: number; referredDoctorId?: string; referredByName?: string; }[];
@@ -142,6 +143,7 @@ export class InvoiceService {
     discountType?: 'percentage' | 'fixed';
     discount?: number;        // percentage
     fixedDiscount?: number;   // fixed Rs
+    sampleCollectionType?: "lab" | "outside" | "home";
 
   }) {
 
@@ -176,6 +178,7 @@ export class InvoiceService {
         test: { $in: testIdsForCheck },
         visitDate: finalVisitDate,
         status: { $in: ["pending", "in-progress"] },
+        sampleCollectionType: sampleCollectionType || "lab",
       }).session(session);
 
       if (existingTests.length > 0) {
@@ -201,6 +204,7 @@ export class InvoiceService {
         invoiceNumber,
         referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
         referredByName: test.referredByName || "",
+        sampleCollectionType: sampleCollectionType || "lab",
         status: "pending" as const,
       }));
 
@@ -317,12 +321,14 @@ export class InvoiceService {
 
   //--------------------------------------Update Invoice----------------------------
 
-
   async updateInvoice(
     invoiceId: string,
     data: {
       patientId: string;
-      tests: { test: string; testName: string; price: number; referredDoctorId?: string, referredByName?: string; }[];
+      tests: {
+        test: string; patientTestId?: string; testName: string; price: number;
+        referredDoctorId?: string, referredByName?: string;
+      }[];
       discountType?: 'percentage' | 'fixed';
       discount?: number;
       fixedDiscount?: number;
@@ -330,6 +336,7 @@ export class InvoiceService {
       paymentMethod?: string;
       bankName?: string;
       paidAmount?: number;
+      sampleCollectionType?: "lab" | "outside" | "home";
     },
     user: { _id: string; labId: string; labShortCode: string }
   ) {
@@ -355,24 +362,7 @@ export class InvoiceService {
         }
       }
 
-      // ✅ STORE ORIGINAL STATE FOR ROLLBACK
-      const originalInvoiceState = {
-        testIds: [...invoice.testIds],
-        subtotal: invoice.subtotal,
-        discount: invoice.discount,
-        totalAmount: invoice.totalAmount,
-        paidAmount: invoice.paidAmount,
-        paymentStatus: invoice.paymentStatus,
-        paymentMethod: invoice.paymentMethod,
-        bankName: invoice.bankName,
-      };
-
-      const originalTests = await this.patientTestModel.find({
-        _id: { $in: invoice.testIds }
-      });
-
       let syncedTestIds: Types.ObjectId[] = [];
-      let newlyCreatedTestIds: Types.ObjectId[] = [];
       let testsWithCommissionUpdates: any[] = [];
 
 
@@ -382,19 +372,42 @@ export class InvoiceService {
         lab: new Types.ObjectId(user.labId),
         patient: new Types.ObjectId(data.patientId),
         test: { $in: testIdsForCheck },
+        _id: { $nin: invoice.testIds }, // ✅ exclude own tests
         visitDate: invoice.visitDate,
       }).session(session);
 
-      const existingTestMap = new Map(
-        existingTests.map(t => [t.test.toString(), t])
-      );
+      const originalInvoiceTests = await this.patientTestModel.find({
+        _id: { $in: invoice.testIds }
+      }).session(session);
+
 
       // ✅ FIX: Properly type the testOperations array
       const testOperations: any[] = []; // ✅ Type as any[] to avoid TypeScript issues
       syncedTestIds = [];
 
+      const conflictTestTypeIds = new Set(
+        existingTests.map(t => t.test.toString())
+      );
+
       for (const test of data.tests) {
-        const existingTest = existingTestMap.get(test.test);
+
+        if (conflictTestTypeIds.has(test.test)) {
+          throw new BadRequestException(
+            `Test "${test.testName}" already assigned in another invoice for this patient on this date`
+          );
+        }
+        //checking already in invoice
+        const existingTest = test.patientTestId
+          ? await this.patientTestModel.findOne({
+            $and: [
+              { _id: new Types.ObjectId(test.patientTestId) },
+              { _id: { $in: invoice.testIds } },
+              { lab: new Types.ObjectId(user.labId) },
+              { patient: new Types.ObjectId(data.patientId) },
+              { visitDate: invoice.visitDate },
+            ],
+          }).session(session)
+          : null;
 
         if (existingTest) {
           // ✅ UPDATE existing test
@@ -422,6 +435,7 @@ export class InvoiceService {
                   price: test.price,
                   referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
                   referredByName: test.referredByName || "",
+                  sampleCollectionType: data.sampleCollectionType || existingTest.sampleCollectionType,
                 }
               }
             }
@@ -441,6 +455,7 @@ export class InvoiceService {
             price: test.price,
             visitDate: invoice.visitDate,
             invoiceNumber: invoice.invoiceNumber,
+            sampleCollectionType: data.sampleCollectionType || "lab",
             referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
             referredByName: test.referredByName || "",
             status: "pending" as const,
@@ -452,8 +467,6 @@ export class InvoiceService {
           testOperations.push({
             insertOne: { document: newTestData }
           });
-
-          newlyCreatedTestIds.push(newTestId);
           syncedTestIds.push(newTestId);
 
           if (test.referredDoctorId) {
@@ -465,6 +478,8 @@ export class InvoiceService {
           }
         }
       }
+
+
 
       // ✅ STEP 3: Execute all test operations (atomic)
       if (testOperations.length > 0) {
@@ -609,12 +624,10 @@ export class InvoiceService {
   private async updateDoctorCommission(test: any, labId: string, session?: ClientSession) {
     if (!test.referredDoctorId) return;
 
-    const doctor = await this.doctorModel
-      .findOne({
-        _id: new Types.ObjectId(test.referredDoctorId),
-        labId: new Types.ObjectId(labId),
-      })
-      .session(session || null);
+    const doctor = await this.doctorModel.findOne({
+      _id: new Types.ObjectId(test.referredDoctorId),
+      labId: new Types.ObjectId(labId),
+    }).session(session || null);
 
     if (!doctor) return;
 
@@ -627,13 +640,24 @@ export class InvoiceService {
     }
 
     const commissionPct = Number(doctor.commission || 0);
-    const price = Number(test.price || 0);
-    const commissionAmount = Math.round((price * commissionPct) / 100);
+    const newAmount = Math.round((Number(test.price) * commissionPct) / 100);
+
+    // Check if commission record already exists
+    const existingCommission = await this.doctorCommissionModel.findOne({
+      labId: new Types.ObjectId(labId),
+      doctorId: doctor._id,
+      testId: test._id,
+    }).session(session || null);
+
+    const oldAmount = existingCommission?.commissionAmount || 0;
+    const amountDiff = newAmount - oldAmount;
+    const isNewRecord = !existingCommission;
 
 
     // ✅ NEW SCHEMA - DoctorCommission collection
     await this.doctorCommissionModel.updateOne(
       {
+        labId: new Types.ObjectId(labId),
         doctorId: doctor._id,
         testId: test._id,
       },
@@ -644,7 +668,7 @@ export class InvoiceService {
           patientName: patient.fullName,
           testName: test.testName,
           price: test.price,
-          commissionAmount,
+          commissionAmount: newAmount,
           commissionPercentage: commissionPct,
           date: test.visitDate || new Date(),
           status: 'earned'
@@ -653,177 +677,169 @@ export class InvoiceService {
       { upsert: true, session }
     );
 
-    await this.doctorModel.updateOne(
-      { _id: doctor._id },
-      {
-        $inc: {
-          totalCommissionEarned: commissionAmount,
-          totalReferrals: 1,
+    // ✅ Only increment by the DIFF (not full amount every time)
+    if (amountDiff !== 0 || isNewRecord) {
+      await this.doctorModel.updateOne(
+        { _id: doctor._id },
+        {
+          $inc: {
+            totalCommissionEarned: amountDiff,
+            totalReferrals: isNewRecord ? 1 : 0, // Only count new referrals
+          },
         },
-      },
-      { session }
-    );
-    // Update doctor totals
-    await this.doctorModel.updateOne(
-      { _id: doctor._id },
-      {
-        $inc: {
-          totalCommissionEarned: commissionAmount,
-          totalReferrals: 1
-        }
-      },
-      { session }
-    );
+        { session }
+      );
+    }
   }
 
 
-  private async revertDoctorCommission(test: any, labId: string, session ?: ClientSession) {
-  if (!test.referredDoctorId) return;
+  private async revertDoctorCommission(
+    test: any,
+    labId: string,
+    session?: ClientSession
+  ) {
+    if (!test.referredDoctorId) return;
 
-  // Find the commission
-  const commission = await this.doctorCommissionModel
-    .findOne({
-      doctorId: new Types.ObjectId(test.referredDoctorId),
-      labId: new Types.ObjectId(labId),
-      testId: test._id,
-      status: 'earned'
-    })
-    .session(session || null);
+    const commission = await this.doctorCommissionModel
+      .findOne({
+        doctorId: new Types.ObjectId(test.referredDoctorId),
+        labId: new Types.ObjectId(labId),
+        testId: test._id,
+      })
+      .session(session || null);
 
-  if (commission) {
-    // Delete from DoctorCommission
+    if (!commission) return;
+
     await this.doctorCommissionModel.deleteOne(
       { _id: commission._id },
       { session }
     );
 
-    // Update doctor totals
     await this.doctorModel.updateOne(
       { _id: commission.doctorId },
       {
         $inc: {
           totalCommissionEarned: -commission.commissionAmount,
-          totalReferrals: -1
-        }
+          totalReferrals: -1,
+        },
       },
       { session }
     );
   }
-}
 
 
 
   //------------------------------Get Invoice-------------------
 
-  async getTotalRevenue(labId: string, query: any): Promise < number > {
-  const labSettings = await this.labSettingsModel.findOne({
-    labId: new Types.ObjectId(labId)
-  });
-  const labTimezone = labSettings?.timezone || "Asia/Karachi";
+  async getTotalRevenue(labId: string, query: any): Promise<number> {
+    const labSettings = await this.labSettingsModel.findOne({
+      labId: new Types.ObjectId(labId)
+    });
+    const labTimezone = labSettings?.timezone || "Asia/Karachi";
 
-  const filter: any = {
-    labId: new Types.ObjectId(labId),
-    paymentStatus: 'Paid',
-  };
+    const filter: any = {
+      labId: new Types.ObjectId(labId),
+      paymentStatus: 'Paid',
+    };
 
-  if(query.startDate && query.endDate) {
-  const start = dayjs(query.startDate).tz(labTimezone).startOf('day').toDate();
-  const end = dayjs(query.endDate).tz(labTimezone).endOf('day').toDate();
+    if (query.startDate && query.endDate) {
+      const start = dayjs(query.startDate).tz(labTimezone).startOf('day').toDate();
+      const end = dayjs(query.endDate).tz(labTimezone).endOf('day').toDate();
 
-  filter.createdAt = {
-    $gte: start,
-    $lte: end,
-  };
-}
+      filter.createdAt = {
+        $gte: start,
+        $lte: end,
+      };
+    }
 
-const result = await this.invoiceModel.aggregate([
-  { $match: filter },
-  {
-    $group: {
-      _id: null,
-      total: { $sum: "$totalAmount" },
-    },
-  },
-]);
+    const result = await this.invoiceModel.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$totalAmount" },
+        },
+      },
+    ]);
 
-return result[0]?.total || 0;
+    return result[0]?.total || 0;
   }
 
   async markAsPaid(id: string, dto: {
-  paidAmount: number;
-  paymentMethod: string;
-  bankName?: string;
-  labId: string;
-}) {
+    paidAmount: number;
+    paymentMethod: string;
+    bankName?: string;
+    labId: string;
+  }) {
 
-  const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(dto.labId) });
-  if (!invoice) throw new BadRequestException("Invoice not found");
+    const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(dto.labId) });
+    if (!invoice) throw new BadRequestException("Invoice not found");
 
-  const { paidAmount, paymentMethod, bankName } = dto;
+    const { paidAmount, paymentMethod, bankName } = dto;
 
-  // ✅ Sanity checks
-  if (!paidAmount || paidAmount <= 0) {
-    throw new BadRequestException("Enter a valid paid amount");
+    // ✅ Sanity checks
+    if (!paidAmount || paidAmount <= 0) {
+      throw new BadRequestException("Enter a valid paid amount");
+    }
+
+    if (!paymentMethod) {
+      throw new BadRequestException("Payment method is required");
+    }
+
+    const dueAmount = invoice.totalAmount - (invoice.paidAmount || 0);
+    if (paidAmount > dueAmount) {
+      throw new BadRequestException("Paid amount exceeds due amount");
+    }
+
+    // ✅ Calculate new values
+    const newPaidAmount = (invoice.paidAmount || 0) + paidAmount;
+    let newStatus: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
+
+    if (newPaidAmount >= invoice.totalAmount) newStatus = 'Paid';
+    else newStatus = 'Partially Paid';
+
+    // ✅ Save only if everything is valid
+    try {
+      invoice.paidAmount = newPaidAmount;
+      invoice.paymentStatus = newStatus;
+      invoice.paymentMethod = paymentMethod;
+      invoice.bankName = bankName || undefined;
+      await invoice.save();
+
+      return invoice;
+    } catch (err) {
+      this.logger.error('Failed to update invoice payment', err.stack);
+      throw new BadRequestException("Payment failed, please try again.");
+    }
   }
-
-  if (!paymentMethod) {
-    throw new BadRequestException("Payment method is required");
-  }
-
-  const dueAmount = invoice.totalAmount - (invoice.paidAmount || 0);
-  if (paidAmount > dueAmount) {
-    throw new BadRequestException("Paid amount exceeds due amount");
-  }
-
-  // ✅ Calculate new values
-  const newPaidAmount = (invoice.paidAmount || 0) + paidAmount;
-  let newStatus: 'Unpaid' | 'Partially Paid' | 'Paid' = 'Unpaid';
-
-  if (newPaidAmount >= invoice.totalAmount) newStatus = 'Paid';
-  else newStatus = 'Partially Paid';
-
-  // ✅ Save only if everything is valid
-  try {
-    invoice.paidAmount = newPaidAmount;
-    invoice.paymentStatus = newStatus;
-    invoice.paymentMethod = paymentMethod;
-    invoice.bankName = bankName || undefined;
-    await invoice.save();
-
-    return invoice;
-  } catch (err) {
-    this.logger.error('Failed to update invoice payment', err.stack);
-    throw new BadRequestException("Payment failed, please try again.");
-  }
-}
 
 
   async getInvoiceById(id: string, labId: string) {
-  const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) })
-    .populate('patientId', 'fullName contactNumber')
-    .populate('createdBy', 'name');
+    const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) })
+      .populate('patientId', 'fullName contactNumber')
+      .populate('createdBy', 'name');
 
-  if (!invoice) {
-    throw new BadRequestException("Invoice not found");
+    if (!invoice) {
+      throw new BadRequestException("Invoice not found");
+    }
+
+    return invoice;
   }
-
-  return invoice;
-}
 
   //-------------------Get Invoice Status for Dily tests
   async getInvoicesByDateRange(labId: string, startDate: Date, endDate: Date) {
-  const invoice = await this.invoiceModel.find({  // ✅ await add karo
-    labId: new Types.ObjectId(labId),
-    createdAt: {
-      $gte: startDate,
-      $lte: endDate
-    }
-  }).populate('testIds').populate('patientId');
+    const invoice = await this.invoiceModel.find({  // ✅ await add karo
+      labId: new Types.ObjectId(labId),
+      createdAt: {
+        $gte: startDate,
+        $lte: endDate
+      }
+    }).populate('testIds').populate('patientId');
 
-  if (!invoice || invoice.length === 0) {
-    return []; // ✅ Empty array return karo, error nahi
+    if (!invoice || invoice.length === 0) {
+      return []; // ✅ Empty array return karo, error nahi
+    }
+    return invoice;
   }
-  return invoice;
-}
 
 }

@@ -39,8 +39,13 @@ export class CreatePatientTestDto {
 
   @IsOptional()
   @IsEnum(['pending', 'completed'])
-  sampleStatus?: 'pending' | 'completed' ;
+  sampleStatus?: 'pending' | 'completed';
+
+  @IsOptional()
+  @IsEnum(['lab', 'outside', 'home'])
+  sampleCollectionType?: 'lab' | 'outside' | 'home';
 }
+
 
 export class UpdateStatusDto {
   @IsString()

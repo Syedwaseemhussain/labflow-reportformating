@@ -42,8 +42,11 @@ import { useLabProfile } from "@/hooks/useLabProfile";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import RichTextEditor from "@/components/RichTextEditor";
 import QuillContentView from "@/components/RichTextEditor/QuillContentView";
-
-
+import { Label } from "@radix-ui/react-label";
+import { AntibioticPanelEditor } from "./AntibioticPanelEditor";
+import { AntibioticItem, CultureProtocolDefaults } from './culture.types';
+import { ANTIBIOTIC_PANELS } from './culture.constants';
+import { InventoryItem } from "@/modules/inventory/components/InventoryTable";
 
 
 const testSchema = z.object({
@@ -54,6 +57,24 @@ const testSchema = z.object({
   timeRequired: z.string().min(1, "Time required is required"),
   instructions: z.string().optional(),
   isActive: z.boolean(),
+  isCultureTest: z.boolean().optional(),
+  // Dynamic antibiotic panel with categories
+  antibioticPanel: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    category: z.string(),
+    brandName: z.string().optional(),
+    route: z.string().optional(),
+  })).default([]),
+
+  // Culture defaults
+  protocolDefaults: z.object({
+    conditions: z.string().optional(),
+    incubationTemp: z.number().optional(),
+    incubationHours: z.number().optional(),
+    media: z.string().optional(),
+  }).optional(),
+  specimenTypes: z.array(z.string()).default([]),
 });
 
 type TestFormValues = z.infer<typeof testSchema>;
@@ -140,6 +161,23 @@ const testNameMap: Record<string, Record<string, string[]>> = {
   },
 };
 
+const SPECIMEN_TYPES = [
+  "Mid-Stream Urine (MSU)",
+  "Blood Culture",
+  "Wound Swab",
+  "Sputum",
+  "CSF (Cerebrospinal Fluid)",
+  "Throat Swab",
+  "Pus Swab",
+  "Vaginal Swab",
+  "Pleural Fluid",
+  "Stool",
+  "Nail Scraping",
+  "Eye Swab",
+  "HVS (High Vaginal Swab)",
+  "Ear Swab",
+  "Nasal Swab",
+];
 function buildInventoryPayload(
   items: Array<{ itemId: string; quantity: number; phase?: string }>,
   inventoryList: InventoryItem[],
@@ -180,6 +218,15 @@ export function AddEditTestDialog({
       timeRequired: "",
       instructions: "",
       isActive: true,
+      isCultureTest: false,
+      antibioticPanel: [],
+      protocolDefaults: {
+        conditions: "Aerobic",
+        incubationTemp: 37,
+        incubationHours: 48,
+        media: "",
+      },
+      specimenTypes: [],
     },
   });
 
@@ -200,8 +247,12 @@ export function AddEditTestDialog({
   const [hasClinicalInterpretation, setHasClinicalInterpretation] = useState(false);
   const [clinicalInterpretationHtml, setClinicalInterpretationHtml] = useState("");
   const [showGraph, setShowGraph] = useState(false);
+  const isCultureTest = form.watch("isCultureTest");
+  const antibioticPanel = form.watch("antibioticPanel");
+  const protocolDefaults = form.watch("protocolDefaults");
+  const specimenTypes = form.watch("specimenTypes");
 
-
+  const isMicrobiology = selectedCategory?.toLowerCase() === "microbiology";
 
   // --- Inventory Filtering ---
   const sampleOptions = useMemo(
@@ -299,6 +350,20 @@ export function AddEditTestDialog({
         isActive: editingTest.isActive ?? true,
       });
       setShowGraph(editingTest.showGraph ?? false);
+      form.setValue("isCultureTest", editingTest.isCultureTest ?? false);
+      form.setValue("antibioticPanel",
+        (editingTest.antibioticPanel || []).map((ab: any) => ({
+          ...ab,
+          id: crypto.randomUUID(),
+        }))
+      );
+      form.setValue("protocolDefaults", editingTest.protocolDefaults || {
+        conditions: "Aerobic",
+        incubationTemp: 37,
+        incubationHours: 48,
+        media: "",
+      });
+      form.setValue("specimenTypes", editingTest.specimenTypes || []);
 
       // ---- Clinical Interpretation ----
       const html = editingTest.clinicalInterpretationHtml?.trim();
@@ -459,10 +524,17 @@ export function AddEditTestDialog({
     const samplePayload = buildInventoryPayload(sampleItems, inventoryList, "sample-collection");
     const reagentPayload = buildInventoryPayload(reagentItems, inventoryList, "test-perform");
 
-
-
+    if (isCultureTest && antibioticPanel.length === 0) {
+      toast({
+        title: "Validation failed",
+        description: "Antibiotic panel is required for culture tests.",
+        variant: "destructive"
+      });
+      return;
+    }
 
     // ---- Prepare payload with DTO cleanliness ----
+    const { _id: _pdId, ...cleanProtocolDefaults } = protocolDefaults ?? {};
     const payload = {
       ...values,
       testCategory: values.testCategory,
@@ -474,6 +546,10 @@ export function AddEditTestDialog({
       showGraph,
       hasClinicalInterpretation,
       clinicalInterpretationHtml: clinicalInterpretationHtml || "",
+      isCultureTest,
+      antibioticPanel: antibioticPanel.map(({ id, ...rest }) => rest),
+      protocolDefaults: cleanProtocolDefaults,
+      specimenTypes,
     };
 
     try {
@@ -502,16 +578,27 @@ export function AddEditTestDialog({
           testType: "",
           testCategory: "",
           testName: "",
-          price: NaN,
+          price: 0,
           timeRequired: "",
           instructions: "",
           isActive: true,
+          isCultureTest: false,
+          antibioticPanel: [],
+          protocolDefaults: {
+            conditions: "Aerobic",
+            incubationTemp: 37,
+            incubationHours: 48,
+            media: "",
+          },
+          specimenTypes: [],
         });
         setAliases([]);
         setParameters([]);
         setSampleItems([]);
         setReagentItems([]);
         setShowGraph(false);
+        setHasClinicalInterpretation(false);
+        setClinicalInterpretationHtml("");
       }
     }}>
       <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
@@ -686,17 +773,160 @@ export function AddEditTestDialog({
             />
             {/* Reference Ranges */}
             {selectedDept && selectedDept !== "Radiology" && (
-              <Card>
-                <CardHeader><CardTitle>Reference Ranges</CardTitle></CardHeader>
-                <CardContent>
-                  <ReferenceRangeEditor
-                    parameters={parameters}
-                    onChange={setParameters}
-                    testCategory={selectedCategory}
-                    errors={paramErrors}
-                  />
-                </CardContent>
-              </Card>
+
+              <>
+
+                {/* UI — after isActive Switch: */}
+                {isMicrobiology && (
+                  <Card>
+                    <CardHeader><CardTitle>Culture & Sensitivity Settings</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="flex items-center justify-between mb-4">
+                        <Label>This is a Culture Test (C&S)</Label>
+                        <Switch
+                          checked={!!isCultureTest}
+                          onCheckedChange={(checked) => {
+                            form.setValue("isCultureTest", checked);
+                            if (!checked) form.setValue("antibioticPanel", []);
+                          }}
+                        />
+                      </div>
+
+                      {form.watch("isCultureTest") && (
+                        <>
+                          <AntibioticPanelEditor
+                            panel={form.watch("antibioticPanel") || []}
+                            onChange={(val) => form.setValue("antibioticPanel", val)}
+                            defaultPanels={ANTIBIOTIC_PANELS}
+                          />
+
+                          {/* Culture Defaults */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t mt-4">
+                            <div className="space-y-1">
+                              <Label>Default Conditions</Label>
+                              <Select
+                                value={protocolDefaults?.conditions || "Aerobic"}
+                                onValueChange={(val) => form.setValue("protocolDefaults.conditions", val)}
+                              >
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Aerobic">Aerobic</SelectItem>
+                                  <SelectItem value="Anaerobic">Anaerobic</SelectItem>
+                                  <SelectItem value="Aerobic & Anaerobic">Both</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label>Incubation Temp (°C)</Label>
+                              <Input
+                                type="number"
+                                value={form.watch("protocolDefaults.incubationTemp")}
+                                onChange={(e) => form.setValue("protocolDefaults.incubationTemp", Number(e.target.value))}
+                                placeholder="37"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label>Incubation Hours</Label>
+                              <Select
+                                value={String(form.watch("protocolDefaults.incubationHours"))}
+                                onValueChange={(v) => form.setValue("protocolDefaults.incubationHours", Number(v))}
+                              >
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  {[24, 48, 72, 96, 168].map(h => (
+                                    <SelectItem key={h} value={String(h)}>{h} hrs</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label>Media Used</Label>
+                              <Input
+                                value={form.watch("protocolDefaults.media")}
+                                onChange={(e) => form.setValue("protocolDefaults.media", e.target.value)}
+                                placeholder="CLED, Blood Agar..."
+                              />
+                            </div>
+                          </div>
+
+                          {/* Specimen Types */}
+                          <div className="space-y-2">
+                            <Label>Specimen Types</Label>
+
+                            {specimenTypes?.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {specimenTypes.map((s) => (
+                                  <span
+                                    key={s}
+                                    className="flex items-center gap-1 bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium"
+                                  >
+                                    {s}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        form.setValue(
+                                          "specimenTypes",
+                                          specimenTypes.filter((x) => x !== s)
+                                        )
+                                      }
+                                      className="text-blue-500 hover:text-red-600 font-bold ml-0.5"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <Input
+                              list="specimen-suggestions"
+                              placeholder="Type and press Enter to add"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  const input = e.currentTarget;
+                                  const value = input.value.trim();
+
+                                  if (value && !specimenTypes?.includes(value)) {
+                                    form.setValue("specimenTypes", [...(specimenTypes || []), value]);
+                                    input.value = "";
+                                  }
+                                }
+                              }}
+                            />
+
+                            <datalist id="specimen-suggestions">
+                              {SPECIMEN_TYPES
+                                .filter((s) => !specimenTypes?.includes(s))
+                                .map((s) => (
+                                  <option key={s} value={s} />
+                                ))}
+                            </datalist>
+                          </div>
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+                {/* Parametrs & Ranges */}
+                {!isCultureTest && (
+                  <Card>
+                    <CardHeader><CardTitle>Reference Ranges</CardTitle></CardHeader>
+                    <CardContent>
+                      <ReferenceRangeEditor
+                        parameters={parameters}
+                        onChange={setParameters}
+                        testCategory={selectedCategory}
+                        errors={paramErrors}
+                      />
+                    </CardContent>
+                  </Card>
+                )}
+
+              </>
             )}
             {/* Sample Collection Items */}
             {selectedDept === "Pathology" && inventoryEnabled && (
