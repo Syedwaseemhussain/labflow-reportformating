@@ -26,7 +26,6 @@ export function navItems(labType: string) {
       ]
       : []),
 
-
     // { label: "Appointments", path: "/appointments", icon: ClipboardList, permission: "view_appointments" },
     { label: "Enter Test Results ", path: "/lab/tests", icon: Microscope, permission: "view_tests_results" },
     { label: "Print & Share Reports", path: "/lab/reports", icon: FileText, permission: "view_reports" },

@@ -259,14 +259,15 @@ const DailyTests: React.FC = () => {
                 patientId: patient.patientId,
                 fullName: patient.patientName,
                 dateOfBirth: patient.patientInfo?.dateOfBirth || null,
-                gender: patient.patientInfo?.gender || "Unknown",
-                contactNumber: patient.patientInfo?.contactNumber || "N/A",
+                gender: patient.patientInfo?.gender || "-",
+                contactNumber: patient.patientInfo?.contactNumber || "-",
+                age: patient.patientInfo?.age
             },
             tests: activeTests,
             invoice: {
                 _id: patient.patientInfo?.invoiceId || undefined,   // optional
-                invoiceNumber: patient.patientInfo?.invoiceNumber || "N/A",
-                referenceId: patient.referenceId || "N/A",
+                invoiceNumber: patient.patientInfo?.invoiceNumber || "-",
+                referenceId: patient.referenceId || "-",
                 subtotal: subtotal,
                 discountType,
                 discount,               // % OR 0
@@ -278,7 +279,6 @@ const DailyTests: React.FC = () => {
                 createdAt: new Date(),
             }
         };
-
         setInvoiceData(invoiceData);
         setInvoiceDialogOpen(true);
     };

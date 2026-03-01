@@ -18,6 +18,9 @@ export class PatientTest {
   testName: string;
 
   @Prop()
+  timeRequired?: string;
+
+  @Prop()
   price: number; // Optional override (can be fetched from Test schema if not provided)
 
   @Prop({ required: true })

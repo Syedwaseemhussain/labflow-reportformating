@@ -554,6 +554,15 @@ export class PatientService {
     const patientType = cleanData.patientType || 'normal';
     const patientDiscount = Math.max(Number(patientData.defaultDiscount || 0), 0);
 
+    // Ensure dobPrecision is set correctly for new patients
+    const dobPrecision = patientData.dobPrecision ||
+      (patientData.dateOfBirth ? 'date' : (birthYear ? 'year' : 'date'));
+
+    // clear stale dateOfBirth from cleanData if precision is year
+    if (dobPrecision === 'year') {
+      delete cleanData.dateOfBirth;
+    }
+
     //  session passed to generatePatientId (transaction-safe counter)
     const patientId = patientData.patientId?.trim()
       ? patientData.patientId.trim()
@@ -561,7 +570,7 @@ export class PatientService {
 
     try {
       const [newPatient] = await this.patientModel.create(
-        [{ ...cleanData, labId: labObjectId, patientId, patientType, defaultDiscount: patientDiscount, normalizedFullName, birthYear }],
+        [{ ...cleanData, labId: labObjectId, patientId, patientType, defaultDiscount: patientDiscount, normalizedFullName, birthYear, dobPrecision }],
         { session },
       );
       this.logger.debug(`[Patient] Created: ${newPatient.fullName} (${patientId})`);
@@ -649,7 +658,8 @@ export class PatientService {
 
     // ✅ B: 4 parallel operations
     const [labTests, doctors, invoiceNumber, referenceId] = await Promise.all([
-      this.labTestModel.find({ _id: { $in: validTestIds }, labId, isActive: true }).select('_id price').session(session).lean(),
+      this.labTestModel.find({ _id: { $in: validTestIds }, labId, isActive: true })
+        .select('_id price timeRequired testName').session(session).lean(),
       doctorIds.length > 0 ? this.doctorModel.find({ _id: { $in: doctorIds }, labId }).select('_id commission').session(session).lean() : Promise.resolve([]),
       generateInvoiceNumber(labShortCode, labId, this.invoiceCounterModel, session),
       generateReferenceId(labShortCode, labId, this.invoiceCounterModel, session),
@@ -687,6 +697,7 @@ export class PatientService {
         patient: patient._id,
         test: new Types.ObjectId(t.test.toString()),
         testName: t.testName,
+        timeRequired: labTest.timeRequired,
         price: labTest.price,                          // ✅ DB price, not client price
         referredDoctorId: this.safeObjId(t.referredDoctorId),
         referredByName: t.referredByName || '',
@@ -945,7 +956,7 @@ export class PatientService {
     if (!testIds?.length) return;
 
     const commissions = await this.doctorCommissionModel
-      .find({ doctorId, labId, testId: { $in: testIds },  }, null, { session })
+      .find({ doctorId, labId, testId: { $in: testIds }, }, null, { session })
       .lean();
 
     if (!commissions.length) return;
@@ -1022,10 +1033,18 @@ export class PatientService {
 
     // 2) Update patient + load current tests in parallel
     const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
+
+    // Build update ops: $unset dateOfBirth when switching to year-only
+    const patientUpdateOps: any = { $set: cleanPatientData };
+    if (cleanPatientData.dobPrecision === 'year') {
+      delete cleanPatientData.dateOfBirth;
+      patientUpdateOps.$unset = { dateOfBirth: 1 };
+    }
+
     const [updatedPatient, currentTests] = await Promise.all([
       this.patientModel.findOneAndUpdate(
         { _id: (existingInvoice.patientId as any)._id, labId: labObjectId },
-        { $set: cleanPatientData },
+        patientUpdateOps,
         { new: true, session },
       ),
       this.patientTestModel.find({
@@ -1040,6 +1059,20 @@ export class PatientService {
     // 3) Sync tests — per-test granular commission handling (A approach)
     const syncedTestIds: Types.ObjectId[] = [];
     const newlyCreatedTests: any[] = [];
+    // 🔥 Fetch all LabTests once (snapshot source of truth)
+    const bodyTestIds = body.tests
+      .map(t => this.safeObjId(t.test))
+      .filter(Boolean) as Types.ObjectId[];
+
+    const labTests = await this.labTestModel
+      .find({ _id: { $in: bodyTestIds }, labId: labObjectId })
+      .select('_id timeRequired')
+      .session(session)
+      .lean();
+
+    const labTestMap = new Map(
+      labTests.map(t => [t._id.toString(), t])
+    );
     const testMap = new Map(currentTests.map(t => [t.test.toString(), t]));
 
     for (const t of body.tests) {
@@ -1052,10 +1085,12 @@ export class PatientService {
       let patientTest = testMap.get(testId.toString());
 
       if (!patientTest) {
+        const labTest = labTestMap.get(testId.toString());
         // Create new test
         const [created] = await this.patientTestModel.create(
           [{
-            lab: labObjectId, patient: patientObjectId, assignedBy: userId, test: testId,
+            lab: labObjectId, patient: patientObjectId, assignedBy: userId,
+            test: testId, timeRequired: labTest?.timeRequired,
             testName: t.testName, price: newPrice, visitDate: existingInvoice.visitDate,
             invoiceNumber: existingInvoice.invoiceNumber, referenceId: existingInvoice.referenceId,
             referredDoctorId, referredByName: t.referredByName || '', status: 'pending'
@@ -1065,13 +1100,16 @@ export class PatientService {
         patientTest = created;
         newlyCreatedTests.push(patientTest);
       } else {
+        const labTest = labTestMap.get(testId.toString());
         // Update existing — check if commission-affecting fields changed
         testMap.delete(testId.toString());
+        
 
         patientTest.testName = t.testName;
         patientTest.referredByName = t.referredByName || '';
         patientTest.price = newPrice;
         patientTest.referredDoctorId = referredDoctorId;
+        patientTest.timeRequired = labTest?.timeRequired; 
 
         await patientTest.save({ session });
       }
@@ -1168,7 +1206,7 @@ export class PatientService {
         { session }
       )
       .lean();
-    
+
     if (existingCommissions.length > 0) {
       const totalsByDoctor = new Map<string, { amount: number; count: number }>();
 
@@ -1181,7 +1219,7 @@ export class PatientService {
       }
 
       await this.doctorCommissionModel.deleteMany(
-        { labId: labObjectId, testId: { $in: allOriginalTestIds },  },
+        { labId: labObjectId, testId: { $in: allOriginalTestIds }, },
         { session }
       );
 

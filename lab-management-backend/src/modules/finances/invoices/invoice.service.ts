@@ -10,6 +10,7 @@ import { generateReferenceId } from '@/shared/common/utils/generate-reference-id
 import { Doctor, DoctorDocument } from '@/modules/panel_doctors/schemas/doctor.schema';
 import { User, UserDocument } from '@/modules/user-management/users/schemas/user.schema';
 import { Patient, PatientDocument } from '@/modules/patients/schemas/patient.schema';
+import { LabTest, LabTestDocument } from '@/modules/laboratories/lab-tests/schemas/lab-test.schema';
 import { PatientAccessService } from '@/modules/patient-access/patient-access.service';
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { HealthPackage, HealthPackageDocument, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
@@ -31,6 +32,9 @@ export class InvoiceService {
 
     @InjectModel(PatientTest.name)
     private patientTestModel: Model<PatientTestDocument>,
+
+    @InjectModel(LabTest.name)
+    private labTestModel: Model<LabTestDocument>,
 
     @InjectModel(Doctor.name)
     private doctorModel: Model<DoctorDocument>,
@@ -56,6 +60,25 @@ export class InvoiceService {
 
   ) { }
 
+  // 🔹 Normalize patient with computed age
+  private normalizePatient(patient: any) {
+    if (!patient) return patient;
+
+    const obj = patient.toObject ? patient.toObject() : patient;
+
+    let age = "N/A";
+
+    if (obj.dateOfBirth) {
+      age = `${dayjs().diff(dayjs(obj.dateOfBirth), "year")} yrs`;
+    } else if (obj.birthYear) {
+      age = `${dayjs().year() - obj.birthYear} yrs`;
+    }
+
+    return {
+      ...obj,
+      age,
+    };
+  }
   async getInvoicesByLabWithFilters(labId: string, query: any) {
 
     const labSettings = await this.labSettingsModel.findOne({
@@ -111,9 +134,17 @@ export class InvoiceService {
     const result = await this.invoiceModel
       .find(filter)
       .sort({ createdAt: -1 })
-      .populate('patientId', 'fullName contactNumber')
+      .populate({
+        path: 'patientId',
+        select: `fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType `
+      })
       .populate('createdBy', 'name');
-    return result;
+    return result.map((inv: any) => {
+      if (inv.patientId) {
+        inv.patientId = this.normalizePatient(inv.patientId);
+      }
+      return inv;
+    });
   }
 
 
@@ -192,21 +223,38 @@ export class InvoiceService {
         generateReferenceId(user.labShortCode, new Types.ObjectId(user.labId), this.invoiceCounterModel),
       ]);
 
+      // 🔹 Fetch lab test configs (price + timeRequired)
+      const labTestIds = tests.map(t => new Types.ObjectId(t.test));
+
+      const labTests = await this.labTestModel.find({
+        _id: { $in: labTestIds },
+        labId: new Types.ObjectId(user.labId),
+      }).select('_id timeRequired').lean();
+
+      const labTestMap = new Map(
+        labTests.map(t => [t._id.toString(), t])
+      );
+
       // ✅ STEP 3: Prepare and insert test data
-      const testData = tests.map((test) => ({
-        lab: new Types.ObjectId(user.labId),
-        patient: new Types.ObjectId(patientId),
-        assignedBy: new Types.ObjectId(user._id),
-        test: new Types.ObjectId(test.test),
-        testName: test.testName,
-        price: test.price,
-        visitDate: finalVisitDate,
-        invoiceNumber,
-        referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-        referredByName: test.referredByName || "",
-        sampleCollectionType: sampleCollectionType || "lab",
-        status: "pending" as const,
-      }));
+      const testData = tests.map((test) => {
+        const labTest = labTestMap.get(test.test.toString());
+
+        return {
+          lab: new Types.ObjectId(user.labId),
+          patient: new Types.ObjectId(patientId),
+          assignedBy: new Types.ObjectId(user._id),
+          test: new Types.ObjectId(test.test),
+          testName: test.testName,
+          timeRequired: labTest?.timeRequired,
+          price: test.price,
+          visitDate: finalVisitDate,
+          invoiceNumber,
+          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
+          referredByName: test.referredByName || "",
+          sampleCollectionType: sampleCollectionType || "lab",
+          status: "pending" as const,
+        };
+      });
 
       insertedTests = await this.patientTestModel.insertMany(testData, { session, ordered: false });
 
@@ -389,6 +437,20 @@ export class InvoiceService {
         existingTests.map(t => t.test.toString())
       );
 
+      // 🔹 Fetch lab test configs (timeRequired)
+      const labTestIds = data.tests.map(t => new Types.ObjectId(t.test));
+
+      const labTests = await this.labTestModel.find({
+        _id: { $in: labTestIds },
+        labId: new Types.ObjectId(user.labId),
+      })
+        .select('_id timeRequired')
+        .lean();
+
+      const labTestMap = new Map(
+        labTests.map(t => [t._id.toString(), t])
+      );
+
       for (const test of data.tests) {
 
         if (conflictTestTypeIds.has(test.test)) {
@@ -414,6 +476,7 @@ export class InvoiceService {
           const oldPrice = existingTest.price;
           const oldDoctorId = existingTest.referredDoctorId?.toString();
           const newDoctorId = test.referredDoctorId;
+          const labTest = labTestMap.get(test.test.toString());
 
           const needsCommissionUpdate = oldPrice !== test.price || oldDoctorId !== newDoctorId;
 
@@ -433,6 +496,7 @@ export class InvoiceService {
                 $set: {
                   testName: test.testName,
                   price: test.price,
+                  timeRequired: labTest?.timeRequired,
                   referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
                   referredByName: test.referredByName || "",
                   sampleCollectionType: data.sampleCollectionType || existingTest.sampleCollectionType,
@@ -445,6 +509,7 @@ export class InvoiceService {
         } else {
           // ✅ CREATE new test
           const newTestId = new Types.ObjectId();
+          const labTest = labTestMap.get(test.test.toString());
           const newTestData = {
             _id: newTestId,
             lab: new Types.ObjectId(user.labId),
@@ -452,6 +517,7 @@ export class InvoiceService {
             assignedBy: new Types.ObjectId(user._id),
             test: new Types.ObjectId(test.test),
             testName: test.testName,
+            timeRequired: labTest?.timeRequired,
             price: test.price,
             visitDate: invoice.visitDate,
             invoiceNumber: invoice.invoiceNumber,
@@ -816,30 +882,39 @@ export class InvoiceService {
 
   async getInvoiceById(id: string, labId: string) {
     const invoice = await this.invoiceModel.findOne({ _id: new Types.ObjectId(id), labId: new Types.ObjectId(labId) })
-      .populate('patientId', 'fullName contactNumber')
+      .populate({
+        path: 'patientId',
+        select: `fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType `
+      })
       .populate('createdBy', 'name');
 
     if (!invoice) {
       throw new BadRequestException("Invoice not found");
     }
+    invoice.patientId = this.normalizePatient(invoice.patientId);
 
     return invoice;
   }
 
   //-------------------Get Invoice Status for Dily tests
   async getInvoicesByDateRange(labId: string, startDate: Date, endDate: Date) {
-    const invoice = await this.invoiceModel.find({  // ✅ await add karo
+    const invoice = await this.invoiceModel.find({
       labId: new Types.ObjectId(labId),
-      createdAt: {
-        $gte: startDate,
-        $lte: endDate
-      }
-    }).populate('testIds').populate('patientId');
+      createdAt: { $gte: startDate, $lte: endDate }
+    })
+      .populate('testIds')
+      .populate({
+        path: 'patientId',
+        select: 'fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType'
+      });
 
-    if (!invoice || invoice.length === 0) {
-      return []; // ✅ Empty array return karo, error nahi
-    }
-    return invoice;
+    if (!invoice || invoice.length === 0) return [];
+    return invoice.map((inv: any) => {
+      if (inv.patientId) {
+        inv.patientId = this.normalizePatient(inv.patientId);
+      }
+      return inv;
+    });
   }
 
 }

@@ -227,7 +227,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
 
     window.open(`https://wa.me/${number}?text=${message}`, "_blank");
   };
-
+  const displayTests =
+    patientTests.length > 0 ? patientTests : tests;
   const handlePrint = async (layout: "80mm" | "A5" | "A4" | "A4Half") => {
     try {
       const printTime = new Date();
@@ -235,7 +236,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         <InvoicePDF
           patient={patient}
           accessPin={accessPin || ""}
-          tests={tests}
+          tests={displayTests}
           invoice={invoice}
           pricing={pricing}
           formatCurrency={formatCurrency}
@@ -285,7 +286,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
         <InvoicePDF
           patient={patient}
           accessPin={accessPin || ""}
-          tests={tests}
+          tests={displayTests}
           invoice={invoice}
           pricing={pricing}
           formatCurrency={formatCurrency}
@@ -517,11 +518,12 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                   <tr>
                     <th className="text-left p-2 w-8 dark:text-white">#</th>
                     <th className="text-left p-2 dark:text-white">Test Name</th>
+                    <th className="text-center p-2 w-28 dark:text-white">Required Time</th>
                     <th className="text-right p-2 w-20 dark:text-white">Price</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tests.map((test, i) => (
+                  {(patientTests.length > 0 ? patientTests : tests).map((test, i) => (
                     <tr key={i} className="border-t dark:border-gray-600">
                       <td className="p-2 dark:text-white">{i + 1}</td>
                       <td
@@ -530,7 +532,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
                           (test.status === "cancelled" ? "line-through text-red-500" : "")
                         }
                       >
-                        {test.name}
+                        {test.testName || test.name}
+                      </td>
+
+                      <td className="p-2 text-center dark:text-white">
+                        {test.timeRequired ? test.timeRequired : "-"}
                       </td>
 
                       <td

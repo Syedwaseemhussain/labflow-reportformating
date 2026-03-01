@@ -42,6 +42,7 @@ type Txn = {
     gender?: string;
     contactNumber?: string;
     dateOfBirth?: string | null;
+    age?: string;
   };
   description?: string;
   type?: "income" | "expense";
@@ -141,15 +142,15 @@ export const TransactionTable = ({
 
 
       // ✅ Calculate age dynamically
-      const calculateAge = (dob: string | null) => {
-        if (!dob) return "N/A";
-        try {
-          const diff = Date.now() - new Date(dob).getTime();
-          return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25)) + " yrs";
-        } catch {
-          return "N/A";
-        }
-      };
+      // const calculateAge = (dob: string | null) => {
+      //   if (!dob) return "N/A";
+      //   try {
+      //     const diff = Date.now() - new Date(dob).getTime();
+      //     return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25)) + " yrs";
+      //   } catch {
+      //     return "N/A";
+      //   }
+      // };
 
       // ✅ Build Invoice Data
       const invoiceData = {
@@ -176,7 +177,9 @@ export const TransactionTable = ({
           gender: patientData.gender || inv.patientId?.gender || "Unknown",
           contactNumber: patientData.contactNumber || inv.patientId?.contactNumber || "N/A",
           dateOfBirth: patientData.dateOfBirth || inv.patientId?.dateOfBirth || null,
-          age: calculateAge(patientData.dateOfBirth || inv.patientId?.dateOfBirth),
+          age: patientData.age
+            || inv.patientId?.age
+            || "-",
         },
         tests: testArray,
       };

@@ -47,6 +47,14 @@ export interface InvoicePDFProps {
 const getValidTests = (tests: any[]) =>
     tests.filter((t) => (t.status || "").toLowerCase() !== "cancelled");
 
+const getPatientDob = (patient: any): string | Date | undefined => {
+    if (patient?.dateOfBirth) return patient.dateOfBirth;
+    if (patient?.dobPrecision === 'year' && patient?.birthYear) {
+        return new Date(`${patient.birthYear}-01-01T00:00:00.000Z`).toISOString();
+    }
+    return undefined;
+};
+
 const formatRegistry = {
     labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
     welfare: { Header: WelfareHeader, Footer: WelfareFooter },
@@ -298,6 +306,8 @@ function Receipt80mm(props: InvoicePDFProps) {
     } = props;
 
     const validTests = getValidTests(tests);
+    // console.log("PDF TESTS:", tests);
+    // console.log("PATIENT IN PDF:", patient);
 
     // ✅ Helper function to split long text
     const splitText = (text: string, maxLength: number) => {
@@ -425,7 +435,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                 <View style={styles.receiptRow}>
                     <Text style={styles.receiptLabel}>Age/Gender:</Text>
                     <Text style={styles.receiptValue}>
-                        {calculateAge(patient?.dateOfBirth)}/{patient?.gender}
+                        {patient?.age || calculateAge(getPatientDob(patient)) || "-"}/{patient?.gender}
                     </Text>
                 </View>
                 {props.sampleCollectionType && (
@@ -447,7 +457,8 @@ function Receipt80mm(props: InvoicePDFProps) {
 
                 <View style={styles.receiptTableHeader}>
                     <Text style={[styles.receiptTableHeaderText, { flex: 0.5 }]}>#</Text>
-                    <Text style={[styles.receiptTableHeaderText, { flex: 4 }]}>Test Name</Text>
+                    <Text style={[styles.receiptTableHeaderText, { flex: 3 }]}>Test Name</Text>
+                    <Text style={[styles.receiptTableHeaderText, { flex: 1.5, textAlign: 'center' }]}>Report Time</Text>
                     <Text style={[styles.receiptTableHeaderText, { flex: 1.5, textAlign: 'right' }]}>Amount</Text>
                 </View>
 
@@ -456,12 +467,16 @@ function Receipt80mm(props: InvoicePDFProps) {
                     <View key={index} style={[styles.receiptTestRow,]}>
                         <Text style={[styles.receiptTestCell, { flex: 0.5 }]}>{index + 1}</Text>
                         <Text
-                            style={[styles.receiptTestCell, { flex: 4 }]}
+                            style={[styles.receiptTestCell, { flex: 3 }]}
                             wrap
                         >
-                            {test?.name || "-"}
+                            {test.testName || test.name}
                         </Text>
-
+                        {test?.timeRequired ? (
+                            <Text style={[styles.receiptTestCell, { flex: 1.5, textAlign: 'center', fontSize: 7 }]}>
+                                {test?.timeRequired || "-"}
+                            </Text>
+                        ) : null}
                         <Text style={[styles.receiptTestCell, { flex: 1.5, textAlign: 'right' }]}>
                             {pricing.isPackage || test.isFromPackage ? '-' : formatCurrency(test.price)}
                         </Text>
@@ -640,7 +655,7 @@ function renderA4HalfContent(
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>PID: {patient.patientId}</Text>
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>Name: {patient.fullName}</Text>
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>
-                            Age/Gender: {calculateAge(patient.dateOfBirth)}/{patient.gender}
+                            Age/Gender: {patient?.age || calculateAge(getPatientDob(patient)) || "-"}/{patient.gender}
                         </Text>
                     </View>
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -666,7 +681,8 @@ function renderA4HalfContent(
 
                     <View style={styles.tableHeader}>
                         <Text style={{ flex: 0.5, fontWeight: 700, fontSize: 8 }}>#</Text>
-                        <Text style={{ flex: 5, fontWeight: 700, fontSize: 8 }}>Test Name</Text>
+                        <Text style={{ flex: 4, fontWeight: 700, fontSize: 8 }}>Test Name</Text>
+                        <Text style={{ flex: 1.5, textAlign: "center", fontWeight: 700, fontSize: 8 }}>Report Time</Text>
                         {copyType === "patient" ? (
                             <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: 8 }}>Amount</Text>
                         ) : null}
@@ -675,7 +691,10 @@ function renderA4HalfContent(
                     {chunk.map((test, i) => (
                         <View key={i} style={styles.tableRow}>
                             <Text style={{ flex: 0.5, fontSize: 8 }}>{i + 1}</Text>
-                            <Text style={{ flex: 5, fontSize: 8 }}>{test.name}</Text>
+                            <Text style={{ flex: 4, fontSize: 8 }}>{test.testName || test.name}</Text>
+                            {test.timeRequired ? (
+                                <Text style={{ flex: 1.5, textAlign: "center", fontSize: 7 }}>{test.timeRequired || "-"}</Text>
+                            ) : null}
                             {copyType === "patient" ? (
                                 <Text style={{ flex: 1.5, textAlign: "right", fontSize: 8 }}>
                                     {pricing.isPackage || test.isFromPackage ? "-" : formatCurrency(test.price)}
@@ -836,7 +855,7 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
                         {[
                             ["Patient ID", patient.patientId],
                             ["Name", patient.fullName],
-                            ["Age/Gender", `${calculateAge(patient.dateOfBirth)}/${patient.gender}`],
+                            ["Age/Gender", `${patient?.age || calculateAge(getPatientDob(patient)) || "-"}/${patient.gender}`],
                             ["Contact", patient.contactNumber],
                             ["Date", formatDate(invoice?.createdAt || new Date())],
                             ["Invoice #", invoice?.invoiceNumber || "N/A"],
@@ -871,14 +890,18 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
 
                     <View style={styles.tableHeader}>
                         <Text style={{ flex: 0.5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>#</Text>
-                        <Text style={{ flex: 5, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Test Name</Text>
+                        <Text style={{ flex: 4, fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Test Name</Text>
+                        <Text style={{ flex: 1.5, textAlign: "center", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Report Time</Text>
                         <Text style={{ flex: 1.5, textAlign: "right", fontWeight: 700, fontSize: isA5 ? 9 : 10 }}>Amount</Text>
                     </View>
 
                     {chunk.map((test, i) => (
                         <View key={i} style={styles.tableRow}>
                             <Text style={{ flex: 0.5, fontSize: isA5 ? 9 : 10 }}>{i + 1}</Text>
-                            <Text style={{ flex: 5, fontSize: isA5 ? 9 : 10 }}>{test.name}</Text>
+                            <Text style={{ flex: 4, fontSize: isA5 ? 9 : 10 }}>{test.testName || test.name}</Text>
+                            {test.timeRequired ? (
+                                <Text style={{ flex: 1.5, textAlign: "center", fontSize: isA5 ? 8 : 9 }}>{test.timeRequired || "-"}</Text>
+                            ) : null}
                             <Text style={{ flex: 1.5, textAlign: "right", fontSize: isA5 ? 9 : 10 }}>
                                 {pricing.isPackage || test.isFromPackage ? "-" : formatCurrency(test.price)}
                             </Text>

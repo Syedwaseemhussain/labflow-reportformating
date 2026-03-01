@@ -24,6 +24,7 @@ import { BankCardController } from './bank-card/bank-card.controller';
 import { BankCardService } from './bank-card/bank-card.service'; // ❌ previously '../../' — now ✅ '../'
 
 import { PatientAccessModule } from '@/modules/patient-access/patient-access.module';
+import { LabTest, LabTestSchema } from '@/modules/laboratories/lab-tests/schemas/lab-test.schema';
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { HealthPackage, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
 import { TenantModule } from '@/shared/common/tenant/tenant.module';
@@ -40,6 +41,7 @@ import { TenantModule } from '@/shared/common/tenant/tenant.module';
       { name: DoctorCommissionPayment.name, schema: DoctorCommissionPaymentSchema },
       { name: Patient.name, schema: PatientSchema },
       { name: LabSettings.name, schema: LabSettingsSchema },
+      {name: LabTest.name, schema: LabTestSchema},
       { name: HealthPackage.name, schema: HealthPackageSchema },
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),

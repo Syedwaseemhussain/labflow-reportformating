@@ -197,8 +197,15 @@ export function useQuickTestRegistration() {
         const cleanedData = { ...patientData };
         if (patientData.dobMode === 'age' && patientData.ageYears) {
             const birthYear = new Date().getFullYear() - Math.floor(patientData.ageYears);
-            cleanedData.dateOfBirth = new Date(birthYear, 0, 1);
+            cleanedData.dobPrecision = 'year';
+            cleanedData.birthYear = birthYear;
+            cleanedData.dateOfBirth = undefined;
+        } else if (patientData.dateOfBirth) {
+            cleanedData.dobPrecision = 'date';
+            cleanedData.birthYear = new Date(patientData.dateOfBirth).getFullYear();
         }
+        delete cleanedData.ageYears;
+        delete cleanedData.dobMode;
         return cleanedData;
     }, []);
 
@@ -231,7 +238,7 @@ export function useQuickTestRegistration() {
             // ✅ FIX: Compare by patient _id instead of name+contact
             const isSamePatient = generatedInvoice?.patient?._id === patientForm?._id;
             const shouldUpdate = !!generatedInvoice?._id && isSamePatient;
-            console.time("quick-test-api");
+            //console.time("quick-test-api");
             const res = await apiClient.post('/patients/quick-test', {
                 patient: {
                     ...patientDataForBackend,
@@ -259,7 +266,7 @@ export function useQuickTestRegistration() {
                 isUpdate: shouldUpdate,
                 existingInvoiceId: shouldUpdate ? generatedInvoice?._id : undefined,
             });
-            console.timeEnd("quick-test-api");
+            //console.timeEnd("quick-test-api");
             toast({
                 title: shouldUpdate ? 'Invoice Updated!' : 'Patient & Tests Registered!',
                 description: `Invoice #${res.data?.invoice?.invoiceNumber || ''}`,
