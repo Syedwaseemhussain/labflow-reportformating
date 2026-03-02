@@ -848,8 +848,10 @@ export const TestResultPDFContent = ({
     user?.role?.name === "doctor" && user?.name
       ? `Dr. ${user.name}`
       : user?.jobTitle && user?.name
-        ? `${user.name}-(${user.jobTitle}) `
-        : "Lab Tech";
+        ? `${user.name} (${user.jobTitle})`
+        : user?.name
+          ? user.name
+          : "Lab Tech";
 
   const status = result?.patientTest?.status || result?.status || "-";
   const showWatermark = branding?.showUnverifiedWatermark;
@@ -872,7 +874,10 @@ export const TestResultPDFContent = ({
     !isApproved &&
     status === "completed";
 
+  const normalizedStatus = (status || "").toLowerCase();
+
   const hasReporter =
+    (normalizedStatus === "completed" || normalizedStatus === "approved") &&
     typeof reporter === "string" &&
     reporter.trim().length > 0;
 

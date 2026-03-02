@@ -39,6 +39,7 @@ export interface InvoicePDFProps {
     baseUrl: string;
     printedBy?: string;
     printedAt?: Date | string;
+    referredByName? : string;
     sampleCollectionType?: string;
 }
 
@@ -436,6 +437,18 @@ function Receipt80mm(props: InvoicePDFProps) {
                     <Text style={styles.receiptLabel}>Age/Gender:</Text>
                     <Text style={styles.receiptValue}>
                         {patient?.age || calculateAge(getPatientDob(patient)) || "-"}/{patient?.gender}
+                    </Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Contact:</Text>
+                    <Text style={styles.receiptValue}>
+                        {patient.contactNumber || "-"}
+                    </Text>
+                </View>
+                <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>Reffered By:</Text>
+                    <Text style={styles.receiptValue}>
+                        {props.referredByName || "-"}
                     </Text>
                 </View>
                 {props.sampleCollectionType && (

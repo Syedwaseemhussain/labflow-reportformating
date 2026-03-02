@@ -158,7 +158,7 @@ export class PatientTestService {
         _id: { $in: invoice.testIds },
         lab: new Types.ObjectId(labId),
        })
-      .select('testName price status sampleStatus sampleCollectionType visitDate timeRequired')
+      .select('testName price status sampleStatus sampleCollectionType visitDate timeRequired referredByName')
       .lean();
 }
 

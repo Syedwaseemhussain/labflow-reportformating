@@ -12,7 +12,7 @@ export interface TestItem {
   price: number;
   timeRequired?: string;
   type?: string;
-  patientTestId : string;
+  patientTestId: string;
 }
 
 export interface InvoiceData {
@@ -101,6 +101,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
     referredByName,
     packageMeta,
     sampleCollectionType,
+
   }: {
     patientId: string;
     tests: TestItem[];
@@ -169,6 +170,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
           paidAmount: paymentStatus === "Paid" ? totalAmount : paymentStatus === "Partially Paid" ? Number(paidAmount) : 0,
           totalAmount,
           sampleCollectionType,
+          referredByName,
           // ✅ PACKAGE SUPPORT
           packageId: packageMeta?.packageId,
           packageName: packageMeta?.packageName,
@@ -176,7 +178,7 @@ export const useInvoiceGeneration = ({ onSuccess, onError }: UseInvoiceGeneratio
         },
       );
 
-      console.log('response', response.data)
+      //console.log('response', response.data)
 
       const { invoice, accessPin } = response.data;
       const completeInvoice = { ...invoice, accessPin };

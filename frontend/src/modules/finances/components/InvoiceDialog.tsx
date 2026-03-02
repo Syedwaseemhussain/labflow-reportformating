@@ -229,6 +229,10 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   };
   const displayTests =
     patientTests.length > 0 ? patientTests : tests;
+  const referredByName =
+    displayTests?.[0]?.referredByName || null;
+
+ 
   const handlePrint = async (layout: "80mm" | "A5" | "A4" | "A4Half") => {
     try {
       const printTime = new Date();
@@ -249,9 +253,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           baseUrl={baseUrl}
           printedBy={user?.name || user?.email || "System"}
           printedAt={printTime}
+          referredByName={referredByName}
           sampleCollectionType={displayCollection !== "-" && displayCollection !== "LOADING..."
             ? displayCollection
             : undefined
+
           }
         />
       ).toBlob();
@@ -299,6 +305,8 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           baseUrl={baseUrl}
           printedBy={user?.fullName || user?.email || "System"}
           printedAt={printTime}
+          referredByName={referredByName}
+
         />
       ).toBlob();
 

@@ -660,7 +660,7 @@ export class PatientService {
     const [labTests, doctors, invoiceNumber, referenceId] = await Promise.all([
       this.labTestModel.find({ _id: { $in: validTestIds }, labId, isActive: true })
         .select('_id price timeRequired testName').session(session).lean(),
-      doctorIds.length > 0 ? this.doctorModel.find({ _id: { $in: doctorIds }, labId }).select('_id commission').session(session).lean() : Promise.resolve([]),
+      doctorIds.length > 0 ? this.doctorModel.find({ _id: { $in: doctorIds }, labId }).select('_id commission doctorName').session(session).lean() : Promise.resolve([]),
       generateInvoiceNumber(labShortCode, labId, this.invoiceCounterModel, session),
       generateReferenceId(labShortCode, labId, this.invoiceCounterModel, session),
     ]);
@@ -675,11 +675,23 @@ export class PatientService {
       throw new BadRequestException('One or more referring doctors not found in your lab');
     }
 
+
+
     const labTestMap = new Map(labTests.map(t => [t._id.toString(), t]));
 
     const docs = tests.map(t => {
       const labTest = labTestMap.get(t.test.toString());
       if (!labTest) throw new BadRequestException(`Test data lost for: ${t.test}`);
+
+      const doctorObjId = this.safeObjId(t.referredDoctorId);
+
+      let snapshotName = '';
+      if (doctorObjId) {
+        const d = (doctors as any[]).find(x => x._id.toString() === doctorObjId.toString());
+        snapshotName = (d?.doctorName || '').trim() || (t.referredByName || '').trim();
+      } else {
+        snapshotName = (t.referredByName || '').trim();
+      }
 
       const isRadiology = t.type?.toLowerCase() === 'radiology';
 
@@ -699,8 +711,8 @@ export class PatientService {
         testName: t.testName,
         timeRequired: labTest.timeRequired,
         price: labTest.price,                          // ✅ DB price, not client price
-        referredDoctorId: this.safeObjId(t.referredDoctorId),
-        referredByName: t.referredByName || '',
+        referredDoctorId: doctorObjId,
+        referredByName: snapshotName,
         assignedBy: user._id,
         visitDate: normalizedDate,
         invoiceNumber,
@@ -1017,7 +1029,7 @@ export class PatientService {
     if (!isValidObjectId(existingInvoiceId))
       throw new BadRequestException('Invalid invoice id');
 
-    // 1) Load invoice (session-locked read)
+    // 1) Load invoice
     const existingInvoice = await this.invoiceModel
       .findOne({ _id: new Types.ObjectId(existingInvoiceId), labId: labObjectId })
       .populate('patientId')
@@ -1027,14 +1039,12 @@ export class PatientService {
 
     if (!existingInvoice) throw new NotFoundException('Invoice not found');
 
-    // ✅ Guard: financial integrity
-    // if (['Paid', 'Partially Paid'].includes(existingInvoice.paymentStatus))
-    //   throw new BadRequestException('Paid or Partially Paid invoice cannot be modified');
+    // ✅ PATCH 1: Pehle IDs extract karo
+    const existingTestDocIds = ((existingInvoice.testIds || []) as any[])
+      .map(x => new Types.ObjectId(x._id?.toString() || x.toString()));
 
-    // 2) Update patient + load current tests in parallel
+    // 2) Patient update + currentTests parallel
     const { dobMode, referredBy, ageYears, ...cleanPatientData } = body.patient;
-
-    // Build update ops: $unset dateOfBirth when switching to year-only
     const patientUpdateOps: any = { $set: cleanPatientData };
     if (cleanPatientData.dobPrecision === 'year') {
       delete cleanPatientData.dateOfBirth;
@@ -1047,142 +1057,149 @@ export class PatientService {
         patientUpdateOps,
         { new: true, session },
       ),
-      this.patientTestModel.find({
-        _id: { $in: existingInvoice.testIds }
-      }).session(session),
+      // ✅ PATCH 1 applied: clean IDs use kar rahe hain
+      this.patientTestModel
+        .find({ _id: { $in: existingTestDocIds } })
+        .session(session),
     ]);
 
     if (!updatedPatient) throw new NotFoundException('Patient not found for this lab');
 
     const patientObjectId = (existingInvoice.patientId as any)._id;
 
-    // 3) Sync tests — per-test granular commission handling (A approach)
-    const syncedTestIds: Types.ObjectId[] = [];
-    const newlyCreatedTests: any[] = [];
-    // 🔥 Fetch all LabTests once (snapshot source of truth)
+    // 3) LabTests + Doctors fetch
     const bodyTestIds = body.tests
       .map(t => this.safeObjId(t.test))
       .filter(Boolean) as Types.ObjectId[];
 
-    const labTests = await this.labTestModel
-      .find({ _id: { $in: bodyTestIds }, labId: labObjectId })
-      .select('_id timeRequired')
-      .session(session)
-      .lean();
+    const allDoctorIds = [...new Set(
+      body.tests
+        .map(t => t.referredDoctorId?.toString())
+        .filter((id): id is string => !!id)
+    )];
 
-    const labTestMap = new Map(
-      labTests.map(t => [t._id.toString(), t])
+    const [labTests, fetchedDoctors] = await Promise.all([
+      this.labTestModel
+        .find({ _id: { $in: bodyTestIds }, labId: labObjectId })
+        .select('_id timeRequired')
+        .session(session)
+        .lean(),
+      // ✅ PATCH 2: sirf ek baar fetch
+      allDoctorIds.length > 0
+        ? this.doctorModel
+          .find({ _id: { $in: allDoctorIds }, labId: labObjectId })
+          .select('_id doctorName')
+          .session(session)
+          .lean()
+        : Promise.resolve([]),
+    ]);
+
+    const labTestMap = new Map(labTests.map(t => [t._id.toString(), t]));
+    const doctorMap = new Map<string, any>(
+      fetchedDoctors.map(d => [d._id.toString(), d] as [string, any])
     );
     const testMap = new Map(currentTests.map(t => [t.test.toString(), t]));
+
+    // 4) Loop — sync tests
+    const syncedTestIds: Types.ObjectId[] = [];
 
     for (const t of body.tests) {
       const testId = this.safeObjId(t.test);
       if (!testId) throw new BadRequestException(`Invalid test id: ${t.test}`);
 
       const referredDoctorId = this.safeObjId(t.referredDoctorId);
-      const newPrice = Number(t.price || 0);
+      let snapshotName = '';
 
+      if (referredDoctorId) {
+        const d = doctorMap.get(referredDoctorId.toString());
+        // ✅ PATCH 3: fallback restored
+        snapshotName = (d?.doctorName || '').trim() || (t.referredByName || '').trim();
+      } else {
+        snapshotName = (t.referredByName || '').trim();
+      }
+
+      const newPrice = Number(t.price || 0);
+      const labTest = labTestMap.get(testId.toString());
       let patientTest = testMap.get(testId.toString());
 
       if (!patientTest) {
-        const labTest = labTestMap.get(testId.toString());
-        // Create new test
+        // Genuinely naya test
         const [created] = await this.patientTestModel.create(
           [{
             lab: labObjectId, patient: patientObjectId, assignedBy: userId,
             test: testId, timeRequired: labTest?.timeRequired,
-            testName: t.testName, price: newPrice, visitDate: existingInvoice.visitDate,
-            invoiceNumber: existingInvoice.invoiceNumber, referenceId: existingInvoice.referenceId,
-            referredDoctorId, referredByName: t.referredByName || '', status: 'pending'
+            testName: t.testName, price: newPrice,
+            visitDate: existingInvoice.visitDate,
+            invoiceNumber: existingInvoice.invoiceNumber,
+            referenceId: existingInvoice.referenceId,
+            referredDoctorId, referredByName: snapshotName, status: 'pending',
           }],
           { session },
         );
         patientTest = created;
-        newlyCreatedTests.push(patientTest);
       } else {
-        const labTest = labTestMap.get(testId.toString());
-        // Update existing — check if commission-affecting fields changed
         testMap.delete(testId.toString());
-        
-
         patientTest.testName = t.testName;
-        patientTest.referredByName = t.referredByName || '';
         patientTest.price = newPrice;
         patientTest.referredDoctorId = referredDoctorId;
-        patientTest.timeRequired = labTest?.timeRequired; 
-
+        patientTest.referredByName = snapshotName;
+        patientTest.timeRequired = labTest?.timeRequired;
         await patientTest.save({ session });
       }
+
       syncedTestIds.push(patientTest._id);
     }
 
-    // 4) Remove deleted tests + their commissions
-    const prevIds = ((existingInvoice.testIds || []) as any[]).map(x => x._id?.toString() || x.toString());
+    // 5) Deleted tests remove karo
+    // ✅ PATCH 4: existingTestDocIds use karo, populate wali list nahi
+    const prevIds = existingTestDocIds.map(id => id.toString());
     const newIds = syncedTestIds.map(x => x.toString());
     const removedIds = prevIds.filter(id => !newIds.includes(id));
 
     if (removedIds.length > 0) {
-      const removedObjectIds = removedIds.map(id => new Types.ObjectId(id));
-
-      // const removedTests = await this.patientTestModel
-      //   .find({ _id: { $in: removedObjectIds }, lab: labObjectId, patient: patientObjectId }, { referredDoctorId: 1 })
-      //   .session(session);
-
-      // // Group by doctor for efficient bulk removal
-      // const byDoctor = new Map<string, Types.ObjectId[]>();
-      // for (const rt of removedTests) {
-      //   const dId = rt.referredDoctorId?.toString();
-      //   if (!dId) continue;
-      //   if (!byDoctor.has(dId)) byDoctor.set(dId, []);
-      //   byDoctor.get(dId)!.push(rt._id);
-      // }
-
-      // for (const [doctorIdStr, tIds] of byDoctor.entries()) {
-      //   await this.removeDoctorCommissionsByTestIds(tIds, new Types.ObjectId(doctorIdStr), labObjectId, session);
-      // }
-
       await this.patientTestModel.deleteMany(
         {
-          _id: { $in: removedObjectIds },
+          _id: { $in: removedIds.map(id => new Types.ObjectId(id)) },
           lab: labObjectId,
-          patient: patientObjectId
+          patient: patientObjectId,
         },
-        { session }
+        { session },
       );
     }
 
-
-    // 6) ✅ A: Re-fetch from DB for tamper-proof subtotal
+    // 6) Tamper-proof subtotal
     const currentFinalTests = await this.patientTestModel
       .find({ _id: { $in: syncedTestIds }, lab: labObjectId, patient: patientObjectId })
       .session(session);
 
-    const subtotal = Math.round(currentFinalTests.reduce((sum, x: any) => sum + Number(x.price || 0), 0));
+    const subtotal = Math.round(
+      currentFinalTests.reduce((sum, x: any) => sum + Number(x.price || 0), 0)
+    );
 
-    // ✅ A: discountType validation in update
+    // 7) Discount + Payment
     const discountType = body.invoice?.discountType || 'percentage';
     if (!VALID_DISCOUNT_TYPES.includes(discountType))
       throw new BadRequestException('Invalid discount type');
 
     const { discountAmount, finalDiscount, finalFixedDiscount } = this.calcDiscount(
-      subtotal, discountType, Number(body.invoice?.discount || 0), Number(body.invoice?.fixedDiscount || 0),
+      subtotal, discountType,
+      Number(body.invoice?.discount || 0),
+      Number(body.invoice?.fixedDiscount || 0),
     );
 
     const totalAmount = Math.round(Math.max(subtotal - discountAmount, 0));
     const { status, paidAmount } = this.calcPaymentStatus(body.invoice, totalAmount);
 
-    // ✅ A: paymentMethod validation in update
     if ((status === 'Paid' || status === 'Partially Paid') && !body.invoice?.paymentMethod)
       throw new BadRequestException('Payment method required');
 
-    // 7) Update invoice
+    // 8) Invoice update
     const updatedInvoice = await this.invoiceModel.findOneAndUpdate(
       { _id: existingInvoice._id, labId: labObjectId },
       {
         testIds: syncedTestIds,
         subtotal, discountType,
-        discount: finalDiscount,
-        fixedDiscount: finalFixedDiscount,
+        discount: finalDiscount, fixedDiscount: finalFixedDiscount,
         discountAmount, totalAmount, paidAmount,
         paymentStatus: status,
         paymentMethod: body.invoice?.paymentMethod,
@@ -1191,36 +1208,26 @@ export class PatientService {
       { new: true, session },
     );
 
+    // 9) Commissions rebuild
+    const allOriginalTestIds = existingTestDocIds; // ✅ already extracted upar
 
-    const allOriginalTestIds = ((existingInvoice.testIds || []) as any[])
-      .map(x => new Types.ObjectId(x._id?.toString() || x.toString()));
-
-    // Remove all existing earned commissions for this invoice
     const existingCommissions = await this.doctorCommissionModel
-      .find(
-        {
-          labId: labObjectId,
-          testId: { $in: allOriginalTestIds },  // ← yeh hamesha correct hai
-        },
-        null,
-        { session }
-      )
+      .find({ labId: labObjectId, testId: { $in: allOriginalTestIds } }, null, { session })
       .lean();
 
     if (existingCommissions.length > 0) {
       const totalsByDoctor = new Map<string, { amount: number; count: number }>();
-
       for (const c of existingCommissions) {
-        const doctorIdStr = c.doctorId.toString();
-        const agg = totalsByDoctor.get(doctorIdStr) ?? { amount: 0, count: 0 };
+        const key = c.doctorId.toString();
+        const agg = totalsByDoctor.get(key) ?? { amount: 0, count: 0 };
         agg.amount += Number(c.commissionAmount || 0);
         agg.count += 1;
-        totalsByDoctor.set(doctorIdStr, agg);
+        totalsByDoctor.set(key, agg);
       }
 
       await this.doctorCommissionModel.deleteMany(
-        { labId: labObjectId, testId: { $in: allOriginalTestIds }, },
-        { session }
+        { labId: labObjectId, testId: { $in: allOriginalTestIds } },
+        { session },
       );
 
       const reverseOps = [...totalsByDoctor.entries()].map(([doctorIdStr, agg]) => ({
@@ -1239,17 +1246,14 @@ export class PatientService {
         await this.doctorModel.bulkWrite(reverseOps, { session });
       }
     }
-    const invoiceObjectId = new Types.ObjectId(existingInvoice._id.toString());
-    // 2️⃣ Rebuild commissions using NEW totals
+
     await this.updateDoctorCommissions(
-      currentFinalTests,
-      labObjectId,
-      updatedPatient,
-      subtotal,        // NEW subtotal
-      totalAmount,     // NEW total
-      invoiceObjectId,
-      session
+      currentFinalTests, labObjectId, updatedPatient,
+      subtotal, totalAmount,
+      new Types.ObjectId(existingInvoice._id.toString()),
+      session,
     );
+
     this.logger.debug(`[QuickTest] updateQuickTest internal: ${Date.now() - start}ms`);
 
     return {

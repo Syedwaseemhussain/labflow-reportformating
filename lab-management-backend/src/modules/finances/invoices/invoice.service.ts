@@ -236,25 +236,41 @@ export class InvoiceService {
       );
 
       // ✅ STEP 3: Prepare and insert test data
-      const testData = tests.map((test) => {
-        const labTest = labTestMap.get(test.test.toString());
+      const testData = await Promise.all(
+        tests.map(async (test) => {
+          let snapshotDoctorName: string | null = null;
+          let doctorObjectId: Types.ObjectId | undefined;
 
-        return {
-          lab: new Types.ObjectId(user.labId),
-          patient: new Types.ObjectId(patientId),
-          assignedBy: new Types.ObjectId(user._id),
-          test: new Types.ObjectId(test.test),
-          testName: test.testName,
-          timeRequired: labTest?.timeRequired,
-          price: test.price,
-          visitDate: finalVisitDate,
-          invoiceNumber,
-          referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-          referredByName: test.referredByName || "",
-          sampleCollectionType: sampleCollectionType || "lab",
-          status: "pending" as const,
-        };
-      });
+          if (test.referredDoctorId) {
+            const doctor = await this.doctorModel.findOne({
+              _id: new Types.ObjectId(test.referredDoctorId),
+              labId: new Types.ObjectId(user.labId),
+            }).select('doctorName').lean();
+
+            doctorObjectId = new Types.ObjectId(test.referredDoctorId);
+            snapshotDoctorName = doctor?.doctorName?.trim() || null;
+          }
+          else if (test.referredByName) {
+            snapshotDoctorName = test.referredByName.trim();
+          }
+          const labTest = labTestMap.get(test.test.toString());
+
+          return {
+            lab: new Types.ObjectId(user.labId),
+            patient: new Types.ObjectId(patientId),
+            assignedBy: new Types.ObjectId(user._id),
+            test: new Types.ObjectId(test.test),
+            testName: test.testName,
+            timeRequired: labTest?.timeRequired,
+            price: test.price,
+            visitDate: finalVisitDate,
+            invoiceNumber,
+            referredDoctorId: doctorObjectId,
+            referredByName: snapshotDoctorName,
+            sampleCollectionType: sampleCollectionType || "lab",
+            status: "pending" as const,
+          };
+        }));
 
       insertedTests = await this.patientTestModel.insertMany(testData, { session, ordered: false });
 
@@ -458,6 +474,23 @@ export class InvoiceService {
             `Test "${test.testName}" already assigned in another invoice for this patient on this date`
           );
         }
+
+        // Referal Doctor
+        let snapshotDoctorName: string | null = null;
+        let doctorObjectId: Types.ObjectId | undefined;
+
+        if (test.referredDoctorId) {
+          const doctor = await this.doctorModel.findOne({
+            _id: new Types.ObjectId(test.referredDoctorId),
+            labId: new Types.ObjectId(user.labId),
+          }).select('doctorName').lean();
+
+          doctorObjectId = new Types.ObjectId(test.referredDoctorId);
+          snapshotDoctorName = doctor?.doctorName?.trim() || null;
+        }
+        else if (test.referredByName) {
+          snapshotDoctorName = test.referredByName.trim();
+        }
         //checking already in invoice
         const existingTest = test.patientTestId
           ? await this.patientTestModel.findOne({
@@ -475,18 +508,28 @@ export class InvoiceService {
           // ✅ UPDATE existing test
           const oldPrice = existingTest.price;
           const oldDoctorId = existingTest.referredDoctorId?.toString();
-          const newDoctorId = test.referredDoctorId;
           const labTest = labTestMap.get(test.test.toString());
 
-          const needsCommissionUpdate = oldPrice !== test.price || oldDoctorId !== newDoctorId;
+          // Comission Dr Update
+          const oldName = (existingTest.referredByName || "").trim();
+          const newName = (snapshotDoctorName || "").trim();
+          const needsCommissionUpdate =
+            oldPrice !== test.price ||
+            oldDoctorId !== (doctorObjectId?.toString() || undefined) ||
+            oldName !== newName;
 
           if (needsCommissionUpdate) {
             testsWithCommissionUpdates.push({
               existingTest: { ...existingTest.toObject() },
-              newData: test,
+              newData: {
+                ...test,
+                referredDoctorId: doctorObjectId?.toString(),
+                referredByName: snapshotDoctorName || "",
+              },
               operation: 'update'
             });
           }
+
 
           // ✅ FIX: Proper update operation
           testOperations.push({
@@ -497,8 +540,8 @@ export class InvoiceService {
                   testName: test.testName,
                   price: test.price,
                   timeRequired: labTest?.timeRequired,
-                  referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-                  referredByName: test.referredByName || "",
+                  referredDoctorId: doctorObjectId,
+                  referredByName: snapshotDoctorName,
                   sampleCollectionType: data.sampleCollectionType || existingTest.sampleCollectionType,
                 }
               }
@@ -522,8 +565,8 @@ export class InvoiceService {
             visitDate: invoice.visitDate,
             invoiceNumber: invoice.invoiceNumber,
             sampleCollectionType: data.sampleCollectionType || "lab",
-            referredDoctorId: test.referredDoctorId ? new Types.ObjectId(test.referredDoctorId) : undefined,
-            referredByName: test.referredByName || "",
+            referredDoctorId: doctorObjectId,
+            referredByName: snapshotDoctorName,
             status: "pending" as const,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -538,7 +581,11 @@ export class InvoiceService {
           if (test.referredDoctorId) {
             testsWithCommissionUpdates.push({
               testId: newTestId,
-              newData: test,
+              newData: {
+                ...test,
+                referredDoctorId: doctorObjectId?.toString(),
+                referredByName: snapshotDoctorName || "",
+              },
               operation: 'create'
             });
           }
