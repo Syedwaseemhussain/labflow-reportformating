@@ -204,7 +204,7 @@ export class LabTestService {
   //------------------Lab Departments--------------
 
   //  -------------Ranges check----------------
-  private classifyParameter(param: any, testCategory: string) {
+  private classifyParameter(param: any,testName: string, testCategory: string) {
     const name = param.name.toLowerCase();
     const range = (param.normalRange || "").toLowerCase().trim();
 
@@ -266,7 +266,23 @@ export class LabTestService {
       };
     }
 
-    // 🔹1.3 Semen
+    // 🔹1.3 Semen Analysis - Opinion Dropdown
+    if (name.includes("opinion") && testName?.toLowerCase().includes("semen")) {
+      return {
+        inputType: "dropdown",
+        options: [
+          "Normal Semen",
+          "Azoospermia",
+          "Oligospermia",
+          "Necrozoospermia",
+          "Oligonecrozoospermia",
+          "Asthenozoospermia",
+          "Teratozoospermia",
+          "Oligoasthenoteratozoospermia (OAT)",
+        ]
+      };
+    }
+    // 🔹1.3.1 Semen Analysis - Opinion Dropdown
     if (
       testCategory?.toLowerCase() === "andrology" &&
       (name.includes("sperm") || name.includes("count"))
@@ -276,6 +292,7 @@ export class LabTestService {
         inputType: "text",
       };
     }
+
 
     // 🔹 2. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
     if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {
@@ -357,7 +374,7 @@ export class LabTestService {
     // 🧠 Classify each parameter intelligently
     test.parameters = (test.parameters || []).map((param: any) => ({
       ...param,
-      classification: this.classifyParameter(param, test.testCategory),
+      classification: this.classifyParameter(param, test.testName, test.testCategory),
     }));
     return test; // ✅ Final return
   }

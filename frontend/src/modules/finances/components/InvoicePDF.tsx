@@ -446,7 +446,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                     </Text>
                 </View>
                 <View style={styles.receiptRow}>
-                    <Text style={styles.receiptLabel}>Reffered By:</Text>
+                    <Text style={styles.receiptLabel}>ReferredByName By:</Text>
                     <Text style={styles.receiptValue}>
                         {props.referredByName || "-"}
                     </Text>

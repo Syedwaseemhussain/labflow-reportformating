@@ -154,7 +154,15 @@ export function useQuickTestRegistration() {
 
         if (!form?.fullName?.trim()) err.fullName = 'Full Name required';
         if (!form?.gender) err.gender = 'Gender required';
-        if (!form?.dateOfBirth && !form?.ageYears) err.dateOfBirth = 'DOB or Age required';
+        if (form?.dobPrecision === 'year') {
+            if (!form?.birthYear) {
+                err.dateOfBirth = 'Birth year required';
+            }
+        } else {
+            if (!form?.dateOfBirth && !form?.ageYears) {
+                err.dateOfBirth = 'DOB or Age required';
+            }
+        }
         if (form?.isManualPatientId && !form?.patientId?.trim()) {
             err.patientId = 'Patient ID / MR No required if manual entry is enabled';
         }
@@ -251,7 +259,7 @@ export function useQuickTestRegistration() {
                     price: t.price,
                     referredDoctorId: selectedDoctorId,
                     referredByName: searchDoctor || '',
-                    
+
                 })),
                 invoice: {
                     ...billing,
@@ -278,8 +286,13 @@ export function useQuickTestRegistration() {
             });
 
             if (res.data.patient) {
+                const p = res.data.patient;
                 setPatientForm(prev => ({
-                    ...res.data.patient,
+                    ...p,
+                    ageYears: p.dobPrecision === 'year'
+                        ? new Date().getFullYear() - p.birthYear
+                        : undefined,
+                    dobMode: p.dobPrecision === 'year' ? 'age' : 'date',
                     noMobile: !res.data.patient.contactNumber || res.data.patient.contactNumber.trim() === ""
                 }));
             }

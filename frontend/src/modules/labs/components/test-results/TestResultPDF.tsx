@@ -558,6 +558,9 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
                     <Text
                       style={[
                         styles.valueText,
+                        {
+                          fontSize: param.valueType === "text" ? 9 : 11,
+                        },  
                         isOutOfRange
                           ? {
                             fontFamily: "DejaVu",
@@ -975,7 +978,11 @@ export const TestResultPDFContent = ({
                   <Text>
                     <Text style={styles.label}>Collected At: </Text>
                     <Text style={styles.value}>
-                      {result?.sampleCollection?.collectionSpot || "Lab"}
+                      <Text style={styles.value}>
+                        {isSampleBasic
+                          ? (result?.patientTest?.sampleCollectionType || "Lab")
+                          : (result?.sampleCollection?.collectionSpot || "Lab")}
+                      </Text>
                     </Text>
                   </Text>
                 </View>
