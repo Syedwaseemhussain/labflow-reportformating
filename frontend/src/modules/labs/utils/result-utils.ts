@@ -410,6 +410,46 @@ function evaluateExpression(num: number, expr: string): ResultIndicator {
   return makeResult("normal", false, "Normal", "normal");
 }
 
+function matchesExpression(num: number, expr: string): boolean {
+  const e = normalizeRange(expr);
+
+  const rangeMatch = e.match(/(-?[\d,.]+)\s*-\s*\+?(-?[\d,.]+)/);
+  if (rangeMatch) {
+    const lo = parseNumericToken(rangeMatch[1]);
+    const hi = parseNumericToken(rangeMatch[2]);
+    return num >= lo && num <= hi;
+  }
+
+  const uptoMatch = e.match(/up\s*to\s*([\d,.]+)/i);
+  if (uptoMatch) {
+    const t = parseNumericToken(uptoMatch[1]);
+    return num <= t;
+  }
+
+  const ltMatch = e.match(/^(<=?)\s*([\d,.]+)/);
+  if (ltMatch) {
+    const t = parseNumericToken(ltMatch[2]);
+    return ltMatch[1] === "<=" ? num <= t : num < t;
+  }
+
+  const gtMatch = e.match(/^(>=?)\s*([\d,.]+)/);
+  if (gtMatch) {
+    const t = parseNumericToken(gtMatch[2]);
+    return gtMatch[1] === ">=" ? num >= t : num > t;
+  }
+
+  return false;
+}
+
+function expressionDirection(expr: string): "up" | "down" {
+  const e = normalizeRange(expr);
+
+  if (/^up\s*to\s*[\d,.]+/i.test(e)) return "down";
+  if (/^(<=?|<)\s*[\d,.]+/.test(e)) return "down";
+  if (/^(>=?|>)\s*[\d,.]+/.test(e)) return "up";
+  return "up";
+}
+
 // ─────────────────────────────────────────────
 // LABEL → SEVERITY + DIRECTION
 // Generic linguistic mappings — NOT test-specific knowledge.
@@ -426,7 +466,7 @@ function labelToSeverity(label: string): Severity {
     return "borderline";
 
   if (["high", "low", "abnormal", "positive", "deficient",
-    "elevated", "excess", "insufficient"].some(w => l.includes(w)))
+    "elevated", "excess", "insufficient", "disease"].some(w => l.includes(w)))
     return "abnormal";
 
   if (["normal", "negative", "adequate", "sufficient", "acceptable",
@@ -440,7 +480,7 @@ function labelToSeverity(label: string): Severity {
 function labelToDirection(label: string, fallback: "up" | "down" = "up"): Direction {
   const l = label.toLowerCase();
 
-  if (["low", "deficient", "insufficient", "below"].some(w => l.includes(w)))
+  if (["low", "deficient", "insufficient", "below", "failure", "disease"].some(w => l.includes(w)))
     return "down";
 
   if (["high", "elevated", "excess", "above", "positive",
@@ -455,7 +495,10 @@ function labelToDirection(label: string, fallback: "up" | "down" = "up"): Direct
 
 function resultFromLabel(label: string, direction: Direction): ResultIndicator {
   const severity = labelToSeverity(label);
-  const dir: Direction = severity === "normal" ? "normal" : direction;
+  const dir: Direction =
+    severity === "normal" || severity === "borderline"
+      ? "normal"
+      : direction;
   return makeResult(dir, dir !== "normal", label || "Normal", severity);
 }
 
@@ -581,7 +624,21 @@ function normalizeRange(range: string): string {
 }
 
 function parseNumericToken(token: string): number {
-  return parseFloat(token.replace(/,/g, ""));
+  const s = token.trim();
+
+  // Decimal comma locale support: "0,7" -> 0.7
+  if (s.includes(",") && !s.includes(".")) {
+    const commaCount = (s.match(/,/g) || []).length;
+    if (commaCount === 1) {
+      const [left, right] = s.split(",");
+      if (/^\d+$/.test(left) && /^\d{1,2}$/.test(right)) {
+        return parseFloat(`${left}.${right}`);
+      }
+    }
+  }
+
+  // Thousand separators: "1,50,000" -> 150000
+  return parseFloat(s.replace(/,/g, ""));
 }
 
 // ─────────────────────────────────────────────

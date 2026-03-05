@@ -544,6 +544,9 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
             )}
 
             {params.map((param: any, idx: number) => {
+              const displayValue = String(param.value ?? "")
+                .replace(/[↑↓→←▲▼]/g, "")
+                .trim();
               const { arrow, isOutOfRange, showArrow } = getResultIndicator(
                 param.value,
                 param.normalRange,
@@ -580,7 +583,7 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
                             : { fontFamily: "LiberationSans", color: "#000000ff", fontWeight: "bold" }
                         ]}
                       >
-                        {param.value}
+                        {displayValue}
                       </Text>
 
                       {/* smaller fixed arrow slot */}
@@ -609,8 +612,12 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
                   {/* Previous Results */}
                   {previousResultsLimited.map((_, pi) => {
                     const foundPrev = previousParameterMaps[pi].get(param.name);
-                    const prevIsNumeric = foundPrev && !isNaN(Number(foundPrev.value));
-                    const prevResult = prevIsNumeric
+                    const displayPrevValue = String(foundPrev?.value ?? "")
+                      .replace(/[↑↓→←▲▼]/g, "")
+                      .trim();
+                    const prevIsNumeric =
+                      foundPrev && !isNaN(parseFloat(String(foundPrev.value).replace(/[<>=]/g, "")));
+                    const prevResult = foundPrev
                       ? getResultIndicator(
                         foundPrev.value,
                         foundPrev.normalRange || param.normalRange,
@@ -634,7 +641,7 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
                                 : { fontFamily: "LiberationSans", color: "#000000ff" },
                             ]}
                           >
-                            {foundPrev ? `${foundPrev.value}` : "-"}
+                            {foundPrev ? `${displayPrevValue}` : "-"}
                           </Text>
 
                           {/* fixed arrow slot */}
@@ -892,7 +899,6 @@ export const TestResultPDFContent = ({
         : "";
 
   const user = result?.reportedBy;
-  console.log("REPORTED BY USER:", result?.reportedBy);
   const reporter =
     user?.role?.name === "doctor" && user?.name
       ? `Dr. ${user.name}`
