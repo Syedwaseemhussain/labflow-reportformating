@@ -288,8 +288,8 @@ function parseSegments(range: string): RangeSegment[] {
 // ─────────────────────────────────────────────
 // SEGMENT MATCHER — PRIORITY ORDER
 //
-// 1. Gender match (most specific for adults)
-// 2. Age match    (most specific bucket wins — smallest range)
+// 1. Age match    (most specific bucket wins — smallest range)
+// 2. Gender match (used when age bucket is absent)
 // 3. Others       (explicit lab-defined fallback)
 // 4. Universal    (last resort)
 // ─────────────────────────────────────────────
@@ -299,15 +299,7 @@ function findSegment(
   ctx?: PatientContext
 ): RangeSegment | null {
 
-  // 1. Gender
-  if (ctx?.gender) {
-    const g = segments.find(
-      s => s.conditionType === "gender" && s.gender === ctx.gender
-    );
-    if (g) return g;
-  }
-
-  // 2. Age — pick smallest matching bucket (most specific)
+  // 1. Age — pick smallest matching bucket (most specific)
   if (ctx?.ageInDays !== undefined) {
     const age = ctx.ageInDays;
     const ageMatches = segments
@@ -318,6 +310,14 @@ function findSegment(
         return sizeA - sizeB; // ascending → smallest = most specific
       });
     if (ageMatches.length) return ageMatches[0];
+  }
+
+  // 2. Gender
+  if (ctx?.gender) {
+    const g = segments.find(
+      s => s.conditionType === "gender" && s.gender === ctx.gender
+    );
+    if (g) return g;
   }
 
   // 3. Others
@@ -436,37 +436,67 @@ function resultFromLabel(label: string, direction: Direction): ResultIndicator {
 // ─────────────────────────────────────────────
 
 function parseAgeLabel(label: string): [number, number] | null {
-  const l = label.toLowerCase().trim();
+  const l = label.toLowerCase().trim().replace(/\s+/g, " ");
 
-  // "X - Y days"
-  const dayRange = l.match(/^(\d+)\s*-\s*(\d+)\s*days?$/);
+  // "X - Y days" / "X to Y days"
+  const dayRange = l.match(/^(\d+)\s*(?:-|to)\s*(\d+)\s*(?:days?|d)$/);
   if (dayRange) return [+dayRange[1], +dayRange[2]];
 
-  // "X - Y months"
-  const moRange = l.match(/^(\d+)\s*-\s*(\d+)\s*months?$/);
+  // "X - Y months" / "X to Y months"
+  const moRange = l.match(/^(\d+)\s*(?:-|to)\s*(\d+)\s*(?:months?|mos?)$/);
   if (moRange) return [
     Math.round(+moRange[1] * 30.44),
     Math.round(+moRange[2] * 30.44),
   ];
 
-  // "X - Y years / yrs"
-  const yrRange = l.match(/^(\d+)\s*-\s*(\d+)\s*(?:years?|yrs?)$/);
+  // "X - Y years / yrs" / "X to Y years"
+  const yrRange = l.match(/^(\d+)\s*(?:-|to)\s*(\d+)\s*(?:years?|yrs?)$/);
   if (yrRange) return [
     Math.round(+yrRange[1] * 365.25),
     Math.round(+yrRange[2] * 365.25),
   ];
 
+  // "X months - Y years"
+  const moToYr = l.match(/^(\d+)\s*(?:months?|mos?)\s*(?:-|to)\s*(\d+)\s*(?:years?|yrs?)$/);
+  if (moToYr) return [
+    Math.round(+moToYr[1] * 30.44),
+    Math.round(+moToYr[2] * 365.25),
+  ];
+
+  // "X years - Y months" (rare, but keep parser tolerant)
+  const yrToMo = l.match(/^(\d+)\s*(?:years?|yrs?)\s*(?:-|to)\s*(\d+)\s*(?:months?|mos?)$/);
+  if (yrToMo) return [
+    Math.round(+yrToMo[2] * 30.44),
+    Math.round(+yrToMo[1] * 365.25),
+  ];
+
   // "upto X yrs / years"
-  const uptoYr = l.match(/up\s*to\s*(\d+)\s*(?:years?|yrs?)/);
+  const uptoYr = l.match(/(?:up\s*to|upto)\s*(\d+)\s*(?:years?|yrs?)/);
   if (uptoYr) return [0, Math.round(+uptoYr[1] * 365.25)];
 
   // "upto X months"
-  const uptoMo = l.match(/up\s*to\s*(\d+)\s*months?/);
+  const uptoMo = l.match(/(?:up\s*to|upto)\s*(\d+)\s*(?:months?|mos?)/);
   if (uptoMo) return [0, Math.round(+uptoMo[1] * 30.44)];
+
+  // "< 1 year" / "less than 1 year"
+  const underOneYear = l.match(/^(?:<|less than)\s*1\s*(?:year|yr)$/);
+  if (underOneYear) return [0, 364];
+
+  // "< 1 month" / "less than 1 month"
+  const underOneMonth = l.match(/^(?:<|less than)\s*1\s*(?:month|mo)$/);
+  if (underOneMonth) return [0, 29];
 
   // "X days" (single e.g. "01 day")
   const singleDay = l.match(/^(\d+)\s*days?$/);
   if (singleDay) return [0, +singleDay[1]];
+
+  // "X months"
+  const singleMonth = l.match(/^(\d+)\s*(?:months?|mos?)$/);
+  if (singleMonth) return [0, Math.round(+singleMonth[1] * 30.44)];
+
+  // "X years / yrs"
+  const singleYear = l.match(/^(\d+)\s*(?:years?|yrs?)$/);
+  if (singleYear) return [0, Math.round(+singleYear[1] * 365.25)];
 
   // Named buckets (extensible)
   if (l.includes("neonat") || l.includes("newborn")) return [0, 28];

@@ -22,6 +22,8 @@ import { BulkActionsBar } from "../components/reports/BulkActionsBar";
 import { getStatusIcon, getStatusColor } from "../utils/reportStatus";
 import PatientGroupReportRow from "../components/reports/PatientGroupReportRow";
 import { useReportsQuery } from "../hooks/useReportsQuery";
+import { canAccessReport } from "@/modules/labs/utils/reportAccessPolicy";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 interface Report {
   _id: string;
@@ -58,9 +60,6 @@ function useDebounce<T>(value: T, delay = 400): T {
   return debounced;
 }
 
-
-
-
 // Group reports by patient and date
 const groupReportsByPatientAndDate = (reports: Report[]): GroupedReports[] => {
   const groups: Record<string, GroupedReports> = {};
@@ -94,12 +93,14 @@ const groupReportsByPatientAndDate = (reports: Report[]): GroupedReports[] => {
 type ViewMode = "flat" | "grouped";
 
 export default function Reports() {
+
   const { user } = useAuth();
+  const { requireReportApproval } = useLabFormat();
+
   const location = useLocation();
 
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 400);
-
 
   const [currentTab, setCurrentTab] = useState<Report["status"] | "all">("all");
   const [selectedReports, setSelectedReports] = useState<Set<string>>(new Set());
@@ -157,10 +158,9 @@ export default function Reports() {
     return reports.filter(
       (r) =>
         selectedReports.has(r._id) &&
-        (r.status === "completed" || r.status === "approved")
+        canAccessReport(r, requireReportApproval)
     );
-  }, [reports, selectedReports]);
-
+  }, [reports, selectedReports, requireReportApproval]);
 
 
   useEffect(() => {
@@ -391,6 +391,10 @@ export default function Reports() {
   // Group-wise actions - one click for all reports in group
   const handleGroupAction = async (action: "print" | "download" | "share", group: GroupedReports) => {
     if (group.reports.length === 0) return;
+    const actionableReports = group.reports.filter((r) =>
+      canAccessReport(r, requireReportApproval)
+    );
+    if (actionableReports.length === 0) return;
 
     const actionId = `group-${action}-${group.patientId}`;
     setProcessingActions(prev => {
@@ -401,7 +405,7 @@ export default function Reports() {
 
     // ✅ PRINT: Use new handleBulkPrint
     if (action === "print") {
-      const reportIds = group.reports.map(r => r._id);
+      const reportIds = actionableReports.map(r => r._id);
       await handleBulkPrint(reportIds, plainMode ? "plain" : "letterhead", plainSpacing);
       setProcessingActions(prev => {
         const newSet = new Set(prev);
@@ -413,7 +417,7 @@ export default function Reports() {
 
     // ✅ SHARE: Use handleBulkShare
     if (action === "share") {
-      const reportIds = group.reports.map(r => r._id);
+      const reportIds = actionableReports.map(r => r._id);
       await handleBulkShare(reportIds); // ✅ Single PDF for all reports
       setProcessingActions(prev => {
         const newSet = new Set(prev);
@@ -425,7 +429,7 @@ export default function Reports() {
 
     // ✅ DOWNLOAD: Use handleBulkDownload
     if (action === "download") {
-      const reportIds = group.reports.map(r => r._id);
+      const reportIds = actionableReports.map(r => r._id);
       await handleBulkDownload(reportIds);
       setProcessingActions(prev => {
         const newSet = new Set(prev);
@@ -437,13 +441,13 @@ export default function Reports() {
 
     // ✅ DOWNLOAD/SHARE: Keep existing logic
     const processingToast = toast({
-      title: `Processing ${group.reports.length} reports for ${group.patientName}`,
+      title: `Processing ${actionableReports.length} reports for ${group.patientName}`,
       description: "Please wait while we prepare your documents."
     });
 
     try {
       await Promise.all(
-        group.reports.map(async (report, index) => {
+        actionableReports.map(async (report, index) => {
           if (index > 0) {
             await new Promise(resolve => setTimeout(resolve, 200));
           }
@@ -454,7 +458,7 @@ export default function Reports() {
       processingToast.dismiss();
       toast({
         title: `${action.charAt(0).toUpperCase() + action.slice(1)} Complete`,
-        description: `Successfully processed ${group.reports.length} reports for ${group.patientName}.`
+        description: `Successfully processed ${actionableReports.length} reports for ${group.patientName}.`
       });
     } catch (error) {
       processingToast.dismiss();
@@ -474,7 +478,7 @@ export default function Reports() {
 
   const getBulkActionHandler = (action: "print" | "download" | "share") => {
     return async () => {
-      if (selectedReports.length === 0) {
+      if (selectedReports.size === 0) {
         toast({
           title: "No reports selected",
           description: `Please select reports to ${action}.`,
@@ -527,7 +531,7 @@ export default function Reports() {
         processingToast.dismiss();
         toast({
           title: `Bulk ${action.charAt(0).toUpperCase() + action.slice(1)} Complete`,
-          description: `Successfully processed ${selectedReports.length} report(s).`
+          description: `Successfully processed ${selectedReportsData.length} report(s).`
         });
       } catch (error) {
         processingToast.dismiss();
@@ -611,7 +615,7 @@ export default function Reports() {
         const someSelected = groupReportIds.some((id) => selectedReports.has(id));
 
         const readyGroupReports = group.reports.filter(
-          r => r.status === "completed" || r.status === "approved"
+          r => canAccessReport(r, requireReportApproval)
         );
 
         return (
@@ -804,11 +808,7 @@ export default function Reports() {
                         getBulkActionHandler("print")();
                       }}
                       disabled={readySelectedReports.length === 0 || isActionLoading}
-                      className="
-              hover:bg-muted
-              border-border
-              transition-colors
-            "
+                      className=" hover:bg-muted border-border transition-colors "
                     >
                       <Printer className="mr-2 h-4 w-4" />
                       Print Selected
@@ -819,9 +819,7 @@ export default function Reports() {
                     <Button
                       onClick={getBulkActionHandler("download")}
                       disabled={readySelectedReports.length === 0}
-                      className="
-              transition-colors
-            "
+                      className=" transition-colors "
                     >
                       <ArrowDownToLine className="mr-2 h-4 w-4" />
                       Download Selected

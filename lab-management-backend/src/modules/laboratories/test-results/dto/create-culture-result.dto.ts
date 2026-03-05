@@ -1,7 +1,8 @@
 // dto/create-culture-result.dto.ts
 import {
     IsBoolean, IsString, IsArray, IsOptional,
-    IsEnum, IsNumber, ValidateNested, ValidateIf
+    IsEnum, IsNumber, ValidateNested, ValidateIf,
+    ArrayMinSize
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -32,11 +33,12 @@ class AntibioticResultDto {
     @IsEnum(SensitivityResult)
     result: SensitivityResult;
 
-    @IsOptional()
+    @ValidateIf(o => o.method === CultureMethod.MIC)
     @IsString()
     micValue?: string;
 
     @IsOptional()
+    @ValidateIf(o => o.method === CultureMethod.DISK)
     @Type(() => Number)
     @IsNumber()
     zone?: number;
@@ -57,6 +59,7 @@ class CultureOrganismDto {
     @IsArray()
     @ValidateNested({ each: true })
     @Type(() => AntibioticResultDto)
+    @ArrayMinSize(1)
     antibiotics: AntibioticResultDto[];
 }
 

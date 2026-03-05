@@ -23,6 +23,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { getStatusColor } from "../../utils/reportStatus";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
+import {
+  canAccessReport,
+  canViewReport,
+} from "@/modules/labs/utils/reportAccessPolicy";
 
 interface Report {
   _id: string;
@@ -60,7 +64,7 @@ export const ReportItem = React.memo(
     index,
     getStatusColor,
   }: ReportItemProps) => {
-    const { formatDate } = useLabFormat();
+    const { formatDate, requireReportApproval  } = useLabFormat();
     const isMobile = useIsMobile();
 
     const patientName = report.patientTest?.patient?.fullName ?? "Unnamed";
@@ -75,9 +79,8 @@ export const ReportItem = React.memo(
 
     const commonButtonClass = "h-9 w-9 rounded-full hover:bg-muted transition-colors";
     const commonDropdownItemClass = "flex items-center gap-2 cursor-pointer";
-    const isReady =
-      report.status === "completed" || report.status === "approved";
-
+    const canView = canViewReport(report, requireReportApproval);
+    const canExport = canAccessReport(report, requireReportApproval);
 
     const actionButtons = (
       <>
@@ -86,9 +89,9 @@ export const ReportItem = React.memo(
             variant="ghost"
             size="icon"
             className={commonButtonClass}
-            onClick={() => isReady && onAction("view", report)}
+            onClick={() => canView && onAction("view", report)}
             title="View Report"
-            disabled={!isReady}
+            disabled={!canView}
           >
             <Eye className="h-4 w-4" />
           </Button>
@@ -99,9 +102,9 @@ export const ReportItem = React.memo(
             variant="ghost"
             size="icon"
             className={commonButtonClass}
-            onClick={() => isReady && onAction("download", report)}
+            onClick={() => canExport && onAction("download", report)}
             title="Download Report"
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <ArrowDownToLine className="h-4 w-4" />
           </Button>
@@ -112,9 +115,9 @@ export const ReportItem = React.memo(
             variant="ghost"
             size="icon"
             className={commonButtonClass}
-            onClick={() => isReady && onAction("print", report)}
+            onClick={() => canExport && onAction("print", report)}
             title="Print Report"
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <Printer className="h-4 w-4" />
           </Button>
@@ -125,9 +128,9 @@ export const ReportItem = React.memo(
             variant="ghost"
             size="icon"
             className={commonButtonClass}
-            onClick={() => isReady && onAction("share", report)}
+            onClick={() => canExport && onAction("share", report)}
             title="Share Report"
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <Share2 className="h-4 w-4" />
           </Button>
@@ -153,28 +156,28 @@ export const ReportItem = React.memo(
           <DropdownMenuItem
             className={commonDropdownItemClass}
             onClick={() => onAction("view", report)}
-            disabled={!isReady}
+            disabled={!canView}
           >
             <Eye className="h-4 w-4" /> View
           </DropdownMenuItem>
           <DropdownMenuItem
             className={commonDropdownItemClass}
             onClick={() => onAction("download", report)}
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <ArrowDownToLine className="h-4 w-4" /> Download
           </DropdownMenuItem>
           <DropdownMenuItem
             className={commonDropdownItemClass}
             onClick={() => onAction("print", report)}
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <Printer className="h-4 w-4" /> Print
           </DropdownMenuItem>
           <DropdownMenuItem
             className={commonDropdownItemClass}
             onClick={() => onAction("share", report)}
-            disabled={!isReady}
+            disabled={!canExport}
           >
             <Share2 className="h-4 w-4" /> Share
           </DropdownMenuItem>

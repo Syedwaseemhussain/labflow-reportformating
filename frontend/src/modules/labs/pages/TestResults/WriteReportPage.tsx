@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import CultureReportViewer from "../../components/reports/CultureReportViewer";
 
 // ✅ REUSABLE COMPONENTS
 import RichTextEditor from "@/components/RichTextEditor";
@@ -78,6 +79,9 @@ export default function WriteReportPage() {
   const isRadiology = testMeta.type?.toLowerCase() === "radiology";
   const isDoctor = user?.role?.name?.toLowerCase() === "doctor";
 
+  const [cultureData, setCultureData] = useState<any>(null);
+  const isCulture = cultureData !== null;
+
   const [noInterpretationRequired, setNoInterpretationRequired] = useState(false);
 
   // Fetch test data
@@ -85,24 +89,30 @@ export default function WriteReportPage() {
     const fetchReportData = async () => {
       try {
         setLoading(true);
+
         const resultRes = await apiClient.get(`/test-results/by-patient-test/${patientTestId}`);
         const result = resultRes.data;
         const patientTest = result?.patientTest;
-        const testType = (patientTest?.test?.testType || patientTest?.test?.domain || "").toLowerCase();
+
+        setCultureData(result?.cultureData || null);
+        setParameters(result?.parameters || []);
+
+        const testType =
+          (patientTest?.test?.testType || patientTest?.test?.domain || "").toLowerCase();
+
         const isRadiologyTest = testType === "radiology";
 
         setPatientInfo(patientTest?.patient || null);
-        setParameters(result?.parameters || []);
         setVisitDate(result?.createdAt || null);
         setTestResultId(result?._id || null);
         setAttachments(result?.attachments || []);
 
-        // Determine modality from test name or other metadata
         const testName = patientTest?.test?.testName || "";
-        let modality = "USG"; // Default
+
+        let modality = "USG";
 
         if (testName.includes("X-Ray") || testName.includes("XRAY")) modality = "XRAY";
-        else if (testName.includes("CT") || testName.includes("CT Scan")) modality = "CT";
+        else if (testName.includes("CT")) modality = "CT";
         else if (testName.includes("MRI")) modality = "MRI";
         else if (testName.includes("ECG")) modality = "ECG";
 
@@ -112,17 +122,15 @@ export default function WriteReportPage() {
           modality
         });
 
-        // Set remarks based on test type
         setRemarks(isRadiologyTest ? result?.findings || "" : result?.doctorRemarks || "");
-
-        // ✅ Fetch templates if radiology
+        setNoInterpretationRequired(result?.noInterpretationRequired || false);
         if (isRadiologyTest && user?.labId) {
           fetchLabTemplates(modality);
         }
 
       } catch (err: any) {
+
         if (err?.response?.status === 404) {
-          // Create new test result
           await createNewTestResult();
         } else {
           toast({
@@ -131,12 +139,14 @@ export default function WriteReportPage() {
             variant: "destructive",
           });
         }
+
       } finally {
         setLoading(false);
       }
     };
 
     if (patientTestId) fetchReportData();
+
   }, [patientTestId, user?.labId]);
 
   // Create new test result
@@ -287,12 +297,27 @@ export default function WriteReportPage() {
 
   // Save validation
   const hasFilledParameters = parameters.some((p) => p.value && String(p.value).trim() !== "");
+  const canSaveCulture =
+    isCulture &&
+    (remarks.trim().length > 0 || noInterpretationRequired || cultureData?.noGrowth);
+
   const canSavePathology =
     !isRadiology &&
+    !isCulture &&
     hasFilledParameters &&
     (remarks.trim().length > 0 || noInterpretationRequired);
-  const canSaveRadiology = isRadiology && remarks.trim().length > 0 && (attachments.length > 0 || printedOnly);
-  const canSave = isRadiology ? canSaveRadiology : canSavePathology;
+
+  const canSaveRadiology =
+    isRadiology &&
+    remarks.trim().length > 0 &&
+    (attachments.length > 0 || printedOnly);
+
+  const canSave =
+    isRadiology
+      ? canSaveRadiology
+      : isCulture
+        ? canSaveCulture
+        : canSavePathology;
 
   // Save report
   const handleSave = async () => {
@@ -408,8 +433,12 @@ export default function WriteReportPage() {
         </Card>
       )}
 
+      {/* Culture Report */}
+      {cultureData?.organisms?.length > 0 && (
+        <CultureReportViewer cultureData={cultureData} />
+      )}
       {/* Pathology Parameters Table */}
-      {!isRadiology && parameters.length > 0 && (
+      {!isRadiology && !cultureData?.organisms?.length && parameters.length > 0 && (
         <Card className="shadow-md border-0">
           <div className="bg-gradient-to-r from-teal-500/90 to-green-500/80 p-4 text-white">
             <CardTitle className="text-xl font-medium flex items-center gap-2">
@@ -582,7 +611,11 @@ export default function WriteReportPage() {
       <Card className="border-0 shadow-md">
         <div className="bg-gradient-to-r from-blue-500/90 to-blue-600/70 p-4 text-white">
           <CardTitle className="text-xl font-medium">
-            {isRadiology ? "Radiology Report" : "Doctor's Interpretation"}
+            {isRadiology
+              ? "Radiology Report"
+              : isCulture
+                ? "Culture  Interpretation"
+                : "Doctor's Interpretation"}
           </CardTitle>
         </div>
         <CardContent className="p-6 space-y-6">

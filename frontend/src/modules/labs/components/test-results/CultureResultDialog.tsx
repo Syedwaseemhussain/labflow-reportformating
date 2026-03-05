@@ -114,9 +114,7 @@ type SIR = "S" | "I" | "R" | "";
 
 interface AntibioticResult {
     name: string;
-    brandName?: string;
     category?: string;
-    route?: string;
     method: "disk_diffusion";
     result: SIR;  // ab "" bhi valid hai
     zone?: number;
@@ -167,7 +165,7 @@ interface CultureResultDialogProps {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function uuid() {
-    return Math.random().toString(36).slice(2, 10);
+    return crypto.randomUUID();
 }
 
 function buildBlankOrganism(panel: AntibioticItem[]): CultureOrganism {
@@ -180,9 +178,7 @@ function buildBlankOrganism(panel: AntibioticItem[]): CultureOrganism {
             name: ab.name,
             method: "disk_diffusion",
             result: "" as SIR,  // ← blank
-            brandName: ab.brandName || "",
             category: ab.category || "",
-            route: ab.route || "",
         })),
     };
 }
@@ -274,9 +270,7 @@ export function CultureResultDialog({
                                 result: ab.result || "",
                                 zone: ab.zone,
                                 // UI fields ko panel se lo (optional)
-                                brandName: antibioticPanel.find(p => p.name === ab.name)?.brandName || ab.brandName || "",
                                 category: antibioticPanel.find(p => p.name === ab.name)?.category || ab.category || "",
-                                route: antibioticPanel.find(p => p.name === ab.name)?.route || ab.route || "",
                             }));
                         } else {
                             // Agar nahi hain to panel se banao
@@ -323,6 +317,7 @@ export function CultureResultDialog({
         setTestResultId(null);
         setSpecimenType("");
         setNoGrowth(false);
+        setTemperature(37);
         setIncubationHours(48);
         setGramStainPreliminary("");
         setRemarks("");
@@ -367,11 +362,12 @@ export function CultureResultDialog({
         abIdx: number,
         zone: string
     ) {
+        const parsed = zone === "" ? undefined : Number(zone);
         setOrganisms((prev) =>
             prev.map((o) => {
                 if (o.id !== orgId) return o;
                 const updated = [...o.antibiotics];
-                updated[abIdx] = { ...updated[abIdx], zone };
+                updated[abIdx] = { ...updated[abIdx], zone: parsed };
                 return { ...o, antibiotics: updated };
             })
         );
@@ -392,7 +388,16 @@ export function CultureResultDialog({
         }
         return null;
     }
+    // Spliting in 2 colums
+    function pairAntibiotics(list: AntibioticResult[]) {
+        const rows: AntibioticResult[][] = [];
 
+        for (let i = 0; i < list.length; i += 2) {
+            rows.push(list.slice(i, i + 2));
+        }
+
+        return rows;
+    }
     // ── Save ───────────────────────────────────────────────────────────────────
 
     async function handleSave() {
@@ -417,12 +422,12 @@ export function CultureResultDialog({
                     colonyCount: org.colonyCount,
                     gramStain: org.gramStain,
                     antibiotics: org.antibiotics
-                        .filter((ab) => ab.result !== "")  // ← unselected skip
-                        .map((ab) => ({
+                        .filter((ab: AntibioticResult) => ab.result !== "")
+                        .map((ab: AntibioticResult) => ({
                             name: ab.name,
                             method: "disk_diffusion",
                             result: ab.result,
-                            zone: ab.zone ? Number(ab.zone) : undefined,
+                            ...(ab.zone !== undefined ? { zone: Number(ab.zone) } : {})
                         })),
 
                 })),
@@ -435,6 +440,8 @@ export function CultureResultDialog({
             parameters: [],       // culture tests never use flat parameters
             cultureData,
         };
+        console.log("ORGANISMS", organisms);
+        console.log("SAVE PAYLOAD", cultureData.organisms);
 
         setIsSaving(true);
         try {
@@ -791,108 +798,69 @@ export function CultureResultDialog({
                                     </div>
                                 </CardHeader>
 
-                                <CardContent className="pt-0">
-                                    {/* ── Antibiogram Table ── */}
-                                    <div className="overflow-x-auto rounded-md border">
-                                        <table className="w-full text-sm border-collapse">
-                                            <thead>
-                                                <tr className="bg-slate-800 text-white">
-                                                    <th className="text-left px-3 py-2 font-semibold min-w-[180px]">
-                                                        Antibiotic
-                                                    </th>
-                                                    <th>Brand / Route</th>
-                                                    <th className="text-center px-3 py-2 font-semibold w-44">
-                                                        Sensitivity
-                                                    </th>
-                                                    <th className="text-center px-3 py-2 font-semibold w-28">
-                                                        Zone (mm)
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {org.antibiotics.map((ab, abIdx) => {
-                                                    const rowBg =
-                                                        abIdx % 2 === 0 ? "bg-white" : "bg-slate-50";
-                                                    return (
-                                                        <tr
-                                                            key={ab.name}
-                                                            className={`${rowBg} border-b last:border-0`}
-                                                        >
-                                                            {/* Antibiotic name */}
-                                                            <td className="px-3 py-2 font-medium text-slate-700">
-                                                                {ab.name}
-                                                                {ab.category && (
-                                                                    <span className="block text-xs text-muted-foreground">{ab.category}</span>
-                                                                )}
-                                                            </td>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 
-                                                            <td className="px-3 py-2 text-xs text-slate-500">
-                                                                {ab.brandName && (
-                                                                    <span className="font-medium text-slate-600">{ab.brandName}</span>
-                                                                )}
-                                                                {ab.brandName && ab.route && <span className="mx-1 text-slate-300">·</span>}
-                                                                {ab.route && <span>{ab.route}</span>}
-                                                            </td>
+                                    {org.antibiotics.map((ab, abIdx) => (
 
-                                                            {/* S / I / R toggle buttons */}
-                                                            <td className="px-3 py-2">
-                                                                <div className="flex gap-1.5 justify-center">
-                                                                    {(["S", "I", "R"] as ("S" | "I" | "R")[]).map((val) => {
-                                                                        const cfg = SIR_CONFIG[val];
-                                                                        const isActive = ab.result === val;
-                                                                        return (
-                                                                            <button
-                                                                                key={val}
-                                                                                type="button"
-                                                                                title={cfg.text}
-                                                                                onClick={() =>
-                                                                                    setAntibioticResult(
-                                                                                        org.id,
-                                                                                        abIdx,
-                                                                                        val
-                                                                                    )
-                                                                                }
-                                                                                className={`
-                                          w-9 h-8 rounded font-bold text-xs border-2
-                                          transition-all duration-100 select-none
-                                          ${isActive
-                                                                                        ? cfg.active
-                                                                                        : `bg-white text-slate-400 border-slate-200 ${cfg.hover}`
-                                                                                    }
-                                        `}
-                                                                            >
-                                                                                {cfg.label}
-                                                                            </button>
-                                                                        );
-                                                                    })}
-                                                                </div>
-                                                            </td>
+                                        <div
+                                            key={ab.name}
+                                            className="border rounded-md p-3 bg-white shadow-sm"
+                                        >
 
-                                                            {/* Zone input */}
-                                                            <td className="px-3 py-2">
-                                                                <Input
-                                                                    type="number"
-                                                                    min={0}
-                                                                    max={50}
-                                                                    className="w-20 mx-auto text-center h-8 text-sm"
-                                                                    placeholder="mm"
-                                                                    value={ab.zone ?? ""}
-                                                                    onChange={(e) =>
-                                                                        setAntibioticZone(
-                                                                            org.id,
-                                                                            abIdx,
-                                                                            e.target.value
-                                                                        )
-                                                                    }
-                                                                />
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </CardContent>
+                                            {/* Antibiotic name */}
+                                            <div className="font-medium text-sm mb-2 leading-tight">
+                                                {ab.name}
+                                            </div>
+
+                                            <div className="flex items-center justify-between">
+
+                                                {/* SIR buttons */}
+                                                <div className="flex gap-1">
+
+                                                    {(["S", "I", "R"] as ("S" | "I" | "R")[]).map(val => {
+
+                                                        const cfg = SIR_CONFIG[val]
+                                                        const active = ab.result === val
+
+                                                        return (
+                                                            <button
+                                                                key={val}
+                                                                onClick={() => setAntibioticResult(org.id, abIdx, val)}
+                                                                className={`
+                  w-9 h-8 rounded border text-xs font-bold
+                  ${active
+                                                                        ? cfg.active
+                                                                        : "bg-white border-slate-200 text-slate-400"}
+                `}
+                                                            >
+                                                                {val}
+                                                            </button>
+                                                        )
+
+                                                    })}
+
+                                                </div>
+
+                                                {/* Zone */}
+                                                <Input
+                                                    type="number"
+                                                    placeholder="mm"
+                                                    min={0}
+                                                    max={50}
+                                                    className="w-16 h-8 text-center"
+                                                    value={ab.zone ?? ""}
+                                                    onChange={(e) =>
+                                                        setAntibioticZone(org.id, abIdx, e.target.value)
+                                                    }
+                                                />
+
+                                            </div>
+
+                                        </div>
+
+                                    ))}
+
+                                </div>
                             </Card>
                         ))}
                     </div>

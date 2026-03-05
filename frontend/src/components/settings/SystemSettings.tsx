@@ -17,6 +17,7 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { Package, TestTube, Loader2, XCircle, ClipboardCheck, Workflow } from "lucide-react";
+import { fa } from "zod/v4/locales";
 
 const schema = z.object({
   currency: z.string(),
@@ -29,6 +30,9 @@ const schema = z.object({
   timezone: z.string(),
   inventoryEnabled: z.boolean().default(false),
   sampleCollectionMode: z.enum(["advanced", "basic", "disabled"]).default("disabled"),
+  requireReportApproval : z.boolean().default(false),
+  allowEditingAfterApproval: z.boolean().default(false)
+
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -59,6 +63,9 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
       timezone: "Asia/Karachi",
       inventoryEnabled: false,
       sampleCollectionMode: "disabled",  // ✅ Fixed
+      requireReportApproval: false,
+      allowEditingAfterApproval:false
+
     },
   });
 
@@ -76,6 +83,8 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
           timezone: "Asia/Karachi",
           inventoryEnabled: false,
           sampleCollectionMode: "disabled",  // ✅ Fixed
+          requireReportApproval: false,
+          allowEditingAfterApproval:false,
           ...res.data,
         };
         form.reset(safeDefaults);
@@ -298,7 +307,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                     </div>
 
                     {/* Segmented Control */}
-                    <div className="relative flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
                       {[
                         { value: 'disabled', label: 'Disabled', icon: XCircle },
                         { value: 'basic', label: 'Basic', icon: ClipboardCheck },
@@ -313,10 +322,9 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                             type="button"
                             onClick={() => handleSampleCollectionChange(option.value as any)}
                             disabled={!!savingField}
-                            className={`relative flex-1 flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-all
-                              ${isSelected
-                                ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'}`}
+                            className={`relative flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-all w-full                              ${isSelected
+                              ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'}`}
                           >
                             <Icon className={`h-4 w-4 ${isSelected ? 'text-green-500' : ''}`} />
                             {option.label}
@@ -334,7 +342,7 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                     <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-800">
                       <div className="flex items-center gap-3">
                         <div className={`w-1 h-8 rounded-full ${field.value === 'advanced' ? 'bg-green-500' :
-                            field.value === 'basic' ? 'bg-blue-500' : 'bg-gray-400'
+                          field.value === 'basic' ? 'bg-blue-500' : 'bg-gray-400'
                           }`} />
                         <div>
                           <p className="text-sm font-medium text-gray-900 dark:text-white">
@@ -354,6 +362,74 @@ export default function SystemSettings({ isOnboarding = false, isSaving = false,
                 </FormItem>
               )}
             />
+
+            <Card className="border border-gray-200 dark:border-gray-700 shadow-sm bg-gray-50 dark:bg-gray-900">
+              <CardHeader>
+                <CardTitle>Report Policies</CardTitle>
+                <CardDescription>
+                  Control report approval and editing behaviour
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                  {/* Require Approval */}
+                  <FormField
+                    name="requireReportApproval"
+                    control={form.control}
+                    render={({ field }) => (
+                      <FormItem className="flex items-start justify-between border rounded-lg p-4">
+                        <div className="space-y-1">
+                          <p className="font-medium text-sm">
+                            Require approval before report access
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Prevent download, print and share until approved
+                          </p>
+                        </div>
+
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={(checked) =>
+                            handleSwitchChange("requireReportApproval", checked)
+                          }
+                        />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Allow Editing */}
+                  <FormField
+                    name="allowEditingAfterApproval"
+                    control={form.control}
+                    render={({ field }) => (
+                      <FormItem className="flex items-start justify-between border rounded-lg p-4">
+                        <div className="space-y-1">
+                          <p className="font-medium text-sm">
+                            Allow editing of approved reports
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Technologists can modify results even after pathologist approval.
+                          </p>
+                        </div>
+
+                        <Switch
+                          checked={field.value}
+                          disabled={!form.watch("requireReportApproval")}
+                          onCheckedChange={(checked) =>
+                            handleSwitchChange("allowEditingAfterApproval", checked)
+                          }
+                        />
+                      </FormItem>
+                    )}
+                  />
+
+                </div>
+
+              </CardContent>
+            </Card>
 
             {/* Invoice Footer */}
             <FormField name="invoiceFooter" control={form.control} render={({ field }) => (

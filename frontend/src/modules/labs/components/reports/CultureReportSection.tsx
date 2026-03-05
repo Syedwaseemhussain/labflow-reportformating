@@ -40,12 +40,21 @@ interface CultureData {
     remarks?: string;
 }
 
+// Colum Spliter
+
+function pairAntibiotics(list: AntibioticResult[]) {
+    const rows = []
+    for (let i = 0; i < list.length; i += 2) {
+        rows.push(list.slice(i, i + 2))
+    }
+    return rows
+}
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
 const C = {
-    navy: "#1a2f5e",
-    navyLight: "#2d4a8a",
-    teal: "#0d6b6b",
+    navy: "#334155",
+    navyLight: "#1e293b",
+    teal: "#0f766e",
     green: "#15803d",
     greenBg: "#f0fdf4",
     greenBord: "#86efac",
@@ -133,13 +142,13 @@ const cs = StyleSheet.create({
         marginRight: 5,
     },
     metaLabel: {
-        fontSize: 8,
+        fontSize: 10.5,
         fontWeight: "bold",
         color: C.gray600,
         marginRight: 3,
     },
     metaValue: {
-        fontSize: 8.5,
+        fontSize: 10,
         fontWeight: "bold",
         color: C.gray900,
     },
@@ -278,13 +287,13 @@ const cs = StyleSheet.create({
         alignItems: "center",
     },
     orgMetaLabel: {
-        fontSize: 7.5,
+        fontSize: 9.5,
         fontWeight: "bold",
         color: "#1d4ed8",
         marginRight: 3,
     },
     orgMetaValue: {
-        fontSize: 7.5,
+        fontSize: 9.5,
         color: "#1e3a8a",
     },
 
@@ -296,7 +305,7 @@ const cs = StyleSheet.create({
         minHeight: 20,
     },
     abHeaderCell: {
-        fontSize: 7.5,
+        fontSize: 9.5,
         fontWeight: "bold",
         color: C.white,
         paddingVertical: 4,
@@ -325,10 +334,8 @@ const cs = StyleSheet.create({
     colSIR: { width: "22%", borderRight: "0.25 solid " + C.gray200 },
     colZone: { width: "12%" },
 
-    abAntibioticText: { fontSize: 8.5, fontWeight: "bold", color: C.gray900 },
-    abBrandText: { fontSize: 8, fontWeight: "bold", color: C.gray700 },
-    abRouteText: { fontSize: 7, color: C.gray400, marginTop: 1 },
-    abClassText: { fontSize: 7.5, color: C.gray600, textAlign: "center" },
+    abAntibioticText: { fontSize: 9.5, fontWeight: "bold", color: C.gray900 },
+    abClassText: { fontSize: 9.5, color: C.gray600, textAlign: "center" },
     abZoneText: { fontSize: 8, color: C.gray700, textAlign: "center" },
 
     sirPillWrap: { alignItems: "center", justifyContent: "center" },
@@ -486,62 +493,104 @@ const AntibiogramLegend = () => (
     </View>
 );
 
-const AntibiogramTable = ({ antibiotics }: { antibiotics: AntibioticResult[] }) => (
-    <View style={cs.abTable}>
-        <View style={cs.abHeaderRow}>
-            <Text style={[cs.abHeaderCell, cs.colAntibiotic]}>Antibiotic</Text>
-            <Text style={[cs.abHeaderCell, cs.colBrand]}>Brand / Route</Text>
-            <Text style={[cs.abHeaderCell, cs.colClass]}>Class</Text>
-            <Text style={[cs.abHeaderCell, cs.colSIR]}>Sensitivity</Text>
-            <Text style={[cs.abHeaderCell, cs.colZone]}>Zone mm</Text>
-        </View>
+const AntibiogramTable = ({ antibiotics }: { antibiotics: AntibioticResult[] }) => {
 
-        {antibiotics.map((ab, idx) => {
-            const cfg = SIR_CFG[ab.result] ?? SIR_CFG["S"];
-            return (
-                <View
-                    key={`${ab.name}-${idx}`}
-                    style={[
-                        cs.abDataRow,
-                        idx % 2 !== 0 ? cs.abDataRowAlt : {},
-                        idx === antibiotics.length - 1 ? cs.abDataRowLast : {},
-                    ]}
-                >
-                    <View style={[cs.abDataCell, cs.colAntibiotic]}>
-                        <Text style={cs.abAntibioticText}>{ab.name}</Text>
-                    </View>
+    const hasZoneOrMic = antibiotics.some(a => a.zone || a.mic)
+    const rows = pairAntibiotics(antibiotics)
 
-                    <View style={[cs.abDataCell, cs.colBrand]}>
-                        {ab.brandName
-                            ? <Text style={cs.abBrandText}>{ab.brandName}</Text>
-                            : <Text style={cs.abRouteText}>—</Text>
-                        }
-                        {ab.route && <Text style={cs.abRouteText}>{ab.route}</Text>}
-                    </View>
+    return (
+        <View>
+            <View
+                style={{
+                    flexDirection: "row",
+                    borderBottom: "1 solid #9ca3af",
+                    paddingVertical: 3,
+                }}
+            >
+                {/* Left column */}
+                <View style={{ width: "50%", flexDirection: "row", paddingHorizontal: 6 }}>
+                    <Text style={{ width: "65%", fontSize: 10, fontWeight: "bold" }}>
+                        Antibiotic
+                    </Text>
 
-                    <View style={[cs.abDataCell, cs.colClass, { alignItems: "center" }]}>
-                        <Text style={cs.abClassText}>{ab.category || "—"}</Text>
-                    </View>
+                    <Text style={{ width: "15%", fontSize: 10, fontWeight: "bold", textAlign: "center" }}>
+                        Result
+                    </Text>
 
-                    <View style={[cs.abDataCell, cs.colSIR, cs.sirPillWrap]}>
-                        <View style={[cs.sirPill, cfg.pill]}>
-                            <Text style={cfg.text}>{ab.result} — {cfg.label}</Text>
-                        </View>
-                    </View>
-
-                    <View style={[cs.abDataCell, cs.colZone, { alignItems: "center" }]}>
-                        <Text style={cs.abZoneText}>
-                            {ab.zone !== undefined && ab.zone !== "" && ab.zone !== null
-                                ? String(ab.zone) : "—"}
+                    {hasZoneOrMic && (
+                        <Text style={{ width: "20%", fontSize: 10, fontWeight: "bold", textAlign: "right" }}>
+                            Zone/MIC
                         </Text>
-                    </View>
+                    )}
                 </View>
-            );
-        })}
 
-        <AntibiogramLegend />
-    </View>
-);
+                {/* Right column */}
+                <View style={{ width: "50%", flexDirection: "row", paddingHorizontal: 6 }}>
+                    <Text style={{ width: "65%", fontSize: 10, fontWeight: "bold" }}>
+                        Antibiotic
+                    </Text>
+
+                    <Text style={{ width: "15%", fontSize: 10, fontWeight: "bold", textAlign: "center" }}>
+                        Result
+                    </Text>
+
+                    {hasZoneOrMic && (
+                        <Text style={{ width: "20%", fontSize: 10, fontWeight: "bold", textAlign: "right" }}>
+                            Zone/MIC
+                        </Text>
+                    )}
+                </View>
+            </View>
+
+            {rows.map((pair, i) => (
+                <View key={i} style={{
+                    flexDirection: "row",
+                    borderBottom: "0.5 solid #d1d5db",
+                    minHeight: 18
+                }}>
+
+                    {pair.map((ab, j) => (
+
+                        <View key={j} style={{
+                            width: "50%",
+                            flexDirection: "row",
+                            paddingVertical: 3,
+                            paddingHorizontal: 6,
+                            borderRight: j === 0 ? "0.5 solid #e5e7eb" : undefined
+                        }}>
+
+                            <Text style={{ width: "65%", fontSize: 9.5, fontWeight: "bold" }}>
+                                {ab.name}
+                            </Text>
+
+                            <Text style={{ width: "15%", fontSize: 9.5, textAlign: "center" }}>
+                                {ab.result}
+                            </Text>
+
+                            <Text style={{ width: "20%", fontSize: 9.5, textAlign: "right" }}>
+                                {ab.zone ? `${ab.zone} mm` : ""}
+                            </Text>
+                        </View>
+
+                    ))}
+
+                </View>
+
+            ))}
+            <View style={{ marginTop: 6, flexDirection: "row" }}>
+                <Text style={{ fontSize: 9, color: "#15803d", marginRight: 10 }}>
+                    S = Sensitive
+                </Text>
+                <Text style={{ fontSize: 9, color: "#ca8a04", marginRight: 10 }}>
+                    I = Intermediate
+                </Text>
+                <Text style={{ fontSize: 9, color: "#b91c1c" }}>
+                    R = Resistant
+                </Text>
+            </View>
+        </View>
+    )
+}
 
 const OrganismCard = ({ org, index }: { org: CultureOrganism; index: number }) => (
     <View style={cs.orgCard} wrap={false}>

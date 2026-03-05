@@ -9,6 +9,11 @@ import {
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { getStatusIcon, getStatusColor } from "../../utils/reportStatus";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
+import {
+    canAccessReport,
+    canViewReport,
+} from "@/modules/labs/utils/reportAccessPolicy";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 interface Report {
     _id: string;
@@ -40,8 +45,9 @@ export default function PatientGroupReportRow({
     onToggleSelection,
     onAction,
 }: Props) {
-    const isReady =
-        report.status === "completed" || report.status === "approved";
+    const { requireReportApproval } = useLabFormat();
+    const canView = canViewReport(report, requireReportApproval);
+    const canExport = canAccessReport(report, requireReportApproval);
 
     return (
         <div className="
@@ -97,7 +103,7 @@ export default function PatientGroupReportRow({
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => isReady && onAction("print", report)}
+                        onClick={() => canExport && onAction("print", report)}
                         className="
               h-8 w-8
               text-primary
@@ -105,7 +111,7 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="Print report"
-                        disabled={!isReady}
+                        disabled={!canExport}
                     >
                         <Printer className="h-3.5 w-3.5" />
                     </Button>
@@ -117,7 +123,7 @@ export default function PatientGroupReportRow({
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => isReady && onAction("download", report)}
+                        onClick={() => canExport && onAction("download", report)}
                         className="
               h-8 w-8
               text-emerald-600 dark:text-emerald-400
@@ -125,7 +131,7 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="Download report"
-                        disabled={!isReady}
+                        disabled={!canExport}
                     >
                         <ArrowDownToLine className="h-3.5 w-3.5" />
                     </Button>
@@ -137,7 +143,7 @@ export default function PatientGroupReportRow({
                     <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => isReady && onAction("view", report)}
+                        onClick={() => canView && onAction("view", report)}
                         className="
               h-8 w-8
               text-muted-foreground
@@ -146,7 +152,7 @@ export default function PatientGroupReportRow({
               dark:hover:bg-muted/60
             "
                         title="View report"
-                        disabled={!isReady}
+                        disabled={!canView}
                     >
                         <Eye className="h-3.5 w-3.5" />
                     </Button>

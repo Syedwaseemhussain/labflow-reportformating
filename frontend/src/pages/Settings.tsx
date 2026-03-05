@@ -696,14 +696,14 @@ export default function Settings({ isOnboarding = false }) {
                 </div>
               </div>
 
-              {/* 🔹 SECTION 3: REPORT SETTINGS */}
+              {/* 🔹 SECTION 3: REPORT Format SETTINGS */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b pb-2 dark:border-gray-600">Report Settings</h3>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white border-b pb-2 dark:border-gray-600">Report Format Settings</h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Legal Settings */}
                   <div className="space-y-4">
-                    <div className="flex items-center gap-3 p-3 border rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600">
+                    <div className="flex items-center gap-3 p-4 border rounded-lg bg-white dark:bg-gray-700 dark:border-gray-600">
                       <Checkbox
                         id="showUnverifiedWatermark"
                         checked={lab.showUnverifiedWatermark !== false}

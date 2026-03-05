@@ -59,6 +59,9 @@ export function useLabFormat() {
 
   // 🔥 Compatibility layer
   const sampleCollectionEnabled = sampleCollectionMode === "basic" || sampleCollectionMode === "advanced";
+
+  const requireReportApproval = settings?.requireReportApproval ?? false;
+  const allowEditingAfterApproval = settings?.allowEditingAfterApproval ?? false;
   /* =========================
      Refresh (safe + simple)
   ========================= */
@@ -140,6 +143,8 @@ export function useLabFormat() {
     inventoryEnabled,
     sampleCollectionMode,
     sampleCollectionEnabled,
+    requireReportApproval,
+    allowEditingAfterApproval,
 
     // raw config (readonly usage)
     ...config,

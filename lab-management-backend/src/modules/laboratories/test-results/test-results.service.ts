@@ -142,9 +142,7 @@ export class TestResultsService {
     });
   }
 
-  /**
-   * Create new test result
-   */
+  /**   * Create new test result   */
   async create(dto: CreateTestResultDto, user: any): Promise<TestResult> {
 
     // 1. Fetch the associated lab test to check its type and ownership
@@ -288,9 +286,7 @@ export class TestResultsService {
   }
 
 
-  /**
-   * Update test result
-   */
+  /**   * Update test result   */
   async updateTestResult(testResultId: string, dto: UpdateTestResultDto, user: any) {
     const update: any = {};
     if (dto.parameters !== undefined)
@@ -304,6 +300,7 @@ export class TestResultsService {
       update.noInterpretationRequired = dto.noInterpretationRequired;
     if (dto.findings !== undefined) update.findings = dto.findings;
     if (dto.printedOnly !== undefined) update.printedOnly = dto.printedOnly;
+    if (dto.cultureData !== undefined) update.cultureData = dto.cultureData;
 
     update.reportedBy = new Types.ObjectId(user._id);
 

@@ -204,7 +204,7 @@ export class LabTestService {
   //------------------Lab Departments--------------
 
   //  -------------Ranges check----------------
-  private classifyParameter(param: any,testName: string, testCategory: string) {
+  private classifyParameter(param: any, testName: string, testCategory: string) {
     const name = param.name.toLowerCase();
     const range = (param.normalRange || "").toLowerCase().trim();
 
@@ -217,7 +217,7 @@ export class LabTestService {
 
       return {
         inputType: "text",
-        options: ["Nil", "1-2", "2-4", "4-6", "6-10", "10-15", "Numerous"]
+        options: ["Nil", "Negative", "1-2", "2-4", "4-6", "6-10", "10-15", "Numerous"]
       };
     }
 
@@ -232,12 +232,17 @@ export class LabTestService {
         name.includes("bilirubin") ||
         name.includes("leukocyte") ||
         name.includes("nitrite") ||
-        name.includes("blood")
+        name.includes("blood") ||
+        name.includes("amorphous") ||
+        name.includes("phosphate") ||
+        name.includes("calcium") ||
+        name.includes("crystals") ||
+        name.includes("uric acid")
       )
     ) {
       return {
         inputType: "dropdown",
-        options: ["Nil", "Trace", "+", "++", "+++", "++++", "Numerous"]
+        options: ["Nil", "Negative", "Trace", "+", "++", "+++", "++++", "Numerous"]
       };
     }
 
@@ -258,7 +263,7 @@ export class LabTestService {
     //🔹 1.2 pH Ranges
     if (
       testCategory?.toLowerCase() === "urinalysis" &&
-      name.includes("ph")
+      /\bph\b/i.test(name)
     ) {
       return {
         inputType: "dropdown",

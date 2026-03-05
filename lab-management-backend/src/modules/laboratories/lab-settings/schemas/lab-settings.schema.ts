@@ -53,13 +53,11 @@ export class LabSettings {
   })
   sampleCollectionMode: 'disabled' | 'basic' | 'advanced';
 
+  @Prop({ default: false })
+  requireReportApproval: boolean;
 
-
-
-
-
-
-
+  @Prop({ default: false })
+  allowEditingAfterApproval: boolean;
 }
 
 export const LabSettingsSchema = SchemaFactory.createForClass(LabSettings);

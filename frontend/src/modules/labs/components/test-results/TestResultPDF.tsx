@@ -10,7 +10,11 @@ import {
 } from "@react-pdf/renderer";
 import { calculateAge } from "@/lib/utils";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
-import { getResultIndicator } from "@/modules/labs/utils/result-utils";
+import {
+  buildPatientContext,
+  getResultIndicator,
+  type PatientContext,
+} from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
 import DejaVuSans from "@/fonts/DejaVuSans.ttf";
 import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
@@ -453,9 +457,10 @@ const groupedParameters = (parameters: any[]) => {
 };
 
 // ✅ OPTIMIZED PARAMETER TABLE
-const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
+const EnhancedParameterTable = ({ result, previousResults = [], formatters, patientContext }: {
   result: any;
   previousResults?: any[];
+  patientContext?: PatientContext;
   formatters: { // ✅ Add type
     formatDate: (date: Date | string) => string;
     formatDateTime: (date: Date | string) => string;
@@ -471,10 +476,15 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
     return true;
   };
   const allParams = result.parameters || [];
+  const previousResultsLimited = (previousResults || []).slice(0, MAX_PREVIOUS_RESULTS);
+  const previousParameterMaps = previousResultsLimited.map(
+    (prev: any) =>
+      new Map((prev.parameters || []).map((pp: any) => [pp.name, pp]))
+  );
 
   const showUnitColumn = allParams.some(p => isValidField(p.unit));
   const showRangeColumn = allParams.some(p => isValidField(p.normalRange));
-  const previousCount = Math.min(previousResults?.length || 0, MAX_PREVIOUS_RESULTS);
+  const previousCount = previousResultsLimited.length;
 
   const columnWidths = calculateColumnWidths(
     previousCount,
@@ -499,7 +509,7 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
           </Text>
         )}
 
-        {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((pr, i) => (
+        {previousResultsLimited.map((pr, i) => (
           <View
             key={i}
             style={[styles.tableHeaderCell, { width: columnWidths.previousValue }]}
@@ -534,7 +544,11 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
             )}
 
             {params.map((param: any, idx: number) => {
-              const { arrow, isOutOfRange, showArrow } = getResultIndicator(param.value, param.normalRange);
+              const { arrow, isOutOfRange, showArrow } = getResultIndicator(
+                param.value,
+                param.normalRange,
+                patientContext
+              );
               // const hasGenderRanges = /male.*female|female.*male/i.test(param.normalRange);
               const isLastRow = idx === params.length - 1;
 
@@ -555,28 +569,30 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
 
                   {/* Current Value */}
                   <View style={[styles.currentValueCell, { width: columnWidths.currentValue }]}>
-                    <Text
-                      style={[
-                        styles.valueText,
-                        {
-                          fontSize: param.valueType === "text" ? 9 : 11,
-                        },  
-                        isOutOfRange
-                          ? {
-                            fontFamily: "DejaVu",
-                            color: "#000000ff",
-                            fontWeight: "bold"
-                          }
-                          : {
-                            fontFamily: "LiberationSans",
-                            color: "#000000ff",
-                            fontWeight: "bold"
-                          },
-                      ]}
-                    >
-                      {param.value}
-                      {showArrow ? ` ${arrow}` : ""}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+
+                      <Text
+                        style={[
+                          styles.valueText,
+                          { fontSize: param.valueType === "text" ? 9 : 11 },
+                          isOutOfRange
+                            ? { fontFamily: "DejaVu", color: "#000000ff", fontWeight: "bold" }
+                            : { fontFamily: "LiberationSans", color: "#000000ff", fontWeight: "bold" }
+                        ]}
+                      >
+                        {param.value}
+                      </Text>
+
+                      {/* smaller fixed arrow slot */}
+                      <View style={{ width: 6, alignItems: "center" }}>
+                        {showArrow && (
+                          <Text style={{ fontFamily: "DejaVu", fontSize: 10 }}>
+                            {arrow}
+                          </Text>
+                        )}
+                      </View>
+
+                    </View>
                   </View>
 
                   {/* Unit */}
@@ -591,34 +607,46 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters }: {
                   )}
 
                   {/* Previous Results */}
-                  {previousResults && previousResults.slice(0, MAX_PREVIOUS_RESULTS).map((prev, pi) => {
-                    const foundPrev = (prev.parameters || []).find(
-                      (pp: any) => pp.name === param.name
-                    );
+                  {previousResultsLimited.map((_, pi) => {
+                    const foundPrev = previousParameterMaps[pi].get(param.name);
                     const prevIsNumeric = foundPrev && !isNaN(Number(foundPrev.value));
                     const prevResult = prevIsNumeric
-                      ? getResultIndicator(foundPrev.value, foundPrev.normalRange)
+                      ? getResultIndicator(
+                        foundPrev.value,
+                        foundPrev.normalRange || param.normalRange,
+                        patientContext
+                      )
                       : null;
 
                     return (
                       <View key={pi} style={[styles.previousValueCell, { width: columnWidths.previousValue }]}>
-                        <Text
-                          style={[
-                            styles.previousValueText,
-                            prevIsNumeric && prevResult
-                              ? {
-                                fontFamily: prevResult.isOutOfRange ? "DejaVu" : "LiberationSans",
-                                color: prevResult.isOutOfRange ? "#000000ff" : "#000000ff",
-                              }
-                              : { fontFamily: "LiberationSans", color: "#000000ff" },
-                          ]}
-                        >
-                          {foundPrev
-                            ? prevIsNumeric
-                              ? `${prevResult?.arrow || ""} ${foundPrev.value}`
-                              : `${foundPrev.value}`
-                            : "-"}
-                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+
+                          {/* value */}
+                          <Text
+                            style={[
+                              styles.previousValueText,
+                              prevIsNumeric && prevResult
+                                ? {
+                                  fontFamily: prevResult.isOutOfRange ? "DejaVu" : "LiberationSans",
+                                  color: "#000000ff",
+                                }
+                                : { fontFamily: "LiberationSans", color: "#000000ff" },
+                            ]}
+                          >
+                            {foundPrev ? `${foundPrev.value}` : "-"}
+                          </Text>
+
+                          {/* fixed arrow slot */}
+                          <View style={{ width: 5, alignItems: "center", marginLeft: 1 }}>
+                            {prevIsNumeric && prevResult?.showArrow && (
+                              <Text style={{ fontFamily: "DejaVu", fontSize: 9 }}>
+                                {prevResult.arrow}
+                              </Text>
+                            )}
+                          </View>
+
+                        </View>
                       </View>
                     );
                   })}
@@ -825,6 +853,24 @@ export const TestResultPDFContent = ({
     : patient?.dobPrecision === "year" && patient?.birthYear
       ? new Date(`${patient.birthYear}-01-01T00:00:00.000Z`).toISOString()
       : "";
+  const normalizedGender =
+    typeof patient?.gender === "string"
+      ? patient.gender.trim().toLowerCase()
+      : "";
+  const patientGender =
+    normalizedGender === "male" || normalizedGender === "female"
+      ? (normalizedGender as "male" | "female")
+      : undefined;
+  const ageInDaysFromDob = dob
+    ? Math.floor((Date.now() - new Date(dob).getTime()) / 86400000)
+    : undefined;
+  const patientContext = buildPatientContext({
+    gender: patientGender,
+    ageDays:
+      ageInDaysFromDob !== undefined && ageInDaysFromDob >= 0
+        ? ageInDaysFromDob
+        : undefined,
+  });
 
   const noInterpretationRequired = result?.noInterpretationRequired === true;
   const doctorRemarksText = typeof result?.doctorRemarks === "string"
@@ -1066,6 +1112,7 @@ export const TestResultPDFContent = ({
         <EnhancedParameterTable
           result={result}
           previousResults={previousResults}
+          patientContext={patientContext}
           formatters={formatters}
         />
       )}

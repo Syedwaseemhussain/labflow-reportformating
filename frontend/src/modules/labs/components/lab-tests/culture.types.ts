@@ -1,9 +1,7 @@
 export interface AntibioticItem {
-    id?: string;              // unique ID for React keys
+    id: string;              // unique ID for React keys
     name: string;            // antibiotic name (e.g., "AMIKACIN")
     category?: string;        // category (e.g., "Aminoglycosides")
-    brandName?: string;      // optional brand (e.g., "Amikan")
-    route?: string;          // optional route (e.g., "IM, IV, Topical")
 }
 
 export interface CultureProtocolDefaults {

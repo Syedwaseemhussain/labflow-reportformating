@@ -68,6 +68,14 @@ export class UpdateSettingsDto {
   @IsIn(['advanced', 'basic', 'disabled'])
   sampleCollectionMode?: 'advanced' | 'basic' | 'disabled';
 
+  @IsOptional()
+  @IsBoolean()
+  requireReportApproval?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  allowEditingAfterApproval?: boolean;
+
 
 
 

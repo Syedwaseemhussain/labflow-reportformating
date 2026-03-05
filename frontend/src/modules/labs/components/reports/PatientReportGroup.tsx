@@ -1,23 +1,16 @@
 import dayjs from "dayjs";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import {
-    Printer,
-    ArrowDownToLine,
-    Share,
-    ChevronDown,
-    Users,
-    Calendar,
-    FileText,
-    Clock,
-    CheckCircle,
-    AlertCircle
+    Printer, ArrowDownToLine, Share, ChevronDown, Users, Calendar
 } from "lucide-react";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import { getStatusIcon, getStatusColor } from "../../utils/reportStatus";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
-
+import { canAccessReport } from "@/modules/labs/utils/reportAccessPolicy";
+import { useLabFormat } from "@/hooks/useLabFormat";
 
 export interface GroupedReports {
     patientId: string;
@@ -39,11 +32,10 @@ interface Props {
 
     onToggleExpand: () => void;
     onToggleSelect: () => void;
-    onPrint: () => void;
-    onDownload: () => void;
-    onShare: () => void;
+    onPrint?: () => void;
+    onDownload?: () => void;
+    onShare?: () => void;
 }
-
 
 
 export default function PatientReportGroup({
@@ -58,15 +50,29 @@ export default function PatientReportGroup({
     onShare,
 }: Props) {
 
+    const { requireReportApproval } = useLabFormat();
     const referenceId = group.reports[0]?.referenceId;
     const statuses = Array.from(new Set(group.reports.map(r => r.status)));
 
-    const paymentConfig = (() => {
-        const statuses = group.reports.map(r => r.paymentStatus?.toLowerCase());
+    const paymentConfig = useMemo(() => {
+        const statuses = group.reports
+            .map(r => r.paymentStatus)
+            .filter(Boolean);
+
         if (statuses.includes("unpaid")) return "unpaid";
         if (statuses.includes("partial")) return "partial";
         return null;
-    })();
+    }, [group.reports]);
+
+    const readyReports = useMemo(
+        () =>
+            group.reports.filter((r) =>
+                canAccessReport(r, requireReportApproval)
+            ),
+        [group.reports, requireReportApproval]
+    );
+
+    const hasReadyReports = readyReports.length > 0;
 
     return (
         <div className="
@@ -168,8 +174,13 @@ export default function PatientReportGroup({
                             size="icon"
                             variant="ghost"
                             onClick={onPrint}
-                            className="hover:bg-muted"
-                            title="Print reports"
+                            disabled={!hasReadyReports}
+                            className="hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={
+                                hasReadyReports
+                                    ? "Print reports"
+                                    : "Reports must be completed/approved before printing"
+                            }
                         >
                             <Printer className="h-4 w-4 text-primary" />
                         </Button>
@@ -179,9 +190,14 @@ export default function PatientReportGroup({
                         <Button
                             size="icon"
                             variant="ghost"
+                            disabled={!hasReadyReports}
                             onClick={onDownload}
-                            className="hover:bg-muted"
-                            title="Download reports"
+                            className="hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={
+                                hasReadyReports
+                                    ? "Download reports"
+                                    : "Reports must be completed/approved before download"
+                            }
                         >
                             <ArrowDownToLine className="h-4 w-4 text-emerald-500" />
                         </Button>
@@ -191,15 +207,20 @@ export default function PatientReportGroup({
                         <Button
                             size="icon"
                             variant="ghost"
+                            disabled={!hasReadyReports}
                             onClick={onShare}
-                            className="hover:bg-muted"
-                            title="Share reports"
+                            className="hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={
+                                hasReadyReports
+                                    ? "Share reports"
+                                    : "Reports must be completed/approved before sharing"
+                            }
                         >
                             <Share className="h-4 w-4 text-violet-500" />
                         </Button>
                     </IfHasPermission>
                 </div>
             </div>
-        </div>
+        </div >
     );
 }
