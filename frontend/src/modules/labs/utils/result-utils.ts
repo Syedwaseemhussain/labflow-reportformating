@@ -86,7 +86,10 @@ export function getResultIndicator(
   const cleanedValue = value.replace(/[↑↓→←▲▼]/g, "").trim();
 
   // Qualitative path (non-numeric result)
-  const num = parseFloat(cleanedValue.replace(/^[<>=]+/, "").trim());
+  const numericValue = cleanedValue
+    .replace(/^[<>=]+/, "")
+    .trim();
+  const num = parseNumericToken(numericValue);
   if (isNaN(num)) {
     return evaluateQualitative(cleanedValue, normalRange);
   }
@@ -101,6 +104,10 @@ export function getResultIndicator(
     if (labeled) return labeled;
     // null → value outside all defined labeled segments → fall through
   }
+
+  // Named labeled syntax e.g. "Normal: >60"
+  const namedLabeled = evaluateNamedLabeled(num, normalizedRange);
+  if (namedLabeled) return namedLabeled;
 
   // ── Path 2: Context-segmented range ───────────────────────────────────────
   // e.g. gender-specific, age-specific, Others fallback
@@ -154,10 +161,10 @@ function evaluateLabeled(num: number, range: string): ResultIndicator | null {
     const expr = part.replace(/\([^)]*\)/g, "").trim();
 
     // X - Y
-    const rangeMatch = expr.match(/(-?[\d.]+)\s*-\s*\+?(-?[\d.]+)/);
+    const rangeMatch = expr.match(/(-?[\d,.]+)\s*-\s*\+?(-?[\d,.]+)/);
     if (rangeMatch) {
-      const lo = parseFloat(rangeMatch[1]);
-      const hi = parseFloat(rangeMatch[2]);
+      const lo = parseNumericToken(rangeMatch[1]);
+      const hi = parseNumericToken(rangeMatch[2]);
       if (num >= lo && num <= hi) {
         return resultFromLabel(label, labelToDirection(label));
       }
@@ -165,18 +172,18 @@ function evaluateLabeled(num: number, range: string): ResultIndicator | null {
     }
 
     // <= X  or  < X
-    const ltMatch = expr.match(/^(<=?)\s*([\d.]+)/);
+    const ltMatch = expr.match(/^(<=?)\s*([\d,.]+)/);
     if (ltMatch) {
-      const t = parseFloat(ltMatch[2]);
+      const t = parseNumericToken(ltMatch[2]);
       const inRange = ltMatch[1] === "<=" ? num <= t : num < t;
       if (inRange) return resultFromLabel(label, labelToDirection(label, "down"));
       continue;
     }
 
     // >= X  or  > X
-    const gtMatch = expr.match(/^(>=?)\s*([\d.]+)/);
+    const gtMatch = expr.match(/^(>=?)\s*([\d,.]+)/);
     if (gtMatch) {
-      const t = parseFloat(gtMatch[2]);
+      const t = parseNumericToken(gtMatch[2]);
       const inRange = gtMatch[1] === ">=" ? num >= t : num > t;
       if (inRange) return resultFromLabel(label, labelToDirection(label, "up"));
       continue;
@@ -199,6 +206,29 @@ function splitLabeledParts(range: string): string[] {
     result.push(...sub);
   }
   return result;
+}
+
+function evaluateNamedLabeled(num: number, range: string): ResultIndicator | null {
+  const lines = range
+    .split(/\n|;/)
+    .flatMap((l) => l.split(/,(?![^(]*\))/))
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    const match = line.match(/^([^:]+):\s*(.+)$/);
+    if (!match) continue;
+
+    const label = match[1].trim();
+    const expr = extractExpression(match[2]);
+    if (!expr) continue;
+
+    if (matchesExpression(num, expr)) {
+      return resultFromLabel(label, expressionDirection(expr));
+    }
+  }
+
+  return null;
 }
 
 // ─────────────────────────────────────────────
@@ -342,36 +372,36 @@ function evaluateExpression(num: number, expr: string): ResultIndicator {
   const e = normalizeRange(expr);
 
   // X - Y
-  const rangeMatch = e.match(/(-?[\d.]+)\s*-\s*\+?(-?[\d.]+)/);
+  const rangeMatch = e.match(/(-?[\d,.]+)\s*-\s*\+?(-?[\d,.]+)/);
   if (rangeMatch) {
-    const lo = parseFloat(rangeMatch[1]);
-    const hi = parseFloat(rangeMatch[2]);
+    const lo = parseNumericToken(rangeMatch[1]);
+    const hi = parseNumericToken(rangeMatch[2]);
     if (num < lo) return makeResult("down", true, "Low", "abnormal");
     if (num > hi) return makeResult("up", true, "High", "abnormal");
     return makeResult("normal", false, "Normal", "normal");
   }
 
   // Upto / Up to (common in ALP, Bilirubin ranges)
-  const uptoMatch = e.match(/up\s*to\s*([\d.]+)/i);
+  const uptoMatch = e.match(/up\s*to\s*([\d,.]+)/i);
   if (uptoMatch) {
-    const t = parseFloat(uptoMatch[1]);
+    const t = parseNumericToken(uptoMatch[1]);
     if (num > t) return makeResult("up", true, "High", "abnormal");
     return makeResult("normal", false, "Normal", "normal");
   }
 
   // <= X  or  < X
-  const ltMatch = e.match(/^(<=?)\s*([\d.]+)/);
+  const ltMatch = e.match(/^(<=?)\s*([\d,.]+)/);
   if (ltMatch) {
-    const t = parseFloat(ltMatch[2]);
+    const t = parseNumericToken(ltMatch[2]);
     const over = ltMatch[1] === "<=" ? num > t : num >= t;
     if (over) return makeResult("up", true, "High", "abnormal");
     return makeResult("normal", false, "Normal", "normal");
   }
 
   // >= X  or  > X
-  const gtMatch = e.match(/^(>=?)\s*([\d.]+)/);
+  const gtMatch = e.match(/^(>=?)\s*([\d,.]+)/);
   if (gtMatch) {
-    const t = parseFloat(gtMatch[2]);
+    const t = parseNumericToken(gtMatch[2]);
     const under = gtMatch[1] === ">=" ? num < t : num <= t;
     if (under) return makeResult("down", true, "Low", "abnormal");
     return makeResult("normal", false, "Normal", "normal");
@@ -521,16 +551,16 @@ const UNIT_PATTERN =
 function extractExpression(raw: string): string | null {
   const s = normalizeRange(raw).replace(UNIT_PATTERN, "").trim();
 
-  const rangeMatch = s.match(/^-?[\d.]+\s*-\s*\+?-?[\d.]+/);
+  const rangeMatch = s.match(/^-?[\d,.]+\s*-\s*\+?-?[\d,.]+/);
   if (rangeMatch) return rangeMatch[0];
 
-  const compMatch = s.match(/^(<=?|>=?)\s*[\d.]+/);
+  const compMatch = s.match(/^(<=?|>=?)\s*[\d,.]+/);
   if (compMatch) return compMatch[0];
 
-  const uptoMatch = s.match(/^up\s*to\s*[\d.]+/i);
+  const uptoMatch = s.match(/^up\s*to\s*[\d,.]+/i);
   if (uptoMatch) return uptoMatch[0];
 
-  const uptoShort = s.match(/^upto\s*[\d.]+/i);
+  const uptoShort = s.match(/^upto\s*[\d,.]+/i);
   if (uptoShort) return uptoShort[0];
 
   return null;
@@ -548,6 +578,10 @@ function normalizeRange(range: string): string {
     .replace(/[–—]/g, "-")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function parseNumericToken(token: string): number {
+  return parseFloat(token.replace(/,/g, ""));
 }
 
 // ─────────────────────────────────────────────
