@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     labNameUrdu: {
         fontSize: 24,
         fontWeight: "bold",
-        fontFamily: "Jameel Noori",
+        fontFamily: "NotoNaskhArabic",
         flex: 1,
         textAlign: 'right',
         direction: 'rtl',

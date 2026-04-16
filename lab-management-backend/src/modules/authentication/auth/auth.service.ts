@@ -141,6 +141,12 @@ export class AuthService {
 
     await this.sessionService.enforceSessionLimit(String(user._id), 5);
 
+    // Update lastLoginAt (fire-and-forget)
+    this.userModel.updateOne(
+      { _id: user._id },
+      { $set: { lastLoginAt: new Date() } },
+    ).exec();
+
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,

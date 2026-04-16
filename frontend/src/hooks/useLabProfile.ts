@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 
 export interface LabProfile {
+  _id?: string;
   clinicRegNumber: string;
   name: string;
   tagline?: string;
@@ -40,11 +41,12 @@ export interface LabProfile {
   useWelfareFormat?: boolean;
   ngoName?: string;
   projectText?: string;
+  letterheadConfig?: any;
 }
 
 export function useLabProfile() {
   const { user } = useAuth();
-   const qc = useQueryClient();
+  const qc = useQueryClient();
   const { toast } = useToast();
   const [lab, setLab] = useState<LabProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export function useLabProfile() {
 
     try {
       const res = await apiClient.get("/lab/profile");
-      
+
       setLab(res.data);
     } catch {
       toast({ title: "Failed to load lab profile", variant: "destructive" });

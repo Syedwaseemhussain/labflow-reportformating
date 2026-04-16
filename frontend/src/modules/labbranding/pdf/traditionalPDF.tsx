@@ -1,5 +1,10 @@
 import React from 'react';
 import { Text, View, Image, StyleSheet } from '@react-pdf/renderer';
+import { registerPDFFonts, PDF_FONTS } from "@/lib/pdfFonts";
+import { stabilizeUrduLineForRender } from "../utils/Letterheadconfig";
+
+// Register fonts once — idempotent (guarded by fontsRegistered flag in pdfFonts.ts)
+registerPDFFonts();
 
 // ============================================================
 // CONSTANTS
@@ -60,12 +65,16 @@ const styles = StyleSheet.create({
     },
 
     labNameUrdu: {
+        fontFamily: PDF_FONTS.urduPrimary, // "NotoNaskhArabic" — bold variant registered
         fontSize: 16,
         fontWeight: 'bold',
         color: '#1e6b3d',
+        textAlign: 'right',               // Urdu is always RTL
+        // NO direction:"rtl" — Yoga/react-pdf clips glyph ink with direction:rtl
+        width: '100%',
         marginTop: 2,
         marginBottom: 2,
-        lineHeight: 1.2,
+        lineHeight: 1.7,                  // unitless multiplier, not pixels
     },
 
     addressBlock: {
@@ -390,27 +399,33 @@ export const TraditionalHeader = ({ data, theme }: { data: any; theme: any }) =>
                                         {data.labName}
                                     </Text>
                                     {data.labNameUrdu && (
-                                        <Text
-                                            style={[
-                                                styles.labNameUrdu,
-                                                { fontSize: getDynamicFontSize(data.labNameUrdu, true) },
-                                                { color: finalTheme.themeColor },
-                                            ]}
-                                        >
-                                            {data.labNameUrdu}
-                                        </Text>
+                                        // width:"100%" View prevents Yoga from shrinking to intrinsic
+                                        // advance width, which clips RTL glyph ink on the left edge.
+                                        <View style={{ width: "100%" }}>
+                                            <Text
+                                                style={[
+                                                    styles.labNameUrdu,
+                                                    { fontSize: getDynamicFontSize(data.labNameUrdu, true) },
+                                                    { color: finalTheme.themeColor },
+                                                ]}
+                                            >
+                                                {stabilizeUrduLineForRender(data.labNameUrdu)}
+                                            </Text>
+                                        </View>
                                     )}
                                 </>
                             ) : showUrduOnly ? (
-                                <Text
-                                    style={[
-                                        styles.labNameUrdu,
-                                        { fontSize: getDynamicFontSize(data.labNameUrdu, true) },
-                                        { color: finalTheme.themeColor },
-                                    ]}
-                                >
-                                    {data.labNameUrdu}
-                                </Text>
+                                <View style={{ width: "100%" }}>
+                                    <Text
+                                        style={[
+                                            styles.labNameUrdu,
+                                            { fontSize: getDynamicFontSize(data.labNameUrdu, true) },
+                                            { color: finalTheme.themeColor },
+                                        ]}
+                                    >
+                                        {stabilizeUrduLineForRender(data.labNameUrdu)}
+                                    </Text>
+                                </View>
                             ) : (
                                 <Text
                                     style={[

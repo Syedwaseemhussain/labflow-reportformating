@@ -406,7 +406,7 @@ export function RoleForm({ defaultValues = null, onSuccess }: {
                                           id={key}
                                           checked={permissions.includes(key)}
                                           onCheckedChange={() => togglePermission(key)}
-                                          disabled={!permissions.includes("view_lab_analytics")}
+                                          disabled={!permissions.includes("view_tests_catalog")}
                                         />
                                         <Label htmlFor={key} className="text-sm cursor-pointer">
                                           {label}

@@ -110,7 +110,6 @@ export class LabTestService {
     const skip = (page - 1) * limit;
     const sort: Record<string, 1 | -1> = { [sortBy]: sortOrder === 'desc' ? -1 : 1 };
 
-
     // Execute query with pagination
     const [data, total] = await Promise.all([
       this.labTestModel
@@ -132,7 +131,6 @@ export class LabTestService {
       }
     };
   }
-
 
   async copyGlobalTestsToLab(labId: string) {
     const globalTests = await this.globalTestModel.find();
@@ -200,18 +198,17 @@ export class LabTestService {
     };
   }
 
-
   //------------------Lab Departments--------------
 
   //  -------------Ranges check----------------
   private classifyParameter(param: any, testName: string, testCategory: string) {
-    const name = param.name.toLowerCase();
+    const name = (param.name || "").toLowerCase();
     const range = (param.normalRange || "").toLowerCase().trim();
-
+    const category = (testCategory || "").toLowerCase();
 
     // 🔹0. WBC/RBC/Pus Cell special dropdown
     if (
-      testCategory?.toLowerCase() === "urinalysis" &&
+      category === "urinalysis" &&
       (name.includes("wbc") || name.includes("rbc") || name.includes("pus"))
     ) {
 
@@ -223,7 +220,7 @@ export class LabTestService {
 
     // 🔹 1. Nil / Trace / Plus grading
     if (
-      testCategory?.toLowerCase() === "urinalysis" &&
+      category === "urinalysis" &&
       (
         name.includes("protein") ||
         name.includes("glucose") ||
@@ -248,7 +245,7 @@ export class LabTestService {
 
     // 🔹 1.1 Gravity Ranges
     if (
-      testCategory?.toLowerCase() === "urinalysis" &&
+      category === "urinalysis" &&
       (
         name.includes("gravity") ||
         name.includes("specific gravity")
@@ -262,7 +259,7 @@ export class LabTestService {
 
     //🔹 1.2 pH Ranges
     if (
-      testCategory?.toLowerCase() === "urinalysis" &&
+      category === "urinalysis" &&
       /\bph\b/i.test(name)
     ) {
       return {
@@ -289,7 +286,7 @@ export class LabTestService {
     }
     // 🔹1.3.1 Semen Analysis - Opinion Dropdown
     if (
-      testCategory?.toLowerCase() === "andrology" &&
+      category === "andrology" &&
       (name.includes("sperm") || name.includes("count"))
     ) {
 
@@ -298,6 +295,14 @@ export class LabTestService {
       };
     }
 
+    // 🔹1.3.2 Time tests
+    if (
+      param.valueType === "time" ||
+      /bleeding\s*-?\s*time/.test(name) ||
+      /clotting\s*-?\s*time/.test(name)
+    ) {
+      return { inputType: "time" };
+    }
 
     // 🔹 2. Pure numeric range (e.g. "3.5 - 5.5" or "10-20")
     if (/^\s*\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*$/.test(range)) {

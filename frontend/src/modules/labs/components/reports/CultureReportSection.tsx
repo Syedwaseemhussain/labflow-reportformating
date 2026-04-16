@@ -448,6 +448,13 @@ const SIRSummary = ({ antibiotics }: { antibiotics: AntibioticResult[] }) => (
     </View>
 );
 
+// ✅ Shared helper for incubation
+const formatIncubation = (hours?: number) => {
+    if (!hours) return "";
+    if (hours >= 24 && hours % 24 === 0) return `${hours / 24} days`;
+    return `${hours} hours`;
+}
+
 const NoGrowthBanner = ({ hours, condition, temperature }: { hours: number; condition?: string; temperature?: number }) => (
     <View style={cs.noGrowthWrap}>
         <View style={cs.noGrowthAccent} />
@@ -456,7 +463,7 @@ const NoGrowthBanner = ({ hours, condition, temperature }: { hours: number; cond
                 <View style={cs.noGrowthCheckCircle}>
                     <Text style={cs.noGrowthCheckText}>✓</Text>
                 </View>
-                <Text style={cs.noGrowthTitle}>No Growth After {hours} Hours</Text>
+                <Text style={cs.noGrowthTitle}>No Growth After {formatIncubation(hours)}</Text>
             </View>
             <Text style={cs.noGrowthSub}>
                 Culture sterile — No organisms isolated. No antibiogram required.
@@ -470,7 +477,7 @@ const NoGrowthBanner = ({ hours, condition, temperature }: { hours: number; cond
                 </Text>
             )}
             <Text style={cs.noGrowthHint}>
-                Interpretation: No bacterial or fungal growth detected after {hours} hours of incubation
+                Interpretation: No bacterial or fungal growth detected after {hours && ` • Incubation: ${formatIncubation(hours)}`} of incubation
                 {condition ? ` under ${getConditionText(condition).toLowerCase()}` : ''} conditions.
             </Text>
         </View>
@@ -641,7 +648,7 @@ export const CultureReportSection = ({ cultureData }: { cultureData: CultureData
     // ✅ Build meta strip items including new fields
     const metaItems = [
         { label: "Specimen:", value: cultureData.specimenType || "—" },
-        { label: "Incubation:", value: `${cultureData.incubationHours ?? 48} hours` },
+       { label: "Incubation:", value: formatIncubation(cultureData.incubationHours) },
     ];
 
     // ✅ Add condition if available

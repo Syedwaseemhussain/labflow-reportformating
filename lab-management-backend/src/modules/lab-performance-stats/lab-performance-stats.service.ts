@@ -346,7 +346,7 @@ export class LabPerformanceStatsService {
     }
 
 
-// ---------------------------------------------end of analytical stats-----------------------------------------------------------------------------------------------
+    // ---------------------------------------------end of analytical stats-----------------------------------------------------------------------------------------------
 
     //Get ReferenceID stats
     async getReferenceStats(labId: string, startDate: string, endDate: string, page = 1, limit = 20) {
@@ -424,7 +424,7 @@ export class LabPerformanceStatsService {
                 }
             }
         ];
-
+        
         const statsResult = await this.invoiceModel.aggregate(statsPipeline);
         const overallStats = statsResult[0] || {
             totalInvoices: 0,
@@ -433,13 +433,12 @@ export class LabPerformanceStatsService {
             totalCancelledTests: 0,
             uniquePatients: 0
         };
-
         const activePercentage = overallStats.totalTests > 0 ?
             Math.round((overallStats.totalActiveTests / overallStats.totalTests) * 100) : 0;
         const cancelledPercentage = overallStats.totalTests > 0 ?
             Math.round((overallStats.totalCancelledTests / overallStats.totalTests) * 100) : 0;
 
-        // ✅ 2. OPTIMIZED DATA PIPELINE with assignedBy and cancelledBy
+            // ✅ 2. OPTIMIZED DATA PIPELINE with assignedBy and cancelledBy
         const dataPipeline: PipelineStage[] = [
             { $match: matchStage },
             {
@@ -537,13 +536,7 @@ export class LabPerformanceStatsService {
                         $arrayElemAt: [
                             {
                                 $map: {
-                                    input: {
-                                        $filter: {
-                                            input: "$patientTests",
-                                            as: "pt",
-                                            cond: { $ne: ["$$pt.status", "cancelled"] }
-                                        }
-                                    },
+                                    input: "$patientTests",
                                     as: "pt",
                                     in: "$$pt.assignedBy"
                                 }
@@ -569,6 +562,17 @@ export class LabPerformanceStatsService {
                             },
                             0
                         ]
+                    },
+
+                    // Cancel reason
+                    cancelReason: {
+                        $first: {
+                            $filter: {
+                                input: "$patientTests.cancelReason",
+                                as: "cr",
+                                cond: { $ne: ["$$cr", null] }
+                            }
+                        }
                     }
                 }
             },

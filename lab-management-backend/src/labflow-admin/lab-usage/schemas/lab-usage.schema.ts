@@ -25,6 +25,9 @@ export class LabUsage {
   apiCallsTotal: number;
 
   @Prop({ type: Number, default: 0 })
+  totalDocuments: number;
+
+  @Prop({ type: Number, default: 0 })
   storageMB: number;
 
   @Prop({ index: true })

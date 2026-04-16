@@ -25,7 +25,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import PatientTestSummary from "./PatientTestSummary";
 import { apiClient } from "@/lib/api";
 import { useErrorToast } from "@/components/ui/use-toast";
-import { calculateAge } from "@/lib/utils";
+import { getPatientAgeLabel, normalizeDob } from "@/lib/utils";
 import { ReportItem } from "@labs/components/reports/ReportItem";
 import { useReportActions } from "@labs/hooks/useReportActions";
 
@@ -48,33 +48,6 @@ interface Patient {
   doctorReferrals?: any[];
 }
 
-// Normalize various DOB shapes to a Date or undefined
-function normalizeDob(dob: any): Date | undefined {
-  if (!dob) return undefined;
-  if (typeof dob === "string") {
-    const dt = new Date(dob);
-    return isNaN(dt.getTime()) ? undefined : dt;
-  }
-  if (dob && typeof dob === "object" && "$date" in dob) {
-    const dt = new Date(dob.$date);
-    return isNaN(dt.getTime()) ? undefined : dt;
-  }
-  return undefined;
-}
-
-// Build a label from DOB (preferred) or birthYear (fallback)
-function computeAgeLabel(dobLike?: any, birthYear?: number): string {
-  const dob = normalizeDob(dobLike);
-  if (dob) {
-    // calculateAge(Date) in your utils already returns "8 days", "3 months", "15 years", etc.
-    return calculateAge(dob);
-  }
-  if (typeof birthYear === "number" && birthYear > 0) {
-    const years = new Date().getFullYear() - birthYear;
-    return `${years} ${years === 1 ? "year" : "years"}`;
-  }
-  return "N/A";
-}
 
 export default function PatientProfile() {
   const { patientId } = useParams<{ patientId: string }>();
@@ -105,7 +78,7 @@ export default function PatientProfile() {
       const formattedPatient: Patient = {
         ...data,
         dateOfBirth: normalizedDob ? normalizedDob.toISOString() : undefined,
-        age: computeAgeLabel(data.dateOfBirth, data.birthYear),
+        age: getPatientAgeLabel(data),
         allTests: data.allTests || [],
         medicalHistory: data.medicalHistory || [],
         doctorReferrals: data.doctorReferrals || [],

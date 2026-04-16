@@ -61,6 +61,9 @@ export class Lab {
   @Prop({ type: [String], enum: ['Pathology', 'Radiology'] })
   departments: string[];
 
+  @Prop({ type: Object })
+  letterheadConfig?: Record<string, any>;
+
   // ✅ Urdu Support Fields Add Karen
   @Prop({ type: String, default: "" })
   nameUrdu?: string;
@@ -117,29 +120,31 @@ export class Lab {
   @Prop({ default: Date.now })
   joinDate: Date;
 
+  // --- Lab Operational Status (separate from billing status) ---
+  @Prop({
+    type: String,
+    enum: ['Active', 'Suspended', 'Inactive', 'SubscriptionExpired'],
+    default: 'Active',
+  })
+  status: string;
 
-  // --- SaaS/Management fields ---
-  // @Prop({ enum: ['Premium', 'Standard', 'Basic', 'Trial'], default: 'Basic' })
-  // plan: string;
-
-  // @Prop({ enum: ['Active', 'Suspended', 'Inactive'], default: 'Active' })
-  // status: string;
-
-  // @Prop({ default: 0 })
-  // userCount: number;
-
-
-
-  // @Prop({ default: 0 })
-  // testsThisMonth: number;
-
-  // @Prop({ default: 0 })
-  // monthlyRevenue: number;
-
-
-
-  // @Prop({ default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) })
-  // expiryDate: Date;
+  @Prop({
+    type: [{
+      status: { type: String, required: true },
+      reason: { type: String, required: true },
+      changedBy: { type: Types.ObjectId },
+      changedByName: { type: String },
+      changedAt: { type: Date, default: Date.now },
+    }],
+    default: [],
+  })
+  statusHistory: Array<{
+    status: string;
+    reason: string;
+    changedBy: Types.ObjectId;
+    changedByName: string;
+    changedAt: Date;
+  }>;
 }
 
 export const LabSchema = SchemaFactory.createForClass(Lab);

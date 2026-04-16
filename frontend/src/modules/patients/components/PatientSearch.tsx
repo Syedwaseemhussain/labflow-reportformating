@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import axios from "axios";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/constants";
-import { debounce } from "@/lib/utils";
+import { debounce, getPatientAgeLabel } from "@/lib/utils";
 import { apiClient } from "@/lib/api";
 
 interface Patient {
@@ -18,6 +18,8 @@ interface Patient {
   fullName: string;
   contactNumber?: string;
   idNumber?: string;
+  dateOfBirth?: string;
+  birthYear?: number;
   age?: string;
   gender?: string;
 }
@@ -146,7 +148,7 @@ export function PatientSearch({
 
         {/* Additional Info Row */}
         <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-          {patient.age && <span>Age: {patient.age}</span>}
+          {<span>Age: {getPatientAgeLabel(patient)}</span>}
           {patient.gender && (
             <span>
               {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1)}

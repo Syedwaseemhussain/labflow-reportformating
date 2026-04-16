@@ -76,6 +76,9 @@ export class UpdateLabDto {
   @IsIn(['Pathology', 'Radiology'], { each: true })
   departments?: string[];
 
+  @IsOptional()
+  letterheadConfig?: Record<string, any>;
+
   // ✅ Urdu Support Fields Add Karen
   @IsOptional()
   @IsString()

@@ -28,6 +28,7 @@ import { LabTest, LabTestSchema } from '@/modules/laboratories/lab-tests/schemas
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { HealthPackage, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
 import { TenantModule } from '@/shared/common/tenant/tenant.module';
+import { ExpenseModule } from '../expense/expense.module';
 
 @Module({
   imports: [
@@ -45,7 +46,7 @@ import { TenantModule } from '@/shared/common/tenant/tenant.module';
       { name: HealthPackage.name, schema: HealthPackageSchema },
       { name: 'InvoiceCounter', schema: InvoiceCounterSchema },
     ]),
-    PatientAccessModule, TenantModule,
+    PatientAccessModule, TenantModule, ExpenseModule,
   ],
   controllers: [InvoiceController, PaymentMethodController, BankCardController],
   providers: [InvoiceService, PaymentMethodService, BankCardService],

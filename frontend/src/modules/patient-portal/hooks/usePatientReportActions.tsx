@@ -113,7 +113,6 @@ export function usePatientReportActions() {
   ) => {
     if (typeof window === "undefined") return;
     // console.log("[PatientPortal] TestResultPDF call", { result, branding });
-
     const pdfWindow = window.open("", "_blank");
     if (!pdfWindow) {
       toast({

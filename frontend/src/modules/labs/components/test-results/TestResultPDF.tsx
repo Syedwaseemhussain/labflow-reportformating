@@ -16,37 +16,34 @@ import {
   type PatientContext,
 } from "@/modules/labs/utils/result-utils";
 import { htmlToPdfElements } from "@/modules/labs/utils/htmlToPdfElements";
-import DejaVuSans from "@/fonts/DejaVuSans.ttf";
-import LiberationSansBold from "@/fonts/LiberationSans-Bold.ttf";
-import LiberationSansItalic from "@/fonts/LiberationSans-Italic.ttf";
-import JameelNooriNastaleeq from "@/fonts/Jameel Noori Nastaleeq Regular.ttf";
-import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
-import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
-import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
-import traditionalPDF, { TraditionalHeader, TraditionalFooter } from "@/modules/labbranding/pdf/traditionalPDF";
+
+import { LetterheadPDFHeader, LetterheadPDFFooter, LetterheadPDFWatermark } from "@/modules/labbranding/pdf/LetterheadPDF";
+import {
+  ReportDesignerPDFRenderer,
+  getReportDesignerTemplateMetrics,
+} from "@/modules/labbranding/pdf/ReportDesignerPDFRenderer";
+import { registerPDFFonts } from "@/lib/pdfFonts";
+import {
+  getFooterLogos,
+  isValidLogoUrl,
+  LOGO_SIZE_MAP,
+  normalizeLetterheadConfig,
+} from "@/modules/labbranding/utils/Letterheadconfig";
 import { Footer } from "react-day-picker";
 import { PDFTrendGraph, PDFProfileGraph } from "../graph/PDFGraphComponents";
 import { buildGraphData, GraphPoint } from "../../utils/graph-utils";
 import { CultureReportSection } from "../reports/CultureReportSection";
 
 // ✅ Fonts register
-Font.register({ family: "DejaVu", src: DejaVuSans });
-Font.register({
-  family: "LiberationSans",
-  fonts: [
-    { src: LiberationSansItalic, fontStyle: "italic" },
-    { src: LiberationSansBold, fontWeight: "bold" },
-  ],
-});
-Font.register({
-  family: "Jameel Noori",
-  src: JameelNooriNastaleeq
-});
+
+registerPDFFonts();
 
 // ✅ OPTIMIZED CONSTANTS - Space saving without compromising look
 const PAGE_MARGIN_HORIZONTAL = 20;  // Was 30 → Save 20px
 const HEADER_SPACE = 100;           // Was 150 → Save 50px
 const FOOTER_HEIGHT = 35;           // Was 40 → Save 5px
+const DOCTORS_ROW_BOTTOM = FOOTER_HEIGHT + 15;
+const LOGOS_ROW_BOTTOM = DOCTORS_ROW_BOTTOM + 44;
 
 export const styles = StyleSheet.create({
   page: {
@@ -56,7 +53,6 @@ export const styles = StyleSheet.create({
     paddingBottom: FOOTER_HEIGHT + 30,
     paddingLeft: PAGE_MARGIN_HORIZONTAL,
     paddingRight: PAGE_MARGIN_HORIZONTAL,
-    fontFamily: "LiberationSans",
     position: "relative",
     backgroundColor: "#fff",
   },
@@ -400,21 +396,27 @@ export const styles = StyleSheet.create({
 
   watermarkLogo: {
     position: "absolute",
-    right: 25,
-    bottom: 35,
-    width: 40,
+    right: 5,
+    bottom: 5,
+    width: 30,
     opacity: 0.85,
   },
 });
 
-const formatRegistry = {
-  labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
-  welfare: { Header: WelfareHeader, Footer: WelfareFooter },
-  IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
-  traditional: { Header: TraditionalHeader, Footer: TraditionalFooter },
+// Time format on Report
+const formatTimeValue = (value?: string) => {
+  if (!value) return value;
+
+  const parts = value.split(":");
+  if (parts.length !== 2) return value;
+
+  const minutes = parseInt(parts[0], 10);
+  const seconds = parseInt(parts[1], 10);
+
+  if (seconds === 0) return `${minutes} minutes`;
+
+  return `${minutes} minutes ${seconds} sec`;
 };
-
-
 
 const calculateColumnWidths = (
   previousResultsCount: number,
@@ -544,9 +546,13 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
             )}
 
             {params.map((param: any, idx: number) => {
-              const displayValue = String(param.value ?? "")
+              let displayValue = String(param.value ?? "")
                 .replace(/[↑↓→←▲▼]/g, "")
                 .trim();
+
+              if (displayValue.includes(":")) {
+                displayValue = formatTimeValue(displayValue);
+              }
               const { arrow, isOutOfRange, showArrow } = getResultIndicator(
                 param.value,
                 param.normalRange,
@@ -577,7 +583,8 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
                       <Text
                         style={[
                           styles.valueText,
-                          { fontSize: param.valueType === "text" ? 9 : 11 },
+                          //{ fontSize: param.valueType === "text" ? 9 : 11 },
+                          { fontSize: 9 },
                           isOutOfRange
                             ? { fontFamily: "DejaVu", color: "#000000ff", fontWeight: "bold" }
                             : { fontFamily: "LiberationSans", color: "#000000ff", fontWeight: "bold" }
@@ -594,7 +601,6 @@ const EnhancedParameterTable = ({ result, previousResults = [], formatters, pati
                           </Text>
                         )}
                       </View>
-
                     </View>
                   </View>
 
@@ -691,20 +697,62 @@ const WatermarkLogo = ({ plainMode }) => (
     src={NurrixLogoBase64}
     style={{
       ...styles.watermarkLogo,
-      bottom: plainMode ? 75 : 35
+      bottom: plainMode ? 75 : 5
     }}
     fixed
   />
 );
-
-const DoctorsRow = ({ doctors, plainMode }) => {
-  const widthPercent = doctors.length === 1 ? "25%" : `${100 / doctors.length}%`;
+// Authority Logo on report
+const ReportBottomLogos = ({ logos, logosRowBottom }: { logos: any[]; logosRowBottom?: number }) => {
+  if (!logos?.length) return null;
 
   return (
     <View
       style={{
         position: "absolute",
-        bottom: FOOTER_HEIGHT + (plainMode ? 5 : 15),
+        right: 25,
+        bottom: logosRowBottom ?? LOGOS_ROW_BOTTOM,
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#fff",
+        paddingHorizontal: 2,
+        paddingVertical: 2,
+      }}
+    >
+      {logos.map((slot, i) => {
+        const size = LOGO_SIZE_MAP[slot.size];
+        return (
+          <Image
+            key={slot.id || i}
+            src={slot.url}
+            style={{
+              width: size.width,
+              maxHeight: size.maxHeight,
+              marginLeft: i === 0 ? 0 : 4,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+};
+const DoctorsRow = ({ doctors, plainMode, doctorsRowBottom }: { doctors: any[]; plainMode: boolean; doctorsRowBottom?: number }) => {
+  const count = doctors.length;
+  const widthPercent = count === 1 ? "25%" : `${100 / count}%`;
+
+  // Adaptive font sizing for many doctors
+  const isCompact = count >= 5;
+  const isVeryCompact = count >= 7;
+  const nameFontSize = isVeryCompact ? 7 : isCompact ? 8 : 9;
+  const qualFontSize = isVeryCompact ? 6 : isCompact ? 7 : 8.2;
+  const pmdcFontSize = isVeryCompact ? 5.5 : isCompact ? 6 : 7;
+  const rowMinHeight = isVeryCompact ? 28 : isCompact ? 32 : 38;
+
+  return (
+    <View
+      style={{
+        position: "absolute",
+        bottom: plainMode ? FOOTER_HEIGHT + 5 : (doctorsRowBottom ?? DOCTORS_ROW_BOTTOM),
         left: 25,
         right: 25,
         flexDirection: "row",
@@ -720,13 +768,14 @@ const DoctorsRow = ({ doctors, plainMode }) => {
           key={i}
           style={{
             width: widthPercent,
-            minHeight: 38,
+            minHeight: rowMinHeight,
             alignItems: "center",
+            paddingHorizontal: isCompact ? 1 : 2,
           }}
         >
           <Text
             style={{
-              fontSize: 9,
+              fontSize: nameFontSize,
               fontFamily: "LiberationSans",
               fontWeight: "bold",
               textAlign: "center",
@@ -738,7 +787,7 @@ const DoctorsRow = ({ doctors, plainMode }) => {
           {doc.qualification?.length > 0 && (
             <Text
               style={{
-                fontSize: 8.2,
+                fontSize: qualFontSize,
                 fontFamily: "LiberationSans",
                 textAlign: "center",
                 marginTop: 2,
@@ -751,7 +800,7 @@ const DoctorsRow = ({ doctors, plainMode }) => {
           {doc.pmdcNumber && (
             <Text
               style={{
-                fontSize: 7,
+                fontSize: pmdcFontSize,
                 textAlign: "center",
                 marginTop: 2,
               }}
@@ -820,40 +869,14 @@ export const TestResultPDFContent = ({
     ? buildGraphData(result, previousResults, result?.patientTest?.test?.testName)
     : null;
 
-
-  const safeBranding = {
-    name: branding?.name || "-",
-    labName: branding?.name || "-",
-    tagline: branding?.tagline || "",
-    logoUrl: branding?.logoUrl || "",
-    address: branding?.address || "",
-    city: branding?.city || "",
-    contact: branding?.contact || "",
-    email: branding?.email || "",
-    footerNote: branding?.footerNote || "",
-    clinicRegNumber: branding?.clinicRegNumber || "",
-    showClinicRegOnReport: branding?.showClinicRegOnReport ?? false,
-    nameUrdu: branding?.nameUrdu || "",
-    showUrduName: branding?.showUrduName ?? false,
-    showEnglishName: branding?.showEnglishName ?? true,
-    enableUrduSupport: branding?.enableUrduSupport ?? false,
-    showClinicReg: branding?.showClinicRegOnReport ?? false,
-    watermarkUrl: branding?.logoUrl || "",
-    lablogoWatermarkUrl: branding?.logoUrl || "",
-    useWelfareFormat: branding?.useWelfareFormat ?? false,
-    projectText: branding?.projectText || "a project of",
-    ngoName: branding?.ngoName || "",
-    legalDisclaimer: branding?.legalDisclaimer || "",
-    showLegalDisclaimer: branding?.showLegalDisclaimer ?? false,
-    showUnverifiedWatermark: branding?.showUnverifiedWatermark ?? false,
-    lablogoWatermark: branding?.lablogoWatermark ?? true,
-    letterheadFormat: branding?.letterheadFormat || 'labflow',
-    themeColor: branding?.themeColor || "#1e295b",
-    accentColor: branding?.accentColor || "#0f766e",
-    affiliationLogoUrl: branding?.affiliationLogoUrl,
-    showAffiliatedLogo: branding?.showAffiliatedLogo,
-  };
-
+  const letterheadConfig = normalizeLetterheadConfig(branding ?? {}, branding?._id ?? "unknown");
+  const designerTemplateMetrics = getReportDesignerTemplateMetrics(letterheadConfig, branding);
+  const useEnhancedDesignerTemplate = !plainMode && designerTemplateMetrics.enabled;
+  const footerLogos = useEnhancedDesignerTemplate
+    ? []
+    : getFooterLogos(letterheadConfig.logoSlots, true).filter((s) =>
+      isValidLogoUrl(s.url)
+    );
 
   const dob = patient?.dateOfBirth
     ? patient.dateOfBirth
@@ -1192,29 +1215,47 @@ export const TestResultPDFContent = ({
     bottom: plainSpacing?.bottom ?? 10,
   };
 
+  // Dynamic footer spacing for NGO layouts
+  const isNGOFooter = letterheadConfig?.welfare?.enabled &&
+    (letterheadConfig.welfare?.footer?.showAddress || letterheadConfig.welfare?.footer?.showContactBar);
+  const effectiveFooterHeight = useEnhancedDesignerTemplate
+    ? Math.max(designerTemplateMetrics.footerHeightPt, FOOTER_HEIGHT)
+    : (isNGOFooter ? FOOTER_HEIGHT + 35 : FOOTER_HEIGHT);
+  const effectiveDoctorsBottom = effectiveFooterHeight + 15;
+  const effectiveLogosBottom = effectiveDoctorsBottom + 44;
+
+  // Dynamic paddingBottom based on what's displayed
+  let dynamicBottomPad = effectiveFooterHeight + 15;
+  if (finalDoctors.length > 0) {
+    dynamicBottomPad = effectiveDoctorsBottom + 44;
+  }
+  if (!plainMode && footerLogos.length > 0) {
+    dynamicBottomPad = Math.max(dynamicBottomPad, effectiveLogosBottom + 50);
+  }
+
   const getPageStyle = (plainMode: boolean) => {
     const result = {
       ...styles.page,
-      paddingTop: plainMode ? resolvedPlainSpacing.top : styles.page.paddingTop,
+      paddingTop: plainMode
+        ? resolvedPlainSpacing.top
+        : useEnhancedDesignerTemplate
+          ? Math.max(designerTemplateMetrics.headerHeightPt + 12, 24)
+          : styles.page.paddingTop,
       paddingBottom: plainMode
-        ? resolvedPlainSpacing.bottom + (FOOTER_HEIGHT + 30)  // User space + Footer space
-        : styles.page.paddingBottom,
-
+        ? resolvedPlainSpacing.bottom + (effectiveFooterHeight + 30)
+        : dynamicBottomPad,
     };
 
     return result;
   };
 
-  const getFormatComponents = (format: string) => {
-    return formatRegistry[format as keyof typeof formatRegistry] || formatRegistry.labflow;
-  };
-
-  const Reportformat = safeBranding.letterheadFormat || 'labflow';
-  const { Header, Footer } = getFormatComponents(Reportformat);
-
   return (
     <Page style={getPageStyle(plainMode)}>
-      {!plainMode && <Header data={safeBranding} theme={safeBranding.themeColor} />}
+      {useEnhancedDesignerTemplate ? (
+        <ReportDesignerPDFRenderer config={letterheadConfig} branding={branding} />
+      ) : (
+        !plainMode && <LetterheadPDFHeader config={letterheadConfig} isInvoice={false} />
+      )}
       {renderContent()}
 
       {printedMeta && (
@@ -1228,16 +1269,21 @@ export const TestResultPDFContent = ({
         </View>
       )}
 
+      {/* Lab Logos */}
+      {!plainMode && !useEnhancedDesignerTemplate && footerLogos.length > 0 && (
+        <ReportBottomLogos logos={footerLogos} logosRowBottom={effectiveLogosBottom} />
+      )}
+      {/* Doctor Names */}
       {!plainMode && finalDoctors.length > 0 && (
-        <DoctorsRow doctors={finalDoctors} plainMode={plainMode} />
+        <DoctorsRow doctors={finalDoctors} plainMode={plainMode} doctorsRowBottom={effectiveDoctorsBottom} />
       )}
 
-      {safeBranding?.lablogoWatermark && safeBranding?.logoUrl && (
-        <Image src={safeBranding.logoUrl} style={styles.watermarkCenterLogo} fixed />
-      )}
+      {!useEnhancedDesignerTemplate && <LetterheadPDFWatermark config={letterheadConfig} />}
 
       <WatermarkLogo plainMode={plainMode} />
-      {!plainMode && <Footer data={safeBranding} theme={safeBranding.themeColor} />}
+      {!plainMode && !useEnhancedDesignerTemplate && (
+        <LetterheadPDFFooter config={letterheadConfig} isInvoice={false} />
+      )}
       {/*{plainMode && <View style={{ height: FOOTER_HEIGHT }} />}*/}
     </Page>
   );

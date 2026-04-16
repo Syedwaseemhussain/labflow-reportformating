@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
+import { dobFromAge } from '@/lib/utils';
 
 export interface BillingState {
     status: 'Paid' | 'Unpaid' | 'Partially Paid' | '';
@@ -159,7 +160,7 @@ export function useQuickTestRegistration() {
                 err.dateOfBirth = 'Birth year required';
             }
         } else {
-            if (!form?.dateOfBirth && !form?.ageYears) {
+            if (!form?.dateOfBirth && !form?.ageYears && !form?.ageMonths && !form?.ageDays) {
                 err.dateOfBirth = 'DOB or Age required';
             }
         }
@@ -203,16 +204,23 @@ export function useQuickTestRegistration() {
     // ---- Helper ----
     const cleanPatientData = useCallback((patientData: any) => {
         const cleanedData = { ...patientData };
-        if (patientData.dobMode === 'age' && patientData.ageYears) {
-            const birthYear = new Date().getFullYear() - Math.floor(patientData.ageYears);
-            cleanedData.dobPrecision = 'year';
-            cleanedData.birthYear = birthYear;
-            cleanedData.dateOfBirth = undefined;
+        if (patientData.dobMode === 'age') {
+            const y = patientData.ageYears || 0;
+            const m = patientData.ageMonths || 0;
+            const d = patientData.ageDays || 0;
+            if (y + m + d > 0) {
+                const computedDob = dobFromAge(y, m, d);
+                cleanedData.dobPrecision = 'date';
+                cleanedData.dateOfBirth = computedDob;
+                cleanedData.birthYear = computedDob.getFullYear();
+            }
         } else if (patientData.dateOfBirth) {
             cleanedData.dobPrecision = 'date';
             cleanedData.birthYear = new Date(patientData.dateOfBirth).getFullYear();
         }
         delete cleanedData.ageYears;
+        delete cleanedData.ageMonths;
+        delete cleanedData.ageDays;
         delete cleanedData.dobMode;
         return cleanedData;
     }, []);

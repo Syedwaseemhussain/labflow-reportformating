@@ -17,6 +17,21 @@ export const createExpense = async (data: {
 
 export const fetchExpenses = async () => {
   const res = await apiClient.get(`/expenses/by-lab`);
-  console.log("📦 Expenses API response:", res.data);
-  return res.data.data || res.data; // ✅ safe fallback
+  return res.data.data || res.data;
+};
+
+export const updateExpense = async (
+  expenseId: string,
+  data: {
+    title?: string;
+    amount?: number;
+    category?: string;
+    paymentMethod?: string;
+    notes?: string;
+    date?: string;
+    editReason: string;
+  }
+) => {
+  const response = await apiClient.patch(`/expenses/${expenseId}`, data);
+  return response.data;
 };

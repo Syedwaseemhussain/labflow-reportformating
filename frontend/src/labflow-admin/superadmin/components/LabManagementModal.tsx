@@ -23,7 +23,7 @@ import {
     CurrencyIcon
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
-import { getLabBilling, getLabWithUsers } from "../api/labsAdminApi";
+import { getLabBilling, getLabWithUsers, updateLabStatus } from "../api/labsAdminApi";
 import { InvoiceGenerationForm } from "@/labflow-admin/labflow-invoices/components/InvoiceGenerationForm";
 import { generateInvoice } from "../api/labsAdminApi";
 import BillingHistoryModal from "@/labflow-admin/labflow-invoices/components/LabPaymentHistory";
@@ -47,8 +47,11 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
     const [billingHistoryOpen, setBillingHistoryOpen] = useState(false);
 
 
+    const [statusLoading, setStatusLoading] = useState(false);
     const [formData, setFormData] = useState({
-        status: lab?.status,
+        labStatus: lab?.labStatus || lab?.status || "Active",
+        statusReason: "",
+        status: lab?.billingStatus || lab?.status,
         plan: lab?.plan,
         expiryDate: "",
         monthlyLimit: lab?.monthlyLimit || 1000,
@@ -100,7 +103,9 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
 
         setFormData(prev => ({
             ...prev,
-            status: lab?.status || "Active",
+            labStatus: lab?.labStatus || lab?.status || "Active",
+            statusReason: "",
+            status: lab?.billingStatus || lab?.status || "Active",
             plan: lab?.plan || "Basic",
             monthlyLimit: lab?.monthlyLimit || 1000,
             billingCycle: lab?.billingCycle || "Monthly",
@@ -150,6 +155,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
             case "Active": return "bg-green-100 text-green-800";
             case "Suspended": return "bg-red-100 text-red-800";
             case "Inactive": return "bg-gray-100 text-gray-800";
+            case "SubscriptionExpired": return "bg-orange-100 text-orange-800";
             default: return "bg-blue-100 text-blue-800";
         }
     };
@@ -188,7 +194,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                     <p className="text-muted-foreground">Advanced lab management controls</p>
                                 </div>
                             </div>
-                            <Badge className={getStatusColor(lab.status)}>{lab.status}</Badge>
+                            <Badge className={getStatusColor(lab.labStatus || lab.status)}>{lab.labStatus || lab.status}</Badge>
                         </div>
                     </DialogHeader>
 
@@ -203,20 +209,21 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
 
                         {/* Status & Plan Management */}
                         <TabsContent value="status" className="space-y-4">
+                            {/* Lab Operational Status */}
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <Shield className="h-5 w-5" />
-                                        Lab Status & Plan Management
+                                        Lab Operational Status
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-6">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <CardContent className="space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-2">
                                             <Label>Lab Status</Label>
                                             <Select
-                                                value={formData.status}
-                                                onValueChange={(value) => setFormData({ ...formData, status: value })}
+                                                value={formData.labStatus}
+                                                onValueChange={(value) => setFormData({ ...formData, labStatus: value })}
                                             >
                                                 <SelectTrigger>
                                                     <SelectValue />
@@ -225,10 +232,61 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                                     <SelectItem value="Active">Active</SelectItem>
                                                     <SelectItem value="Suspended">Suspended</SelectItem>
                                                     <SelectItem value="Inactive">Inactive</SelectItem>
+                                                    <SelectItem value="SubscriptionExpired">Subscription Expired</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
+                                        <div className="space-y-2">
+                                            <Label>Reason for Status Change <span className="text-red-500">*</span></Label>
+                                            <Textarea
+                                                placeholder="Enter reason for changing lab status..."
+                                                value={formData.statusReason}
+                                                onChange={(e) => setFormData({ ...formData, statusReason: e.target.value })}
+                                                rows={2}
+                                            />
+                                        </div>
+                                    </div>
+                                    <Button
+                                        onClick={async () => {
+                                            if (!formData.statusReason.trim()) {
+                                                toast({ variant: "destructive", title: "Error", description: "Reason is required to change lab status" });
+                                                return;
+                                            }
+                                            if (formData.labStatus === (lab?.labStatus || lab?.status)) {
+                                                toast({ variant: "destructive", title: "Error", description: "Status has not changed" });
+                                                return;
+                                            }
+                                            try {
+                                                setStatusLoading(true);
+                                                await updateLabStatus(lab._id || lab.id, formData.labStatus, formData.statusReason);
+                                                toast({ title: "Success", description: `Lab status updated to ${formData.labStatus}` });
+                                                setFormData(prev => ({ ...prev, statusReason: "" }));
+                                                // Trigger parent refresh
+                                                await onUpdate(lab._id || lab.id, {});
+                                            } catch (error: any) {
+                                                toast({ variant: "destructive", title: "Error", description: error?.response?.data?.message || "Failed to update lab status" });
+                                            } finally {
+                                                setStatusLoading(false);
+                                            }
+                                        }}
+                                        disabled={statusLoading || !formData.statusReason.trim()}
+                                        className="bg-[#008080] hover:bg-[#008080]/90"
+                                    >
+                                        {statusLoading ? "Updating..." : "Update Lab Status"}
+                                    </Button>
+                                </CardContent>
+                            </Card>
 
+                            {/* Subscription Plan & Billing */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <CreditCard className="h-5 w-5" />
+                                        Subscription Plan & Billing
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="space-y-2">
                                             <Label>Subscription Plan</Label>
                                             <Select
@@ -281,7 +339,7 @@ export function LabManagementModal({ isOpen, onClose, lab, onUpdate }: LabManage
                                         disabled={loading}
                                         className="bg-[#008080] hover:bg-[#008080]/90"
                                     >
-                                        Update Status & Plan
+                                        Update Plan & Billing
                                     </Button>
                                 </CardContent>
                             </Card>

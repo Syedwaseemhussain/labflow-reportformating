@@ -7,13 +7,11 @@ import {
     StyleSheet,
     Image,
 } from "@react-pdf/renderer";
-import { calculateAge } from "@/lib/utils";
+import { calculateAge, getPatientAgeLabel } from "@/lib/utils";
 import { NurrixLogoBase64 } from "@/constants/NurrixLogo";
 import { registerPDFFonts } from "@/lib/pdfFonts";
-import { LabFlowHeader, LabFlowFooter } from "@/modules/labbranding/pdf/LabFlowPDF";
-import { WelfareHeader, WelfareFooter } from "@/modules/labbranding/pdf/WelfarePDF";
-import { SimpleFormatHeader, SimpleFormatFooter } from "@/modules/labbranding/pdf/IdcPDF";
-import { TraditionalFooter, TraditionalHeader } from "@/modules/labbranding/pdf/traditionalPDF";
+import { LetterheadPDFHeader, LetterheadPDFFooter } from "@/modules/labbranding/pdf/LetterheadPDFRenderer";
+import { normalizeLetterheadConfig } from "@/modules/labbranding/utils/Letterheadconfig";
 import { InvoiceCalculationResult } from "../hooks/invoiceCalculations";
 import { Footer } from "react-day-picker";
 import { useLabFormat } from "@/hooks/useLabFormat";
@@ -39,7 +37,7 @@ export interface InvoicePDFProps {
     baseUrl: string;
     printedBy?: string;
     printedAt?: Date | string;
-    referredByName? : string;
+    referredByName?: string;
     sampleCollectionType?: string;
 }
 
@@ -56,13 +54,6 @@ const getPatientDob = (patient: any): string | Date | undefined => {
     return undefined;
 };
 
-const formatRegistry = {
-    labflow: { Header: LabFlowHeader, Footer: LabFlowFooter },
-    welfare: { Header: WelfareHeader, Footer: WelfareFooter },
-    IDC: { Header: SimpleFormatHeader, Footer: SimpleFormatFooter },
-    traditional: { Header: TraditionalHeader, Footer: TraditionalFooter },
-};
-
 /* ================= UPDATED STYLES ================= */
 
 const styles = StyleSheet.create({
@@ -71,7 +62,7 @@ const styles = StyleSheet.create({
         padding: 10,
         fontSize: 8,
         fontWeight: 800,
-        fontFamily: "Helvetica",
+        fontFamily: "LiberationSans",
 
     },
     receiptHeaderSection: {
@@ -167,7 +158,7 @@ const styles = StyleSheet.create({
     regularPage: {
         padding: 20,
         fontSize: 10,
-        fontFamily: "Helvetica",
+        fontFamily: "LiberationSans",
         position: "relative",
     },
     regularPageContainer: {
@@ -195,7 +186,7 @@ const styles = StyleSheet.create({
     a4HalfPage: {
         padding: 10,
         fontSize: 9,
-        fontFamily: "Helvetica",
+        fontFamily: "LiberationSans",
         position: "relative",
     },
     halfContainer: {
@@ -305,6 +296,13 @@ function Receipt80mm(props: InvoicePDFProps) {
         baseUrl,
         logoBase64,
     } = props;
+    const letterheadConfig = normalizeLetterheadConfig(branding ?? {}, branding?._id ?? "unknown");
+    const labName = letterheadConfig.nameConfig.english || "DIAGNOSTIC CENTER";
+    const tagline = letterheadConfig.tagline;
+    const address = letterheadConfig.address;
+    const city = letterheadConfig.city;
+    const contact = letterheadConfig.contact;
+    const email = letterheadConfig.email;
 
     const validTests = getValidTests(tests);
     // console.log("PDF TESTS:", tests);
@@ -325,6 +323,10 @@ function Receipt80mm(props: InvoicePDFProps) {
         >
 
             {/* ========== COMPACT CUSTOM HEADER ========== */}
+            {/* 80mm HEADER STRATEGY (intentional):
+                Uses letterheadConfig for text only. Logo via logoBase64 prop (pre-encoded).
+                Urdu omitted — 226pt width cannot safely accommodate RTL layout.
+                logoSlots not used — thermal receipt needs guaranteed single centered logo. */}
             <View style={{
                 alignItems: 'center',
                 marginBottom: 8,
@@ -345,21 +347,21 @@ function Receipt80mm(props: InvoicePDFProps) {
                     marginBottom: 1,
                     textTransform: 'uppercase',
                 }}>
-                    {splitText(branding?.name || 'DIAGNOSTIC CENTER', 25)}
+                    {splitText(labName, 25)}
                 </Text>
 
-                {branding?.tagline && (
+                {tagline && (
                     <Text style={{
                         fontSize: 6,
                         textAlign: 'center',
                         marginBottom: 2,
                         color: '#020202',
                     }}>
-                        {splitText(branding.tagline, 35)}
+                        {splitText(tagline, 35)}
                     </Text>
                 )}
 
-                {branding?.address && (
+                {address && (
                     <Text
                         style={{
                             fontSize: 7,
@@ -369,21 +371,21 @@ function Receipt80mm(props: InvoicePDFProps) {
                             marginBottom: 2,
                         }}
                     >
-                        {branding.address} - {branding.city}
+                        {address}{city ? ` - ${city}` : ""}
                     </Text>
                 )}
 
 
                 {/* <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}> */}
-                {branding?.contact && (
+                {contact && (
                     <Text style={{ fontSize: 7, color: '#000000', marginBottom: 1 }}>
-                        Phone: {branding.contact}
+                        Phone: {contact}
                     </Text>
                 )}
 
-                {branding?.email && (
+                {email && (
                     <Text style={{ fontSize: 7, color: '#000000' }}>
-                        Email: {branding.email}
+                        Email: {email}
                     </Text>
                 )}
 
@@ -436,7 +438,7 @@ function Receipt80mm(props: InvoicePDFProps) {
                 <View style={styles.receiptRow}>
                     <Text style={styles.receiptLabel}>Age/Gender:</Text>
                     <Text style={styles.receiptValue}>
-                        {patient?.age || calculateAge(getPatientDob(patient)) || "-"}/{patient?.gender}
+                        {getPatientAgeLabel(patient)}/{patient?.gender}
                     </Text>
                 </View>
                 <View style={styles.receiptRow}>
@@ -594,7 +596,7 @@ function Receipt80mm(props: InvoicePDFProps) {
 
                     <Image
                         src={NurrixLogoBase64}
-                        style={{ width: 20, height: 20, opacity: 0.8 }}
+                        style={{ width: 20, opacity: 0.8 }}
                     />
 
                     <Text style={{ fontSize: 7, color: '#000000' }}>
@@ -629,9 +631,7 @@ function renderA4HalfContent(
         logoBase64,
     } = props;
 
-    const reportFormat = branding?.letterheadFormat || "labflow";
-    const { Header, Footer } =
-        formatRegistry[reportFormat as keyof typeof formatRegistry] || formatRegistry.labflow;
+    const letterheadConfig = normalizeLetterheadConfig(branding ?? {}, branding?._id ?? "unknown");
 
     return (
         <View style={{ position: "relative", minHeight: "100%" }}>
@@ -641,21 +641,7 @@ function renderA4HalfContent(
             </Text>
 
             <View style={{ paddingBottom: 36 }}>
-                <Header
-                    data={{
-                        ...branding,
-                        labName: branding?.name,
-                        name: branding?.name,
-                        logoUrl: logoBase64 || branding?.logoUrl,
-                        isInvoice: true,
-                    }}
-                    theme={{
-                        themeColor: branding?.themeColor,
-                        accentColor: branding?.accentColor,
-                    }}
-                    compact
-                />
-
+                <LetterheadPDFHeader config={letterheadConfig} isInvoice={true} />
                 {invoice?.paymentStatus !== "Paid" ? (
                     <Text style={[styles.watermark, { fontSize: 28 }]}>
                         {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
@@ -668,7 +654,7 @@ function renderA4HalfContent(
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>PID: {patient.patientId}</Text>
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>Name: {patient.fullName}</Text>
                         <Text style={{ fontSize: 8, fontWeight: 700 }}>
-                            Age/Gender: {patient?.age || calculateAge(getPatientDob(patient)) || "-"}/{patient.gender}
+                            Age/Gender: {getPatientAgeLabel(patient)}/{patient.gender}
                         </Text>
                     </View>
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -801,16 +787,12 @@ function renderA4HalfContent(
 
                 {/* Nurrix mark */}
                 <View style={{ alignItems: "flex-end", marginTop: 8 }}>
-                    <Image src={NurrixLogoBase64} style={{ width: 30, height: 30 }} />
+                    <Image src={NurrixLogoBase64} style={{ width: 30 }} />
                 </View>
             </View>
 
             <View style={styles.a4HalfFooter}>
-                <Footer
-                    data={{ ...branding, isInvoice: true }}
-                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
-                    compact
-                />
+               <LetterheadPDFFooter config={letterheadConfig} isInvoice={true} />
             </View>
         </View>
     );
@@ -836,25 +818,11 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
 
     const isA5 = layout === "A5";
 
-    const reportFormat = branding?.letterheadFormat || "labflow";
-    const { Header, Footer } =
-        formatRegistry[reportFormat as keyof typeof formatRegistry] || formatRegistry.labflow;
-
+    const letterheadConfig = normalizeLetterheadConfig(branding ?? {}, branding?._id ?? "unknown");
     return (
         <View style={styles.regularPageContainer}>
             <View style={styles.regularContent}>
-                <Header
-                    data={{
-                        ...branding,
-                        labName: branding?.name,
-                        name: branding?.name,
-                        logoUrl: logoBase64 || branding?.logoUrl,
-                        isInvoice: true,
-                    }}
-                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
-                    compact={isA5}
-                />
-
+               <LetterheadPDFHeader config={letterheadConfig} isInvoice={true} />
                 {invoice?.paymentStatus !== "Paid" ? (
                     <Text style={[styles.watermark, { fontSize: isA5 ? 28 : 42 }]}>
                         {invoice?.paymentStatus === "Partially Paid" ? "PARTIALLY PAID" : "UNPAID"}
@@ -868,7 +836,7 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
                         {[
                             ["Patient ID", patient.patientId],
                             ["Name", patient.fullName],
-                            ["Age/Gender", `${patient?.age || calculateAge(getPatientDob(patient)) || "-"}/${patient.gender}`],
+                            ["Age/Gender", `${getPatientAgeLabel(patient)}/${patient.gender}`],
                             ["Contact", patient.contactNumber],
                             ["Date", formatDate(invoice?.createdAt || new Date())],
                             ["Invoice #", invoice?.invoiceNumber || "N/A"],
@@ -1011,16 +979,12 @@ function renderRegularContent(chunk: any[], pageIndex: number, totalPages: numbe
 
                 {/* Nurrix mark */}
                 <View style={{ alignItems: "flex-end", marginTop: 10 }}>
-                    <Image src={NurrixLogoBase64} style={{ width: isA5 ? 35 : 45, height: isA5 ? 35 : 45 }} />
+                    <Image src={NurrixLogoBase64} style={{ width: isA5 ? 35 : 45 }} />
                 </View>
             </View>
 
             <View style={styles.regularFooter}>
-                <Footer
-                    data={{ ...branding, isInvoice: true }}
-                    theme={{ themeColor: branding?.themeColor, accentColor: branding?.accentColor }}
-                    compact={isA5}
-                />
+               <LetterheadPDFFooter config={letterheadConfig} isInvoice={true} />
             </View>
         </View>
     );

@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     },
     urduName: {
         fontSize: 24,
-        fontFamily: "Jameel Noori",
+        fontFamily: "NotoNaskhArabic",
         color: "#1e295b",
         textAlign: "right",
         direction: "rtl",

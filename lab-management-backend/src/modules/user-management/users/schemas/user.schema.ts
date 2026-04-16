@@ -75,6 +75,9 @@ export class User {
 
   @Prop({ type: Types.ObjectId, ref: 'Patient' })
   linkedPatient?: Types.ObjectId;
+
+  @Prop()
+  lastLoginAt?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

@@ -15,6 +15,7 @@ import PatientRegistrationForm, {
   FormValues,
 } from "@/modules/patients/pages/PatientRegistrationForm";
 import { formatCnic } from "@/lib/validators";
+import { dobFromAge } from "@/lib/utils";
 
 type Props = {
   open: boolean;
@@ -39,6 +40,8 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
         dobMode: "dob",
         dateOfBirth: undefined,
         ageYears: undefined,
+        ageMonths: undefined,
+        ageDays: undefined,
         idType: "none",
         idNumber: "",
         parentCnic: "",
@@ -88,6 +91,8 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
       dobMode,
       dateOfBirth,
       ageYears,
+      ageMonths: undefined as number | undefined,
+      ageDays: undefined as number | undefined,
       idType,
       idNumber,
       parentCnic: patient.parentCnic || "",
@@ -116,13 +121,15 @@ export function PatientEditDialog({ open, onClose, patient, onSave }: Props) {
       };
 
       // ✅ DOB / Age handling
-      if (values.dobMode === "age" && values.ageYears) {
-        const years = Number(values.ageYears);
-        if (years > 0) {
-          const birthYear = new Date().getFullYear() - Math.floor(years);
-          payload.dobPrecision = "year";
-          payload.birthYear = birthYear;    // 👈 IMPORTANT
-          payload.dateOfBirth = undefined;  // ❌ fake date mat bhejo
+      if (values.dobMode === "age") {
+        const y = values.ageYears || 0;
+        const m = values.ageMonths || 0;
+        const d = values.ageDays || 0;
+        if (y + m + d > 0) {
+          const computedDob = dobFromAge(y, m, d);
+          payload.dobPrecision = "date";
+          payload.dateOfBirth = computedDob;
+          payload.birthYear = computedDob.getFullYear();
         }
       } else if (values.dobMode === "dob" && values.dateOfBirth) {
         payload.dobPrecision = "date";

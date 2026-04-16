@@ -13,6 +13,7 @@ import { Role, RoleSchema } from '@/modules/user-management/roles/schemas/role.s
 import { User, UserSchema } from '@/modules/user-management/users/schemas/user.schema';
 import { RolesService } from '@/modules/user-management/roles/roles.service';
 import { PermissionsModule } from '@/modules/user-management/permissions/permissions.module';
+import { AdminAuditModule } from '../admin-audit/admin-audit.module';
 
 @Module({
     imports: [
@@ -35,6 +36,7 @@ import { PermissionsModule } from '@/modules/user-management/permissions/permiss
                 { name: User.name, schema: UserSchema }
             ]),
             PermissionsModule,
+            AdminAuditModule,
     ],
     controllers: [LabsDataController],
     providers: [LabsDataService, RolesService, AdminAuthGuard, AdminJwtStrategy],

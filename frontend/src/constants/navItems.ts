@@ -1,7 +1,7 @@
 import {
   Home, Users, FlaskConical, FileText, Settings, DollarSign,
   UserPlus, TestTube, Bell, Stethoscope, ClipboardList, Microscope, Banknote, Package,
-  Beaker
+  Beaker, ScrollText
 } from "lucide-react";
 import { useLabFormat } from "@/hooks/useLabFormat";
 
@@ -207,6 +207,7 @@ export const superAdminNavItems = [
   { label: "Billing", path: "/labflow_admin/billing", icon: DollarSign, permission: "super_admin_access" },
   { label: "Tests & Templates", path: "/labflow_admin/tests-templates", icon: Beaker, permission: "super_admin_access" },
   { label: "Referrals", path: "/labflow_admin/referrals", icon: ClipboardList, permission: "super_admin_access" },
+  { label: "Audit Log", path: "/labflow_admin/audit-log", icon: ScrollText, permission: "super_admin_access" },
   { label: "Support", path: "/labflow_admin/support", icon: Bell, permission: "super_admin_access" },
   { label: "Settings", path: "/labflow_admin/settings", icon: Settings, permission: "super_admin_access" },
 ];

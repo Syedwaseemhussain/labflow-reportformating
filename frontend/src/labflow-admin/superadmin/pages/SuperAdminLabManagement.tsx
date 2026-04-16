@@ -8,8 +8,15 @@ import { Input } from "@/components/ui/input";
 import {
   Building, Users, Search, MoreVertical, Eye, Edit, Pause, Trash, DollarSign, Calendar, MapPin,
   Currency,
-  PhoneIcon
+  PhoneIcon,
+  LayoutGrid,
+  TableIcon,
+  ChevronLeft,
+  ChevronRight,
+  HardDrive,
+  ArrowUpDown,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +26,7 @@ import {
 import { getAllLabs, getLabStats, updateLab, deleteLab, getLabBilling } from "@superadmin/api/labsAdminApi";
 import { LabDetailsModal } from "@superadmin/components/LabDetailsModal";
 import { LabManagementModal } from "@superadmin/components/LabManagementModal";
+import { LabsTable } from "@superadmin/components/LabsTable";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabFormat } from "@/hooks/useLabFormat";
@@ -29,9 +37,15 @@ export default function SuperAdminLabManagement() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [viewMode, setViewMode] = useState<"table" | "card">("card");
+  const [sortBy, setSortBy] = useState("createdAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [labs, setLabs] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalLabs, setTotalLabs] = useState(0);
   const [selectedLab, setSelectedLab] = useState(null);
-  const [selectedBilling, setSelectedBilling] = useState(null); // ✅ ADD THIS
+  const [selectedBilling, setSelectedBilling] = useState(null);
   const [stats, setStats] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -55,36 +69,40 @@ export default function SuperAdminLabManagement() {
   const fetchLabs = async () => {
     try {
       setLoading(true);
-      const labsData = await getAllLabs({
+      const response = await getAllLabs({
         search: searchTerm,
-        status: statusFilter === "All" ? "" : statusFilter
+        status: statusFilter === "All" ? "" : statusFilter,
+        sortBy,
+        sortOrder,
+        page,
+        limit: 20,
       });
 
-      // console.log("🔴 FRONTEND API RESPONSE:", labsData);
+      const labsData = response.data || response; // handle both paginated and legacy
+      setTotalPages(response.totalPages || 1);
+      setTotalLabs(response.total || labsData.length);
 
       const labsWithActualPlan = await Promise.all(
-        labsData.map(async (lab) => {
+        labsData.map(async (lab: any) => {
           try {
             const billing = await getLabBilling(lab._id || lab.id);
             return {
               ...lab,
               actualPlan: billing?.plan || lab.plan,
-              status: billing?.status || lab.status,
+              billingStatus: billing?.status || lab.billingStatus,
               expiry: billing?.nextBillingDate
             };
           } catch (error) {
-            console.error("Failed to fetch plan for lab:", lab._id, error);
             return {
               ...lab,
-              actualPlan: lab.plan // ✅ FALLBACK TO lab.plan
+              actualPlan: lab.plan
             };
           }
         })
       );
 
       setLabs(labsWithActualPlan);
-    } catch (error) {
-      console.log("🔴 ERROR IN fetchLabs:", error, error?.response?.data);
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
@@ -127,10 +145,15 @@ export default function SuperAdminLabManagement() {
     fetchStats();
   }, []);
 
-  // Labs when filter changes
+  // Reset page when filters/sort change
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statusFilter, sortBy, sortOrder]);
+
+  // Fetch labs when page/filters/sort change
   useEffect(() => {
     fetchLabs();
-  }, [searchTerm, statusFilter]);
+  }, [searchTerm, statusFilter, sortBy, sortOrder, page]);
 
   // ✅ Version data fetch
   useEffect(() => {
@@ -276,8 +299,10 @@ export default function SuperAdminLabManagement() {
       case "paid": return "bg-green-100 text-green-800";
       case "suspended":
       case "overdue": return "bg-red-100 text-red-800";
+      case "inactive": return "bg-gray-100 text-gray-800";
+      case "subscriptionexpired":
+      case "expired trial": return "bg-orange-100 text-orange-800";
       case "pending": return "bg-gray-100 text-gray-800";
-      case "expired trial": return "bg-red-100 text-red-800";
       case "trial": return "bg-blue-100 text-blue-800";
       default: return "bg-blue-100 text-blue-800";
     }
@@ -304,13 +329,35 @@ export default function SuperAdminLabManagement() {
           <h1 className="text-3xl font-bold text-gray-900">Lab Management</h1>
           <p className="text-gray-600">Manage all laboratories on the platform</p>
         </div>
-        <Button
-          className="bg-[#0A2463] hover:bg-[#0A2463]/90"
-          onClick={() => navigate('/labflow_admin/create-lab')}
-        >
-          <Building className="h-4 w-4 mr-2" />
-          Add New Lab
-        </Button>
+        <div className="flex gap-2">
+          <div className="flex border rounded-md overflow-hidden">
+            <Button
+              variant={viewMode === "card" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("card")}
+              className="rounded-none"
+              title="Card View"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === "table" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("table")}
+              className="rounded-none"
+              title="Table View"
+            >
+              <TableIcon className="h-4 w-4" />
+            </Button>
+          </div>
+          <Button
+            className="bg-[#0A2463] hover:bg-[#0A2463]/90"
+            onClick={() => navigate('/labflow_admin/create-lab')}
+          >
+            <Building className="h-4 w-4 mr-2" />
+            Add New Lab
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -329,24 +376,48 @@ export default function SuperAdminLabManagement() {
                 />
               </div>
             </div>
-            <div className="flex gap-2">
-              {["All", "Active", "Suspended"].map((status) => (
+            <div className="flex gap-2 flex-wrap">
+              {["All", "Active", "Suspended", "Inactive", "SubscriptionExpired"].map((status) => (
                 <Button
                   key={status}
                   variant={statusFilter === status ? "default" : "outline"}
                   onClick={() => setStatusFilter(status)}
                   disabled={loading}
+                  size="sm"
                 >
-                  {status}
+                  {status === "SubscriptionExpired" ? "Expired" : status}
                 </Button>
               ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <ArrowUpDown className="h-4 w-4 text-gray-400" />
+              <Select value={sortBy} onValueChange={(val) => setSortBy(val)}>
+                <SelectTrigger className="w-[160px] h-9">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="createdAt">Date Created</SelectItem>
+                  <SelectItem value="name">Lab Name</SelectItem>
+                  <SelectItem value="patientsCount">Patients</SelectItem>
+                  <SelectItem value="monthlyRevenue">Revenue</SelectItem>
+                  <SelectItem value="lastLoginAt">Last Login</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
+                title={sortOrder === "asc" ? "Ascending" : "Descending"}
+              >
+                {sortOrder === "asc" ? "↑" : "↓"}
+              </Button>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-[#0A2463]">
@@ -372,6 +443,26 @@ export default function SuperAdminLabManagement() {
           </CardContent>
         </Card>
         <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-orange-600">
+              {stats.inactiveLabs ?? 0}
+            </p>
+            <p className="text-sm text-gray-600">Inactive / Expired</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold text-violet-600">
+              {stats.totalStorageGB
+                ? `${stats.totalStorageGB} GB`
+                : stats.totalStorageMB
+                  ? `${stats.totalStorageMB} MB`
+                  : "–"}
+            </p>
+            <p className="text-sm text-gray-600">Platform Storage</p>
+          </CardContent>
+        </Card>
+        <Card>
           <CardHeader>
             <h3 className="text-lg font-semibold">Platform Version Status</h3>
           </CardHeader>
@@ -393,11 +484,30 @@ export default function SuperAdminLabManagement() {
         </Card>
       </div>
 
-      {/* Labs Grid */}
+      {/* Labs View */}
+      {loading ? (
+        <div className="text-center text-gray-500 py-10">Loading...</div>
+      ) : viewMode === "table" ? (
+        <LabsTable
+          labs={labs}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          onSort={(field) => {
+            if (sortBy === field) {
+              setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+            } else {
+              setSortBy(field);
+              setSortOrder("desc");
+            }
+          }}
+          onViewDetails={handleViewDetails}
+          onManageLab={handleManageLab}
+          onDeleteLab={handleDeleteLab}
+          formatCurrency={formatCurrency}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-        {loading ? (
-          <div className="col-span-3 text-center text-gray-500 py-10">Loading...</div>
-        ) : labs.length === 0 ? (
+        {labs.length === 0 ? (
           <div className="col-span-3 text-center text-gray-500 py-10">No labs found.</div>
         ) : (
           labs.map((lab) => (
@@ -453,10 +563,9 @@ export default function SuperAdminLabManagement() {
                   <Badge className={getPlanColor(lab.actualPlan || lab.plan)}>
                     {lab.actualPlan || lab.plan}
                   </Badge>
-                  <Badge className={getStatusColor(lab.status)}>
-                    {lab.status}
+                  <Badge className={getStatusColor(lab.labStatus || lab.status)}>
+                    {lab.labStatus === 'SubscriptionExpired' ? 'Sub. Expired' : (lab.labStatus || lab.status)}
                   </Badge>
-
                 </div>
 
                 {/* ✅ Version Distribution with Active Now on Right */}
@@ -543,6 +652,37 @@ export default function SuperAdminLabManagement() {
           ))
         )}
       </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {(page - 1) * 20 + 1}–{Math.min(page * 20, totalLabs)} of {totalLabs} labs
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage(page - 1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-sm">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage(page + 1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Modals - UPDATED */}
       <LabDetailsModal

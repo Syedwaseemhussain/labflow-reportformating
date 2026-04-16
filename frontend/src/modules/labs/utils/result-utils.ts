@@ -85,9 +85,15 @@ export function getResultIndicator(
   // Strip any stale arrow artefacts from previously stored values (↑ ↓ etc.)
   const cleanedValue = value.replace(/[↑↓→←▲▼]/g, "").trim();
 
+  // FIX: agar value mein alphabets hain → qualitative (1+ Positive, 2+ Reactive etc.)
+  // if (/[a-zA-Z]/.test(cleanedValue)) {
+  //   return evaluateQualitative(cleanedValue, normalRange);
+  // }
+
   // Qualitative path (non-numeric result)
   const numericValue = cleanedValue
     .replace(/^[<>=]+/, "")
+     .replace(/[^\d.,+-]+$/g, "")
     .trim();
   const num = parseNumericToken(numericValue);
   if (isNaN(num)) {
@@ -130,17 +136,27 @@ const ABNORMAL_TOKENS = ["positive", "present", "detected", "reactive", "growth"
 const BORDERLINE_TOKENS = ["trace", "equivocal"];
 
 function evaluateQualitative(value: string, normalRange: string): ResultIndicator {
-  const v = value.toLowerCase();
-  const r = normalRange.toLowerCase();
+  const norm = (s: string) => s.toLowerCase().trim().replace(/\s+/g, " ");
+  const v = norm(value);
+  const r = norm(normalRange);
 
-  if (NORMAL_TOKENS.some(t => v.includes(t)) || r.includes(v)) {
+  const rangeTokens = r
+    .split(/[,;\n\/]+/)
+    .map(norm)
+    .filter(Boolean);
+
+  // Exact match for normal tokens
+  if (NORMAL_TOKENS.includes(v) || rangeTokens.includes(v)) {
     return makeResult("normal", false, "Normal", "normal");
   }
-  if (BORDERLINE_TOKENS.some(t => v.includes(t))) {
-    return makeResult("normal", false, "Borderline", "borderline");
-  }
+
+  // Substring detection for abnormal/borderline
   if (ABNORMAL_TOKENS.some(t => v.includes(t))) {
     return makeResult("up", true, "Abnormal", "abnormal");
+  }
+
+  if (BORDERLINE_TOKENS.some(t => v.includes(t))) {
+    return makeResult("normal", false, "Borderline", "borderline");
   }
 
   return makeResult("normal", false, "Normal", "normal");
@@ -195,7 +211,7 @@ function evaluateLabeled(num: number, range: string): ResultIndicator | null {
 
 /** Splits "< 100 (Normal) 100-125 (Impaired), >= 126 (Diabetes)" into 3 parts */
 function splitLabeledParts(range: string): string[] {
-  const byDelimiter = range.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  const byDelimiter = range.split(/[;]|,(?!\d)/).map(s => s.trim()).filter(Boolean);
   const result: string[] = [];
   for (const chunk of byDelimiter) {
     // Further split on ") <digit" or ") <operator" boundaries within a chunk
@@ -208,14 +224,24 @@ function splitLabeledParts(range: string): string[] {
   return result;
 }
 
+const NAMED_SKIP_GENDER = /^(?:adult\s+)?(?:male|female)(?:\s+adult)?\s*:/i;
+const NAMED_SKIP_OTHERS = /^(?:others?|adults?)\s*:/i;
+const NAMED_SKIP_AGE =
+  /^(?:\d+\s*(?:days?|months?|years?|yrs?)?\s*(?:-|to)\s*\d+\s*(?:days?|months?|years?|yrs?)|(?:up\s*to|upto)\s*\d+\s*(?:days?|months?|years?|yrs?)|\d+\s*(?:days?|months?|years?|yrs?))\s*:/i
 function evaluateNamedLabeled(num: number, range: string): ResultIndicator | null {
   const lines = range
     .split(/\n|;/)
-    .flatMap((l) => l.split(/,(?![^(]*\))/))
+    .flatMap((l) => l.split(/,(?!\s*\d)(?![^(]*\))/))
     .map((l) => l.trim())
     .filter(Boolean);
 
   for (const line of lines) {
+    if (
+      NAMED_SKIP_GENDER.test(line) ||
+      NAMED_SKIP_OTHERS.test(line) ||
+      NAMED_SKIP_AGE.test(line)
+    ) continue;
+
     const match = line.match(/^([^:]+):\s*(.+)$/);
     if (!match) continue;
 
@@ -224,7 +250,7 @@ function evaluateNamedLabeled(num: number, range: string): ResultIndicator | nul
     if (!expr) continue;
 
     if (matchesExpression(num, expr)) {
-      return resultFromLabel(label, expressionDirection(expr));
+      return resultFromLabel(label, labelToDirection(label, expressionDirection(expr)));
     }
   }
 
@@ -251,7 +277,7 @@ function parseSegments(range: string): RangeSegment[] {
   // Split on newlines; commas only when NOT inside a plain "X - Y" number pair
   const lines = range
     .split(/\n/)
-    .flatMap(l => l.split(/,(?![^(]*\))/)) // comma-split but not inside ()
+    .flatMap(l => l.split(/,(?!\s*\d)(?![^(]*\))/)) // comma-split but not inside ()
     .map(l => l.trim())
     .filter(Boolean);
 
@@ -466,12 +492,15 @@ function labelToSeverity(label: string): Severity {
     return "borderline";
 
   if (["high", "low", "abnormal", "positive", "deficient",
-    "elevated", "excess", "insufficient", "disease"].some(w => l.includes(w)))
+    "elevated", "excess", "insufficient", "disease",
+    "failure", "underweight", "obese", "obesity"
+  ].some(w => l.includes(w)))
     return "abnormal";
 
   if (["normal", "negative", "adequate", "sufficient", "acceptable",
     "optimal", "reference", "in range"].some(w => l.includes(w)))
     return "normal";
+
 
   // Unknown label → conservative default (avoid false red flags)
   return "normal";
@@ -616,10 +645,13 @@ function extractExpression(raw: string): string | null {
 
 function normalizeRange(range: string): string {
   return range
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
     .replace(/≥/g, ">=")
     .replace(/≤/g, "<=")
-    .replace(/[–—]/g, "-")
-    .replace(/\s+/g, " ")
+    .replace(/[–—−]/g, "-")
+    .replace(/(\d)\s*-\s*(\d)/g, "$1 - $2")
+    .replace(/[ \t]+/g, " ")
     .trim();
 }
 

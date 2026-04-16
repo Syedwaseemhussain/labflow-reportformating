@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LabFlow PWA — Engineering Audit Report</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #334155;
+    --border: #475569;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dim: #0ea5e9;
+    --critical: #ef4444;
+    --critical-bg: rgba(239,68,68,0.12);
+    --high: #f97316;
+    --high-bg: rgba(249,115,22,0.12);
+    --medium: #eab308;
+    --medium-bg: rgba(234,179,8,0.12);
+    --low: #22c55e;
+    --low-bg: rgba(34,197,94,0.12);
+    --good: #10b981;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* Header */
+  .header { text-align: center; padding: 3rem 0 2rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem; }
+  .header h1 { font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .header .subtitle { color: var(--text-muted); font-size: 1rem; }
+  .header .meta { display: flex; justify-content: center; gap: 2rem; margin-top: 1rem; color: var(--text-muted); font-size: 0.875rem; }
+
+  /* Score Card */
+  .score-card { background: var(--surface); border-radius: 12px; padding: 2rem; margin-bottom: 2rem; text-align: center; border: 1px solid var(--border); }
+  .score-number { font-size: 4.5rem; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--high)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .score-label { font-size: 1.1rem; color: var(--text-muted); margin-top: 0.25rem; }
+  .score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .score-item { background: var(--surface2); border-radius: 8px; padding: 0.75rem 1rem; }
+  .score-item .label { font-size: 0.8rem; color: var(--text-muted); }
+  .score-item .value { font-size: 1.1rem; font-weight: 600; }
+  .score-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 0.4rem; overflow: hidden; }
+  .score-bar .fill { height: 100%; border-radius: 2px; }
+
+  /* Sections */
+  .section { margin-bottom: 2.5rem; }
+  .section h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent-dim); display: flex; align-items: center; gap: 0.5rem; }
+  .section h3 { font-size: 1.15rem; font-weight: 600; margin: 1.25rem 0 0.5rem; }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-critical { background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical); }
+  .badge-high { background: var(--high-bg); color: var(--high); border: 1px solid var(--high); }
+  .badge-medium { background: var(--medium-bg); color: var(--medium); border: 1px solid var(--medium); }
+  .badge-low { background: var(--low-bg); color: var(--low); border: 1px solid var(--low); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.9rem; }
+  th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--text-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  td { background: var(--surface); }
+  tr:hover td { background: var(--surface2); }
+
+  /* Finding Cards */
+  .finding { background: var(--surface); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 0.75rem; border-left: 4px solid var(--border); }
+  .finding.critical { border-left-color: var(--critical); }
+  .finding.high { border-left-color: var(--high); }
+  .finding.medium { border-left-color: var(--medium); }
+  .finding.low { border-left-color: var(--low); }
+  .finding .title { font-weight: 600; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.5rem; }
+  .finding .detail { color: var(--text-muted); font-size: 0.9rem; }
+  .finding .evidence { background: var(--bg); padding: 0.5rem 0.75rem; border-radius: 4px; margin: 0.5rem 0; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.82rem; color: var(--accent); overflow-x: auto; }
+  .finding .fix { margin-top: 0.5rem; padding: 0.5rem 0.75rem; background: var(--low-bg); border-radius: 4px; font-size: 0.88rem; }
+  .finding .fix strong { color: var(--good); }
+
+  /* Summary Boxes */
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1rem 0; }
+  .summary-box { background: var(--surface); border-radius: 8px; padding: 1.25rem; border: 1px solid var(--border); }
+  .summary-box .num { font-size: 2rem; font-weight: 700; }
+  .summary-box .desc { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem; }
+
+  /* Scalability Gauge */
+  .scale-section { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0; }
+  .scale-card { background: var(--surface); border-radius: 8px; padding: 1.5rem; border: 1px solid var(--border); }
+  .scale-card h4 { color: var(--accent); margin-bottom: 0.5rem; }
+  .scale-meter { height: 8px; background: var(--border); border-radius: 4px; margin: 0.75rem 0 0.25rem; overflow: hidden; }
+  .scale-meter .fill { height: 100%; border-radius: 4px; }
+
+  /* Priority List */
+  .priority-item { display: flex; gap: 1rem; padding: 0.75rem 1rem; background: var(--surface); border-radius: 8px; margin-bottom: 0.5rem; align-items: flex-start; }
+  .priority-num { min-width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+  .priority-item .text { flex: 1; }
+  .priority-item .text .main { font-weight: 500; }
+  .priority-item .text .sub { color: var(--text-muted); font-size: 0.85rem; }
+
+  /* Architecture diagram */
+  .arch-diagram { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.8rem; line-height: 1.5; overflow-x: auto; white-space: pre; color: var(--text-muted); margin: 1rem 0; }
+
+  /* TOC */
+  .toc { background: var(--surface); border-radius: 8px; padding: 1.25rem 1.5rem; margin-bottom: 2rem; border: 1px solid var(--border); }
+  .toc h3 { margin-bottom: 0.75rem; color: var(--accent); }
+  .toc ol { padding-left: 1.25rem; }
+  .toc li { margin-bottom: 0.3rem; }
+  .toc a { color: var(--text); text-decoration: none; font-size: 0.92rem; }
+  .toc a:hover { color: var(--accent); }
+
+  /* Tech Stack */
+  .stack-group { margin-bottom: 1.25rem; }
+  .stack-group h4 { color: var(--accent); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.5rem; }
+
+  /* Footer */
+  .footer { text-align: center; padding: 2rem 0; border-top: 1px solid var(--border); margin-top: 2rem; color: var(--text-muted); font-size: 0.85rem; }
+
+  @media (max-width: 768px) {
+    .scale-section { grid-template-columns: 1fr; }
+    .score-grid { grid-template-columns: 1fr 1fr; }
+    .header h1 { font-size: 1.6rem; }
+    .header .meta { flex-direction: column; gap: 0.25rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- HEADER -->
+<div class="header">
+  <h1>LabFlow PWA &mdash; Engineering Audit Report</h1>
+  <div class="subtitle">Complete system audit for production readiness at moderate SaaS scale</div>
+  <div class="meta">
+    <span>Date: 2026-03-25</span>
+    <span>Target: 20&ndash;200 labs, 500&ndash;3000 concurrent users</span>
+    <span>Stack: React + NestJS + MongoDB</span>
+  </div>
+</div>
+
+<!-- TOC -->
+<div class="toc">
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#score">Overall Quality Score</a></li>
+    <li><a href="#summary">Executive Summary</a></li>
+    <li><a href="#scalability">Scalability Assessment</a></li>
+    <li><a href="#critical">Critical Issues</a></li>
+    <li><a href="#security">Security Risks</a></li>
+    <li><a href="#architecture">Architectural Weaknesses</a></li>
+    <li><a href="#performance">Performance Bottlenecks</a></li>
+    <li><a href="#quality">Code Quality Problems</a></li>
+    <li><a href="#competing">Competing Systems &amp; Tech Debt</a></li>
+    <li><a href="#infrastructure">Missing Infrastructure</a></li>
+    <li><a href="#edge">Edge Case Failures</a></li>
+    <li><a href="#stack">Full Technology Stack</a></li>
+    <li><a href="#priorities">Priority Fix List</a></li>
+    <li><a href="#vision">Future Architecture Vision</a></li>
+  </ol>
+</div>
+
+<!-- 1. OVERALL QUALITY SCORE -->
+<div class="section" id="score">
+  <h2>1. Overall Quality Score</h2>
+  <div class="score-card">
+    <div class="score-number">62</div>
+    <div class="score-label">out of 100 &mdash; Functional but not production-hardened</div>
+    <div class="score-grid">
+      <div class="score-item">
+        <div class="label">Architecture</div>
+        <div class="value">72</div>
+        <div class="score-bar"><div class="fill" style="width:72%;background:var(--good)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Code Quality</div>
+        <div class="value">58</div>
+        <div class="score-bar"><div class="fill" style="width:58%;background:var(--medium)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Consistency</div>
+        <div class="value">55</div>
+        <div class="score-bar"><div class="fill" style="width:55%;background:var(--medium)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Performance</div>
+        <div class="value">65</div>
+        <div class="score-bar"><div class="fill" style="width:65%;background:var(--medium)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Security (20% weight)</div>
+        <div class="value">52</div>
+        <div class="score-bar"><div class="fill" style="width:52%;background:var(--high)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Scalability</div>
+        <div class="value">68</div>
+        <div class="score-bar"><div class="fill" style="width:68%;background:var(--good)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Maintainability</div>
+        <div class="value">65</div>
+        <div class="score-bar"><div class="fill" style="width:65%;background:var(--medium)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Best Practices</div>
+        <div class="value">60</div>
+        <div class="score-bar"><div class="fill" style="width:60%;background:var(--medium)"></div></div>
+      </div>
+      <div class="score-item">
+        <div class="label">Technical Debt</div>
+        <div class="value">55</div>
+        <div class="score-bar"><div class="fill" style="width:55%;background:var(--medium)"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. EXECUTIVE SUMMARY -->
+<div class="section" id="summary">
+  <h2>2. Executive Summary</h2>
+  <div class="summary-grid">
+    <div class="summary-box">
+      <div class="num" style="color:var(--critical)">6</div>
+      <div class="desc">Critical &amp; High Issues</div>
+    </div>
+    <div class="summary-box">
+      <div class="num" style="color:var(--medium)">11</div>
+      <div class="desc">Medium Priority Issues</div>
+    </div>
+    <div class="summary-box">
+      <div class="num" style="color:var(--low)">3</div>
+      <div class="desc">Low Priority Issues</div>
+    </div>
+    <div class="summary-box">
+      <div class="num" style="color:var(--accent)">30</div>
+      <div class="desc">Total Recommendations</div>
+    </div>
+  </div>
+  <p style="margin-top:1rem;color:var(--text-muted)">
+    LabFlow is a well-structured laboratory management SaaS with a solid architectural foundation. The frontend uses React + shadcn/ui + TanStack Query effectively. The backend implements proper multi-tenancy, RBAC, JWT auth with session management, and cursor-based pagination. <strong>However</strong>, the system has significant security configuration gaps (weak JWT secrets, NODE_ENV=development in production), zero automated testing, no CI/CD pipeline, no monitoring/error tracking, and library fragmentation (dual UI frameworks, dual date libraries). These issues are all fixable with focused effort.
+  </p>
+  <h3>What's Working Well</h3>
+  <ul style="margin:0.5rem 0 0 1.5rem;color:var(--text-muted)">
+    <li>Multi-tenancy with consistent labId filtering across all queries</li>
+    <li>JWT auth with session management, token rotation, and grace periods</li>
+    <li>Role-Based Access Control (RBAC) with granular permissions</li>
+    <li>Clean module separation (12 frontend modules, 20+ backend modules)</li>
+    <li>React Query with good staleTime/gcTime configuration</li>
+    <li>Code splitting with lazy-loaded routes</li>
+    <li>CORS whitelist, Helmet security headers, input validation pipeline</li>
+    <li>Device fingerprinting and session tracking</li>
+  </ul>
+</div>
+
+<!-- 3. SCALABILITY ASSESSMENT -->
+<div class="section" id="scalability">
+  <h2>3. Scalability Assessment</h2>
+  <div class="scale-section">
+    <div class="scale-card">
+      <h4>Current Capacity (Comfortable)</h4>
+      <div style="font-size:1.8rem;font-weight:700;color:var(--good)">~100 Labs / ~1,000 Users</div>
+      <div class="scale-meter"><div class="fill" style="width:50%;background:var(--good)"></div></div>
+      <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0.5rem">
+        The single-process NestJS backend on Render, with MongoDB Atlas default pool (5 connections), can handle this level comfortably. Good MongoDB indexes exist on all major collections.
+      </p>
+    </div>
+    <div class="scale-card">
+      <h4>Stretch Capacity (With Issues)</h4>
+      <div style="font-size:1.8rem;font-weight:700;color:var(--medium)">~200 Labs / ~2,000 Users</div>
+      <div class="scale-meter"><div class="fill" style="width:75%;background:var(--medium)"></div></div>
+      <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0.5rem">
+        Possible but will experience: slow dashboard loads (multiple DB round-trips), PDF generation blocking the event loop, no caching causing redundant DB reads, and potential connection pool exhaustion.
+      </p>
+    </div>
+  </div>
+
+  <h3>Bottlenecks That Limit Scale</h3>
+  <table>
+    <tr><th>Bottleneck</th><th>Impact</th><th>Fix Effort</th></tr>
+    <tr><td>Single-process backend (no clustering)</td><td>CPU-bound ops (bcrypt, PDF) block all requests</td><td>Medium &mdash; add PM2 cluster or container replicas</td></tr>
+    <tr><td>No caching for lab settings/branding</td><td>Every request hits MongoDB for frequently-read data</td><td>Low &mdash; add Redis or in-memory cache (5-15min TTL)</td></tr>
+    <tr><td>Default MongoDB pool size (5)</td><td>Connection queueing under load</td><td>Low &mdash; set maxPoolSize: 50+</td></tr>
+    <tr><td>Synchronous PDF generation</td><td>Bulk reports block the event loop for seconds</td><td>Medium &mdash; add BullMQ background queue</td></tr>
+    <tr><td>Multiple separate DB queries per dashboard</td><td>N round-trips instead of 1 with $facet</td><td>Low &mdash; combine aggregations</td></tr>
+    <tr><td>No CDN for uploaded files</td><td>Firebase direct-serve adds latency</td><td>Medium &mdash; add CloudFront/Cloudflare CDN</td></tr>
+  </table>
+
+  <h3>What's Needed for 500+ Labs</h3>
+  <ul style="margin:0.5rem 0 0 1.5rem;color:var(--text-muted)">
+    <li>Redis for caching + session storage + job queues</li>
+    <li>Multiple backend replicas behind a load balancer</li>
+    <li>MongoDB read replicas for analytics/reporting queries</li>
+    <li>Background workers for PDF generation, email, and bulk exports</li>
+    <li>CDN for static assets and uploaded files</li>
+  </ul>
+</div>
+
+<!-- 4. CRITICAL ISSUES -->
+<div class="section" id="critical">
+  <h2>4. Critical Issues (Fix Immediately)</h2>
+
+  <div class="finding critical">
+    <div class="title"><span class="badge badge-critical">Critical</span> Weak JWT Secrets in Production</div>
+    <div class="detail">JWT secrets are human-readable placeholders, not cryptographically random values. JWT security depends entirely on secret entropy.</div>
+    <div class="evidence">JWT_SECRET=super_secure_access_token_secret
+ADMIN_JWT_SECRET=super_secure_admin_jwt_secret_2025</div>
+    <div class="detail"><strong>File:</strong> lab-management-backend/.env.production (lines 16-23)</div>
+    <div class="fix"><strong>Fix:</strong> Generate secrets with <code>openssl rand -base64 64</code> (512-bit minimum). Rotate immediately.</div>
+  </div>
+
+  <div class="finding critical">
+    <div class="title"><span class="badge badge-critical">Critical</span> NODE_ENV=development in Production Config</div>
+    <div class="detail">The production environment file sets NODE_ENV to "development". This disables production optimizations, sets cookies without the Secure flag, enables verbose error output, and weakens CSRF protection.</div>
+    <div class="evidence">NODE_ENV=development   # In .env.production!</div>
+    <div class="detail"><strong>File:</strong> lab-management-backend/.env.production (line 12)</div>
+    <div class="fix"><strong>Fix:</strong> Change to <code>NODE_ENV=production</code>. Also fix COOKIE_DOMAIN from <code>.yourdomain.com</code> to actual domain.</div>
+  </div>
+
+  <div class="finding critical">
+    <div class="title"><span class="badge badge-critical">Critical</span> All Uploaded Files Are Publicly Accessible</div>
+    <div class="detail">Every file uploaded to Firebase Storage is made publicly readable via <code>file.makePublic()</code>. Patient radiology images and medical documents are accessible to anyone with the URL.</div>
+    <div class="evidence">await file.makePublic();  // Every upload becomes world-readable</div>
+    <div class="detail"><strong>File:</strong> lab-management-backend/src/modules/file-management/upload/upload.controller.ts</div>
+    <div class="fix"><strong>Fix:</strong> Remove <code>makePublic()</code>. Implement Firebase signed URLs with 15-60 minute expiration. Create a backend endpoint that generates signed URLs after permission checks.</div>
+  </div>
+
+  <div class="finding high">
+    <div class="title"><span class="badge badge-high">High</span> No CI/CD Pipeline or Automated Testing</div>
+    <div class="detail">No GitHub Actions, no Dockerfile, no CI config. 211 test files exist but contain only boilerplate. Every merge to main is untested. No frontend test framework at all.</div>
+    <div class="fix"><strong>Fix:</strong> Set up GitHub Actions with: lint check, TypeScript compilation, unit tests for auth/invoicing/permissions, build verification. Target 60%+ coverage on critical paths.</div>
+  </div>
+
+  <div class="finding high">
+    <div class="title"><span class="badge badge-high">High</span> No Error Tracking or Monitoring</div>
+    <div class="detail">No Sentry, no APM, no log aggregation, no uptime monitoring. Errors are only visible in Render's stdout logs (no alerts, no dashboards). Health check endpoint is commented out.</div>
+    <div class="fix"><strong>Fix:</strong> Add Sentry (free tier covers this scale). Uncomment and enhance the health check endpoint. Add uptime monitoring (UptimeRobot or similar).</div>
+  </div>
+
+  <div class="finding high">
+    <div class="title"><span class="badge badge-high">High</span> Rate Limiting Gaps on Auth Endpoints</div>
+    <div class="detail">Only <code>/auth/login</code> and <code>/auth/refresh-token</code> are rate-limited. Password reset, signup, email verification, and OTP endpoints are unprotected. No per-account lockout mechanism exists.</div>
+    <div class="fix"><strong>Fix:</strong> Apply rate limiting to ALL auth endpoints. Add account lockout after 5 failed login attempts with progressive backoff.</div>
+  </div>
+</div>
+
+<!-- 5. SECURITY RISKS -->
+<div class="section" id="security">
+  <h2>5. Security Risks</h2>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> No CSRF Protection</div>
+    <div class="detail">Relies on SameSite cookie attribute only. With NODE_ENV=development, SameSite defaults to "lax" which offers weak protection. No CSRF tokens generated or validated.</div>
+    <div class="fix"><strong>Fix:</strong> Fix NODE_ENV first. Consider adding CSRF tokens for state-changing operations.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Weak Password Policy</div>
+    <div class="detail">Only <code>@MinLength(6)</code> enforced. No complexity requirements, no common password checking.</div>
+    <div class="evidence">// login.dto.ts
+@MinLength(6)
+password: string;</div>
+    <div class="fix"><strong>Fix:</strong> Increase to @MinLength(8) minimum (NIST 800-63b). Add complexity validation or common password list check.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Client-Supplied Request IDs Accepted</div>
+    <div class="detail">Server accepts X-Request-ID from client headers, which could be used for log injection or to confuse audit trails.</div>
+    <div class="evidence">const requestId = req.headers['x-request-id'] || uuidv4();</div>
+    <div class="fix"><strong>Fix:</strong> Always generate server-side. Log client-supplied ID separately if needed for tracing.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Silent Error Swallowing in Admin Login Fallback</div>
+    <div class="detail">Admin login failure (including DB errors) is silently caught and falls through to lab user login. This masks real errors and creates timing side-channels for user enumeration.</div>
+    <div class="evidence">try {
+  const admin = await this.superAdminAuthService.validateLogin(email, password);
+} catch (error) {
+  // Silent fallback to regular user login
+}</div>
+    <div class="fix"><strong>Fix:</strong> Catch only UnauthorizedException. Re-throw other errors. Separate admin/lab login endpoints.</div>
+  </div>
+
+  <div class="finding low">
+    <div class="title"><span class="badge badge-low">Low</span> No API Versioning</div>
+    <div class="detail">No URL-based or header-based API versioning. Breaking changes affect all clients simultaneously.</div>
+    <div class="fix"><strong>Fix:</strong> Add URL-based versioning (<code>/v1/</code>) when making breaking changes.</div>
+  </div>
+
+  <h3>Security Positives</h3>
+  <table>
+    <tr><th>Feature</th><th>Status</th></tr>
+    <tr><td>CORS whitelist (no wildcards)</td><td style="color:var(--good)">Properly configured</td></tr>
+    <tr><td>Helmet security headers</td><td style="color:var(--good)">Active</td></tr>
+    <tr><td>Bcrypt password hashing</td><td style="color:var(--good)">Salt rounds: 10</td></tr>
+    <tr><td>JWT token rotation with reuse detection</td><td style="color:var(--good)">Implemented with grace period</td></tr>
+    <tr><td>Session management with device tracking</td><td style="color:var(--good)">5-session limit enforced</td></tr>
+    <tr><td>Input validation pipeline</td><td style="color:var(--good)">Global ValidationPipe with whitelist</td></tr>
+    <tr><td>XSS sanitization library</td><td style="color:var(--good)">xss package used</td></tr>
+    <tr><td>No dangerouslySetInnerHTML in frontend</td><td style="color:var(--good)">Clean</td></tr>
+    <tr><td>Multi-tenancy isolation</td><td style="color:var(--good)">Consistent labId filtering</td></tr>
+  </table>
+</div>
+
+<!-- 6. ARCHITECTURAL WEAKNESSES -->
+<div class="section" id="architecture">
+  <h2>6. Architectural Weaknesses</h2>
+
+  <div class="finding high">
+    <div class="title"><span class="badge badge-high">High</span> Single-Process Backend</div>
+    <div class="detail">NestJS runs as a single process (<code>app.listen(3000)</code>). No clustering, no PM2, no container orchestration. CPU-bound operations (bcrypt, PDF generation) block all request handling.</div>
+    <div class="fix"><strong>Fix:</strong> Deploy with PM2 cluster mode or multiple container replicas behind a load balancer. Move PDF generation to background workers.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Admin Login Mixed Into Lab Login Endpoint</div>
+    <div class="detail">The <code>login()</code> method tries admin auth first on every login attempt, then falls through to lab user login. This wastes a DB query per login and creates timing side-channels.</div>
+    <div class="fix"><strong>Fix:</strong> Separate into <code>POST /admin/login</code> and <code>POST /auth/login</code>.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> No Database Connection Pool Configuration</div>
+    <div class="detail">MongoDB uses default Mongoose pool size (5 connections). Under moderate load, queries queue up waiting for connections.</div>
+    <div class="fix"><strong>Fix:</strong> Set <code>maxPoolSize: 50</code> in Mongoose connection options.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> No Background Job Infrastructure</div>
+    <div class="detail">PDF generation, bulk exports, email sending, and analytics computation all run synchronously in HTTP request handlers. Long-running operations block the event loop.</div>
+    <div class="fix"><strong>Fix:</strong> Implement BullMQ with Redis for: PDF generation, email sending, bulk exports, analytics aggregation.</div>
+  </div>
+
+  <div class="finding low">
+    <div class="title"><span class="badge badge-low">Low</span> Root package.json Mixes Frontend and Backend Dependencies</div>
+    <div class="detail">Root package.json contains React packages, NestJS packages, and PDF libraries. This creates confusion about where dependencies belong and can cause version conflicts.</div>
+    <div class="fix"><strong>Fix:</strong> Move all dependencies to their respective frontend/ or backend/ package.json files. Root should only contain workspace config.</div>
+  </div>
+</div>
+
+<!-- 7. PERFORMANCE BOTTLENECKS -->
+<div class="section" id="performance">
+  <h2>7. Performance Bottlenecks</h2>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Mongoose .populate() Without .lean() in Critical Paths</div>
+    <div class="detail">Multiple services use <code>.populate()</code> without <code>.lean()</code>, creating full Mongoose documents with change tracking overhead for read-only operations. This is 2-5x slower than lean queries.</div>
+    <div class="evidence">// auth.service.ts - refresh token path (every token refresh!)
+const user = await this.userModel
+  .findOne({ _id: payload.sub, status: { $regex: /^active$/i } })
+  .populate("lab")
+  .populate('role')
+  .lean();  // .lean() IS used here, good
+
+// But many other services omit .lean()</div>
+    <div class="fix"><strong>Fix:</strong> Add <code>.lean()</code> to ALL read-only queries across services.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Multiple DB Round-Trips Per Dashboard Load</div>
+    <div class="detail"><code>lab-performance-stats.service.ts</code> runs separate <code>countDocuments()</code> and <code>aggregate()</code> calls for each dashboard metric instead of a single aggregation with <code>$facet</code>.</div>
+    <div class="fix"><strong>Fix:</strong> Combine dashboard queries into a single <code>$facet</code> aggregation pipeline. Cache results for 1-5 minutes.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Frontend Bundle Size (~250KB Wasted)</div>
+    <div class="detail">
+      Unnecessary packages inflate the bundle:<br>
+      &bull; MUI + Emotion: ~200KB gzipped (only 3 components use it)<br>
+      &bull; idb + idb-keyval + localforage: ~30KB (zero usage detected)<br>
+      &bull; date-fns alongside dayjs: ~20KB redundant
+    </div>
+    <div class="fix"><strong>Fix:</strong> Remove unused packages. Migrate 3 MUI components to shadcn/ui. Consolidate on dayjs.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> $regex for Simple String Comparison</div>
+    <div class="detail">Uses <code>$regex: /^active$/i</code> for a simple status check. This prevents index usage and is slower than exact match.</div>
+    <div class="evidence">status: { $regex: /^active$/i }  // in auth.service.ts</div>
+    <div class="fix"><strong>Fix:</strong> Normalize status values on save (lowercase). Use exact match: <code>status: 'active'</code>.</div>
+  </div>
+
+  <div class="finding low">
+    <div class="title"><span class="badge badge-low">Low</span> No Image Optimization on Upload</div>
+    <div class="detail">Logos and radiology images stored as-is without compression or resizing. Large images served on every letterhead/report load.</div>
+    <div class="fix"><strong>Fix:</strong> Add sharp-based image processing on upload (resize, compress). Generate thumbnails for previews.</div>
+  </div>
+</div>
+
+<!-- 8. CODE QUALITY -->
+<div class="section" id="quality">
+  <h2>8. Code Quality Problems</h2>
+
+  <div class="finding high">
+    <div class="title"><span class="badge badge-high">High</span> 338 Uses of <code>any</code> Type in Backend</div>
+    <div class="detail">TypeScript's type safety is widely bypassed in the backend. Root cause: no typed interfaces for Mongoose populated document references.</div>
+    <div class="evidence">const role = user.role as any;              // auth.service.ts:107
+const lab = user.lab ? (user.lab as any) : null;  // auth.service.ts:108
+jobTitle: (user as any).jobTitle || "",     // auth.service.ts:119</div>
+    <div class="fix"><strong>Fix:</strong> Create proper interfaces for populated documents. Enable <code>noImplicitAny: true</code> in tsconfig. Frontend has 0 <code>any</code> types (good example to follow).</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> 59 console.log Statements in Production Code</div>
+    <div class="detail">18 backend files and 41 frontend files contain console.log/console.error. Information leakage risk in browser; unprofessional in production.</div>
+    <div class="fix"><strong>Fix:</strong> Replace backend console.log with NestJS Logger (already available). Remove or gate frontend console.logs behind a debug flag.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Incomplete DTO Validation</div>
+    <div class="detail">
+      &bull; <code>update-lab.dto.ts</code>: email uses <code>@IsString()</code> instead of <code>@IsEmail()</code><br>
+      &bull; <code>letterheadConfig</code> accepts <code>Record&lt;string, any&gt;</code> with no schema<br>
+      &bull; Color fields (themeColor, accentColor) have no format validation
+    </div>
+    <div class="fix"><strong>Fix:</strong> Add <code>@IsEmail()</code>, create typed DTO for letterheadConfig, add regex validation for color hex codes.</div>
+  </div>
+
+  <div class="finding medium">
+    <div class="title"><span class="badge badge-medium">Medium</span> Magic Numbers</div>
+    <div class="detail"><code>enforceSessionLimit(String(user._id), 5)</code> uses hardcoded 5 instead of <code>process.env.MAX_SESSIONS_PER_USER</code> (which exists but isn't used).</div>
+    <div class="fix"><strong>Fix:</strong> Reference the environment variable. Apply same pattern to other hardcoded values.</div>
+  </div>
+
+  <div class="finding low">
+    <div class="title"><span class="badge badge-low">Low</span> Inconsistent Error Message Tone</div>
+    <div class="detail">
+      Mix of styles: <code>"Invalid credentials"</code> vs <code>"Email not verified, Please verify it First."</code>. Inconsistent casing, punctuation, and formality.
+    </div>
+    <div class="fix"><strong>Fix:</strong> Standardize error messages. Create an error constants file with consistent tone.</div>
+  </div>
+</div>
+
+<!-- 9. COMPETING SYSTEMS -->
+<div class="section" id="competing">
+  <h2>9. Competing Systems &amp; Technical Debt</h2>
+
+  <table>
+    <tr><th>Domain</th><th>Primary</th><th>Legacy/Redundant</th><th>Files</th><th>Action</th></tr>
+    <tr>
+      <td><strong>UI Framework</strong></td>
+      <td>Radix UI / shadcn (34 components)</td>
+      <td>@mui/material (3 components)</td>
+      <td>AddEditTestDialog, GlobalTests, LabPerformanceStats</td>
+      <td>Migrate 3 files to shadcn; remove MUI + Emotion</td>
+    </tr>
+    <tr>
+      <td><strong>Date Library</strong></td>
+      <td>dayjs (20 files)</td>
+      <td>date-fns (11 files)</td>
+      <td>TransactionTable, PatientRegistration, inventory utils</td>
+      <td>Replace date-fns with dayjs in 11 files</td>
+    </tr>
+    <tr>
+      <td><strong>PDF Engine</strong></td>
+      <td>@react-pdf/renderer (17 files)</td>
+      <td>jsPDF + autotable (5 files)</td>
+      <td>Finance exports, analytics exports</td>
+      <td>Keep both (different use cases); document when to use which</td>
+    </tr>
+    <tr>
+      <td><strong>Storage</strong></td>
+      <td>localStorage + React Query</td>
+      <td>idb, idb-keyval, localforage (unused)</td>
+      <td>package.json only</td>
+      <td>Remove all 3 unused packages</td>
+    </tr>
+    <tr>
+      <td><strong>Rate Limiting</strong></td>
+      <td>@nestjs/throttler</td>
+      <td>express-rate-limit</td>
+      <td>main.ts</td>
+      <td>Consolidate to one approach</td>
+    </tr>
+  </table>
+
+  <h3>Dead Dependencies</h3>
+  <table>
+    <tr><th>Package</th><th>Location</th><th>Evidence</th></tr>
+    <tr><td>idb</td><td>frontend/package.json</td><td>0 imports found in codebase</td></tr>
+    <tr><td>idb-keyval</td><td>frontend/package.json</td><td>0 imports found in codebase</td></tr>
+    <tr><td>localforage</td><td>frontend/package.json</td><td>0 imports found in codebase</td></tr>
+    <tr><td>@google-cloud/storage</td><td>root/package.json</td><td>Backend uses Firebase Admin instead</td></tr>
+    <tr><td>passport, passport-jwt</td><td>frontend/package.json</td><td>Auth is API-based, not frontend passport</td></tr>
+    <tr><td>react-sortablejs, sortablejs</td><td>root/package.json</td><td>Not imported in any source file</td></tr>
+  </table>
+
+  <h3>211 Placeholder Test Files</h3>
+  <p style="color:var(--text-muted)">Backend contains 211 <code>.spec.ts</code> files that were auto-generated by NestJS CLI but contain only boilerplate. These give a false sense of test coverage and should be either implemented or removed.</p>
+</div>
+
+<!-- 10. MISSING INFRASTRUCTURE -->
+<div class="section" id="infrastructure">
+  <h2>10. Missing Production Infrastructure</h2>
+  <table>
+    <tr><th>Infrastructure</th><th>Status</th><th>Priority</th><th>Recommendation</th></tr>
+    <tr><td>CI/CD Pipeline</td><td style="color:var(--critical)">Missing</td><td><span class="badge badge-critical">Critical</span></td><td>GitHub Actions: lint &rarr; typecheck &rarr; test &rarr; build &rarr; deploy</td></tr>
+    <tr><td>Automated Tests</td><td style="color:var(--critical)">Boilerplate only</td><td><span class="badge badge-critical">Critical</span></td><td>Jest for backend, Vitest for frontend. Target 60% on critical paths</td></tr>
+    <tr><td>Error Tracking</td><td style="color:var(--critical)">Missing</td><td><span class="badge badge-high">High</span></td><td>Sentry (free tier sufficient)</td></tr>
+    <tr><td>Application Monitoring</td><td style="color:var(--critical)">Missing</td><td><span class="badge badge-high">High</span></td><td>Datadog, NewRelic, or Prometheus + Grafana</td></tr>
+    <tr><td>Log Aggregation</td><td style="color:var(--critical)">stdout only</td><td><span class="badge badge-high">High</span></td><td>Winston/Pino + log aggregation service</td></tr>
+    <tr><td>Health Check</td><td style="color:var(--medium)">Commented out</td><td><span class="badge badge-medium">Medium</span></td><td>Uncomment, add DB connectivity check</td></tr>
+    <tr><td>Uptime Monitoring</td><td style="color:var(--critical)">Missing</td><td><span class="badge badge-medium">Medium</span></td><td>UptimeRobot or Better Uptime (free tier)</td></tr>
+    <tr><td>Database Backups</td><td style="color:var(--medium)">Atlas default</td><td><span class="badge badge-medium">Medium</span></td><td>Verify Atlas backup schedule, test restore procedure</td></tr>
+    <tr><td>API Documentation</td><td style="color:var(--medium)">Swagger configured</td><td><span class="badge badge-low">Low</span></td><td>Verify completeness, add examples</td></tr>
+  </table>
+</div>
+
+<!-- 11. EDGE CASE FAILURES -->
+<div class="section" id="edge">
+  <h2>11. Edge Case Failures</h2>
+  <table>
+    <tr><th>Scenario</th><th>Risk</th><th>Current Behavior</th></tr>
+    <tr>
+      <td>5+ tabs refresh tokens simultaneously</td>
+      <td><span class="badge badge-medium">Medium</span></td>
+      <td>Grace period (10s) handles most cases, but extreme latency can force logout</td>
+    </tr>
+    <tr>
+      <td>Two users create invoices at exact same moment</td>
+      <td><span class="badge badge-medium">Medium</span></td>
+      <td>Potential duplicate invoice numbers (needs verification of atomic increment)</td>
+    </tr>
+    <tr>
+      <td>Concurrent logins exceed session limit</td>
+      <td><span class="badge badge-low">Low</span></td>
+      <td>enforceSessionLimit runs AFTER creation; race window exists</td>
+    </tr>
+    <tr>
+      <td>Network drops during test result submission</td>
+      <td><span class="badge badge-medium">Medium</span></td>
+      <td>Data is lost. No client-side persistence or retry mechanism</td>
+    </tr>
+    <tr>
+      <td>Bulk PDF report for 500+ patients</td>
+      <td><span class="badge badge-high">High</span></td>
+      <td>Potential OOM crash. No pagination or streaming for bulk operations</td>
+    </tr>
+    <tr>
+      <td>Firebase Storage quota exhausted</td>
+      <td><span class="badge badge-medium">Medium</span></td>
+      <td>Upload fails with generic error. No quota monitoring or alerting</td>
+    </tr>
+  </table>
+</div>
+
+<!-- 12. FULL TECH STACK -->
+<div class="section" id="stack">
+  <h2>12. Full Technology Stack</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+    <div>
+      <div class="stack-group">
+        <h4>Frontend Core</h4>
+        <table>
+          <tr><td>React</td><td>18.3.1</td></tr>
+          <tr><td>TypeScript</td><td>5.9.3</td></tr>
+          <tr><td>Vite + SWC</td><td>7.2.7</td></tr>
+          <tr><td>React Router DOM</td><td>7.10.1</td></tr>
+        </table>
+      </div>
+      <div class="stack-group">
+        <h4>Frontend UI</h4>
+        <table>
+          <tr><td>Tailwind CSS</td><td>3.4.19</td></tr>
+          <tr><td>shadcn/ui (Radix)</td><td>20+ components</td></tr>
+          <tr><td>Recharts</td><td>3.5.1</td></tr>
+          <tr><td>lucide-react</td><td>Icons</td></tr>
+        </table>
+      </div>
+      <div class="stack-group">
+        <h4>Frontend Data</h4>
+        <table>
+          <tr><td>TanStack React Query</td><td>5.90.20</td></tr>
+          <tr><td>React Hook Form + Zod</td><td>7.68 / 4.1</td></tr>
+          <tr><td>Axios</td><td>1.13.2</td></tr>
+          <tr><td>dayjs</td><td>1.11.19</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div class="stack-group">
+        <h4>Backend Core</h4>
+        <table>
+          <tr><td>NestJS</td><td>11.1.2</td></tr>
+          <tr><td>TypeScript</td><td>5.7.3</td></tr>
+          <tr><td>Mongoose (MongoDB)</td><td>8.13.2</td></tr>
+          <tr><td>Passport JWT + bcrypt</td><td>Auth</td></tr>
+        </table>
+      </div>
+      <div class="stack-group">
+        <h4>Backend Services</h4>
+        <table>
+          <tr><td>Firebase Admin SDK</td><td>13.4.0</td></tr>
+          <tr><td>Nodemailer</td><td>7.0.3</td></tr>
+          <tr><td>@nestjs/cache-manager</td><td>3.1.0</td></tr>
+          <tr><td>@nestjs/throttler</td><td>6.4.0</td></tr>
+        </table>
+      </div>
+      <div class="stack-group">
+        <h4>Infrastructure</h4>
+        <table>
+          <tr><td>Hosting</td><td>Render</td></tr>
+          <tr><td>Database</td><td>MongoDB Atlas</td></tr>
+          <tr><td>Storage</td><td>Firebase Cloud Storage</td></tr>
+          <tr><td>Email</td><td>Gmail SMTP</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 13. PRIORITY FIX LIST -->
+<div class="section" id="priorities">
+  <h2>13. Priority Fix List</h2>
+
+  <h3>Tier 1 &mdash; Fix Immediately (Security &amp; Data Integrity)</h3>
+  <div class="priority-item"><div class="priority-num" style="background:var(--critical-bg);color:var(--critical)">1</div><div class="text"><div class="main">Rotate all JWT secrets to cryptographically random 512-bit values</div><div class="sub">Effort: 30 min | Impact: Prevents token forgery</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--critical-bg);color:var(--critical)">2</div><div class="text"><div class="main">Set NODE_ENV=production and fix COOKIE_DOMAIN in .env.production</div><div class="sub">Effort: 5 min | Impact: Enables Secure cookies, proper error handling</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--critical-bg);color:var(--critical)">3</div><div class="text"><div class="main">Implement signed URLs for Firebase uploads (remove makePublic)</div><div class="sub">Effort: 4 hrs | Impact: Protects patient medical data</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--high-bg);color:var(--high)">4</div><div class="text"><div class="main">Add rate limiting to all auth endpoints + account lockout</div><div class="sub">Effort: 2 hrs | Impact: Prevents brute-force attacks</div></div></div>
+
+  <h3>Tier 2 &mdash; Fix Soon (Stability &amp; Quality)</h3>
+  <div class="priority-item"><div class="priority-num" style="background:var(--high-bg);color:var(--high)">5</div><div class="text"><div class="main">Set up CI/CD pipeline (GitHub Actions)</div><div class="sub">Effort: 4 hrs | Impact: Prevents regressions on every deployment</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--high-bg);color:var(--high)">6</div><div class="text"><div class="main">Add Sentry error tracking (frontend + backend)</div><div class="sub">Effort: 2 hrs | Impact: Catch production errors before users report them</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--high-bg);color:var(--high)">7</div><div class="text"><div class="main">Write tests for auth flows, invoice calculations, permission guards</div><div class="sub">Effort: 2-3 days | Impact: Confidence in critical business logic</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">8</div><div class="text"><div class="main">Replace 338 'any' types with proper interfaces</div><div class="sub">Effort: 2 days | Impact: Type safety, fewer runtime bugs</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">9</div><div class="text"><div class="main">Remove unused dependencies (idb, localforage, MUI, date-fns)</div><div class="sub">Effort: 4 hrs | Impact: ~250KB smaller bundle, cleaner codebase</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">10</div><div class="text"><div class="main">Replace console.log with structured logging (Winston/Pino)</div><div class="sub">Effort: 4 hrs | Impact: Production-grade observability</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">11</div><div class="text"><div class="main">Separate admin/lab login endpoints</div><div class="sub">Effort: 2 hrs | Impact: Cleaner auth flow, no timing side-channels</div></div></div>
+
+  <h3>Tier 3 &mdash; Fix for Scale (Performance &amp; Architecture)</h3>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">12</div><div class="text"><div class="main">Add caching for lab settings, branding, test catalogs (Redis or in-memory)</div><div class="sub">Effort: 1 day | Impact: Reduce DB load by 40-60%</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">13</div><div class="text"><div class="main">Implement BullMQ background queue for PDFs, emails, exports</div><div class="sub">Effort: 2 days | Impact: Prevents event loop blocking</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">14</div><div class="text"><div class="main">Configure MongoDB maxPoolSize: 50+ and add .lean() to read queries</div><div class="sub">Effort: 4 hrs | Impact: 2-5x faster reads, better concurrency</div></div></div>
+  <div class="priority-item"><div class="priority-num" style="background:var(--medium-bg);color:var(--medium)">15</div><div class="text"><div class="main">Combine dashboard aggregations into single $facet pipeline</div><div class="sub">Effort: 4 hrs | Impact: Dashboard loads in 1 round-trip instead of N</div></div></div>
+
+  <h3>Tier 4 &mdash; Future Improvements</h3>
+  <div class="priority-item"><div class="priority-num" style="background:var(--low-bg);color:var(--low)">16</div><div class="text"><div class="main">API versioning, offline data entry, read replicas, CDN, feature flags</div><div class="sub">Plan when approaching 200+ labs or when team grows beyond 3 engineers</div></div></div>
+</div>
+
+<!-- 14. FUTURE ARCHITECTURE VISION -->
+<div class="section" id="vision">
+  <h2>14. Future Architecture Vision</h2>
+  <div class="arch-diagram">
+                         ┌─────────────┐
+                         │     CDN     │  (static assets, uploaded files with signed URLs)
+                         └──────┬──────┘
+                                │
+┌───────────────────────────────┼───────────────────────────────┐
+│                         Load Balancer                          │
+│                   (with SSL termination)                       │
+└──────────┬────────────────────┬────────────────────┬──────────┘
+           │                    │                    │
+    ┌──────▼──────┐      ┌──────▼──────┐      ┌──────▼──────┐
+    │   NestJS    │      │   NestJS    │      │   NestJS    │
+    │  Replica 1  │      │  Replica 2  │      │  Replica N  │
+    └──────┬──────┘      └──────┬──────┘      └──────┬──────┘
+           │                    │                    │
+    ┌──────▼────────────────────▼────────────────────▼──────┐
+    │                        Redis                           │
+    │    (cache + sessions + BullMQ job queue)                │
+    └───────────────────────────┬────────────────────────────┘
+                                │
+    ┌───────────────────────────▼────────────────────────────┐
+    │                   MongoDB Atlas                         │
+    │    Primary (writes) + Read Replica (analytics)          │
+    └────────────────────────────────────────────────────────┘
+
+Observability: Sentry + Datadog/Grafana + ELK/Loki
+CI/CD: GitHub Actions → Build → Test → Deploy
+</div>
+  <p style="color:var(--text-muted)">
+    <strong>Key changes from current state:</strong> Multiple backend replicas, Redis for caching/sessions/queues, CDN for all static content, full observability stack, automated CI/CD with test gates, unified UI framework (shadcn/ui only), proper secrets management, background workers for heavy operations, and comprehensive test coverage.
+  </p>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <p>LabFlow PWA Engineering Audit Report &mdash; Generated 2026-03-25</p>
+  <p style="margin-top:0.25rem">Audit scope: Full codebase (frontend + backend + infrastructure)</p>
+</div>
+
+</div>
+</body>
+</html>

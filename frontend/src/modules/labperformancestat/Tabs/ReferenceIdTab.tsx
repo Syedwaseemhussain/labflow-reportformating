@@ -458,7 +458,7 @@ const ReferenceIdTab: React.FC = () => {
                                                                 <span className="font-medium text-sm">{r.assignedBy.name}</span>                                                               
                                                             </div>
                                                         ) : (
-                                                            <span className="text-gray-400 text-sm">N/A</span>
+                                                            <span className="text-gray-400 text-sm">-</span>
                                                         )}
                                                     </TableCell>
 
@@ -472,7 +472,7 @@ const ReferenceIdTab: React.FC = () => {
                                                                 )}
                                                             </div>
                                                         ) : (
-                                                            <span className="text-gray-400 text-sm">N/A</span>
+                                                            <span className="text-gray-400 text-sm">-</span>
                                                         )}
                                                     </TableCell>
 

@@ -17,7 +17,9 @@ export const PatientRegistrationSchema = z.object({
   gender: z.enum(["male", "female", "other"]),
   dobMode: z.enum(["dob", "age"]).default("dob"),
   dateOfBirth: z.date().optional(),
-  ageYears: z.coerce.number().int().min(1).max(120).optional(),
+  ageYears: z.coerce.number().int().min(0).max(120).optional(),
+  ageMonths: z.coerce.number().int().min(0).max(11).optional(),
+  ageDays: z.coerce.number().int().min(0).max(31).optional(),
   contactNumber: z.string().optional(), noMobile: z.boolean().default(false),
   email: z.string().email().optional().or(z.literal("")),
   idType: z.enum(["none", "cnic", "bform", "passport", "nicop"]).default("none"),
@@ -51,10 +53,11 @@ export const PatientRegistrationSchema = z.object({
     } else if (data.dateOfBirth > new Date()) {
       ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "DOB cannot be in the future" });
     }
-    // } else {
-    //   if (!data.ageYears || data.ageYears <= 0) {
-    //     ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Age in years is required" });
-    //   }
+  } else if (data.dobMode === "age") {
+    const totalAge = (data.ageYears || 0) + (data.ageMonths || 0) + (data.ageDays || 0);
+    if (totalAge <= 0) {
+      ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Enter at least one age value (years, months, or days)" });
+    }
   }
 
   if (data.idType !== "none") {

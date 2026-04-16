@@ -52,7 +52,7 @@ export const WelfarePDF = ({
                     {branding?.showUrduName && branding?.nameUrdu && (
                         <Text
                             style={{
-                                fontFamily: "Jameel Noori",
+                                fontFamily: "NotoNaskhArabic",
                                 fontSize: 17,
                                 textAlign: "center",
                                 marginTop: 3,

@@ -11,6 +11,13 @@ export default function CultureReportViewer({ cultureData }: any) {
         return "";
     };
 
+    // ✅ Helper to format incubation
+    const formatIncubation = (hours: number | undefined) => {
+        if (!hours) return "";
+        if (hours >= 24 && hours % 24 === 0) return `${hours / 24} days`;
+        return `${hours} hours`;
+    }
+
     if (!cultureData) return null;
 
     return (
@@ -36,7 +43,7 @@ export default function CultureReportViewer({ cultureData }: any) {
 
                             <div className="text-sm text-black-800 mt-1">
                                 Specimen: {cultureData.specimenType} •
-                                Incubation: {cultureData.incubationHours}h •
+                                Incubation: {formatIncubation(cultureData.incubationHours)}•
                                 Temp: {cultureData.temperature}°C
                             </div>
                         </div>

@@ -19,7 +19,7 @@ interface PatientCardProps {
   patient: {
     id: string;
     name: string;
-    age: number;
+    age: string;
     gender: string;
     contact: string;
     recentTests: PatientTest[];

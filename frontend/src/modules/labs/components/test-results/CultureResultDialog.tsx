@@ -223,6 +223,7 @@ export function CultureResultDialog({
     const [specimenType, setSpecimenType] = useState("");
     const [noGrowth, setNoGrowth] = useState(false);
     const [incubationHours, setIncubationHours] = useState(48);
+    const [incubationInput, setIncubationInput] = useState("");
     const [gramStainPreliminary, setGramStainPreliminary] = useState("");
     const [organisms, setOrganisms] = useState<CultureOrganism[]>([]);
     const [remarks, setRemarks] = useState("");
@@ -251,6 +252,12 @@ export function CultureResultDialog({
                     setSpecimenType(cd.specimenType || "");
                     setNoGrowth(cd.noGrowth ?? false);
                     setIncubationHours(cd.incubationHours ?? 48);
+                    if (cd.incubationHours && cd.incubationHours % 24 === 0) {
+                        setIncubationInput(`${cd.incubationHours / 24} days`);
+                    } else {
+                        setIncubationInput(`${cd.incubationHours} hours`);
+                    }
+
                     // ✅ IncubationCondition load mat karo backend se
                     setIncubationCondition(cd.incubationCondition || "");
                     setTemperature(cd.temperature || 37);
@@ -398,6 +405,22 @@ export function CultureResultDialog({
 
         return rows;
     }
+    // Incubation 
+    function handleIncubationChange(val: string) {
+        setIncubationInput(val);
+
+        const lower = val.toLowerCase().trim();
+        let numMatch = val.match(/\d+(\.\d+)?/);
+        if (!numMatch) {
+            setIncubationHours(48); // default fallback
+            return;
+        }
+
+        let num = parseFloat(numMatch[0]);
+        if (lower.includes("day")) num = num * 24;
+
+        setIncubationHours(num);
+    }
     // ── Save ───────────────────────────────────────────────────────────────────
 
     async function handleSave() {
@@ -410,7 +433,7 @@ export function CultureResultDialog({
         const cultureData: CultureData = {
             specimenType,
             noGrowth,
-            incubationHours,
+            incubationHours: incubationHours ?? 48,
             incubationCondition,
             temperature,
             gramStainPreliminary,
@@ -440,8 +463,7 @@ export function CultureResultDialog({
             parameters: [],       // culture tests never use flat parameters
             cultureData,
         };
-        console.log("ORGANISMS", organisms);
-        console.log("SAVE PAYLOAD", cultureData.organisms);
+
 
         setIsSaving(true);
         try {
@@ -533,24 +555,25 @@ export function CultureResultDialog({
                         </datalist>
                     </div>
 
-                    {/* Incubation Hours */}
+                    {/* ── Incubation Duration ── */}
                     <div className="space-y-1">
                         <Label className="font-semibold">Incubation Duration</Label>
-                        <Select
-                            value={String(incubationHours)}
-                            onValueChange={(v) => setIncubationHours(Number(v))}
-                        >
-                            <SelectTrigger>
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {[24, 48, 72, 96].map((h) => (
-                                    <SelectItem key={h} value={String(h)}>
-                                        {h} hours
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <Input
+                            list="incubation-duration-options"
+                            value={incubationInput}
+                            onChange={(e) => handleIncubationChange(e.target.value)}
+                            placeholder="Select or type duration"
+                        />
+                        <datalist id="incubation-duration-options">
+                            {/* Hours options */}
+                            {[24, 48, 72, 96].map((h) => (
+                                <option key={h} value={`${h} hours`} />
+                            ))}
+                            {/* Days options */}
+                            {[1, 2, 3, 5, 7, 14].map((d) => (
+                                <option key={d} value={`${d} days`} />
+                            ))}
+                        </datalist>
                     </div>
 
                     {/* Temperature - NEW */}

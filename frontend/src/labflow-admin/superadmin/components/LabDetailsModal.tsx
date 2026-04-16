@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,19 +10,93 @@ import {
     Star,
     Currency,
     Banknote,
+    LogIn,
+    HardDrive,
 } from "lucide-react";
 import { useLabFormat } from "@/hooks/useLabFormat";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getLabActivity, getLabStatsByDateRange } from "../api/labsAdminApi";
+import { getLabUsage, type LabUsageData } from "../api/labUsageApi";
 
 interface LabDetailsModalProps {
     isOpen: boolean;
     onClose: () => void;
     lab: any;
-    billing?: any; // ✅ Billing data from admin database
+    billing?: any;
 }
 
 export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsModalProps) {
-    if (!lab) return null;
     const { formatCurrency } = useLabFormat();
+    const [activity, setActivity] = useState<any>(null);
+    const [activityLoading, setActivityLoading] = useState(false);
+    const [usage, setUsage] = useState<LabUsageData | null>(null);
+    const [usageLoading, setUsageLoading] = useState(false);
+    const [dateRange, setDateRange] = useState({
+        startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0],
+        endDate: new Date().toISOString().split("T")[0],
+    });
+    const [dateStats, setDateStats] = useState<any>(null);
+    const [dateStatsLoading, setDateStatsLoading] = useState(false);
+
+    useEffect(() => {
+        if (!lab?._id && !lab?.id) return;
+        if (!isOpen) return;
+        const labId = lab._id || lab.id;
+
+        const fetchActivity = async () => {
+            try {
+                setActivityLoading(true);
+                const data = await getLabActivity(labId);
+                setActivity(data);
+            } catch (error) {
+                console.error("Failed to fetch lab activity:", error);
+            } finally {
+                setActivityLoading(false);
+            }
+        };
+
+        const fetchUsage = async () => {
+            try {
+                setUsageLoading(true);
+                const data = await getLabUsage(labId);
+                setUsage(data);
+            } catch (error) {
+                console.error("Failed to fetch lab usage:", error);
+            } finally {
+                setUsageLoading(false);
+            }
+        };
+
+        fetchActivity();
+        fetchUsage();
+    }, [lab?._id, lab?.id, isOpen]);
+
+    // Fetch date-range stats
+    useEffect(() => {
+        if (!lab?._id && !lab?.id) return;
+        if (!isOpen) return;
+        if (!dateRange.startDate || !dateRange.endDate) return;
+
+        const fetchDateStats = async () => {
+            try {
+                setDateStatsLoading(true);
+                const data = await getLabStatsByDateRange(
+                    lab._id || lab.id,
+                    dateRange.startDate,
+                    dateRange.endDate,
+                );
+                setDateStats(data);
+            } catch (error) {
+                console.error("Failed to fetch date range stats:", error);
+            } finally {
+                setDateStatsLoading(false);
+            }
+        };
+        fetchDateStats();
+    }, [lab?._id, lab?.id, isOpen, dateRange.startDate, dateRange.endDate]);
+
+    if (!lab) return null;
 
     // ✅ Combine data from both sources
     const displayData = {
@@ -47,6 +122,7 @@ export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsMod
             case "overdue": return "bg-red-100 text-red-800";
             case "inactive":
             case "pending": return "bg-gray-100 text-gray-800";
+            case "subscriptionexpired": return "bg-orange-100 text-orange-800";
             case "trial": return "bg-blue-100 text-blue-800";
             default: return "bg-blue-100 text-blue-800";
         }
@@ -259,7 +335,7 @@ export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsMod
                                 <div className="text-center p-4 rounded-lg bg-blue-50">
                                     <Users className="h-8 w-8 text-blue-600 mx-auto mb-2" />
                                     <p className="text-2xl font-bold text-blue-600">{displayData.userCount || 0}</p>
-                                    <p className="text-sm text-muted-foreground">Active Users</p>
+                                    <p className="text-sm text-muted-foreground">Total Users</p>
                                 </div>
                                 <div className="text-center p-4 rounded-lg bg-green-50">
                                     <Users className="h-8 w-8 text-green-600 mx-auto mb-2" />
@@ -281,6 +357,174 @@ export function LabDetailsModal({ isOpen, onClose, lab, billing }: LabDetailsMod
                                     <p className="text-sm text-muted-foreground">Tests This Month</p>
                                 </div>
                             </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Date Range Stats */}
+                    <Card className="lg:col-span-3">
+                        <CardHeader>
+                            <div className="flex items-center justify-between flex-wrap gap-4">
+                                <CardTitle className="flex items-center gap-2">
+                                    <Calendar className="h-5 w-5" />
+                                    Stats by Date Range
+                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        type="date"
+                                        value={dateRange.startDate}
+                                        onChange={(e) => setDateRange((prev) => ({ ...prev, startDate: e.target.value }))}
+                                        className="w-[150px] h-8 text-sm"
+                                    />
+                                    <span className="text-muted-foreground text-sm">to</span>
+                                    <Input
+                                        type="date"
+                                        value={dateRange.endDate}
+                                        onChange={(e) => setDateRange((prev) => ({ ...prev, endDate: e.target.value }))}
+                                        className="w-[150px] h-8 text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            {dateStatsLoading ? (
+                                <p className="text-sm text-muted-foreground">Loading stats...</p>
+                            ) : dateStats ? (
+                                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                                    <div className="text-center p-3 rounded-lg bg-blue-50">
+                                        <p className="text-xl font-bold text-blue-700">{dateStats.patientsCount}</p>
+                                        <p className="text-xs text-muted-foreground">Patients</p>
+                                    </div>
+                                    <div className="text-center p-3 rounded-lg bg-green-50">
+                                        <p className="text-xl font-bold text-green-700">{dateStats.testsCount}</p>
+                                        <p className="text-xs text-muted-foreground">Tests</p>
+                                    </div>
+                                    <div className="text-center p-3 rounded-lg bg-purple-50">
+                                        <p className="text-xl font-bold text-purple-700">{dateStats.reportsCount}</p>
+                                        <p className="text-xs text-muted-foreground">Reports</p>
+                                    </div>
+                                    <div className="text-center p-3 rounded-lg bg-orange-50">
+                                        <p className="text-xl font-bold text-orange-700">{dateStats.invoicesCount}</p>
+                                        <p className="text-xs text-muted-foreground">Invoices</p>
+                                    </div>
+                                    <div className="text-center p-3 rounded-lg bg-teal-50">
+                                        <p className="text-xl font-bold text-teal-700">
+                                            {formatCurrency(dateStats.revenue || 0)}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Revenue</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">Select a date range to view stats.</p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {/* Activity & Recent Logins */}
+                    <Card className="lg:col-span-3">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <LogIn className="h-5 w-5" />
+                                Activity & Recent Logins
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {activityLoading ? (
+                                <p className="text-sm text-muted-foreground">Loading activity data...</p>
+                            ) : activity ? (
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                        <div className="text-center p-3 rounded-lg bg-teal-50">
+                                            <p className="text-xl font-bold text-teal-700">{activity.activeUsersCount}</p>
+                                            <p className="text-xs text-muted-foreground">Active Users (24h)</p>
+                                        </div>
+                                        <div className="text-center p-3 rounded-lg bg-slate-50">
+                                            <p className="text-xl font-bold text-slate-700">{activity.totalUsersCount}</p>
+                                            <p className="text-xs text-muted-foreground">Total Users</p>
+                                        </div>
+                                        <div className="p-3 rounded-lg bg-indigo-50">
+                                            <p className="text-xs text-muted-foreground mb-1">Last Login</p>
+                                            <p className="text-sm font-medium text-indigo-700">
+                                                {activity.lastLoginTime
+                                                    ? new Date(activity.lastLoginTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+                                                    : "No data"}
+                                            </p>
+                                        </div>
+                                        <div className="p-3 rounded-lg bg-amber-50">
+                                            <p className="text-xs text-muted-foreground mb-1">Last Activity</p>
+                                            <p className="text-sm font-medium text-amber-700">
+                                                {activity.lastActivityTime
+                                                    ? new Date(activity.lastActivityTime).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+                                                    : "No data"}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {activity.recentLoginUsers?.length > 0 && (
+                                        <div>
+                                            <p className="text-sm font-medium text-muted-foreground mb-2">Recent Logins</p>
+                                            <div className="space-y-1">
+                                                {activity.recentLoginUsers.map((u: any, i: number) => (
+                                                    <div key={i} className="flex items-center justify-between text-sm py-1 px-2 rounded hover:bg-muted/50">
+                                                        <span className="font-medium">{u.name}</span>
+                                                        <span className="text-muted-foreground text-xs">
+                                                            {u.lastLoginAt
+                                                                ? new Date(u.lastLoginAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+                                                                : "-"}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">No activity data available.</p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {/* Storage & Data Usage */}
+                    <Card className="lg:col-span-3">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <HardDrive className="h-5 w-5" />
+                                Storage & Data Usage
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {usageLoading ? (
+                                <p className="text-sm text-muted-foreground">Loading storage data...</p>
+                            ) : usage ? (
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                    <div className="text-center p-4 rounded-lg bg-cyan-50">
+                                        <p className="text-2xl font-bold text-cyan-700">
+                                            {usage.totalDocuments?.toLocaleString() || 0}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Total Documents</p>
+                                    </div>
+                                    <div className="text-center p-4 rounded-lg bg-violet-50">
+                                        <p className="text-2xl font-bold text-violet-700">
+                                            {usage.storageMB ? `${usage.storageMB} MB` : "0 MB"}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Estimated Storage</p>
+                                    </div>
+                                    <div className="text-center p-4 rounded-lg bg-gray-50">
+                                        <p className="text-sm font-medium text-gray-700">
+                                            {usage.calculatedAt
+                                                ? new Date(usage.calculatedAt).toLocaleString("en-GB", {
+                                                    day: "2-digit", month: "short", year: "numeric",
+                                                    hour: "2-digit", minute: "2-digit"
+                                                })
+                                                : "Not calculated"}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">Last Calculated</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    No storage data available. Trigger a usage calculation to generate data.
+                                </p>
+                            )}
                         </CardContent>
                     </Card>
                 </div>

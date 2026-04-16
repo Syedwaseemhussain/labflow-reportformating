@@ -75,16 +75,16 @@ export const exportToExcel = (
                     row["Total Amount"] = `${currencyCode}${item.totalAmount?.toFixed(2) || "0.00"}`;
                     break;
                 case "date":
-                    row["Date"] = dayjs(item.date).format("DD MMM YYYY");
+                    row["Date"] = `${dayjs(item.date).format("DD MMM YYYY")} ${dayjs(item.date).format("hh:mm A")}`;
                     break;
                 case "assignedBy":
-                    row["Created By"] = item.assignedBy?.name || "N/A";
+                    row["Created By"] = item.assignedBy?.name || "-";
                     break;
                 case "cancelledBy":
-                    row["Cancelled By"] = item.cancelledBy?.name || "N/A";
+                    row["Cancelled By"] = item.cancelledBy?.name || "-";
                     break;
                 case "cancelReason":
-                    row["Cancel Reason"] = item.cancelReason || "N/A";
+                    row["Cancel Reason"] = item.cancelReason || "-";
                     break;
             }
         });
@@ -114,13 +114,13 @@ export const exportToPDF = (
     const doc = new jsPDF();
     const start = dayjs(startDate).format("DD MMM YYYY");
     const end = dayjs(endDate).format("DD MMM YYYY");
-
     // Title
     doc.setFontSize(16);
     doc.text("Reference IDs Report", 14, 15);
     doc.setFontSize(10);
     doc.text(`Date Range: ${start} to ${end}`, 14, 22);
-    doc.text(`Total Records: ${referenceList.length}`, 14, 28);
+    doc.text(`Generated: ${dayjs().format("DD MMM YYYY hh:mm A")}`, 14, 28);
+    doc.text(`Total Records: ${referenceList.length}`, 14, 34);
 
     // Prepare table data
     const headers = selectedColumns.map(col =>
@@ -139,17 +139,18 @@ export const exportToPDF = (
                 case "totalTests":
                     return item.totalTests.toString();
                 case "testNames":
-                    return item.testNames?.slice(0, 3).join(", ") || "";
+                    return item.testNames?.join("\n") || ""
                 case "totalAmount":
                     return `${currencyCode}${item.totalAmount?.toFixed(2) || "0.00"}`;
                 case "date":
-                    return dayjs(item.date).format("DD MMM YYYY");
+                    const d = dayjs(item.date)
+                    return `${d.format("DD MMM YYYY")}\n${d.format("hh:mm A")}`
                 case "assignedBy":
-                    return item.assignedBy?.name || "N/A";
+                    return item.assignedBy?.name || "-";
                 case "cancelledBy":
-                    return item.cancelledBy?.name || "N/A";
+                    return item.cancelledBy?.name || "-";
                 case "cancelReason":
-                    return item.cancelReason?.substring(0, 30) + (item.cancelReason?.length > 30 ? "..." : "") || "N/A";
+                    return item.cancelReason || "-";
                 default:
                     return "";
             }
@@ -160,11 +161,11 @@ export const exportToPDF = (
     autoTable(doc, {
         head: [headers],
         body: tableData,
-        startY: 35,
+        startY: 42,
         styles: { fontSize: 8 },
-        headStyles: { fillColor: [59, 130, 246] }
+        headStyles: { fillColor: [59, 130, 246] },
+        
     });
-
     const filename = `Reference_IDs_${start}_to_${end}.pdf`;
     doc.save(filename);
     return filename;

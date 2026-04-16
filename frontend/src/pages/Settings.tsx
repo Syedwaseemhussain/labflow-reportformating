@@ -15,14 +15,31 @@ import { BankCardManagement } from "@finances/components/BankCardManagement";
 import { useNavigate } from "react-router-dom";
 import { useLabFormat } from "@/hooks/useLabFormat";
 import { LabProfile, useLabProfile } from "@/hooks/useLabProfile";
+import { syncBrandingCache } from "@/hooks/useLabBranding";
 import { IfHasPermission } from "@/components/secure/IfHasPermission";
 import DoctorsTab from "@/modules/labbranding/components/DoctorsTab";
 import { useLocation } from "react-router-dom";
 import { UrduText } from "@/components/UrduText";
 import { Loader2, Upload, X, CheckCircle, AlertCircle } from "lucide-react";
-import LetterHeadSettings from "@/modules/labbranding/components/LetterHeadSettings/LetterHeadSettings";
+import LetterHeadSettings, { buildAvailableLogos } from "@/modules/labbranding/components/LetterHeadSettings/LetterHeadSettings";
+import EnhancedReportDesigner from "@/modules/labbranding/components/LetterHeadSettings/EnhancedReportDesigner";
+import { LetterheadConfig, normalizeLetterheadConfig } from "@/modules/labbranding/utils/Letterheadconfig";
+import LetterheadPreview from "@/modules/labbranding/components/LetterHeadSettings/LetterheadPreview";
 
 const TABS: Array<"profile" | "system" | "payments"> = ["profile", "system", "payments"];
+const URDU_DEBUG_SAMPLE = "پرفیکٹ میڈیکل لیب فیضان عثمان";
+
+function debugUrduField(stage: string, value: string | undefined, extra?: Record<string, unknown>) {
+  if (!import.meta.env.DEV) return;
+  const safeValue = value ?? "";
+  console.debug("[settings-urdu]", {
+    stage,
+    value: safeValue,
+    length: safeValue.length,
+    exactSampleMatch: safeValue === URDU_DEBUG_SAMPLE,
+    ...extra,
+  });
+}
 
 export default function Settings({ isOnboarding = false }) {
   const { toast } = useToast();
@@ -30,6 +47,8 @@ export default function Settings({ isOnboarding = false }) {
   const navigate = useNavigate();
   const { refresh: refreshSettings } = useLabFormat();
   const { lab, setLab, loading: labLoading, refetch: refetchLab } = useLabProfile();
+  const [letterheadConfig, setLetterheadConfig] = useState<LetterheadConfig | null>(null);
+  const [letterheadEditorMode, setLetterheadEditorMode] = useState<"standard" | "enhanced">("standard");
 
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<"profile" | "system" | "payments">("profile");
@@ -59,6 +78,62 @@ export default function Settings({ isOnboarding = false }) {
     status: 'idle',
     message: ''
   });
+
+  // Save function for letterhead config
+  const saveLetterheadConfig = async () => {
+    if (!letterheadConfig || !lab) return;
+    try {
+      const normalizedBaseConfig = normalizeLetterheadConfig(
+        { ...lab, letterheadConfig },
+        lab._id ?? user?.labId ?? "unknown"
+      );
+      const normalizedConfig: LetterheadConfig = {
+        ...normalizedBaseConfig,
+        reportDesigner: {
+          ...normalizedBaseConfig.reportDesigner,
+          enabled:
+            letterheadEditorMode === "enhanced" &&
+            (normalizedBaseConfig.reportDesigner?.bodyElements?.length ?? 0) > 0,
+        },
+      };
+      debugUrduField("save-payload", normalizedConfig.nameConfig?.urdu, {
+        showUrdu: normalizedConfig.nameConfig?.showUrdu,
+      });
+      const res = await apiClient.patch("/lab/profile", { letterheadConfig: normalizedConfig });
+
+      setLetterheadConfig(normalizedConfig);
+      debugUrduField("save-response", res?.data?.letterheadConfig?.nameConfig?.urdu);
+      if (res?.data) {
+        setLab(res.data);
+        syncBrandingCache(res.data);
+      } else {
+        syncBrandingCache({ ...lab, letterheadConfig: normalizedConfig });
+      }
+      toast({ title: "Letterhead settings saved" });
+    } catch {
+      toast({ title: "Failed to save letterhead", variant: "destructive" });
+    }
+  };
+
+  // Migration effect (optimized) + default logo slot back-fill
+  useEffect(() => {
+    if (lab) {
+      debugUrduField("fetched-raw", lab?.letterheadConfig?.nameConfig?.urdu ?? lab?.nameUrdu, {
+        hasLetterheadConfig: !!lab?.letterheadConfig,
+      });
+      const cfg = normalizeLetterheadConfig(lab, lab._id ?? user?.labId ?? "unknown");
+      debugUrduField("normalized-state", cfg.nameConfig?.urdu, {
+        showUrdu: cfg.nameConfig?.showUrdu,
+      });
+      setLetterheadConfig(cfg);
+      setLetterheadEditorMode(
+        cfg.reportDesigner?.enabled &&
+          (cfg.reportDesigner?.bodyElements?.length ?? 0) > 0
+          ? "enhanced"
+          : "standard"
+      );
+    }
+  }, [lab, user?.labId]);
 
 
   useEffect(() => {
@@ -1200,7 +1275,67 @@ export default function Settings({ isOnboarding = false }) {
 
         {/* Rest of your tabs remain same... */}
         <TabsContent value="doctors"><DoctorsTab /></TabsContent>
-        <TabsContent value="letterhead"><LetterHeadSettings /></TabsContent>
+        <TabsContent value="letterhead">
+          {letterheadConfig ? (
+            <div className="space-y-6">
+              <Card>
+                <CardHeader className="pb-4">
+                  <CardTitle>Letterhead Designer</CardTitle>
+                  <CardDescription>
+                    Standard editor ya enhanced report designer me se jo flow chahiye use select karein.
+                  </CardDescription>
+                  <Tabs
+                    value={letterheadEditorMode}
+                    onValueChange={(value) => setLetterheadEditorMode(value as "standard" | "enhanced")}
+                    className="pt-2"
+                  >
+                    <TabsList className="grid w-full max-w-md grid-cols-2">
+                      <TabsTrigger value="standard">Standard Editor</TabsTrigger>
+                      <TabsTrigger value="enhanced">Enhanced Designer</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </CardHeader>
+              </Card>
+
+              {letterheadEditorMode === "standard" ? (
+                <>
+                  <LetterHeadSettings
+                    config={letterheadConfig}
+                    onChange={setLetterheadConfig}
+                    availableLogos={lab ? buildAvailableLogos(lab) : []}
+                  />
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Live Preview</CardTitle>
+                      <CardDescription>
+                        This is how your report letterhead will look
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <LetterheadPreview config={letterheadConfig} isInvoice={false} />
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
+                <EnhancedReportDesigner
+                  letterheadConfig={letterheadConfig}
+                  onConfigChange={setLetterheadConfig}
+                  availableLogos={lab ? buildAvailableLogos(lab) : []}
+                />
+              )}
+
+              {/* Save Button */}
+              <div className="flex justify-end">
+                <Button onClick={saveLetterheadConfig} size="lg">
+                  Save Letterhead Settings
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <LoadingScreen />
+          )}
+        </TabsContent>
         <TabsContent value="system">
           <SystemSettings
             isOnboarding={isOnboarding}

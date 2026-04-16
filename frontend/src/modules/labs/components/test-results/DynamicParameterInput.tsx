@@ -9,7 +9,7 @@ import {
 import { useState, useEffect } from "react"; // ✅ ADD useEffect
 
 interface Classification {
-    inputType: "text" | "number" | "dropdown";
+    inputType: "text" | "number" | "dropdown" | "time";
     options?: string[];
     min?: number;
     max?: number;
@@ -159,6 +159,54 @@ export function DynamicParameterInput({ param, onChange, onKeyDown }: DynamicPar
                 onKeyDown={onKeyDown}
                 placeholder={`Enter value e.g. 5, 1-2, <5`}
             />
+        );
+    }
+
+    // 🔹 Time input (minutes + seconds)
+    if (classification.inputType === "time") {
+        const [min = "", sec = "00"] = (param.value || "").split(":");
+
+        const handleMinChange = (val: string) => {
+            if (/^\d*$/.test(val)) {
+                const newVal = `${val || "0"}:${sec || "00"}`;
+                onChange(newVal);
+            }
+        };
+
+        const handleSecChange = (val: string) => {
+            if (/^\d*$/.test(val) && Number(val) <= 59) {
+                const padded = val.padStart(2, "0");
+                const newVal = `${min || "0"}:${padded}`;
+                onChange(newVal);
+            }
+        };
+
+        return (
+            <div className="flex items-center gap-2">
+                <Input
+                    type="number"
+                    data-value-input
+                    value={min}
+                    onChange={(e) => handleMinChange(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    placeholder="min"
+                    className="w-20"
+                />
+                <span className="text-sm text-muted-foreground">min</span>
+
+                <Input
+                    type="number"
+                    data-value-input
+                    value={sec}
+                    min={0}
+                    max={59}
+                    onChange={(e) => handleSecChange(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    placeholder="sec"
+                    className="w-20"
+                />
+                <span className="text-sm text-muted-foreground">sec</span>
+            </div>
         );
     }
 

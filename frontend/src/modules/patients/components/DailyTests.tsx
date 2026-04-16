@@ -13,6 +13,7 @@ import { Loader2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import Pagination from "@/components/Pagination";
 import InvoiceDialog from "@/modules/finances/components/InvoiceDialog";
+import { getPatientAgeLabel } from "@/lib/utils";
 
 // Custom confirmation dialog with toast
 const useConfirmDialog = () => {
@@ -261,7 +262,7 @@ const DailyTests: React.FC = () => {
                 dateOfBirth: patient.patientInfo?.dateOfBirth || null,
                 gender: patient.patientInfo?.gender || "-",
                 contactNumber: patient.patientInfo?.contactNumber || "-",
-                age: patient.patientInfo?.age
+                age: getPatientAgeLabel(patient.patientInfo)
             },
             tests: activeTests,
             invoice: {

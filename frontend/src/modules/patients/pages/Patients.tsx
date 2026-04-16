@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
 // 🍞 UI + Utils
-import { calculateAge } from "@/lib/utils";
+import { getPatientAgeLabel } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
 
 // 📦 API Client
@@ -42,29 +42,6 @@ import Pagination from "@/components/Pagination";
 import DailyTests from "../components/DailyTests";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-// ---------- Utilities ----------
-function normalizeDob(dob: any): Date | undefined {
-  if (!dob) return undefined;
-  if (typeof dob === "string") {
-    const dt = new Date(dob);
-    return isNaN(dt.getTime()) ? undefined : dt;
-  }
-  if (dob && typeof dob === "object" && "$date" in dob) {
-    const dt = new Date(dob.$date);
-    return isNaN(dt.getTime()) ? undefined : dt;
-  }
-  return undefined;
-}
-
-function computeAgeForList(dobLike?: any, birthYear?: number): string {
-  const dob = normalizeDob(dobLike);
-  if (dob) return calculateAge(dob);
-  if (typeof birthYear === "number" && birthYear > 0) {
-    const yrs = new Date().getFullYear() - birthYear;
-    return `${yrs} ${yrs === 1 ? "year" : "years"}`;
-  }
-  return "N/A";
-}
 
 // ---------- Component ----------
 export default function Patients() {
@@ -371,7 +348,7 @@ export default function Patients() {
                               name: patient.fullName,
                               gender: patient.gender,
                               contact: patient.contactNumber,
-                              age: computeAgeForList(patient.dateOfBirth, patient.birthYear),
+                              age: getPatientAgeLabel(patient),
                               registrationDate: new Date(patient.createdAt).toLocaleDateString(),
                             }}
                             onNewTest={() => {
@@ -451,7 +428,7 @@ export default function Patients() {
                               <TableRow key={patient._id}>
                                 <TableCell>{patient.patientId}</TableCell>
                                 <TableCell>{patient.fullName}</TableCell>
-                                <TableCell>{computeAgeForList(patient.dateOfBirth, patient.birthYear)}</TableCell>
+                                <TableCell>{getPatientAgeLabel(patient)}</TableCell>
                                 <TableCell>
                                   {patient?.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"}
                                 </TableCell>

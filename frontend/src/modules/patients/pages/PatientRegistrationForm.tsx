@@ -24,7 +24,7 @@ import { format } from "date-fns";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { formatCnic } from "@/lib/validators";
-import { calculateAge } from "@/lib/utils";
+import { calculateAge, dobFromAge } from "@/lib/utils";
 import {
   usePatientRegistration,
   PatientFormValues,
@@ -79,6 +79,8 @@ const PatientRegistrationForm = React.memo(({
       dobMode: "age",
       dateOfBirth: undefined,
       ageYears: undefined,
+      ageMonths: undefined,
+      ageDays: undefined,
       gender: "" as any,
       contactNumber: "",
       noMobile: false,
@@ -141,32 +143,26 @@ const PatientRegistrationForm = React.memo(({
     const submissionData: any = { ...values };
 
     if (values.dobMode === "age") {
-      if (!values.ageYears || values.ageYears <= 0) {
+      const y = values.ageYears || 0;
+      const m = values.ageMonths || 0;
+      const d = values.ageDays || 0;
+
+      if (y + m + d <= 0) {
         toast({
           title: "Invalid",
-          description: "Please enter a valid age greater than 0",
+          description: "Please enter at least one age value (years, months, or days)",
           variant: "destructive",
         });
         return;
       }
 
-      const years = values.ageYears;
-      const currentYear = new Date().getFullYear();
-      const birthYear = currentYear - years;
-
-      if (birthYear >= currentYear || birthYear < 1900) {
-        toast({
-          title: "Invalid",
-          description: "Birth year must be between 1900 and last year",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      submissionData.dobPrecision = "year";
-      submissionData.birthYear = Number(birthYear);
-      submissionData.dateOfBirth = undefined;
+      const computedDob = dobFromAge(y, m, d);
+      submissionData.dobPrecision = "date";
+      submissionData.dateOfBirth = computedDob;
+      submissionData.birthYear = computedDob.getFullYear();
       delete submissionData.ageYears;
+      delete submissionData.ageMonths;
+      delete submissionData.ageDays;
     } else if (values.dobMode === "dob" && values.dateOfBirth) {
       submissionData.dobPrecision = "date";
       submissionData.dateOfBirth = values.dateOfBirth;
@@ -343,41 +339,87 @@ const PatientRegistrationForm = React.memo(({
 
             {/* Age Mode */}
             {dobMode === "age" && (
-              <FormField
-                control={form.control}
-                name="ageYears"
-                render={({ field }) => {
-                  const yearsNum = field.value || 0;
-                  const birthYear =
-                    yearsNum > 0 ? new Date().getFullYear() - yearsNum : null;
-
-                  return (
-                    <FormItem>
-                      <FormLabel>Age (Years)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={120}
-                          placeholder="e.g. 5"
-                          value={field.value ?? ""}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value ? Number(e.target.value) : undefined
-                            )
-                          }
-                        />
-                      </FormControl>
-                      {birthYear && (
-                        <span className="text-sm text-muted-foreground mt-1">
-                          Birth year: {birthYear}
-                        </span>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
+              <div className="space-y-2">
+                <FormLabel>Age</FormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                  <FormField
+                    control={form.control}
+                    name="ageYears"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={120}
+                            placeholder="Years"
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value ? Number(e.target.value) : undefined
+                              )
+                            }
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="ageMonths"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={11}
+                            placeholder="Months"
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value ? Number(e.target.value) : undefined
+                              )
+                            }
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="ageDays"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={31}
+                            placeholder="Days"
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value ? Number(e.target.value) : undefined
+                              )
+                            }
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                {((form.watch("ageYears") || 0) + (form.watch("ageMonths") || 0) + (form.watch("ageDays") || 0)) > 0 && (
+                  <span className="text-sm text-muted-foreground mt-1">
+                    Approx. DOB: {format(dobFromAge(form.watch("ageYears") || 0, form.watch("ageMonths") || 0, form.watch("ageDays") || 0), "PPP")}
+                  </span>
+                )}
+                <FormField
+                  control={form.control}
+                  name="ageYears"
+                  render={() => <FormMessage />}
+                />
+              </div>
             )}
 
             {/* Contact Number + No Mobile Checkbox */}

@@ -90,8 +90,45 @@ export function ageFromDob(dobInput: string | Date): { years: number; months: nu
   return { years, months };
 }
 
+// ✅ Compute approximate DOB from age (timezone-safe, noon UTC)
+export function dobFromAge(years = 0, months = 0, days = 0): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(
+      now.getFullYear() - years,
+      now.getMonth() - months,
+      now.getDate() - days,
+      12
+    )
+  );
+}
 
+// ✅ Normalize DOB from various formats (string, Date, {$date})
+export function normalizeDob(dob: any): Date | undefined {
+  if (!dob) return undefined;
+  if (dob instanceof Date) return isNaN(dob.getTime()) ? undefined : dob;
+  if (typeof dob === "string") {
+    const dt = new Date(dob);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  if (typeof dob === "object" && "$date" in dob) {
+    const dt = new Date(dob.$date);
+    return isNaN(dt.getTime()) ? undefined : dt;
+  }
+  return undefined;
+}
 
+// ✅ Centralized patient age label (handles DOB + birthYear fallback)
+export function getPatientAgeLabel(patient?: { dateOfBirth?: any; birthYear?: number } | null): string {
+  if (!patient) return "N/A";
+  const dob = normalizeDob(patient.dateOfBirth);
+  if (dob) return calculateAge(dob);
+  if (typeof patient.birthYear === "number" && patient.birthYear > 0) {
+    const years = new Date().getFullYear() - patient.birthYear;
+    return `${years} ${years === 1 ? "year" : "years"}`;
+  }
+  return "N/A";
+}
 
 
 

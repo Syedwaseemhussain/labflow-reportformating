@@ -15,9 +15,6 @@ import { useLabFormat } from "@/hooks/useLabFormat";
 type Action = "download" | "print" | "view" | "share";
 type PrintMode = "plain" | "letterhead";
 
-const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
-
-
 export function useReportActions() {
   const { toast } = useToast();
   const { lab } = useLabProfile();
@@ -392,7 +389,6 @@ export function useReportActions() {
 
       setStage(70, "Generating PDF document...");
       const finalDoctors = signatoryDoctors;
-
       const blob = await pdf(
         <PDFDocument>
           {reports.map((r, i) => (

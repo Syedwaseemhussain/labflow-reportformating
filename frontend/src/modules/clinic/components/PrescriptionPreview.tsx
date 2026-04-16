@@ -84,7 +84,7 @@ export function PrescriptionPreview({ patientInfo, consultationData, onClose }: 
             <div>
               <h3 className="font-semibold text-gray-800">Patient Information</h3>
               <p><strong>Name:</strong> {patientInfo.name}</p>
-              <p><strong>Age:</strong> {patientInfo.age} years</p>
+              <p><strong>Age:</strong> {patientInfo.age}</p>
               <p><strong>Gender:</strong> {patientInfo.gender}</p>
               <p><strong>Phone:</strong> {patientInfo.phone}</p>
             </div>

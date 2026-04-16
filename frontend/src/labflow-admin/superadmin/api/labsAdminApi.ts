@@ -22,8 +22,15 @@ export async function createLab(data: CreateLabPayload) {
 }
 
 
-// Super admin: Get all labs
-export async function getAllLabs(params: { search?: string; status?: string }) {
+// Super admin: Get all labs (paginated)
+export async function getAllLabs(params: {
+  search?: string;
+  status?: string;
+  sortBy?: string;
+  sortOrder?: string;
+  page?: number;
+  limit?: number;
+}) {
   const res = await apiClient.get('/labs-data/admin/all', { params });
   return res.data;
 }
@@ -37,6 +44,31 @@ export async function getLabStats() {
 // Super admin: Update lab 
 export async function updateLab(labId: string, updates: any) {
   const res = await apiClient.patch(`/labs-data/admin/${labId}`, updates);
+  return res.data;
+}
+
+// Super admin: Get lab stats by date range
+export async function getLabStatsByDateRange(
+  labId: string,
+  startDate: string,
+  endDate: string,
+  timezone?: string,
+) {
+  const params: any = { startDate, endDate };
+  if (timezone) params.timezone = timezone;
+  const res = await apiClient.get(`/labs-data/admin/${labId}/stats`, { params });
+  return res.data;
+}
+
+// Super admin: Get lab activity/usage data
+export async function getLabActivity(labId: string) {
+  const res = await apiClient.get(`/labs-data/admin/${labId}/activity`);
+  return res.data;
+}
+
+// Super admin: Update lab status with reason
+export async function updateLabStatus(labId: string, status: string, reason: string) {
+  const res = await apiClient.patch(`/labs-data/admin/${labId}/status`, { status, reason });
   return res.data;
 }
 

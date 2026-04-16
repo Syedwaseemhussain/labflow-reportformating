@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs grep:*)",
+      "Bash(find D:/Projects/LabFlow_pwa/lab-management-backend/src/labflow-admin/lab-usage -type f -name *.ts)",
+      "Bash(node -e \"const Types = require\\(''mongoose''\\).Types; try { const id = new Types.ObjectId\\(''system''\\); console.log\\(''Result:'', id\\); } catch\\(e\\) { console.log\\(''Error:'', e.message\\); }\")",
+      "Bash(npx tsc:*)",
+      "Bash(grep -n \"$$bId\\\\|$$b\" \"D:\\\\Projects\\\\LabFlow_pwa/lab-management-backend/src/labflow-admin/labs_data/labs_data.service.ts\")",
+      "Bash(done)",
+      "Bash(grep -E '\"\"vite\"\"' D:/Projects/LabFlow_pwa/frontend/package.json)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(ls -la D:/Projects/LabFlow_pwa/frontend/src/fonts/*.ttf D:/Projects/LabFlow_pwa/frontend/src/fonts/notoBase64.ts)",
+      "Bash(grep -r \"layout\\\\|glyphsForString\\\\|glyphForCodePoint\" D:/Projects/LabFlow_pwa/frontend/node_modules/@react-pdf/textkit/lib/*.js)"
+    ]
+  }
+}

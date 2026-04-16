@@ -29,6 +29,21 @@ export class Expense {
   @Prop()
   expenseNumber: string;
 
+  @Prop({ type: [{
+    editedBy: { type: Types.ObjectId, ref: 'User' },
+    editedByName: String,
+    reason: String,
+    previousValues: Object,
+    editedAt: { type: Date, default: Date.now },
+  }], default: [] })
+  editHistory: {
+    editedBy: Types.ObjectId;
+    editedByName: string;
+    reason: string;
+    previousValues: Record<string, any>;
+    editedAt: Date;
+  }[];
+
 }
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);

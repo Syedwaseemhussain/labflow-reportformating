@@ -12,6 +12,7 @@ import SuperAdminUserManagement from "@/labflow-admin/superadmin/pages/SuperAdmi
 import SuperAdminReferralManagement from "@/labflow-admin/superadmin/pages/SuperAdminReferralManagement";
 import SuperAdminSupport from "@/labflow-admin/superadmin/pages/SuperAdminSupport";
 import SuperAdminSettings from "@/labflow-admin/superadmin/pages/SuperAdminSettings";
+import SuperAdminAuditLog from "@/labflow-admin/superadmin/pages/SuperAdminAuditLog";
 import CreateLabForm from "@/labflow-admin/superadmin/components/CreateLabForm";
 import LabflowTestsTemplatesPage from "@/labflow-admin/labflow-tests& templates/pages/LabflowTestsTemplatesPage";
 import LabflowRadiologyTemplatesPage from "@/labflow-admin/labflow-tests& templates/pages/LabflowRadiologyTemplatesPage";
@@ -120,6 +121,15 @@ export default function SuperAdminRoutes() {
         </SuperAdminProtectedRoute>
       } />
       
+      {/* Audit Log */}
+      <Route path="audit-log" element={
+        <SuperAdminProtectedRoute>
+          <DashboardLayout>
+            <SuperAdminAuditLog />
+          </DashboardLayout>
+        </SuperAdminProtectedRoute>
+      } />
+
       {/* Settings */}
       <Route path="settings" element={
         <SuperAdminProtectedRoute>

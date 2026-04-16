@@ -789,6 +789,8 @@ export function AddEditTestDialog({
                             form.setValue("isCultureTest", checked);
                             if (!checked) form.setValue("antibioticPanel", []);
                           }}
+                          className="data-[state=unchecked]:!bg-gray-600 
+               dark:data-[state=unchecked]:!bg-gray-700"
                         />
                       </div>
 

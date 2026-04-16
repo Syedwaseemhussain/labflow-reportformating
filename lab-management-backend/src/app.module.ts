@@ -63,6 +63,15 @@ import { PatientReportsModule } from './modules/patient-portal/patient-reports/p
 // Version Module
 import { VersionTrackingModule } from './labflow-admin/version-tracking/version-tracking.module';
 
+// Audit Module
+import { AdminAuditModule } from './labflow-admin/admin-audit/admin-audit.module';
+
+// Lab Usage Module
+import { LabUsageModule } from './labflow-admin/lab-usage/lab-usage.module';
+
+// Referral Partners Module
+import { ReferralPartnersModule } from './labflow-admin/referral-partners/referral-partners.module';
+
 @Module({
   imports: [
     // Global config
@@ -136,6 +145,15 @@ import { VersionTrackingModule } from './labflow-admin/version-tracking/version-
 
     //Version Tracking
     VersionTrackingModule,
+
+    // Audit
+    AdminAuditModule,
+
+    // Lab Usage
+    LabUsageModule,
+
+    // Referral Partners
+    ReferralPartnersModule,
 
 
   ],

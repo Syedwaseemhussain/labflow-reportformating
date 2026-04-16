@@ -838,12 +838,13 @@ export function AddResultDialog({
                             onChange={(e) =>
                               handleChange(globalIndex, "unit", e.target.value)
                             }
+                            readOnly
                           />
                         </div>
                         {/* Range */}
                         <div className="space-y-1">
                           <Label className="text-xs font-medium">Normal Range</Label>
-                          <div className="px-3 py-2 border rounded-md bg-gray-50 text-sm">
+                          <div className="px-3 py-2 border rounded-md bg-muted text-sm">
                             {param.normalRange || "-"}
                           </div>
                         </div>

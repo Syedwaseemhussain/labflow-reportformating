@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useTestOptions } from "@/modules/labs/hooks/useTestOptions";
 import InvoiceDialog from "@/modules/finances/components/InvoiceDialog";
 import { useToast } from "@/components/ui/use-toast";
-import { calculateAge } from "@/lib/utils";
+import { getPatientAgeLabel } from "@/lib/utils";
 import { X, Search, Package2 } from "lucide-react";
 import { usePaymentMethods } from "@/modules/finances/hooks/usePaymentMethods";
 import { useBankCards } from "@/modules/finances/hooks/useBankCards";
@@ -16,23 +16,6 @@ import { apiClient } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { calculateInvoiceAmounts } from "@/modules/finances/hooks/invoiceCalculations";
 import { useLabFormat } from "@/hooks/useLabFormat";
-// --- Age helpers ---
-function normalizeDob(dob: any): Date | undefined {
-  if (!dob) return undefined;
-  if (typeof dob === "string") return new Date(dob);
-  if (dob && typeof dob === "object" && "$date" in dob) return new Date(dob.$date);
-  return undefined;
-}
-
-function computeAgeLabel(dobLike?: any, birthYear?: number): string {
-  const dob = normalizeDob(dobLike);
-  if (dob) return calculateAge(dob);
-  if (typeof birthYear === "number" && birthYear > 0) {
-    const years = new Date().getFullYear() - birthYear;
-    return `${years} ${years === 1 ? "year" : "years"}`;
-  }
-  return "N/A";
-}
 
 interface PatientTestSummaryProps {
   patient: any;
@@ -370,7 +353,7 @@ const PatientTestSummary: React.FC<PatientTestSummaryProps> = ({
     patientId: patient?.patientId || "N/A",
     dateOfBirth: patient?.dateOfBirth || null,
     _id: patient?._id || null,
-    age: computeAgeLabel(patient?.dateOfBirth, patient?.birthYear),
+    age: getPatientAgeLabel(patient),
   };
 
   // --- UI ---

@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
 import { FinancialOverviewChart } from "@finances/components/FinancialOverviewChart";
-import { useFilteredData } from "@/hooks/useFilteredData";
 import {
   TrendingUp,
   TrendingDown,
@@ -54,6 +53,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { apiClient } from "@/lib/api";
 
 dayjs.extend(isBetween);
 
@@ -71,19 +71,109 @@ export default function Finance() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState<"overview" | "invoices" | "expenses" | "commissions" | "unpaid">("overview");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const refreshAll = () => setRefreshKey(prev => prev + 1);
 
-  const { data: allInvoices = [], loading: invoicesLoading } = useFilteredData("/invoices/filter", {
-    startDate,
-    endDate
-  }, [startDate, endDate, refreshKey]);
+  // --- Invoice pagination state ---
+  const [allInvoices, setAllInvoices] = useState<any[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
 
-  const { data: expenses = [], loading: expensesLoading } = useFilteredData(
-    "/expenses/by-lab",
-    { startDate, endDate },
-    [startDate, endDate, refreshKey]
-  );
+  const fetchInvoices = async (reset = false) => {
+    if (invoicesLoading) return;
+    setInvoicesLoading(true);
+    try {
+      const res = await apiClient.get("/invoices/filter", {
+        params: {
+          startDate,
+          endDate,
+          limit: 10,
+          cursor: reset ? undefined : cursor
+        }
+      });
+      const { data, pagination } = res.data;
+      if (reset) {
+        setAllInvoices(data);
+      } else {
+        setAllInvoices(prev => [...prev, ...data]);
+      }
+      setCursor(pagination.nextCursor);
+      setHasMore(pagination.hasMore);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setInvoicesLoading(false);
+    }
+  };
+
+  // --- Expense pagination state ---
+  const [allExpenses, setAllExpenses] = useState<any[]>([]);
+  const [expenseCursor, setExpenseCursor] = useState<string | null>(null);
+  const [hasMoreExpenses, setHasMoreExpenses] = useState(true);
+  const [expensesLoading, setExpensesLoading] = useState(false);
+
+  const fetchExpenses = async (reset = false) => {
+    if (expensesLoading) return;
+    setExpensesLoading(true);
+    try {
+      const res = await apiClient.get("/expenses/by-lab/filter", {
+        params: {
+          startDate,
+          endDate,
+          limit: 20,
+          cursor: reset ? undefined : expenseCursor
+        }
+      });
+      const { data, pagination } = res.data;
+      if (reset) {
+        setAllExpenses(data);
+      } else {
+        setAllExpenses(prev => [...prev, ...data]);
+      }
+      setExpenseCursor(pagination.nextCursor);
+      setHasMoreExpenses(pagination.hasMore);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setExpensesLoading(false);
+    }
+  };
+
+  // --- Unpaid pagination state ---
+  const [unpaidData, setUnpaidData] = useState<any[]>([]);
+  const [unpaidCursor, setUnpaidCursor] = useState<string | null>(null);
+  const [hasMoreUnpaid, setHasMoreUnpaid] = useState(true);
+  const [unpaidLoading, setUnpaidLoading] = useState(false);
+
+  const fetchUnpaid = async (reset = false) => {
+    if (unpaidLoading) return;
+    setUnpaidLoading(true);
+    try {
+      const res = await apiClient.get("/invoices/filter", {
+        params: {
+          startDate,
+          endDate,
+          limit: 10,
+          paymentStatus: "unpaid",
+          cursor: reset ? undefined : unpaidCursor
+        }
+      });
+      const { data, pagination } = res.data;
+      if (reset) {
+        setUnpaidData(data);
+      } else {
+        setUnpaidData(prev => [...prev, ...data]);
+      }
+      setUnpaidCursor(pagination.nextCursor);
+      setHasMoreUnpaid(pagination.hasMore);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUnpaidLoading(false);
+    }
+  };
 
   // Client-side filtering
   const paidInvoices = useMemo(() =>
@@ -114,7 +204,7 @@ export default function Finance() {
         (s, i) => s + ((i.totalAmount || 0) - (i.paidAmount || 0)), 0
       );
 
-    const expensesTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0);
+    const expensesTotal = allExpenses.reduce((s, e) => s + (e.amount || 0), 0);
 
     const invoiceTotal = allInvoices.reduce((s, i) => s + (i.totalAmount || 0), 0);
 
@@ -126,7 +216,7 @@ export default function Finance() {
       netProfit: income - expensesTotal,
       collectionRate: invoiceTotal > 0 ? (income / invoiceTotal) * 100 : 100,
     };
-  }, [paidInvoices, unpaidInvoices, partiallyPaidInvoices, expenses, allInvoices]);
+  }, [paidInvoices, unpaidInvoices, partiallyPaidInvoices, allExpenses, allInvoices]);
 
   const { income, unpaid, expensesTotal, invoiceTotal, netProfit, collectionRate } = totals;
 
@@ -213,8 +303,8 @@ export default function Finance() {
       trend: "down",
       color: "red",
       details: [
-        { label: "Entries", value: expenses.length },
-        { label: "Avg", value: formatCurrency(expenses.length ? totalExpenses / expenses.length : 0) }
+        { label: "Entries", value: allExpenses.length },
+        { label: "Avg", value: formatCurrency(allExpenses.length ? totalExpenses / allExpenses.length : 0) }
       ]
     },
     // {
@@ -231,14 +321,39 @@ export default function Finance() {
     // }
   ];
 
-  const handleExportFinance = (format: "excel" | "pdf", options: any) => {
+  const handleExportFinance = async (format: "excel" | "pdf", options: any) => {
     const { columns, includePaid, includeUnpaid, includePartial, includeExpenses } = options;
 
-    let rows: any[] = [];
+    setExporting(true);
+    try {
+      // Build payment status filter for backend
+      const statuses: string[] = [];
+      if (includePaid) statuses.push("Paid", "Adjusted");
+      if (includeUnpaid) statuses.push("Unpaid");
+      if (includePartial) statuses.push("Partially Paid");
 
-    // Invoices - Paid
-    if (includePaid) {
-      rows.push(...paidInvoices.map(inv => ({
+      const res = await apiClient.get("/invoices/export", {
+        params: {
+          startDate,
+          endDate,
+          paymentStatuses: statuses.length ? statuses.join(",") : undefined,
+          includeExpenses: includeExpenses ? "true" : "false",
+        }
+      });
+
+      const { invoices: exportInvoices, expenses: exportExpenses, truncated } = res.data;
+
+      if (truncated) {
+        toast({
+          title: "Export truncated",
+          description: "Data exceeded 5000 records. Export contains the most recent records only.",
+        });
+      }
+
+      let rows: any[] = [];
+
+      // Map invoices to export rows
+      rows.push(...exportInvoices.map((inv: any) => ({
         invoiceId: inv.referenceId,
         patient: inv.patientId?.fullName || "-",
         amount: inv.totalAmount,
@@ -252,84 +367,74 @@ export default function Finance() {
         type: 'Invoice',
         category: '-'
       })));
-    }
 
-    if (includePartial) {
-      rows.push(...partiallyPaidInvoices.map(inv => ({
-        invoiceId: inv.referenceId,
-        patient: inv.patientId?.fullName || "-",
-        amount: inv.totalAmount,
-        paid: inv.paidAmount,
-        pending: inv.totalAmount - inv.paidAmount,
-        discountType: inv.discountType || "percentage",
-        discount: inv.discount || 0,
-        fixedDiscount: inv.fixedDiscount || 0,
-        discountAmount: inv.discountAmount || 0,
-        date: formatDate(inv.createdAt),
-        type: 'Invoice',
-        category: '-'
-      })));
-    }
+      if (includeExpenses && exportExpenses?.length) {
+        rows.push(...exportExpenses.map((e: any) => ({
+          invoiceId: e.expenseNumber,
+          patient: e.title,
+          amount: e.amount,
+          paid: e.amount,
+          pending: 0,
+          discount: null,
+          date: formatDate(e.date),
+          type: 'Expense',
+          category: e.category || 'General'
+        })));
+      }
 
-    if (includeUnpaid) {
-      rows.push(...unpaidInvoices.map(inv => ({
-        invoiceId: inv.referenceId,
-        patient: inv.patientId?.fullName || "-",
-        amount: inv.totalAmount,
-        paid: inv.paidAmount,
-        pending: inv.totalAmount - inv.paidAmount,
-        discountType: inv.discountType || "percentage",
-        discount: inv.discount || 0,
-        fixedDiscount: inv.fixedDiscount || 0,
-        discountAmount: inv.discountAmount || 0, date: formatDate(inv.createdAt),
-        type: 'Invoice',
-        category: '-'
-      })));
-    }
-
-    if (includeExpenses) {
-      rows.push(...expenses.map(e => ({
-        // Invoice ke similar columns (common fields)
-        invoiceId: e.expenseNumber,
-        patient: e.title, // Expense title patient ki jagah
-        amount: e.amount,
-        paid: e.amount, // Expenses usually fully "paid" hote hain
-        pending: 0,
-        discount: null,
-        date: formatDate(e.date),
-        type: 'Expense',
-        category: e.category || 'General'
-      })));
-    }
-
-    // ✅ Columns ko handle karo based on data type
-    const allColumns = [...columns];
-
-    // Agar expenses include hain, toh extra columns add karo
-    if (includeExpenses) {
-      // Extra expense-specific columns
-      if (!allColumns.includes('category')) {
+      const allColumns = [...columns];
+      if (includeExpenses && !allColumns.includes('category')) {
         allColumns.push('category');
       }
-    }
 
-    if (rows.length === 0) {
+      if (rows.length === 0) {
+        toast({
+          variant: "destructive",
+          title: "No data to export",
+          description: "Selected filters returned no records.",
+        });
+        return;
+      }
+
+      if (format === "excel") {
+        exportFinanceToExcel(rows, allColumns, startDate, endDate, "FINANCE");
+      } else {
+        exportFinanceToPDF(rows, allColumns, startDate, endDate, "FINANCE", incomeColumns);
+      }
+    } catch (err) {
+      console.error(err);
       toast({
         variant: "destructive",
-        title: "No data to export",
-        description: "Selected filters returned no records.",
+        title: "Export failed",
+        description: "Could not fetch export data. Please try again.",
       });
-      return;
-    }
-
-    if (format === "excel") {
-      exportFinanceToExcel(rows, allColumns, startDate, endDate, "FINANCE");
-    } else {
-      exportFinanceToPDF(rows, allColumns, startDate, endDate, "FINANCE", incomeColumns);
+    } finally {
+      setExporting(false);
     }
   };
 
-  if (invoicesLoading) return <LoadingScreen />;
+  // Reset all data on date range or refresh change
+  useEffect(() => {
+    setCursor(null);
+    fetchInvoices(true);
+
+    setExpenseCursor(null);
+    fetchExpenses(true);
+
+    setUnpaidCursor(null);
+    setUnpaidData([]);
+  }, [startDate, endDate, refreshKey]);
+
+  // Lazy load unpaid tab when activated
+  useEffect(() => {
+    if (activeTab === "unpaid" && unpaidData.length === 0 && !unpaidLoading) {
+      fetchUnpaid(true);
+    }
+  }, [activeTab]);
+
+  if (invoicesLoading && allInvoices.length === 0) {
+    return <LoadingScreen />;
+  }
 
   return (
     <IfHasPermission permission="view_finance">
@@ -596,27 +701,64 @@ export default function Finance() {
                 onSuccess={refreshAll}
               />
             </IfHasPermission>
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  onClick={() => fetchInvoices()}
+                  disabled={invoicesLoading}
+                  variant="outline"
+                >
+                  {invoicesLoading ? "Loading..." : "Load More"}
+                </Button>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="expense" className="space-y-6">
             <IfHasPermission permission="view_expenses">
               <ExpenseTable
                 title="Expense Transactions"
-                data={expenses}
+                data={allExpenses}
                 onSuccess={refreshAll}
               />
             </IfHasPermission>
+            {hasMoreExpenses && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  onClick={() => fetchExpenses()}
+                  disabled={expensesLoading}
+                  variant="outline"
+                >
+                  {expensesLoading ? "Loading..." : "Load More"}
+                </Button>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="unpaid" className="space-y-6">
             <IfHasPermission permission="view_unpaid">
               <TransactionTable
                 title="Unpaid Invoices"
-                data={[...unpaidInvoices, ...partiallyPaidInvoices]}
+                data={unpaidData}
                 tab="unpaid-income"
-                onSuccess={refreshAll}
+                onSuccess={() => {
+                  refreshAll();
+                  setUnpaidCursor(null);
+                  fetchUnpaid(true);
+                }}
               />
             </IfHasPermission>
+            {hasMoreUnpaid && unpaidData.length > 0 && (
+              <div className="flex justify-center pt-4">
+                <Button
+                  onClick={() => fetchUnpaid()}
+                  disabled={unpaidLoading}
+                  variant="outline"
+                >
+                  {unpaidLoading ? "Loading..." : "Load More"}
+                </Button>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="commission" className="space-y-6">
@@ -649,6 +791,7 @@ export default function Finance() {
         availableColumns={incomeColumns}
         dataCount={allInvoices.length}
         onExport={handleExportFinance}
+        exporting={exporting}
       />
     </IfHasPermission>
   );

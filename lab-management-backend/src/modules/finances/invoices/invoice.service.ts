@@ -15,9 +15,13 @@ import { PatientAccessService } from '@/modules/patient-access/patient-access.se
 import { LabSettings, LabSettingsSchema } from '@/modules/laboratories/lab-settings/schemas/lab-settings.schema';
 import { HealthPackage, HealthPackageDocument, HealthPackageSchema } from '@/modules/laboratories/lab-tests/schemas/health-package.schema';
 import { DoctorCommission, DoctorCommissionDocument } from '@/modules/panel_doctors/schemas/doctor-commission.schema';
+import { ExpenseService } from '../expense/expense.service';
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+import { GetInvoicesDto } from './dto/get-invoices.dto';
 dayjs.extend(utc);
+dayjs.extend(timezone);
 
 
 
@@ -57,6 +61,7 @@ export class InvoiceService {
 
     private readonly patientAccessService: PatientAccessService,
 
+    private readonly expenseService: ExpenseService,
 
   ) { }
 
@@ -79,72 +84,175 @@ export class InvoiceService {
       age,
     };
   }
-  async getInvoicesByLabWithFilters(labId: string, query: any) {
+  // Display invoices in finance section
+  async getInvoicesByLabWithFilters(
+    labId: string,
+    query: GetInvoicesDto
+  ) {
 
-    const labSettings = await this.labSettingsModel.findOne({
-      labId: new Types.ObjectId(labId)
-    });
+    const LIMIT = Math.min(Number(query.limit) || 10, 100);
+    const { cursor, status, paymentStatus, startDate, endDate, search } = query;
+
+    const labObjectId = new Types.ObjectId(labId);
+
+    const labSettings = await this.labSettingsModel.findOne({ labId: labObjectId });
     const labTimezone = labSettings?.timezone || "Asia/Karachi";
 
-    const filter: any = { labId: new Types.ObjectId(labId) };
+    const filter: any = { labId: labObjectId };
 
-    const { status, paymentStatus, startDate, endDate, search } = query;
+    // -------------------------------
+    // Cursor Pagination
+    // -------------------------------
+    if (cursor) {
+      try {
+        const decoded = Buffer.from(cursor, "base64").toString("utf8");
+        filter._id = { $lt: new Types.ObjectId(decoded) };
+      } catch {
+        throw new BadRequestException("Invalid cursor");
+      }
+    }
 
+    // -------------------------------
+    // Payment Status Filter
+    // -------------------------------
     const statusFilter = paymentStatus || status;
+
     if (statusFilter && statusFilter !== "all") {
       switch (statusFilter.toLowerCase()) {
         case "unpaid":
           filter.paymentStatus = { $in: ["Unpaid", "Partially Paid"] };
           break;
+
         case "paid":
           filter.paymentStatus = { $in: ["Paid", "Adjusted", "Cancelled"] };
           break;
+
         case "partially paid":
           filter.paymentStatus = "Partially Paid";
           break;
 
         default:
           filter.paymentStatus = {
-            $regex: new RegExp(`^${statusFilter}$`, "i")
+            $regex: new RegExp(`^${statusFilter}$`, "i"),
           };
       }
     }
 
-    // 🔍 Filter by search (invoice number or patient full name)
-    if (search) {
-      const regex = new RegExp(search, "i");
-      filter.$or = [
-        { invoiceNumber: regex },
-        { "patientId.fullName": regex },
-      ];
-    }
-
-    // 📅 Filter by date range (inclusive)
+    // -------------------------------
+    // Date Filter
+    // -------------------------------
     if (startDate && endDate) {
-      const start = dayjs.utc(startDate).tz(labTimezone).startOf('day').toDate();
-      const end = dayjs.utc(endDate).tz(labTimezone).endOf('day').toDate();
 
-      filter.createdAt = {
-        $gte: start,
-        $lte: end,
-      };
+      const start = dayjs.utc(startDate)
+        .tz(labTimezone)
+        .startOf("day")
+        .toDate();
+
+      const end = dayjs.utc(endDate)
+        .tz(labTimezone)
+        .endOf("day")
+        .toDate();
+
+      filter.createdAt = { $gte: start, $lte: end };
     }
 
-    // 🔁 Fetch filtered invoices with populated patient & user info
-    const result = await this.invoiceModel
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .populate({
-        path: 'patientId',
-        select: `fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType `
-      })
-      .populate('createdBy', 'name');
-    return result.map((inv: any) => {
-      if (inv.patientId) {
-        inv.patientId = this.normalizePatient(inv.patientId);
+    // -------------------------------
+    // Search Handling
+    // -------------------------------
+    if (search && search.trim().length > 1) {
+
+      const safeSearch = search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      const regex = new RegExp(safeSearch, "i");
+
+      const isInvoiceNumber = /^[A-Za-z]{2,}-\d+$/.test(search.trim());
+
+      if (isInvoiceNumber) {
+
+        // Fast index-friendly prefix match
+        filter.invoiceNumber = {
+          $regex: `^${safeSearch}`,
+          $options: "i",
+        };
+
+      } else {
+
+        // Patient lookup (limited)
+        const patients = await this.patientModel
+          .find(
+            {
+              labId: labObjectId,
+              fullName: { $regex: regex },
+            },
+            { _id: 1 }
+          )
+          .limit(50)
+          .lean();
+
+        const patientIds = patients.map((p) => p._id);
+
+        if (patientIds.length === 0) {
+          return {
+            data: [],
+            pagination: {
+              hasMore: false,
+              nextCursor: null,
+              limit: LIMIT,
+            },
+          };
+        }
+
+        filter.patientId = { $in: patientIds };
       }
-      return inv;
-    });
+    }
+
+    // -------------------------------
+    // Query invoices
+    // -------------------------------
+    const invoices = await this.invoiceModel
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(LIMIT + 1)
+      .populate({
+        path: "patientId",
+        select:
+          "fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType",
+      })
+      .populate("createdBy", "name")
+      .lean();
+
+    // -------------------------------
+    // Pagination calculation
+    // -------------------------------
+    const hasMore = invoices.length > LIMIT;
+
+    const data = hasMore ? invoices.slice(0, LIMIT) : invoices;
+
+    const nextCursor =
+      hasMore && data.length
+        ? Buffer.from(data[data.length - 1]._id.toString()).toString("base64")
+        : null;
+
+    // -------------------------------
+    // Normalize patient
+    // -------------------------------
+    const normalized = data.map((inv: any) => ({
+      ...inv,
+      patientId: inv.patientId
+        ? this.normalizePatient(inv.patientId)
+        : null,
+    }));
+
+    return {
+      data: normalized,
+      pagination: {
+        hasMore,
+        nextCursor,
+        limit: LIMIT,
+      },
+    };
   }
 
 
@@ -235,6 +343,20 @@ export class InvoiceService {
         labTests.map(t => [t._id.toString(), t])
       );
 
+      // Referal Doctor Detail Fetch
+      const uniqueDoctorIds = [...new Set(
+        tests
+          .filter(t => t.referredDoctorId)
+          .map(t => t.referredDoctorId!)
+      )];
+
+      const doctors = await this.doctorModel.find({
+        _id: { $in: uniqueDoctorIds.map(id => new Types.ObjectId(id)) },
+        labId: new Types.ObjectId(user.labId),
+      }).select('doctorName').lean();
+
+      const doctorMap = new Map(doctors.map(d => [d._id.toString(), d]));
+
       // ✅ STEP 3: Prepare and insert test data
       const testData = await Promise.all(
         tests.map(async (test) => {
@@ -242,11 +364,7 @@ export class InvoiceService {
           let doctorObjectId: Types.ObjectId | undefined;
 
           if (test.referredDoctorId) {
-            const doctor = await this.doctorModel.findOne({
-              _id: new Types.ObjectId(test.referredDoctorId),
-              labId: new Types.ObjectId(user.labId),
-            }).select('doctorName').lean();
-
+            const doctor = doctorMap.get(test.referredDoctorId);
             doctorObjectId = new Types.ObjectId(test.referredDoctorId);
             snapshotDoctorName = doctor?.doctorName?.trim() || null;
           }
@@ -272,7 +390,7 @@ export class InvoiceService {
           };
         }));
 
-      insertedTests = await this.patientTestModel.insertMany(testData, { session, ordered: false });
+      insertedTests = await this.patientTestModel.insertMany(testData, { session, ordered: true });
 
       // ✅ STEP 4: Calculate totals
       const testIds = insertedTests.map((t) => t._id);
@@ -338,12 +456,12 @@ export class InvoiceService {
         labId: new Types.ObjectId(user.labId),
       }) as InvoiceDocument; // ✅ Type assertion
 
-      await invoice.save();
+      await invoice.save({ session });
 
       // ✅ STEP 7: Update doctor commissions (CRITICAL - FINANCIAL)
       await Promise.all(insertedTests.map(async (test) => {
         if (test.referredDoctorId) {
-          await this.updateDoctorCommission(test, user.labId);
+          await this.updateDoctorCommission(test, user.labId, session);
         }
       }));
 
@@ -467,6 +585,31 @@ export class InvoiceService {
         labTests.map(t => [t._id.toString(), t])
       );
 
+      // Map by patientTestId
+      const invoiceTestById = new Map(
+        originalInvoiceTests.map(t => [t._id.toString(), t])
+      );
+
+      // Map by test type (CBC, LFT etc.)
+      const invoiceTestByTestId = new Map(
+        originalInvoiceTests.map(t => [t.test.toString(), t])
+      );
+
+      // Referal Dr details
+      const uniqueDoctorIds = [...new Set(
+        data.tests
+          .filter(t => t.referredDoctorId)
+          .map(t => t.referredDoctorId!)
+      )];
+
+      const doctors = await this.doctorModel.find({
+        _id: { $in: uniqueDoctorIds.map(id => new Types.ObjectId(id)) },
+        labId: new Types.ObjectId(user.labId),
+      }).select('doctorName').lean();
+
+      const doctorMap = new Map(doctors.map(d => [d._id.toString(), d]));
+
+
       for (const test of data.tests) {
 
         if (conflictTestTypeIds.has(test.test)) {
@@ -480,11 +623,7 @@ export class InvoiceService {
         let doctorObjectId: Types.ObjectId | undefined;
 
         if (test.referredDoctorId) {
-          const doctor = await this.doctorModel.findOne({
-            _id: new Types.ObjectId(test.referredDoctorId),
-            labId: new Types.ObjectId(user.labId),
-          }).select('doctorName').lean();
-
+          const doctor = doctorMap.get(test.referredDoctorId);
           doctorObjectId = new Types.ObjectId(test.referredDoctorId);
           snapshotDoctorName = doctor?.doctorName?.trim() || null;
         }
@@ -492,17 +631,16 @@ export class InvoiceService {
           snapshotDoctorName = test.referredByName.trim();
         }
         //checking already in invoice
-        const existingTest = test.patientTestId
-          ? await this.patientTestModel.findOne({
-            $and: [
-              { _id: new Types.ObjectId(test.patientTestId) },
-              { _id: { $in: invoice.testIds } },
-              { lab: new Types.ObjectId(user.labId) },
-              { patient: new Types.ObjectId(data.patientId) },
-              { visitDate: invoice.visitDate },
-            ],
-          }).session(session)
-          : null;
+        let existingTest: any = null;
+        // 1️⃣ Agar patientTestId payload me hai → direct map se le lo
+        if (test.patientTestId) {
+          existingTest = invoiceTestById.get(test.patientTestId.toString()) || null;
+        }
+
+        // 2️⃣ Agar patientTestId nahi aaya → same test type se match karo
+        if (!existingTest) {
+          existingTest = invoiceTestByTestId.get(test.test.toString()) || null;
+        }
 
         if (existingTest) {
           // ✅ UPDATE existing test
@@ -596,7 +734,7 @@ export class InvoiceService {
 
       // ✅ STEP 3: Execute all test operations (atomic)
       if (testOperations.length > 0) {
-        await this.patientTestModel.bulkWrite(testOperations, { session, ordered: false });
+        await this.patientTestModel.bulkWrite(testOperations, { session, ordered: true });
       }
 
       // ✅ STEP 4: Handle commission updates (CRITICAL - NO SILENT CATCH)
@@ -723,8 +861,15 @@ export class InvoiceService {
       };
 
     } catch (error: any) {
-      // ❌ ROLLBACK ON ERROR
       await session.abortTransaction();
+      if (error?.code === 11000 || error?.name === 'MongoBulkWriteError') {
+        const dupTest = error?.writeErrors?.[0]?.err?.op?.testName;
+        throw new BadRequestException(
+          dupTest
+            ? `Test already assigned: ${dupTest}`
+            : 'Duplicate test detected. Please refresh and try again.'
+        );
+      }
       this.logger.error('Invoice update failed', error.stack);
       throw error;
     } finally {
@@ -941,6 +1086,123 @@ export class InvoiceService {
     invoice.patientId = this.normalizePatient(invoice.patientId);
 
     return invoice;
+  }
+
+  async getInvoicesForExport(
+    labId: string,
+    options: {
+      startDate: string;
+      endDate: string;
+      paymentStatuses?: string[];
+      search?: string;
+    }
+  ) {
+    const MAX_EXPORT = 5000;
+    const labObjectId = new Types.ObjectId(labId);
+
+    const labSettings = await this.labSettingsModel.findOne({ labId: labObjectId });
+    const labTimezone = (labSettings as any)?.timezone || "Asia/Karachi";
+
+    const filter: any = { labId: labObjectId };
+
+    // Date filter (timezone-aware, matching paginated endpoint)
+    if (options.startDate && options.endDate) {
+      const start = dayjs.utc(options.startDate).tz(labTimezone).startOf("day").toDate();
+      const end = dayjs.utc(options.endDate).tz(labTimezone).endOf("day").toDate();
+      filter.createdAt = { $gte: start, $lte: end };
+    }
+
+    // Payment status filter
+    if (options.paymentStatuses && options.paymentStatuses.length > 0) {
+      filter.paymentStatus = { $in: options.paymentStatuses };
+    }
+
+    // Search
+    if (options.search && options.search.trim().length > 1) {
+      const safeSearch = options.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(safeSearch, "i");
+      const isInvoiceNumber = /^[A-Za-z]{2,}-\d+$/.test(options.search.trim());
+
+      if (isInvoiceNumber) {
+        filter.invoiceNumber = { $regex: `^${safeSearch}`, $options: "i" };
+      } else {
+        const patients = await this.patientModel
+          .find({ labId: labObjectId, fullName: { $regex: regex } }, { _id: 1 })
+          .limit(50)
+          .lean();
+        const patientIds = patients.map((p) => p._id);
+        if (patientIds.length === 0) {
+          return { invoices: [], truncated: false };
+        }
+        filter.patientId = { $in: patientIds };
+      }
+    }
+
+    const invoices = await this.invoiceModel
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(MAX_EXPORT + 1)
+      .populate({
+        path: "patientId",
+        select: "fullName patientId gender contactNumber dateOfBirth dobPrecision birthYear patientType",
+      })
+      .populate("createdBy", "name")
+      .lean();
+
+    const truncated = invoices.length > MAX_EXPORT;
+    const data = truncated ? invoices.slice(0, MAX_EXPORT) : invoices;
+
+    const normalized = data.map((inv: any) => ({
+      ...inv,
+      patientId: inv.patientId ? this.normalizePatient(inv.patientId) : null,
+    }));
+
+    return { invoices: normalized, truncated };
+  }
+
+  // -------------Export Data
+  async getFinanceExportData(
+    labId: string,
+    options: {
+      startDate: string;
+      endDate: string;
+      paymentStatuses?: string[];
+      includeExpenses: boolean;
+      search?: string;
+    }
+  ) {
+    const { invoices, truncated: invoicesTruncated } =
+      await this.getInvoicesForExport(labId, {
+        startDate: options.startDate,
+        endDate: options.endDate,
+        paymentStatuses: options.paymentStatuses,
+        search: options.search,
+      });
+
+    let expenses: any[] = [];
+    let expensesTruncated = false;
+
+    if (options.includeExpenses) {
+      const expResult = await this.expenseService.getExpensesForExport(
+        labId,
+        options.startDate,
+        options.endDate,
+      );
+      expenses = expResult.expenses;
+      expensesTruncated = expResult.truncated;
+    }
+
+    const totalBilled = invoices.reduce((s, i: any) => s + (i.totalAmount || 0), 0);
+    const totalCollected = invoices.reduce((s, i: any) => s + (i.paidAmount || 0), 0);
+    const totalPending = totalBilled - totalCollected;
+    const totalExpenses = expenses.reduce((s, e: any) => s + (e.amount || 0), 0);
+
+    return {
+      invoices,
+      expenses,
+      totals: { totalBilled, totalCollected, totalPending, totalExpenses },
+      truncated: invoicesTruncated || expensesTruncated,
+    };
   }
 
   //-------------------Get Invoice Status for Dily tests

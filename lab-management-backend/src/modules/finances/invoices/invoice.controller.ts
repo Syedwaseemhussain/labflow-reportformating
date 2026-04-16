@@ -12,6 +12,7 @@ import { InvoiceService } from './invoice.service';
 import { JwtAuthGuard } from '@/shared/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@/shared/common/guards/permissions.guard';
 import { RequirePermissions } from '@/shared/common/decorators/require-permission.decorator';
+import { GetInvoicesDto } from './dto/get-invoices.dto';
 
 @Controller('invoices')
 export class InvoiceController {
@@ -59,8 +60,16 @@ export class InvoiceController {
   @Get('filter')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(['view_finance'])
-  async getWithFilters(@Req() req, @Query() query) {
-    return this.invoiceService.getInvoicesByLabWithFilters(req.user.labId, query);
+  async getWithFilters(
+    @Req() req,
+    @Query() query: GetInvoicesDto
+  ) {
+
+    return this.invoiceService.getInvoicesByLabWithFilters(
+      req.user.labId,
+      query
+    );
+
   }
 
   @Get('total-revenue')
@@ -68,6 +77,32 @@ export class InvoiceController {
   @RequirePermissions(['view_finance'])
   async getTotalRevenue(@Req() req, @Query() query) {
     return this.invoiceService.getTotalRevenue(req.user.labId, query);
+  }
+
+  @Get('export')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(['export_finance'])
+  async exportFinanceData(
+    @Req() req,
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @Query('paymentStatuses') paymentStatuses?: string,
+    @Query('includeExpenses') includeExpenses?: string,
+    @Query('search') search?: string,
+  ) {
+    if (!startDate || !endDate) {
+      throw new BadRequestException('startDate and endDate are required for export.');
+    }
+
+    return this.invoiceService.getFinanceExportData(req.user.labId, {
+      startDate,
+      endDate,
+      paymentStatuses: paymentStatuses
+        ? paymentStatuses.split(',').map(s => s.trim())
+        : undefined,
+      includeExpenses: includeExpenses === 'true',
+      search,
+    });
   }
 
   @Patch('mark-paid')

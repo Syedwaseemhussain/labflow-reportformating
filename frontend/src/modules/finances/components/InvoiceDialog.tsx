@@ -24,6 +24,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { generateQRCodeBase64 } from "../utils/barcodeGenerator";
 import { apiClient } from "@/lib/api";
+import { registerPDFFonts } from "@/lib/pdfFonts";
 import InvoicePDF from "./InvoicePDF";
 import { calculateInvoiceAmounts } from "../hooks/invoiceCalculations";
 
@@ -104,6 +105,15 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
     open &&
     !!invoiceNumber &&
     (sampleCollectionMode === "basic" || sampleCollectionMode === "advanced");
+
+  const resolvedConfig = branding?.letterheadConfig
+    ? {
+      ...branding.letterheadConfig,
+      logoSlots: branding.letterheadConfig.logoSlots?.map((slot: any) =>
+        slot.type === "primary" ? { ...slot, url: logoBase64 ?? slot.url } : slot
+      ),
+    }
+    : undefined;
 
   useEffect(() => {
     if (!shouldFetch) return;
@@ -232,10 +242,11 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const referredByName =
     displayTests?.[0]?.referredByName || null;
 
- 
+
   const handlePrint = async (layout: "80mm" | "A5" | "A4" | "A4Half") => {
     try {
       const printTime = new Date();
+      registerPDFFonts();
       const blob = await pdf(
         <InvoicePDF
           patient={patient}
@@ -248,7 +259,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           formatDateTime={formatDateTime}
           layout={layout}
           logoBase64={logoBase64}
-          branding={branding}
+          branding={{ ...branding, letterheadConfig: resolvedConfig }}
           qrCodeBase64={qrBase64}
           baseUrl={baseUrl}
           printedBy={user?.name || user?.email || "System"}
@@ -288,6 +299,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
   const handleDownload = async () => {
     try {
       const printTime = new Date();
+      registerPDFFonts(); 
       const blob = await pdf(
         <InvoicePDF
           patient={patient}
@@ -300,7 +312,7 @@ const InvoiceDialog: React.FC<InvoiceDialogProps> = ({
           formatDateTime={formatDateTime}
           layout={selectedLayout}
           logoBase64={logoBase64}
-          branding={branding}
+          branding={{ ...branding, letterheadConfig: resolvedConfig }}
           qrCodeBase64={qrBase64}
           baseUrl={baseUrl}
           printedBy={user?.fullName || user?.email || "System"}

@@ -31,7 +31,7 @@ export default function OPDVisitPage() {
   const patientInfo = {
     id: patientId,
     name: "Ahmed Ali",
-    age: 32,
+    age: "32 years",
     gender: "Male",
     phone: "+92 300 1234567",
     lastVisit: "2024-01-15"
@@ -91,7 +91,7 @@ export default function OPDVisitPage() {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">Age</p>
-                <p>{patientInfo.age} years</p>
+                <p>{patientInfo.age}</p>
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">Gender</p>
